@@ -47,7 +47,7 @@ public sealed class AssetLoader
         // Dependências em disco também ficam de fora: o resultado dependeria de que outros arquivos
         // por acaso já foram extraídos para a mesma pasta.
         var isolated = Isolate(_mappings);
-        var asset = new UAsset(uassetPath, EngineVersion.VER_UE4_26, isolated, CustomSerializationFlags.SkipPreloadDependencyLoading);
+        var asset = Open(uassetPath, isolated, CustomSerializationFlags.SkipPreloadDependencyLoading);
         if (!asset.Exports.Any(e => e is StructExport or EnumExport)) asset.Mappings = _mappings;
 
         var unreadable = asset.Exports.OfType<RawExport>().Select(e => e.ObjectName.ToString()).ToList();
@@ -88,6 +88,49 @@ public sealed class AssetLoader
         using (uexp)
         {
             return SameBytes(uasset, uassetPath) && SameBytes(uexp, Path.ChangeExtension(uassetPath, ".uexp"));
+        }
+    }
+
+    /// <summary>
+    /// Copia um asset marcando todos os exports como públicos. O conteúdo fica igual; só o cabeçalho
+    /// muda. A cópia serve para dar nome a imports, não para ir num pacote.
+    /// </summary>
+    internal static void CopyWithPublicExports(string source, string target)
+    {
+        var asset = OpenHeader(source);
+        foreach (var export in asset.Exports) export.ObjectFlags |= EObjectFlags.RF_Public;
+        asset.Write(target);
+    }
+
+    /// <summary>Lê nomes, imports e a lista de exports, sem interpretar o conteúdo deles.</summary>
+    internal static UAsset OpenHeader(string uassetPath) =>
+        Open(uassetPath, mappings: null, CustomSerializationFlags.SkipParsingExports | CustomSerializationFlags.SkipPreloadDependencyLoading);
+
+    /// <summary>
+    /// Abre o asset com leitura compartilhada. Quando recebe um caminho, o UAssetAPI pede o .uexp só
+    /// para si, e duas leituras ao mesmo tempo do mesmo asset do jogo falham.
+    /// </summary>
+    private static UAsset Open(string uassetPath, Usmap? mappings, CustomSerializationFlags flags)
+    {
+        var uexpPath = Path.ChangeExtension(uassetPath, ".uexp");
+        var hasUexp = File.Exists(uexpPath);
+        var bytes = new MemoryStream();
+        Append(uassetPath);
+        if (hasUexp) Append(uexpPath);
+        bytes.Position = 0;
+
+        var asset = new UAsset(EngineVersion.VER_UE4_26, mappings, flags)
+        {
+            FilePath = uassetPath,
+            UseSeparateBulkDataFiles = hasUexp,
+        };
+        asset.Read(new AssetBinaryReader(bytes, inLoadUexp: true, asset));
+        return asset;
+
+        void Append(string path)
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            file.CopyTo(bytes);
         }
     }
 
