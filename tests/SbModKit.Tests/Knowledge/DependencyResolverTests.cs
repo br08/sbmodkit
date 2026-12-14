@@ -49,6 +49,30 @@ public class DependencyResolverTests
     }
 
     [Fact]
+    public void Linha_que_outro_mod_passou_a_citar_nao_pode_ser_tirada()
+    {
+        var vanilla = Table(("A", Row(("Dispara", ""))), ("Velha", Row(("Dano", 1))));
+        var removal = Assert.Single(Changes(vanilla, Table(("A", Row(("Dispara", ""))))));
+        var citation = Assert.Single(Changes(vanilla, Table(("A", Row(("Dispara", "Velha"))), ("Velha", Row(("Dano", 1))))));
+
+        var dependent = Assert.Single(Resolve([removal, citation]));
+
+        Assert.Same(removal, dependent.Change);
+        Assert.Contains("que outra mudança passou a citar", dependent.Reason);
+    }
+
+    [Fact]
+    public void Perder_um_conflito_nao_restaura_a_citacao_do_jogo()
+    {
+        var vanilla = Table(("A", Row(("Dispara", "Velha"))), ("Velha", Row(("Dano", 1))), ("Outra", Row(("Dano", 1))));
+        var loser = Changes(vanilla, Table(("A", Row(("Dispara", ""))), ("Outra", Row(("Dano", 1)))));
+        var winner = Assert.Single(Changes(vanilla, Table(("A", Row(("Dispara", "Outra"))), ("Velha", Row(("Dano", 1))), ("Outra", Row(("Dano", 1))))));
+
+        // "A" fica com a versão do outro mod, que não cita a linha tirada.
+        Assert.Empty(Resolve([winner, loser.Single(c => c.Kind == ChangeKind.Removed)], loser.Single(c => c.Path.Row == "A")));
+    }
+
+    [Fact]
     public void Mudancas_numa_lista_com_elementos_repetidos_andam_juntas()
     {
         var changes = Changes(
