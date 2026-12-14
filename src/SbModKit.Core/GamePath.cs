@@ -9,8 +9,6 @@ public static class GamePath
     /// <summary>Nome do projeto Unreal do jogo; é a pasta raiz dentro dos containers.</summary>
     public const string ProjectName = "SB";
 
-    private const string MountPrefix = "../../../";
-
     private static readonly string[] AssetExtensions =
         [".uasset", ".umap", ".uexp", ".ubulk", ".uptnl", ".m.ubulk"];
 
@@ -25,6 +23,11 @@ public static class GamePath
     /// <summary>
     /// <c>../../../SB/Content/A/B.uasset</c> → <c>/Game/A/B</c>. Arquivos que não são assets
     /// (por exemplo, um ini) voltam com a extensão, só com as barras normalizadas.
+    /// <para>
+    /// O nome do projeto não importa: muitos mods foram empacotados com o do autor
+    /// (<c>SkinExperiment/Content/…</c>) e mesmo assim substituem <c>/Game/…</c>. É a mesma regra
+    /// que o retoc usa para calcular o ID do pacote.
+    /// </para>
     /// </summary>
     public static string FromFilePath(string path)
     {
@@ -36,17 +39,21 @@ public static class GamePath
         if (extension is null) return "/" + file;
 
         file = file[..^extension.Length];
-        if (TryStrip(file, ProjectName + "/Content/", out var rest)) return "/Game/" + rest;
-        if (TryStrip(file, "Engine/Content/", out rest)) return "/Engine/" + rest;
-
-        // Plugins: SB/Plugins/[Categoria/]Nome/Content/X → /Nome/X
-        var content = file.IndexOf("/Content/", StringComparison.OrdinalIgnoreCase);
-        if (content > 0 && file.Contains("Plugins/", StringComparison.OrdinalIgnoreCase))
+        var parts = file.Split('/');
+        if (parts.Length < 3) return "/" + file;
+        if (Is(parts[1], "Content"))
         {
-            var plugin = file[..content];
-            return "/" + plugin[(plugin.LastIndexOf('/') + 1)..] + "/" + file[(content + "/Content/".Length)..];
+            return (Is(parts[0], "Engine") ? "/Engine/" : "/Game/") + string.Join('/', parts[2..]);
+        }
+        if (Is(parts[1], "Plugins"))
+        {
+            // Projeto/Plugins/[Categoria/]Nome/Content/X → /Nome/X
+            var content = Array.FindIndex(parts, 2, p => Is(p, "Content"));
+            if (content > 2) return $"/{parts[content - 1]}/{string.Join('/', parts[(content + 1)..])}";
         }
         return "/" + file;
+
+        static bool Is(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary><c>/Game/A/B</c> → <c>SB/Content/A/B.uasset</c>.</summary>
@@ -73,7 +80,4 @@ public static class GamePath
         rest = "";
         return false;
     }
-
-    internal static string StripMount(string path) =>
-        path.StartsWith(MountPrefix, StringComparison.Ordinal) ? path[MountPrefix.Length..] : path;
 }

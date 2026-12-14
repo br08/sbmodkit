@@ -10,6 +10,8 @@ public class ToolchainUnitTests
     [InlineData("SB\\Content\\Art\\T_X.ubulk", "/Game/Art/T_X")]
     [InlineData("../../../Engine/Content/EngineMaterials/X.uasset", "/Engine/EngineMaterials/X")]
     [InlineData("../../../SB/Plugins/Foo/Content/Bar/X.uasset", "/Foo/Bar/X")]
+    [InlineData("../../../SB/Plugins/Categoria/Foo/Content/X.uasset", "/Foo/X")]
+    [InlineData("../../../SkinExperiment/Content/Art/X.uasset", "/Game/Art/X")]
     [InlineData("../../../SB/Config/DefaultGame.ini", "/SB/Config/DefaultGame.ini")]
     public void Caminho_de_arquivo_vira_caminho_de_jogo(string file, string expected) =>
         Assert.Equal(expected, GamePath.FromFilePath(file));
