@@ -3,8 +3,10 @@ using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Diff;
 using SbModKit.Edit;
+using SbModKit.Install;
 using SbModKit.Knowledge;
 using SbModKit.Knowledge.Grouping;
+using SbModKit.Merge;
 using SbModKit.Scanner;
 using SbModKit.Toolchain;
 using SbModKit.Toolchain.Probes;
@@ -13,7 +15,7 @@ namespace SbModKit.Workspace;
 
 /// <summary>
 /// Ponto de entrada da CLI e da interface: junta jogo, ferramentas e cache e oferece as operações
-/// de alto nível. Não escreve na pasta do jogo.
+/// de alto nível. Só <see cref="Installer"/> escreve na pasta do jogo, e só com confirmação.
 /// </summary>
 public sealed class SbWorkspace
 {
@@ -22,6 +24,7 @@ public sealed class SbWorkspace
     private readonly string? _downloads;
     private readonly Action<string> _notify;
     private readonly EditPlanner _editPlanner;
+    private readonly MergePlanner _mergePlanner;
     private readonly PackageWriter _writer;
     private readonly AssetDiffer _assetDiffer;
     private Inventory? _inventory;
@@ -52,9 +55,12 @@ public sealed class SbWorkspace
         _assetDiffer = new AssetDiffer(knowledge.Arrays);
         var modAssets = new ModAssetStore(Extractor, Repak, Path.Combine(cacheDirectory, "mods"));
         Differ = new ModDiffer(build, Vanilla, modAssets, Loader, _assetDiffer, new DiffStore(database), _modIndex);
-        _editPlanner = new EditPlanner(knowledge, Vanilla, Loader, _assetDiffer);
+        var customValues = new CustomValueApplier(Vanilla, Loader, _assetDiffer);
+        _editPlanner = new EditPlanner(knowledge, Vanilla, customValues);
+        _mergePlanner = new MergePlanner(knowledge, customValues, _assetDiffer);
         _writer = new PackageWriter(new PackageBuilder(Loader, Vanilla, Packager, Retoc, Repak, _assetDiffer, TempRoot), modAssets, Loader, Retoc, hasher);
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
+        Installer = new Installer(game, hasher);
         _texts = new GameTextStore(Repak, game.Paks, snapshots.DirectoryOf(build));
     }
 
@@ -87,6 +93,9 @@ public sealed class SbWorkspace
     public ModDiffer Differ { get; }
 
     public ReferenceGraph References { get; }
+
+    /// <summary>A única peça que escreve na pasta do jogo, e só com a confirmação do plano.</summary>
+    public Installer Installer { get; }
 
     private string TempRoot => Path.Combine(CacheDirectory, "tmp");
 
@@ -139,16 +148,23 @@ public sealed class SbWorkspace
         if (File.Exists(path) || (Directory.Exists(path) && query.AsSpan().IndexOfAny('/', '\\') >= 0))
         {
             return inventory.Mods.FirstOrDefault(m => m.IsMergeable && m.Files.Contains(path, StringComparer.OrdinalIgnoreCase))
-                ?? await new LooseMods(await ScannerAsync(cancellation), Hasher, Path.Combine(CacheDirectory, "avulsos")).OpenAsync(path, cancellation);
+                ?? await (await LooseModsAsync(cancellation)).OpenAsync(path, cancellation);
         }
         var found = inventory.Find(query).Where(m => m.IsMergeable).ToList();
         return found.Count switch
         {
-            1 => found[0],
+            1 => await ReadableAsync(found[0], cancellation),
             0 => throw new WorkspaceException($"Nenhum mod em ~mods corresponde a \"{query}\". Use sbmod scan --all para ver os nomes, ou informe o caminho de um zip ou .utoc."),
             _ => throw new WorkspaceException($"\"{query}\" corresponde a mais de um mod:\n" + string.Join('\n', found.Select(m => "  " + m.Id))),
         };
     }
+
+    private async Task<LooseMods> LooseModsAsync(CancellationToken cancellation) =>
+        new(await ScannerAsync(cancellation), Hasher, Path.Combine(CacheDirectory, "avulsos"));
+
+    /// <summary>O próprio mod, ou uma cópia dele no cache se estiver desativado.</summary>
+    private async Task<ModPackage> ReadableAsync(ModPackage mod, CancellationToken cancellation) =>
+        mod.Files.Any(GameLayout.IsDisabledName) ? await (await LooseModsAsync(cancellation)).OpenDisabledAsync(mod, cancellation) : mod;
 
     /// <summary>O que o mod muda, em grupos explicados (§6).</summary>
     /// <param name="refresh">Recalcula mesmo que o diff já esteja no cache.</param>
@@ -189,6 +205,94 @@ public sealed class SbWorkspace
             cancellation);
     }
 
+    /// <summary>Disputas entre os mods ligados, ou entre os informados, só nos assets que mais de um traz.</summary>
+    public async Task<ConflictReport> FindConflictsAsync(IReadOnlyList<ModPackage>? mods = null, CancellationToken cancellation = default)
+    {
+        var inventory = await ScanAsync(cancellation: cancellation);
+        var candidates = mods ?? [.. inventory.Mods.Where(m => m is { Enabled: true, IsMergeable: true })];
+        var shared = candidates.SelectMany(m => m.Assets.Select(a => (Mod: m, a.GamePath))).GroupBy(a => a.GamePath, StringComparer.OrdinalIgnoreCase).Where(g => g.Select(a => a.Mod.Id).Distinct().Count() > 1).ToList();
+        var paths = shared.Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var changes = new List<ModChanges>();
+        foreach (var mod in candidates.Where(m => m.Assets.Any(a => paths.Contains(a.GamePath))))
+        {
+            var diff = await Differ.DiffAsync(mod, cancellation: cancellation);
+            changes.Add(new ModChanges(mod.Id, [.. diff.Assets.Where(a => paths.Contains(a.GamePath)).SelectMany(a => a.Changes)]));
+        }
+        var outcome = new ChangeMerger(_assetDiffer).Merge(changes);
+        return new ConflictReport(candidates, [.. shared.Select(g => new SharedAsset(
+            g.Key,
+            [.. g.Select(a => a.Mod.Id).Distinct()],
+            new MergeOutcome([.. outcome.Accepted.Where(a => a.Change.Path.Asset.Equals(g.Key, StringComparison.OrdinalIgnoreCase))], [.. outcome.Conflicts.Where(c => c.Path.Asset.Equals(g.Key, StringComparison.OrdinalIgnoreCase))])))]);
+    }
+
+    /// <summary>Compara os mods entre si e separa o que se junta sozinho do que precisa de decisão.</summary>
+    public async Task<MergePlan> PlanMergeAsync(MergeRequest request, CancellationToken cancellation = default)
+    {
+        if (request.Mods.Count < 2) throw new EditException("Um merge precisa de pelo menos dois mods. Para mudar um só, use edit.");
+        if (request.Mods.GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } repeated) throw new EditException($"{repeated.Key} aparece mais de uma vez.");
+        var diffs = new List<ModDiff>();
+        // Um de cada vez: cada diff abre a tabela do jogo e a do mod, que podem ser enormes.
+        foreach (var mod in request.Mods)
+        {
+            _notify($"Lendo {mod.Id}…");
+            diffs.Add(await Differ.ComputeAsync(mod, cancellation));
+        }
+        return _mergePlanner.Plan(request, diffs);
+    }
+
+    /// <summary>Aplica as decisões e mostra o que elas obrigam a desfazer. Ainda não gera nada.</summary>
+    /// <param name="choices">Uma para cada conflito do plano, pelo código dele.</param>
+    public Task<FinishedMerge> FinishMergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, CancellationToken cancellation = default) =>
+        _mergePlanner.FinishAsync(plan, choices, cancellation);
+
+    /// <summary>Gera o pacote de um merge, confere o resultado e o grava na pasta de saída. Não instala nada.</summary>
+    /// <exception cref="PackageCheckException">O pacote não saiu como pedido; nada foi gravado.</exception>
+    public Task<BuiltPackage> BuildMergeAsync(FinishedMerge merge, string name, CancellationToken cancellation = default)
+    {
+        if (merge.Accepted.Count == 0) throw new EditException("Não sobrou nenhuma mudança para pôr no pacote.");
+        var mods = merge.Plan.Request.Mods.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
+        return WriteAsync(
+            new PackagePlan
+            {
+                Name = PackageName.Normalize(name),
+                Kind = PackageKind.Merge,
+                Inputs = merge.Plan.Request.Mods,
+                Accepted = [.. merge.Accepted.Select(a => (a.Change, (IReadOnlyList<ModPackage>)[.. a.Mods.Select(id => mods[id])]))],
+                Decisions = merge.Decisions,
+                IgnoreSuspect = [.. merge.Plan.Request.IgnoreSuspect],
+            },
+            cancellation);
+    }
+
+    /// <summary>Planeja a instalação de um pacote gerado: ele entra e os mods que ele junta saem. Não toca em nada.</summary>
+    /// <param name="package">Pasta do pacote, ou só o nome dele na pasta de saída.</param>
+    /// <param name="alsoDisable">Outros mods instalados que devem sair.</param>
+    public async Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, CancellationToken cancellation = default)
+    {
+        var given = HostPath.FromUser(package);
+        var directory = new[] { Path.GetFullPath(given), Path.Combine(OutputDirectory, package), Path.Combine(OutputDirectory, package + PackageName.Suffix) }
+            .FirstOrDefault(d => File.Exists(Path.Combine(d, BuildManifest.FileName)))
+            ?? throw new WorkspaceException($"Não achei um pacote gerado pelo SBModKit em \"{package}\" nem em {OutputDirectory}.");
+        var manifest = BuildManifest.Load(Path.Combine(directory, BuildManifest.FileName));
+        if (manifest.Game.Id != Build.Id)
+        {
+            throw new WorkspaceException($"{manifest.Package} foi feito para outra versão do jogo ({manifest.Game.ShortId}); a instalada é {Build.ShortId}. Gere o pacote de novo.");
+        }
+        var enabled = (await ScanAsync(refresh: true, cancellation)).Mods.Where(m => m is { Enabled: true, IsMergeable: true }).ToList();
+        var inputs = manifest.Inputs.ToLookup(i => enabled.FirstOrDefault(m => m.Fingerprint == i.Fingerprint));
+        var disable = inputs.Where(g => g.Key is not null).Select(g => g.Key!).UnionBy(alsoDisable, m => m.Id).ToList();
+        var plan = await Installer.PlanAsync(directory, manifest, disable, cancellation);
+        var leaving = plan.Steps.Where(s => s.Kind == StepKind.Move).Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var assets = manifest.Assets.Select(a => a.GamePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return new InstallPreview
+        {
+            Plan = plan,
+            Manifest = manifest,
+            Overlapping = [.. enabled.Where(m => !m.Files.Any(leaving.Contains) && m.Assets.Any(a => assets.Contains(a.GamePath)))],
+            NotInstalled = [.. inputs[null].Select(i => i.Mod)],
+        };
+    }
+
     private Task<BuiltPackage> WriteAsync(PackagePlan plan, CancellationToken cancellation)
     {
         Game.EnsureOutside(OutputDirectory);
@@ -202,6 +306,7 @@ public sealed class SbWorkspace
             Tools = Tools.Entries.ToDictionary(t => t.Key, t => t.Value.Version),
             Inputs = [],
             Decisions = [],
+            IgnoreSuspect = plan.IgnoreSuspect,
             Assets = [],
             Outputs = [],
         };
@@ -232,6 +337,13 @@ public sealed class SbWorkspace
 
 /// <summary>As mudanças de um mod e os grupos em que elas foram reunidas.</summary>
 public sealed record GroupedDiff(ModDiff Diff, IReadOnlyList<ChangeGroup> Groups);
+
+/// <param name="Mods">Mods comparados.</param>
+/// <param name="Assets">Os assets que mais de um deles traz.</param>
+public sealed record ConflictReport(IReadOnlyList<ModPackage> Mods, IReadOnlyList<SharedAsset> Assets);
+
+/// <summary>Um asset que mais de um mod traz, e o que aconteceria num merge.</summary>
+public sealed record SharedAsset(string GamePath, IReadOnlyList<string> Mods, MergeOutcome Outcome);
 
 /// <param name="Packages">Pacotes do jogo no índice.</param>
 /// <param name="Tables">Tabelas extraídas.</param>

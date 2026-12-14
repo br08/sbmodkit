@@ -49,6 +49,30 @@ public class DependencyResolverTests
     }
 
     [Fact]
+    public void Linha_que_outro_mod_passou_a_citar_nao_pode_ser_tirada()
+    {
+        var vanilla = Table(("A", Row(("Dispara", ""))), ("Velha", Row(("Dano", 1))));
+        var removal = Assert.Single(Changes(vanilla, Table(("A", Row(("Dispara", ""))))));
+        var citation = Assert.Single(Changes(vanilla, Table(("A", Row(("Dispara", "Velha"))), ("Velha", Row(("Dano", 1))))));
+
+        var dependent = Assert.Single(Resolve([removal, citation]));
+
+        Assert.Same(removal, dependent.Change);
+        Assert.Contains("que outra mudança passou a citar", dependent.Reason);
+    }
+
+    [Fact]
+    public void Perder_um_conflito_nao_restaura_a_citacao_do_jogo()
+    {
+        var vanilla = Table(("A", Row(("Dispara", "Velha"))), ("Velha", Row(("Dano", 1))), ("Outra", Row(("Dano", 1))));
+        var loser = Changes(vanilla, Table(("A", Row(("Dispara", ""))), ("Outra", Row(("Dano", 1)))));
+        var winner = Assert.Single(Changes(vanilla, Table(("A", Row(("Dispara", "Outra"))), ("Velha", Row(("Dano", 1))), ("Outra", Row(("Dano", 1))))));
+
+        // "A" fica com a versão do outro mod, que não cita a linha tirada.
+        Assert.Empty(Resolve([winner, loser.Single(c => c.Kind == ChangeKind.Removed)], loser.Single(c => c.Path.Row == "A")));
+    }
+
+    [Fact]
     public void Mudancas_numa_lista_com_elementos_repetidos_andam_juntas()
     {
         var changes = Changes(
@@ -56,9 +80,12 @@ public class DependencyResolverTests
             Table(("A", Row(("Json", """[{"Alias":"X","T":5},{"Alias":"X","T":6},{"Alias":"Y"}]"""), ("Dano", 2)))));
         var off = changes.Single(c => c.Path.Field.ToString() == "Json[Alias=X].T");
 
-        var dependents = Resolve(changes.Where(c => c != off), off);
+        var resolver = new DependencyResolver(Conhecimento.Base.References);
+        var dependents = resolver.FindDependents([.. changes.Where(c => c != off)], [off], keepListsWhole: true);
 
         Assert.Equal(["Json[Alias=X#2].T", "Json[Alias=Y]"], dependents.Select(d => d.Change.Path.Field.ToString()).Order());
+        // Num merge, perder a disputa por um dos valores não desfaz os outros.
+        Assert.Empty(resolver.FindDependents([.. changes.Where(c => c != off)], [off]));
     }
 
     [Fact]

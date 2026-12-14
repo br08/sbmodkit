@@ -11,7 +11,11 @@ CliContext.AddGlobalOptions(root);
 root.Subcommands.Add(ScanCommand.Create());
 root.Subcommands.Add(VanillaCommand.Create());
 root.Subcommands.Add(DiffCommand.Create());
+root.Subcommands.Add(ConflictsCommand.Create());
 root.Subcommands.Add(EditCommand.Create());
+root.Subcommands.Add(MergeCommand.Create());
+root.Subcommands.Add(InstallCommand.CreateInstall());
+root.Subcommands.Add(InstallCommand.CreateRollback());
 root.Subcommands.Add(LabCommand.Create());
 
 return await root.Parse(args).InvokeAsync();

@@ -9,8 +9,6 @@ namespace SbModKit.Edit;
 /// </summary>
 internal static class KeyedSequence
 {
-    private sealed record Entry<T>(PathSegment? Id, T Item, IReadOnlyList<PathSegment>? Siblings);
-
     /// <param name="ids">Identidade de cada elemento; nula se nenhuma mudança pode alcançá-lo.</param>
     /// <param name="patch">Devolve o elemento depois das mudanças que caem nele ou dentro dele.</param>
     /// <param name="create">Cria o elemento de uma mudança que o acrescenta.</param>
@@ -21,19 +19,18 @@ internal static class KeyedSequence
         if (changes[PathSegment.Order] is { } order) entries = Reorder(entries, (ListNode)order.Items.Single().Value!);
 
         var left = changes.Children.Where(c => c.Segment!.Kind != SegmentKind.Order).ToDictionary(c => c.Segment!);
-        var result = new LinkedList<Entry<T>>();
-        var nodes = new Dictionary<PathSegment, LinkedListNode<Entry<T>>>();
+        var result = new Sequence<T>();
         foreach (var entry in entries)
         {
             if (entry.Id is not null && left.Remove(entry.Id, out var node))
             {
                 if (node.Own() is { Kind: ChangeKind.Removed }) continue;
                 if (node.Items.Any(c => c.Kind == ChangeKind.Added)) throw new InvalidOperationException($"{node.Items[0].Path} já existe.");
-                Append(entry with { Item = patch(entry.Item, node) });
+                result.Append(entry with { Item = patch(entry.Item, node) });
             }
             else
             {
-                Append(entry);
+                result.Append(entry);
             }
         }
 
@@ -41,33 +38,20 @@ internal static class KeyedSequence
         var added = left.Values.Select(n => (Id: n.Segment!, Change: n.Own() is { Kind: ChangeKind.Added } change ? change : throw Missing(n)));
         foreach (var group in added.GroupBy(a => a.Change.Placement?.Siblings))
         {
-            foreach (var (id, change) in group.OrderBy(a => a.Change.Placement?.Index ?? 0)) Insert(id, change);
+            foreach (var (id, change) in group.OrderBy(a => a.Change.Placement?.Index ?? 0)) result.Insert(id, create(change), change.Placement);
         }
-        return [.. result.Select(e => e.Item)];
-
-        void Append(Entry<T> entry)
-        {
-            var node = result.AddLast(entry);
-            if (entry.Id is not null) nodes.Add(entry.Id, node);
-        }
-
-        void Insert(PathSegment id, Change change)
-        {
-            var entry = new Entry<T>(id, create(change), change.Placement?.Siblings);
-            if (change.Placement is not { } placement)
-            {
-                Append(entry);
-                return;
-            }
-            LinkedListNode<Entry<T>>? previous = null;
-            for (var i = placement.Index - 1; i >= 0 && previous is null; i--) nodes.TryGetValue(placement.Siblings[i], out previous);
-
-            // Depois do vizinho, mas sem se meter entre os elementos que outro mod já pôs ali.
-            var next = previous is null ? result.First : previous.Next;
-            while (next is { Value.Siblings: { } other } && !ReferenceEquals(other, placement.Siblings)) (previous, next) = (next, next.Next);
-            nodes.Add(id, previous is null ? result.AddFirst(entry) : result.AddAfter(previous, entry));
-        }
+        return result.ToList();
     }
+
+    internal static InvalidOperationException Missing(PathTree<Change> node) => new($"{node.All().First().Path} não existe no asset que está sendo editado.");
+
+    /// <summary>A mudança que troca, tira ou põe o elemento inteiro; nula se todas são dentro dele.</summary>
+    internal static Change? Own(this PathTree<Change> node) => node switch
+    {
+        { Items: [] } => null,
+        { Items: [var change], Children: [] } => change,
+        _ => throw new InvalidOperationException($"Há mais de uma mudança para {node.Items[0].Path}."),
+    };
 
     /// <summary>
     /// Põe na ordem pedida os elementos que ela cita. Eles continuam ocupando os mesmos lugares, então
@@ -83,13 +67,68 @@ internal static class KeyedSequence
         return result;
     }
 
-    internal static InvalidOperationException Missing(PathTree<Change> node) => new($"{node.All().First().Path} não existe no asset que está sendo editado.");
+    /// <param name="Siblings">Vizinhos no mod que acrescentou o elemento; nulo se ele já existia.</param>
+    private sealed record Entry<T>(PathSegment? Id, T Item, IReadOnlyList<PathSegment>? Siblings);
 
-    /// <summary>A mudança que troca, tira ou põe o elemento inteiro; nula se todas são dentro dele.</summary>
-    internal static Change? Own(this PathTree<Change> node) => node switch
+    private sealed class Sequence<T>
     {
-        { Items: [] } => null,
-        { Items: [var change], Children: [] } => change,
-        _ => throw new InvalidOperationException($"Há mais de uma mudança para {node.Items[0].Path}."),
-    };
+        private readonly LinkedList<Entry<T>> _entries = new();
+        private readonly Dictionary<PathSegment, LinkedListNode<Entry<T>>> _byId = [];
+
+        public void Append(Entry<T> entry)
+        {
+            var node = _entries.AddLast(entry);
+            if (entry.Id is not null) _byId.Add(entry.Id, node);
+        }
+
+        public void Insert(PathSegment id, T item, Placement? placement)
+        {
+            var entry = new Entry<T>(id, item, placement?.Siblings);
+            if (placement is null)
+            {
+                Append(entry);
+                return;
+            }
+            var (previous, limit) = PlaceFor(id, placement);
+            // Depois do vizinho, mas sem se meter entre os elementos que outro mod já pôs ali.
+            for (var next = previous is null ? _entries.First : previous.Next;
+                next is { Value.Siblings: { } other } && next != limit && !ReferenceEquals(other, placement.Siblings);
+                next = next.Next)
+            {
+                previous = next;
+            }
+            _byId.Add(id, previous is null ? _entries.AddFirst(entry) : _entries.AddAfter(previous, entry));
+        }
+
+        public List<T> ToList() => [.. _entries.Select(e => e.Item)];
+
+        /// <summary>
+        /// Depois de quem o elemento entra: do mais próximo, entre os que vêm antes dele no mod, que esteja
+        /// aqui. Já entre repetidos, que só se distinguem pela ordem, vale sempre a do mod.
+        /// </summary>
+        /// <returns>O vizinho, nulo se for para ficar no começo, e o elemento que não pode ser ultrapassado.</returns>
+        private (LinkedListNode<Entry<T>>? Previous, LinkedListNode<Entry<T>>? Limit) PlaceFor(PathSegment id, Placement placement)
+        {
+            LinkedListNode<Entry<T>>? previous = null;
+            for (var i = placement.Index - 1; i >= 0 && previous is null; i--) _byId.TryGetValue(placement.Siblings[i], out previous);
+
+            var before = new HashSet<LinkedListNode<Entry<T>>>();
+            var after = new HashSet<LinkedListNode<Entry<T>>>();
+            for (var i = 0; id.Kind == SegmentKind.Element && i < placement.Siblings.Count; i++)
+            {
+                var sibling = placement.Siblings[i];
+                if (i != placement.Index && sibling.Key.Equals(id.Key, StringComparison.OrdinalIgnoreCase) && _byId.TryGetValue(sibling, out var node)) (i < placement.Index ? before : after).Add(node);
+            }
+            if (before.Count + after.Count == 0) return (previous, null);
+
+            var reached = previous is null;
+            for (var node = _entries.First; node is not null; node = node.Next)
+            {
+                if (after.Contains(node)) return (reached ? previous : node.Previous, node);
+                if (reached && before.Contains(node)) previous = node;
+                if (node == previous) reached = true;
+            }
+            return (previous, null);
+        }
+    }
 }

@@ -1,0 +1,56 @@
+using SbModKit.Core;
+using SbModKit.Diff;
+using SbModKit.Merge;
+using SbModKit.Workspace;
+using Spectre.Console;
+
+namespace SbModKit.Cli.Commands;
+
+/// <summary>Como conflitos e totais de merge aparecem no terminal.</summary>
+internal static class MergeReport
+{
+    private const int ValueWidth = 110;
+
+    /// <summary>Uma linha por asset disputado, com o que se junta sozinho e o que não.</summary>
+    public static void PrintSummary(IEnumerable<SharedAsset> assets)
+    {
+        // O mesmo par de mods costuma repetir dezenas de texturas; as iguais em tudo viram uma linha só.
+        foreach (var group in assets.GroupBy(a => (Mods: string.Join(" × ", a.Mods.Select(ModReference.NameOf)), Text: Summary(a.Outcome), Table: a.Outcome.Accepted.Any(c => c.Change.Path.Row is not null) || a.Outcome.Conflicts.Any(c => c.Path.Row is not null))).OrderByDescending(g => g.Key.Table))
+        {
+            var names = group.Select(a => GamePath.ShortName(a.GamePath)).ToList();
+            var title = string.Join(", ", names.Take(3)) + (names.Count > 3 ? $" e mais {names.Count - 3}" : "");
+            AnsiConsole.MarkupLineInterpolated($"  [bold]{title}[/] [grey]({group.Key.Mods})[/]");
+            AnsiConsole.MarkupLineInterpolated($"    {group.Key.Text}{(names.Count > 1 ? " em cada um" : "")}");
+        }
+    }
+
+    public static string Summary(MergeOutcome outcome)
+    {
+        var parts = new List<string>();
+        if (outcome.Automatic > 0) parts.Add(Count(outcome.Automatic, "mudança se junta sozinha", "mudanças se juntam sozinhas"));
+        if (outcome.Identical > 0) parts.Add(Count(outcome.Identical, "é igual nos mods", "são iguais nos mods"));
+        var suspect = outcome.Conflicts.Count(c => c.IsSuspect);
+        var real = outcome.Conflicts.Count - suspect;
+        if (real > 0) parts.Add(Count(real, "conflito", "conflitos"));
+        if (suspect > 0) parts.Add(Count(suspect, "conflito que parece ser tabela velha", "conflitos que parecem ser tabela velha"));
+        if (real + suspect == 0) parts.Add("nenhum conflito");
+        return string.Join(", ", parts);
+    }
+
+    public static void Print(IReadOnlyList<Conflict> conflicts, int limit)
+    {
+        foreach (var conflict in conflicts.Take(limit))
+        {
+            AnsiConsole.MarkupLineInterpolated($"  [grey]{conflict.Id}[/] [bold]{ChangeText.Address(conflict.Path)}[/]{(conflict.IsSuspect ? " (pode ser só tabela velha)" : "")}");
+            if (ConflictText.Vanilla(conflict, ValueWidth) is { } vanilla) AnsiConsole.MarkupLineInterpolated($"      no jogo: {vanilla}");
+            foreach (var side in Sides(conflict)) AnsiConsole.MarkupLineInterpolated($"      {side}");
+        }
+        if (conflicts.Count > limit) AnsiConsole.MarkupLineInterpolated($"  [grey]… e mais {conflicts.Count - limit} (use --all para ver todos)[/]");
+    }
+
+    /// <summary>Uma linha por lado, com os mods, o que eles fazem e qual é o sugerido.</summary>
+    public static IReadOnlyList<string> Sides(Conflict conflict) =>
+        [.. conflict.Sides.Zip(ConflictText.Sides(conflict, ValueWidth), (side, text) => $"{string.Join(" + ", side.Mods.Select(ModReference.NameOf))}: {text}{(side == conflict.Suggestion ? "  ← sugestão" : "")}")];
+
+    public static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+}

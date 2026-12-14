@@ -1,0 +1,44 @@
+using System.CommandLine;
+using SbModKit.Core.Domain;
+using SbModKit.Merge;
+using Spectre.Console;
+
+namespace SbModKit.Cli.Commands;
+
+/// <summary><c>sbmod conflicts</c>: o que os mods ligados disputam entre si, valor a valor (F5).</summary>
+internal static class ConflictsCommand
+{
+    private const int Limit = 10;
+
+    public static Command Create()
+    {
+        var mods = new Argument<string[]>("mods") { Description = "Mods a comparar. Sem isto, todos os que estão ligados.", Arity = ArgumentArity.ZeroOrMore };
+        var all = new Option<bool>("--all") { Description = "Mostra todos os conflitos." };
+        var command = new Command("conflicts", "Mostra o que os mods disputam entre si e o que um merge juntaria sozinho.") { mods, all };
+        command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
+        {
+            var chosen = new List<ModPackage>();
+            foreach (var name in parse.GetValue(mods) ?? []) chosen.Add(await workspace.FindModAsync(name, cancellation));
+            var report = await workspace.FindConflictsAsync(chosen.Count > 0 ? chosen : null, cancellation);
+            if (report.Assets.Count == 0)
+            {
+                AnsiConsole.MarkupLineInterpolated($"[green]Nenhum arquivo é trazido por mais de um dos {report.Mods.Count} mods comparados.[/]");
+                return CliContext.Ok;
+            }
+            AnsiConsole.MarkupLineInterpolated($"[bold]{MergeReport.Count(report.Assets.Count, "arquivo é trazido", "arquivos são trazidos")} por mais de um mod.[/] Sem merge, só um deles tem efeito em cada arquivo.");
+            MergeReport.PrintSummary(report.Assets);
+
+            var conflicts = report.Assets.SelectMany(a => a.Outcome.Conflicts).Where(c => c.Path.Export is not null).ToList();
+            if (conflicts.Count > 0)
+            {
+                AnsiConsole.WriteLine();
+                AnsiConsole.MarkupLine("[bold]Valores em disputa[/]");
+                MergeReport.Print(conflicts, parse.GetValue(all) ? int.MaxValue : Limit);
+            }
+            AnsiConsole.WriteLine();
+            AnsiConsole.MarkupLine("Para juntar mods num pacote só: [bold]sbmod merge <mods…> --out ZZ_Merged_P[/]");
+            return CliContext.Ok;
+        });
+        return command;
+    }
+}

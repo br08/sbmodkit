@@ -92,6 +92,9 @@ public sealed record BuildManifest
 
     public required IReadOnlyList<Decision> Decisions { get; init; }
 
+    /// <summary>Mods cujas mudanças com cara de tabela velha foram deixadas de lado. Vale também para as que aparecerem ao refazer o pacote.</summary>
+    public IReadOnlyList<string> IgnoreSuspect { get; init; } = [];
+
     public required IReadOnlyList<ManifestAsset> Assets { get; init; }
 
     public required IReadOnlyList<FileRecord> Outputs { get; init; }

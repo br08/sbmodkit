@@ -4,7 +4,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Antes de começar:** faça uma cópia do seu save. Nada aqui altera saves de propósito, mas vale a precaução.
 
-**Para desfazer qualquer teste:** feche o jogo e apague de `~mods` só as pastas que o teste mandou copiar. Todas começam com `SBModKit`.
+**Para desfazer:** os testes 2 e 3 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. No teste 1, feche o jogo e apague de `~mods` só as pastas que ele mandou copiar; todas começam com `SBModKit`.
 
 ## 1. Qual mod vence quando dois trazem o mesmo arquivo (F0)
 
@@ -26,13 +26,22 @@ Todas as dicas do jogo viram uma só. A que aparecer diz qual regra vale:
 
 Resultado: `____________________`
 
+### Confirmação sem instalar nada
+
+Vale se `Eve-All-in-One-Mod_P` e `ESE-Shield_P` estiverem os dois em `~mods`. Ambos trazem a `EffectTable`, e só um deles tem efeito. O primeiro muda a duração da varredura do drone de 3,5 s para 30 s; o segundo mantém os 3,5 s.
+
+Use a varredura e conte o tempo. Cerca de 30 s: vale o All-in-One. Cerca de 3,5 s: vale o ESE-Shield.
+
+Resultado: `____________________`
+
 ## 2. All-in-One sem a troca de traje e com o dano de execução (F4)
 
 1. Gere o pacote, se ele ainda não estiver em `out/Eve-All-in-One-Mod_edited_P/`:
-   `sbmod edit "D:\Modding\Stellar Blade\Downloads\Eve-All-in-One-Mod-1920-1-00-1755872948.zip" --off 1 --off "tabela velha"`
-2. Tire de `~mods` todo mod que traga a `EffectTable` ou a `SkillResultTable`, como o próprio All-in-One e o Modified Execution Damage. `sbmod scan` mostra quem traz o quê. Guarde-os em outra pasta para pôr de volta depois.
-3. Crie a pasta `SBModKit_F4` em `~mods` e copie para ela os três arquivos `Eve-All-in-One-Mod_edited_P.*`.
-4. No jogo, confira:
+   `sbmod edit all-in-one --off "troca de traje" --off "tabela velha"`
+2. Instale, tirando também os outros mods que trazem as mesmas tabelas:
+   `sbmod install Eve-All-in-One-Mod_edited_P --disable "Modified Execution Damage_P" ESE-Shield_P`
+   Se algum deles não estiver instalado, tire-o do comando. O próprio programa avisa se sobrar um mod que atrapalhe o teste.
+3. No jogo, confira:
 
 | O que fazer | O que deve acontecer | Resultado |
 |---|---|---|
@@ -42,3 +51,22 @@ Resultado: `____________________`
 | Usar a varredura do drone | Dura cerca de 30 s (no jogo original, 3,5 s) | `________` |
 
 A varredura do drone serve para saber se o pacote foi carregado: se ela durar 3,5 s, o problema é de instalação, e não da edição.
+
+## 3. Dois mods da mesma tabela funcionando juntos (F5)
+
+1. Gere o pacote, se ele ainda não estiver em `out/ZZ_Merged_P/`:
+   `sbmod merge RemoveSlowMotion DeadEnemy --out ZZ_Merged_P`
+2. Instale: `sbmod install ZZ_Merged_P`
+3. No jogo, confira:
+
+| O que fazer | O que deve acontecer | Resultado |
+|---|---|---|
+| Matar inimigos com a arma de fogo | Nenhuma câmera lenta na morte (os dois mods fazem isto) | `________` |
+| Matar inimigos com a espada, em pé, caídos e no ar | Nenhuma câmera lenta na morte (só o Smooth Combat faz isto) | `________` |
+| Jogar alguns minutos, com viagem rápida e troca de área | Nenhum travamento | `________` |
+
+O único efeito que só o RemoveSlowMotion traz é difícil de achar: o inimigo que o jogo chama de `M_VipGuard`, morto com a arma de fogo, passa a soltar a recompensa 5 s depois. Se você o encontrar, anote: `________`
+
+4. Desfaça com o `sbmod rollback` que a instalação mostrou e confira que os dois mods voltaram a aparecer em `sbmod scan --all`.
+
+Resultado do `rollback`: `____________________`

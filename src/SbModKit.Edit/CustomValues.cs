@@ -32,7 +32,7 @@ public static class CustomValues
             foreach (var value in group) row = Set(row, value);
             result.RemoveAll(mine.Contains);
             if (whole is not null) result.Add(whole with { Value = row });
-            else result.AddRange(differ.CompareRow(gamePath, vanilla.RowNames.First(r => r.Equals(group.Key, StringComparison.OrdinalIgnoreCase)), original!, (StructNode)row).Changes);
+            else result.AddRange(differ.CompareValues(new EntryPath(gamePath, EntryPath.TableExport, vanilla.RowNames.First(r => r.Equals(group.Key, StringComparison.OrdinalIgnoreCase))), original!, row).Changes);
         }
         return result;
     }

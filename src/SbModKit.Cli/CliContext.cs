@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SbModKit.Edit;
+using SbModKit.Install;
 using SbModKit.Knowledge;
 using SbModKit.Toolchain;
 using SbModKit.Workspace;
@@ -77,7 +78,7 @@ internal static class CliContext
                 }, Notify, cancellation);
                 return await action(workspace, parse, cancellation);
             }
-            catch (Exception e) when (e is WorkspaceException or ToolchainException or KnowledgeException or EditException or PackageCheckException or InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is WorkspaceException or ToolchainException or KnowledgeException or EditException or PackageCheckException or InstallException or InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException)
             {
                 AnsiConsole.MarkupLineInterpolated($"[red]Erro:[/] {e.Message}");
                 return Error;

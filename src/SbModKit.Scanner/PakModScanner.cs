@@ -27,10 +27,14 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
         {
             warnings.Add(new ScanWarning(Relative(root, file.FullName), "Arquivo compactado dentro da pasta de mods: o jogo não o lê."));
         }
+        foreach (var file in files.Where(f => !enabled && f.Extension.Equals(".pak", StringComparison.OrdinalIgnoreCase)))
+        {
+            warnings.Add(new ScanWarning(Relative(root, file.FullName), $"Está em ~mods_disabled sem o final {GameLayout.DisabledSuffix}. A Unreal procura .pak em todas as subpastas de Paks, então o jogo provavelmente ainda o carrega."));
+        }
 
         var groups = files
-            .Where(f => ContainerExtensions.Contains(f.Extension, StringComparer.OrdinalIgnoreCase))
-            .GroupBy(f => Path.Combine(f.DirectoryName!, Path.GetFileNameWithoutExtension(f.Name)), StringComparer.OrdinalIgnoreCase)
+            .Where(f => ContainerExtensions.Contains(ExtensionOf(f), StringComparer.OrdinalIgnoreCase))
+            .GroupBy(f => Path.Combine(f.DirectoryName!, Path.GetFileNameWithoutExtension(GameLayout.ActiveName(f.Name))), StringComparer.OrdinalIgnoreCase)
             .Select(g => new Group(g.Key, [.. g.OrderBy(f => f.FullName, StringComparer.OrdinalIgnoreCase)]))
             .OrderBy(g => g.Stem, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -48,10 +52,11 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             contents[i] = known?.Find(fingerprints[i]);
         });
 
-        var listings = await ListContainersAsync([.. groups.Where((_, i) => contents[i] is null)], warnings, cancellation);
+        var listings = await ListContainersAsync([.. groups.Where((g, i) => contents[i] is null && !g.IsRenamed)], warnings, cancellation);
         await Parallel.ForEachAsync(Enumerable.Range(0, groups.Count).Where(i => contents[i] is null), options, async (i, token) =>
         {
-            var read = await ReadContentAsync(groups[i], listings.GetValueOrDefault(groups[i].Stem), warnings, token);
+            // As ferramentas só abrem arquivos com o nome de sempre; um desativado é lido quando alguém pedir por ele.
+            var read = groups[i].IsRenamed ? null : await ReadContentAsync(groups[i], listings.GetValueOrDefault(groups[i].Stem), warnings, token);
             contents[i] = read ?? [];
             // Um mod que não pôde ser lido é tentado de novo na próxima varredura.
             if (read is not null) known?.Save(fingerprints[i], read);
@@ -80,7 +85,10 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
 
     private sealed record Group(string Stem, IReadOnlyList<FileInfo> Files)
     {
-        public FileInfo? Find(string extension) => Files.FirstOrDefault(f => f.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase));
+        public FileInfo? Find(string extension) => Files.FirstOrDefault(f => ExtensionOf(f).Equals(extension, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Os arquivos têm o final que os esconde do jogo.</summary>
+        public bool IsRenamed => Files.Any(f => GameLayout.IsDisabledName(f.Name));
 
         public bool HasContainer => Find(".utoc") is not null && Find(".ucas") is not null;
 
@@ -191,25 +199,30 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
     {
         var exact = known?.ClassOf(asset.GamePath);
         return new ProvidedAsset(
-            asset.GamePath, asset.FilePath, asset.PackageId, exact ?? AssetClassifier.Guess(asset.GamePath, asset.HasBulkData), exact is null, asset.Size, asset.HasBulkData);
+            asset.GamePath, asset.FilePath, asset.PackageId, exact ?? AssetClassifier.Guess(asset.GamePath, asset.HasBulkData), exact is null, asset.Size, asset.HasBulkData, asset.ContentHash);
     }
 
     private IEnumerable<ListedAsset> FromContainer(IReadOnlyList<ContainerChunk> chunks)
     {
         var bulk = chunks
             .Where(c => c.FilePath is not null && c.Type.EndsWith("BulkData", StringComparison.Ordinal))
-            .GroupBy(c => GamePath.FromFilePath(c.FilePath!), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Sum(c => c.Size), StringComparer.OrdinalIgnoreCase);
+            .ToLookup(c => GamePath.FromFilePath(c.FilePath!), StringComparer.OrdinalIgnoreCase);
         foreach (var chunk in chunks.Where(c => c.IsPackage && c.FilePath is not null).OrderBy(c => c.FilePath, StringComparer.OrdinalIgnoreCase))
         {
             var labelled = GamePath.FromFilePath(chunk.FilePath!);
             // O caminho dentro do container é só um rótulo; se o vanilla tem um pacote com este ID,
             // é ele que está sendo substituído.
             var gamePath = vanilla?.FilePathOf(chunk.PackageId!.Value) is { } original ? GamePath.FromFilePath(original) : labelled;
-            var extra = bulk.GetValueOrDefault(labelled);
-            yield return new ListedAsset(gamePath, chunk.FilePath!, chunk.PackageId, chunk.Size + extra, extra > 0);
+            var extra = bulk[labelled].ToList();
+            yield return new ListedAsset(gamePath, chunk.FilePath!, chunk.PackageId, chunk.Size + extra.Sum(c => c.Size), extra.Any(c => c.Size > 0), HashOf([chunk, .. extra]));
         }
     }
+
+    /// <summary>O container guarda o hash de cada pedaço. Um empacotador que os deixasse zerados faria tudo parecer igual.</summary>
+    private static string? HashOf(IReadOnlyList<ContainerChunk> chunks) =>
+        chunks.Any(c => c.ContentHash is null || c.ContentHash.All(h => h == '0'))
+            ? null
+            : string.Join('+', chunks.Select(c => $"{c.Type}:{c.ContentHash}").Order(StringComparer.Ordinal));
 
     private static IEnumerable<ListedAsset> FromPak(IReadOnlyList<string> files)
     {
@@ -228,7 +241,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (var file in group.Files)
         {
-            var extension = file.Extension.ToLowerInvariant();
+            var extension = ExtensionOf(file).ToLowerInvariant();
             hash.AppendData(Encoding.UTF8.GetBytes($"{extension}:{file.Length}\n"));
             switch (extension)
             {
@@ -250,6 +263,8 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
         }
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
+
+    private static string ExtensionOf(FileInfo file) => Path.GetExtension(GameLayout.ActiveName(file.Name));
 
     private static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
 }

@@ -217,4 +217,38 @@ internal static class SyntheticTable
             _ => throw new ArgumentException($"Não sei criar {type.Type}."),
         };
     }
+
+    /// <summary>Linhas sorteadas, com poucos nomes e valores para que haja bastante coincidência.</summary>
+    public static (string Row, Cells Cells)[] Random(Random random) =>
+        [.. new[] { "A", "B", "C", "D" }.Where(_ => random.Next(4) > 0).Select(row => (row, RandomCells(random)))];
+
+    private static Cells RandomCells(Random random)
+    {
+        string[] names = ["A", "B", "C", "D", "E"];
+        var cells = new Cells();
+        Maybe("Nome", () => Name());
+        Maybe("Json", () => "[" + string.Join(", ", Enumerable.Range(0, random.Next(5)).Select(_ => $$"""{"Alias":"{{Name()}}"{{(random.Next(2) == 0 ? $", \"T\":{random.Next(3)}" : "")}}}""")) + "]");
+        Maybe("Texto", () => $$"""{"a":{{random.Next(3)}}, "b":[{"Alias":"{{Name()}}"}]}""");
+        Maybe("Dano", () => random.Next(3) * 0.5);
+        Maybe("Nivel", () => random.Next(3));
+        Maybe("Efeitos", () => Shuffled(random.Next(5)));
+        Maybe("Paralela", () => Enumerable.Range(0, random.Next(3)).Select(_ => Name()).ToArray());
+        Maybe("Mapa", () => Shuffled(random.Next(4)).Select(k => (k, (double)random.Next(3))).ToArray());
+        Maybe("Partes", () => Enumerable.Range(0, random.Next(4)).Select(_ => new Cells { ["Alias"] = Name(), ["Valor"] = (double)random.Next(3), ["Json"] = $$"""[{"Alias":"{{Name()}}"}]""" }).ToArray());
+        return cells;
+
+        string Name() => names[random.Next(names.Length)];
+
+        string[] Shuffled(int count)
+        {
+            var copy = names.ToArray();
+            random.Shuffle(copy);
+            return copy[..count];
+        }
+
+        void Maybe(string column, Func<object> value)
+        {
+            if (random.Next(3) > 0) cells[column] = value();
+        }
+    }
 }

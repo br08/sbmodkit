@@ -131,7 +131,7 @@ public class TablePatcherTests
         var random = new Random(20251214);
         for (var round = 0; round < 300; round++)
         {
-            (string, Cells)[] vanilla = RandomRows(random), mod = RandomRows(random);
+            (string, Cells)[] vanilla = Random(random), mod = Random(random);
             AssertReproduces(vanilla, mod);
 
             var original = Read(vanilla);
@@ -158,38 +158,5 @@ public class TablePatcherTests
         var wanted = Read(mod);
         var result = Apply(vanilla, Compare(Read(vanilla), wanted));
         Assert.Empty(Compare(wanted, result).Select(c => $"{c.Path}: {Trees.Describe(c)}"));
-    }
-
-    private static (string, Cells)[] RandomRows(Random random) =>
-        [.. new[] { "A", "B", "C", "D" }.Where(_ => random.Next(4) > 0).Select(row => (row, RandomCells(random)))];
-
-    private static Cells RandomCells(Random random)
-    {
-        string[] names = ["A", "B", "C", "D", "E"];
-        var cells = new Cells();
-        Maybe("Nome", () => Name());
-        Maybe("Json", () => "[" + string.Join(", ", Enumerable.Range(0, random.Next(5)).Select(_ => $$"""{"Alias":"{{Name()}}"{{(random.Next(2) == 0 ? $", \"T\":{random.Next(3)}" : "")}}}""")) + "]");
-        Maybe("Texto", () => $$"""{"a":{{random.Next(3)}}, "b":[{"Alias":"{{Name()}}"}]}""");
-        Maybe("Dano", () => random.Next(3) * 0.5);
-        Maybe("Nivel", () => random.Next(3));
-        Maybe("Efeitos", () => Shuffled(random.Next(5)));
-        Maybe("Paralela", () => Enumerable.Range(0, random.Next(3)).Select(_ => Name()).ToArray());
-        Maybe("Mapa", () => Shuffled(random.Next(4)).Select(k => (k, (double)random.Next(3))).ToArray());
-        Maybe("Partes", () => Enumerable.Range(0, random.Next(4)).Select(_ => new Cells { ["Alias"] = Name(), ["Valor"] = (double)random.Next(3), ["Json"] = $$"""[{"Alias":"{{Name()}}"}]""" }).ToArray());
-        return cells;
-
-        string Name() => names[random.Next(names.Length)];
-
-        string[] Shuffled(int count)
-        {
-            var copy = names.ToArray();
-            random.Shuffle(copy);
-            return copy[..count];
-        }
-
-        void Maybe(string column, Func<object> value)
-        {
-            if (random.Next(3) > 0) cells[column] = value();
-        }
     }
 }

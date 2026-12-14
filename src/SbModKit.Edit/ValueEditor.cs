@@ -8,7 +8,7 @@ using UAssetAPI.PropertyTypes.Objects;
 namespace SbModKit.Edit;
 
 /// <summary>Aplica mudanças a um valor solto, sem mexer no original.</summary>
-internal static class ValueEditor
+public static class ValueEditor
 {
     /// <param name="value">Linha ou valor lido de um asset.</param>
     /// <param name="changes">Mudanças dentro dele.</param>

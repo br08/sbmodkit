@@ -1,5 +1,4 @@
 using System.CommandLine;
-using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Diff;
 using SbModKit.Workspace;
@@ -54,7 +53,7 @@ internal static class EditCommand
         if (plan.Dependents.Count > 0)
         {
             AnsiConsole.MarkupLine("Isso também desfaz:");
-            foreach (var dependent in plan.Dependents.Take(DependentLimit)) AnsiConsole.MarkupLineInterpolated($"  [red]-[/] {Address(dependent.Change)} [grey]({dependent.Reason})[/]");
+            foreach (var dependent in plan.Dependents.Take(DependentLimit)) AnsiConsole.MarkupLineInterpolated($"  [red]-[/] {ChangeText.Address(dependent.Change.Path)} [grey]({dependent.Reason})[/]");
             if (plan.Dependents.Count > DependentLimit) AnsiConsole.MarkupLineInterpolated($"  [grey]… e mais {plan.Dependents.Count - DependentLimit}[/]");
         }
         if (plan.Custom.Count > 0)
@@ -64,7 +63,7 @@ internal static class EditCommand
             {
                 // Digitar o valor do jogo desfaz a mudança, e aí ela não está mais entre as aceitas.
                 var change = plan.Accepted.FirstOrDefault(c => c.Path.Equals(custom.Path) || c.Path.Contains(custom.Path));
-                AnsiConsole.MarkupLineInterpolated($"  [yellow]~[/] {GamePath.ShortName(custom.Path.Asset)} / {custom.Path.Row} / {custom.Path.Field}: {(change is null ? $"{custom.Text} [igual ao jogo]" : change.Path.Equals(custom.Path) ? ChangeText.Values(change) : custom.Text)}");
+                AnsiConsole.MarkupLineInterpolated($"  [yellow]~[/] {ChangeText.Address(custom.Path)}: {(change is null ? $"{custom.Text} [igual ao jogo]" : change.Path.Equals(custom.Path) ? ChangeText.Values(change) : custom.Text)}");
             }
         }
         if (plan.Groups.SelectMany(g => g.Changes).Any(plan.Accepted.Contains)) AnsiConsole.MarkupLine("Continua ligado:");
@@ -83,9 +82,6 @@ internal static class EditCommand
             if (found > 0) AnsiConsole.MarkupLine($"  {sign} {i + 1} {Markup.Escape(group.Title)} [grey]({(found == group.Changes.Count ? "" : $"{found} de ")}{Count(group.Changes.Count)})[/]");
         }
     }
-
-    private static string Address(Change change) =>
-        change.Path.Row is null ? change.Path.ToString() : $"{GamePath.ShortName(change.Path.Asset)} / {change.Path.Row}{(change.Path.Field.IsEmpty ? "" : $" / {change.Path.Field}")}";
 
     private static string Count(int changes) => changes == 1 ? "1 mudança" : $"{changes} mudanças";
 }

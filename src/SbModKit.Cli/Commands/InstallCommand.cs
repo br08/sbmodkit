@@ -1,0 +1,112 @@
+using System.CommandLine;
+using SbModKit.Core.Domain;
+using SbModKit.Install;
+using Spectre.Console;
+
+namespace SbModKit.Cli.Commands;
+
+/// <summary><c>sbmod install</c> e <c>sbmod rollback</c>: os únicos comandos que mexem na pasta do jogo (F5).</summary>
+internal static class InstallCommand
+{
+    private const string Yes = "sim";
+
+    private static readonly Option<string?> Confirm = new("--confirm")
+    {
+        Description = "Código que confirma o plano sem perguntar. O comando o mostra quando não há terminal para digitar.", HelpName = "código",
+    };
+
+    public static Command CreateInstall()
+    {
+        var package = new Argument<string>("pacote") { Description = "Nome do pacote na pasta de saída, ou o caminho da pasta dele." };
+        var disable = new Option<string[]>("--disable") { Description = "Outro mod instalado que deve sair. Os que o pacote junta já saem sozinhos. Pode repetir.", HelpName = "mod", AllowMultipleArgumentsPerToken = true };
+        var command = new Command("install", "Põe um pacote gerado em ~mods e tira os mods que ele substitui. Mostra o plano e pede confirmação; nada é apagado.") { package, disable, Confirm };
+        command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
+        {
+            var mods = new List<ModPackage>();
+            foreach (var name in parse.GetValue(disable) ?? []) mods.Add(await workspace.FindModAsync(name, cancellation));
+            var preview = await workspace.PlanInstallAsync(parse.GetRequiredValue(package), mods, cancellation);
+
+            AnsiConsole.MarkupLineInterpolated($"Instalar [bold]{preview.Plan.Package}[/] em {workspace.Game.Mods}");
+            Print(preview.Plan, workspace.Game.Paks);
+            foreach (var mod in preview.NotInstalled) AnsiConsole.MarkupLineInterpolated($"  [grey]{mod} faz parte do pacote e não está instalado[/]");
+            foreach (var mod in preview.Overlapping) AnsiConsole.MarkupLineInterpolated($"[red]![/] {mod.Id} continua ligado e traz arquivos que também estão no pacote; em cada um deles, só um dos dois teria efeito. Para tirá-lo: --disable \"{mod.Name}\"");
+            if (!IsConfirmed(parse, preview.Plan)) return CliContext.NeedsDecision;
+
+            var record = workspace.Installer.Execute(preview.Plan, preview.Plan.Code);
+            AnsiConsole.MarkupLine("[green]Instalado.[/] Para desfazer:");
+            AnsiConsole.MarkupLineInterpolated($"  sbmod rollback \"{record}\"");
+            return CliContext.Ok;
+        });
+        return command;
+    }
+
+    public static Command CreateRollback()
+    {
+        var record = new Argument<string?>("manifesto") { Description = "Registro da instalação, em ~mods_disabled. Sem isto, lista as instalações feitas.", Arity = ArgumentArity.ZeroOrOne };
+        var command = new Command("rollback", "Desfaz uma instalação: o pacote sai de ~mods e os mods que estavam lá voltam.") { record, Confirm };
+        command.SetWorkspaceAction((workspace, parse, _) =>
+        {
+            if (parse.GetValue(record) is not { } path)
+            {
+                List(workspace.Installer);
+                return Task.FromResult(CliContext.Ok);
+            }
+            path = Path.GetFullPath(Toolchain.HostPath.FromUser(path));
+            var plan = workspace.Installer.PlanRollback(path);
+            AnsiConsole.MarkupLineInterpolated($"Desfazer a instalação de [bold]{plan.Package}[/]");
+            Print(plan, workspace.Game.Paks);
+            if (!IsConfirmed(parse, plan)) return Task.FromResult(CliContext.NeedsDecision);
+            workspace.Installer.Rollback(path, plan.Code);
+            AnsiConsole.MarkupLine("[green]Desfeito.[/]");
+            return Task.FromResult(CliContext.Ok);
+        });
+        return command;
+    }
+
+    private static void List(Installer installer)
+    {
+        var records = installer.Records();
+        if (records.Count == 0) AnsiConsole.MarkupLine("Nenhuma instalação foi feita pelo SBModKit.");
+        foreach (var (path, record) in records)
+        {
+            var state = record switch
+            {
+                { UndoneAt: { } undone } => $"desfeita em {undone:yyyy-MM-dd HH:mm}",
+                { FinishedAt: null } => "interrompida",
+                _ => "em uso",
+            };
+            AnsiConsole.MarkupLineInterpolated($"[bold]{record.Package}[/], {record.StartedAt:yyyy-MM-dd HH:mm} ({state}); tirou {(record.Disabled.Count == 0 ? "nenhum mod" : string.Join(", ", record.Disabled))}");
+            AnsiConsole.MarkupLineInterpolated($"  [grey]{path}[/]");
+        }
+    }
+
+    /// <summary>Um bloco por mod, com a pasta de onde os arquivos saem e para onde vão.</summary>
+    private static void Print(InstallPlan plan, string paks)
+    {
+        foreach (var group in plan.Steps.GroupBy(s => (s.Mod, s.Kind, From: Path.GetDirectoryName(s.Source)!, To: Path.GetDirectoryName(s.Target)!)))
+        {
+            var from = group.Key.Kind == StepKind.Copy ? group.Key.From : Path.GetRelativePath(paks, group.Key.From);
+            AnsiConsole.MarkupLineInterpolated($"  {(group.Key.Kind == StepKind.Copy ? "copia" : "move ")} [bold]{group.Key.Mod}[/] ({group.Count()} arquivos): {from} → {Path.GetRelativePath(paks, group.Key.To)}");
+        }
+    }
+
+    /// <summary>A regra 1 da §4.2: sem um "sim" explícito, nada acontece.</summary>
+    private static bool IsConfirmed(ParseResult parse, InstallPlan plan)
+    {
+        if (parse.GetValue(Confirm) is { } code)
+        {
+            if (code == plan.Code) return true;
+            AnsiConsole.MarkupLineInterpolated($"[yellow]O código {code} não é o deste plano.[/] Nada foi feito. Confira o plano acima e, se estiver certo, rode de novo com --confirm {plan.Code}");
+            return false;
+        }
+        if (!AnsiConsole.Profile.Capabilities.Interactive || Console.IsInputRedirected)
+        {
+            AnsiConsole.MarkupLineInterpolated($"Nada foi feito. Para confirmar este plano, rode de novo com [bold]--confirm {plan.Code}[/]");
+            return false;
+        }
+        AnsiConsole.MarkupLine("Feche o jogo antes de continuar. Nada é apagado: o que sai vai para ~mods_disabled.");
+        if (AnsiConsole.Prompt(new TextPrompt<string>($"Digite [bold]{Yes}[/] para confirmar:").AllowEmpty()).Trim().Equals(Yes, StringComparison.OrdinalIgnoreCase)) return true;
+        AnsiConsole.MarkupLine("Nada foi feito.");
+        return false;
+    }
+}
