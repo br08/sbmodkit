@@ -8,7 +8,7 @@ namespace SbModKit.Diff;
 public sealed class AssetDiffer(ArrayRules rules)
 {
     /// <summary>Aumentar sempre que o resultado do diff mudar, para invalidar o que está em cache.</summary>
-    public const int EngineVersion = 3;
+    public const int EngineVersion = 4;
 
     /// <summary>Identifica motor e regras; diffs com versões diferentes não são comparáveis.</summary>
     public string Version => $"{EngineVersion}-{rules.Version}";
@@ -36,11 +36,11 @@ public sealed class AssetDiffer(ArrayRules rules)
         Warnings = warning is null ? [] : [warning],
     };
 
-    /// <summary>Compara duas versões de uma linha só.</summary>
-    public TreeDiffer CompareRow(string gamePath, string row, StructNode vanilla, StructNode mod)
+    /// <summary>Compara duas versões de uma entrada só: uma linha ou um valor dentro dela.</summary>
+    public TreeDiffer CompareValues(EntryPath path, ValueNode vanilla, ValueNode mod)
     {
-        var differ = new TreeDiffer(rules, GamePath.ShortName(gamePath));
-        differ.Compare(new EntryPath(gamePath, EntryPath.TableExport, row), vanilla, mod);
+        var differ = new TreeDiffer(rules, GamePath.ShortName(path.Asset));
+        differ.Compare(path, vanilla, mod);
         return differ;
     }
 
@@ -58,7 +58,7 @@ public sealed class AssetDiffer(ArrayRules rules)
                 changes.Add(new Change { Path = new EntryPath(gamePath, EntryPath.TableExport, row), Kind = ChangeKind.Added, Value = theirs, Placement = new Placement(rows, i) });
                 continue;
             }
-            var differ = CompareRow(gamePath, row, ours, theirs);
+            var differ = CompareValues(new EntryPath(gamePath, EntryPath.TableExport, row), ours, theirs);
             changes.AddRange(differ.Changes);
             warnings.AddRange(differ.Warnings);
         }

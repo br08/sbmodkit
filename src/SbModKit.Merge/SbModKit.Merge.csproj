@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../SbModKit.Core/SbModKit.Core.csproj" />
+    <ProjectReference Include="../SbModKit.Diff/SbModKit.Diff.csproj" />
+    <ProjectReference Include="../SbModKit.Edit/SbModKit.Edit.csproj" />
+    <ProjectReference Include="../SbModKit.Toolchain/SbModKit.Toolchain.csproj" />
+  </ItemGroup>
+</Project>
