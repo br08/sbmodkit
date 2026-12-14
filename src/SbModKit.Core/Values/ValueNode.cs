@@ -89,6 +89,7 @@ public sealed class ScalarNode(ScalarType type, string? text) : ValueNode
     public override bool SameValue(ValueNode? other)
     {
         if (ReferenceEquals(this, other)) return true;
+        if (other is JsonCellNode cell) return cell.SameValue(this);
         if (other is not ScalarNode scalar || scalar.Type != Type) return false;
         return Type switch
         {

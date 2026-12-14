@@ -12,7 +12,7 @@ public sealed class ModAssetStore(ModExtractor extractor, Repak repak, string ro
     /// <summary>Caminho local de cada asset pedido. Os que a ferramenta não conseguiu extrair ficam de fora.</summary>
     public async Task<IReadOnlyDictionary<string, string>> GetAsync(ModPackage mod, IReadOnlyCollection<ProvidedAsset> assets, CancellationToken cancellation = default)
     {
-        var root = Path.Combine(rootDirectory, mod.Fingerprint[..16]);
+        var root = Path.Combine(rootDirectory, $"{mod.Fingerprint[..16]}-{ModExtractor.Version}");
         var missing = assets.Where(a => !File.Exists(LocalPath(root, a))).ToList();
 
         var packed = missing.Where(a => a.PackageId is not null).ToList();

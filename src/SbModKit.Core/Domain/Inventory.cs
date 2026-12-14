@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace SbModKit.Core.Domain;
 
 public enum ModKind
@@ -21,6 +23,7 @@ public enum ModKind
 /// </param>
 public sealed record GameBuild(string Id, DateTimeOffset CompiledAt)
 {
+    [JsonIgnore]
     public string ShortId => Id[..12];
 }
 

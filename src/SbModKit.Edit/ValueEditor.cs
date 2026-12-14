@@ -1,0 +1,36 @@
+using SbModKit.Core.Domain;
+using SbModKit.Core.Json;
+using SbModKit.Core.Values;
+using SbModKit.Toolchain;
+using UAssetAPI;
+using UAssetAPI.PropertyTypes.Objects;
+
+namespace SbModKit.Edit;
+
+/// <summary>Aplica mudanças a um valor solto, sem mexer no original.</summary>
+internal static class ValueEditor
+{
+    /// <param name="value">Linha ou valor lido de um asset.</param>
+    /// <param name="changes">Mudanças dentro dele.</param>
+    /// <param name="start">Quantos passos do caminho das mudanças levam até <paramref name="value"/>.</param>
+    public static ValueNode Apply(ValueNode value, IReadOnlyCollection<Change> changes, int start = 0)
+    {
+        if (changes.Count == 0) return value;
+        var tree = PathTree<Change>.Build(changes, c => ValuePath.Of([.. c.Path.Field.Segments.Skip(start)]));
+        switch (value.Source)
+        {
+            case JsonValue json:
+                var text = json.Clone();
+                JsonPatcher.Patch(text, tree);
+                return text.ToValueNode();
+            case PropertyData property:
+                // A cópia fica no asset de origem, que só está em memória e nunca é gravado.
+                var asset = (UAsset)property.Name.Asset;
+                var copy = new PropertyCopier(asset).Copy(property);
+                new PropertyPatcher(asset).PatchInside(copy, tree, isElement: false);
+                return AssetTreeReader.ReadProperty(copy);
+            default:
+                throw new InvalidOperationException("O valor não veio de um asset, então não dá para editá-lo.");
+        }
+    }
+}

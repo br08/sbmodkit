@@ -19,6 +19,12 @@ public enum SuspicionReason
 /// <summary>Motivo para desconfiar que a mudança não é intenção do autor do mod, e sim tabela velha (§5).</summary>
 public sealed record Suspicion(SuspicionReason Reason, string Detail);
 
+/// <summary>Onde uma entrada nova fica em relação às vizinhas, na versão do mod.</summary>
+/// <param name="Siblings">Todas as entradas da mesma lista, mapa ou tabela, na ordem do arquivo do mod.</param>
+/// <param name="Index">Posição da entrada nova em <paramref name="Siblings"/>.</param>
+/// <param name="Key">Chave da entrada, se ela fica num mapa; o caminho só guarda o texto dela.</param>
+public sealed record Placement(IReadOnlyList<PathSegment> Siblings, int Index, ValueNode? Key = null);
+
 /// <summary>Uma entrada de valor que o mod deixa diferente do vanilla atual.</summary>
 public sealed record Change
 {
@@ -35,11 +41,11 @@ public sealed record Change
     public Suspicion? Suspicion { get; init; }
 
     /// <summary>
-    /// Lista do mod em que o elemento novo aparece; diz em que posição inseri-lo. Só existe num diff
-    /// recém-calculado, não num lido do cache.
+    /// Lugar de uma linha ou de um elemento novo. Só existe num diff recém-calculado, não num lido do
+    /// cache.
     /// </summary>
     [JsonIgnore]
-    public ListNode? ValueList { get; init; }
+    public Placement? Placement { get; init; }
 
     [JsonIgnore]
     public string Id => Path.Id;

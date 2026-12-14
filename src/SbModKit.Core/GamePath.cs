@@ -12,7 +12,8 @@ public static class GamePath
     /// <summary>Onde ficam todas as DataTables do jogo.</summary>
     public const string TablesFolder = "/Game/Local/Data/";
 
-    private static readonly string[] AssetExtensions =
+    /// <summary>Arquivos que, juntos, formam um asset no formato legacy.</summary>
+    public static IReadOnlyList<string> AssetExtensions { get; } =
         [".uasset", ".umap", ".uexp", ".ubulk", ".uptnl", ".m.ubulk"];
 
     /// <summary>Remove o prefixo de montagem e normaliza as barras.</summary>

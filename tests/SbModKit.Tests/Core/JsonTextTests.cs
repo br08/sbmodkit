@@ -47,16 +47,17 @@ public class JsonTextTests
     public void Objeto_editado_mantem_o_estilo_do_original()
     {
         var json = JsonText.TryParse("""{ "a":1,"b":2 }""")!;
-        var other = (JsonObject)JsonText.TryParse("""{"c" : 3}""")!.Root;
         var target = (JsonObject)json.Root;
 
-        target.Add(other.Members[0]);
-        Assert.Equal("""{ "a":1,"b":2,"c" : 3 }""", json.Render());
+        target.Set("c", JsonScalar.FromNumber("3"));
+        Assert.Equal("""{ "a":1,"b":2,"c":3 }""", json.Render());
+        target.Set("B", JsonScalar.FromString("x\"y"));
+        Assert.Equal("""{ "a":1,"b":"x\"y","c":3 }""", json.Render());
 
         Assert.True(target.Remove("A"));
-        Assert.Equal("""{ "b":2,"c" : 3 }""", json.Render());
+        Assert.Equal("""{ "b":"x\"y","c":3 }""", json.Render());
         Assert.True(target.Remove("c"));
-        Assert.Equal("""{ "b":2 }""", json.Render());
+        Assert.Equal("""{ "b":"x\"y" }""", json.Render());
         Assert.False(target.Remove("inexistente"));
     }
 }

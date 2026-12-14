@@ -8,7 +8,7 @@ namespace SbModKit.Diff;
 public sealed class AssetDiffer(ArrayRules rules)
 {
     /// <summary>Aumentar sempre que o resultado do diff mudar, para invalidar o que está em cache.</summary>
-    public const int EngineVersion = 1;
+    public const int EngineVersion = 3;
 
     /// <summary>Identifica motor e regras; diffs com versões diferentes não são comparáveis.</summary>
     public string Version => $"{EngineVersion}-{rules.Version}";
@@ -36,22 +36,29 @@ public sealed class AssetDiffer(ArrayRules rules)
         Warnings = warning is null ? [] : [warning],
     };
 
+    /// <summary>Compara duas versões de uma linha só.</summary>
+    public TreeDiffer CompareRow(string gamePath, string row, StructNode vanilla, StructNode mod)
+    {
+        var differ = new TreeDiffer(rules, GamePath.ShortName(gamePath));
+        differ.Compare(new EntryPath(gamePath, EntryPath.TableExport, row), vanilla, mod);
+        return differ;
+    }
+
     private AssetDiff CompareTables(string gamePath, TableTree vanilla, TableTree mod, IReadOnlyList<string> modWarnings)
     {
         var changes = new List<Change>();
         var warnings = new List<string>(modWarnings);
-        var scope = GamePath.ShortName(gamePath);
-        foreach (var row in mod.RowNames)
+        var rows = mod.RowNames.Select(PathSegment.Entry).ToList();
+        for (var i = 0; i < mod.RowNames.Count; i++)
         {
+            var row = mod.RowNames[i];
             var theirs = mod[row]!;
             if (vanilla[row] is not { } ours)
             {
-                changes.Add(new Change { Path = new EntryPath(gamePath, EntryPath.TableExport, row), Kind = ChangeKind.Added, Value = theirs });
+                changes.Add(new Change { Path = new EntryPath(gamePath, EntryPath.TableExport, row), Kind = ChangeKind.Added, Value = theirs, Placement = new Placement(rows, i) });
                 continue;
             }
-            if (ours.SameValue(theirs)) continue;
-            var differ = new TreeDiffer(rules, scope);
-            differ.Compare(new EntryPath(gamePath, EntryPath.TableExport, row), ours, theirs);
+            var differ = CompareRow(gamePath, row, ours, theirs);
             changes.AddRange(differ.Changes);
             warnings.AddRange(differ.Warnings);
         }
@@ -65,6 +72,25 @@ public sealed class AssetDiffer(ArrayRules rules)
                 Suspicion = new Suspicion(SuspicionReason.MissingRow, "A linha existe no jogo atual e falta no mod. Quase sempre isso quer dizer que o mod partiu de uma tabela mais antiga."),
             });
         }
+        WarnAboutTable(vanilla, mod, warnings);
         return new AssetDiff { GamePath = gamePath, ClassName = "DataTable", Kind = AssetDiffKind.Values, Changes = changes, Warnings = warnings };
+    }
+
+    /// <summary>
+    /// Diferenças que não pertencem a nenhuma linha. Não têm endereço, então não dá para escolhê-las
+    /// uma a uma; nenhum mod conhecido as usa de propósito.
+    /// </summary>
+    private static void WarnAboutTable(TableTree vanilla, TableTree mod, List<string> warnings)
+    {
+        if (!vanilla.Properties.SameValue(mod.Properties))
+        {
+            warnings.Add("O mod também muda propriedades da tabela em si, fora das linhas. Pacotes editados ou mesclados ficam com as do jogo.");
+        }
+        var before = vanilla.RowNames.Where(mod.Contains);
+        var after = mod.RowNames.Where(vanilla.Contains);
+        if (!before.SequenceEqual(after, StringComparer.OrdinalIgnoreCase))
+        {
+            warnings.Add("O mod também troca a ordem das linhas do jogo. Pacotes editados ou mesclados ficam com a ordem do jogo.");
+        }
     }
 }

@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/SbModKit.Diff/SbModKit.Diff.csproj" />
+    <ProjectReference Include="../../src/SbModKit.Edit/SbModKit.Edit.csproj" />
     <ProjectReference Include="../../src/SbModKit.Knowledge/SbModKit.Knowledge.csproj" />
     <ProjectReference Include="../../src/SbModKit.Workspace/SbModKit.Workspace.csproj" />
   </ItemGroup>

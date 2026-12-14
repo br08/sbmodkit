@@ -9,6 +9,7 @@ using SbModKit.Toolchain;
 namespace SbModKit.Tests.Workspace;
 
 /// <summary>Critérios de aceite da F3, com os mods reais.</summary>
+[Collection(GameCollection.Name)]
 [Trait("Categoria", "Integração")]
 public class GroupingTests(GameFixture fixture)
 {
@@ -77,9 +78,7 @@ public class GroupingTests(GameFixture fixture)
 
     private async Task<IReadOnlyList<ChangeGroup>> GroupAsync(string mod)
     {
-        var cancellation = TestContext.Current.CancellationToken;
-        fixture.RequireMod(mod + ".utoc");
-        var workspace = await fixture.OpenWorkspaceAsync();
-        return (await workspace.GroupAsync(await workspace.FindModAsync(mod, cancellation), cancellation: cancellation)).Groups;
+        var package = await fixture.RequireModAsync(mod);
+        return (await (await fixture.OpenWorkspaceAsync()).GroupAsync(package, cancellation: TestContext.Current.CancellationToken)).Groups;
     }
 }

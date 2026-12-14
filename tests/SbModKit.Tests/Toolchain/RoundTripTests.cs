@@ -1,10 +1,12 @@
 using SbModKit.Tests.Support;
+using SbModKit.Toolchain;
 using UAssetAPI.ExportTypes;
 using UAssetAPI.PropertyTypes.Objects;
 
 namespace SbModKit.Tests.Toolchain;
 
 /// <summary>Aceite da F0: carregar e salvar sem mudar nada produz os mesmos bytes; um valor editado sobrevive ao pacote.</summary>
+[Collection(GameCollection.Name)]
 [Trait("Categoria", "Integração")]
 public class RoundTripTests(GameFixture game)
 {
@@ -26,7 +28,7 @@ public class RoundTripTests(GameFixture game)
         var index = await game.Vanilla.GetIndexAsync(cancellation);
 
         var different = new System.Collections.Concurrent.ConcurrentBag<string>();
-        Parallel.ForEach(tables, new ParallelOptions { MaxDegreeOfParallelism = 6, CancellationToken = cancellation }, table =>
+        Parallel.ForEach(tables, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellation }, table =>
         {
             var path = game.Vanilla.LocalPath(index.FilePathOf(table)!);
             if (game.Loader.Load(path).UnreadableExports.Count > 0) different.Add(table + " (export ilegível)");
@@ -37,18 +39,18 @@ public class RoundTripTests(GameFixture game)
     }
 
     [Theory]
-    [InlineData("Uncapped Weapon Scaling/uncapped_weapon_scaling_P.utoc")]
-    [InlineData("Better Gunplay - Remove only the slow motion effect/RemoveSlowMotion_P.utoc")]
-    [InlineData("Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P.utoc")]
-    [InlineData("Smooth Combat - No Slow Motion/PerfectParry_NoSlowMo_P.utoc")]
-    [InlineData("Modified Execution Damage/Eve-All-in-One-Mod_P.utoc")]
-    [InlineData("NierNanoSuitMusicDisabler/NierNanoSuitMusicDisabler_P.utoc")]
-    [InlineData("WalkFix/WalkFix_P.utoc")]
-    [InlineData("Fast-Intro/Fast-Intro_P.utoc")]
+    [InlineData("Uncapped Weapon Scaling/uncapped_weapon_scaling_P")]
+    [InlineData("Better Gunplay - Remove only the slow motion effect/RemoveSlowMotion_P")]
+    [InlineData("Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P")]
+    [InlineData("Smooth Combat - No Slow Motion/PerfectParry_NoSlowMo_P")]
+    [InlineData("Modified Execution Damage/Eve-All-in-One-Mod_P")]
+    [InlineData("NierNanoSuitMusicDisabler/NierNanoSuitMusicDisabler_P")]
+    [InlineData("WalkFix/WalkFix_P")]
+    [InlineData("Fast-Intro/Fast-Intro_P")]
     public async Task Assets_de_mods_tem_round_trip_identico(string mod)
     {
         var utoc = game.RequireMod(mod);
-        using var output = new SbModKit.Toolchain.TempDirectory(game.WorkDirectory, "mod");
+        using var output = new TempDirectory(game.WorkDirectory, "mod");
 
         var extraction = await game.Extractor.ExtractAsync(utoc, output.Path, cancellation: TestContext.Current.CancellationToken);
 
@@ -57,22 +59,44 @@ public class RoundTripTests(GameFixture game)
         Assert.All(extraction.Assets, asset => Assert.True(game.Loader.RoundTripsExactly(asset.UassetPath), asset.GamePath));
     }
 
-    [Fact]
-    public async Task Extracao_de_mod_recupera_o_nome_dos_assets_importados()
+    /// <summary>
+    /// Um import sem nome quebra o asset quando ele é empacotado de novo. Os três mods cobrem casos
+    /// diferentes: Blueprint, show de skill (importa exports privados do jogo) e widget.
+    /// </summary>
+    [Theory]
+    [InlineData("WalkFix/WalkFix_P")]
+    [InlineData("Smooth Combat - No Slow Motion/PerfectParry_NoSlowMo_P")]
+    [InlineData("Fast-Intro/Fast-Intro_P")]
+    public async Task Asset_de_mod_continua_inteiro_ao_ser_empacotado_de_novo(string mod)
     {
-        var utoc = game.RequireMod("WalkFix/WalkFix_P.utoc");
-        using var output = new SbModKit.Toolchain.TempDirectory(game.WorkDirectory, "mod");
+        var utoc = game.RequireMod(mod);
+        using var output = new TempDirectory(game.WorkDirectory, "mod");
 
         var extraction = await game.Extractor.ExtractAsync(utoc, output.Path, cancellation: TestContext.Current.CancellationToken);
+        using var staged = await game.Packager.StageAsync(output.Path, "TesteCopia_P", TestContext.Current.CancellationToken);
 
-        Assert.All(extraction.Assets, asset => Assert.Empty(game.Loader.Load(asset.UassetPath).UnresolvedImports));
+        Assert.All(extraction.Assets, asset =>
+        {
+            Assert.Empty(game.Loader.Load(asset.UassetPath).UnresolvedImports);
+            var copy = staged.Reread.Find(asset.GamePath);
+            Assert.NotNull(copy);
+            Assert.Null(AssetCopy.FindLoss(asset.UassetPath, copy.UassetPath));
+        });
+    }
+
+    [Fact]
+    public async Task O_mesmo_asset_pode_ser_lido_por_duas_tarefas_ao_mesmo_tempo()
+    {
+        var path = await game.RequireVanillaAsync(LevelTable);
+
+        Parallel.For(0, 16, _ => Assert.Empty(game.Loader.Load(path).UnreadableExports));
     }
 
     [Fact]
     public async Task Valor_editado_sobrevive_ao_empacotamento_e_nada_mais_muda()
     {
         var vanilla = await game.RequireVanillaAsync(LevelTable);
-        using var package = new SbModKit.Toolchain.TempDirectory(game.WorkDirectory, "edicao");
+        using var package = new TempDirectory(game.WorkDirectory, "edicao");
         var edited = package.Combine("SB", "Content", "Local", "Data", "CharacterLevelTable.uasset");
 
         var asset = game.Loader.Load(vanilla).Asset;

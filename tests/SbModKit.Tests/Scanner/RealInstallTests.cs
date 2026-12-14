@@ -3,6 +3,7 @@ using SbModKit.Tests.Support;
 
 namespace SbModKit.Tests.Scanner;
 
+[Collection(GameCollection.Name)]
 [Trait("Categoria", "Integração")]
 public class RealInstallTests(GameFixture fixture)
 {
@@ -10,8 +11,8 @@ public class RealInstallTests(GameFixture fixture)
     [Fact]
     public async Task CharacterDeadTable_aparece_fornecida_por_dois_mods()
     {
-        fixture.RequireMod("Better Gunplay - Remove only the slow motion effect/RemoveSlowMotion_P.utoc");
-        fixture.RequireMod("Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P.utoc");
+        fixture.RequireInstalled("Better Gunplay - Remove only the slow motion effect/RemoveSlowMotion_P");
+        fixture.RequireInstalled("Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P");
         var inventory = await (await fixture.OpenWorkspaceAsync()).ScanAsync(cancellation: TestContext.Current.CancellationToken);
 
         var entry = Assert.Single(inventory.Overlaps(), o => o.GamePath == "/Game/Local/Data/CharacterDeadTable");

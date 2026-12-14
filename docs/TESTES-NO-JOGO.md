@@ -26,10 +26,19 @@ Todas as dicas do jogo viram uma só. A que aparecer diz qual regra vale:
 
 Resultado: `____________________`
 
-### Confirmação sem instalar nada
+## 2. All-in-One sem a troca de traje e com o dano de execução (F4)
 
-`Eve-All-in-One-Mod_P` e `ESE-Shield_P` trazem a `EffectTable`, e só um deles está valendo hoje. O primeiro muda a duração da varredura do drone de 3,5 s para 30 s; o segundo mantém os 3,5 s.
+1. Gere o pacote, se ele ainda não estiver em `out/Eve-All-in-One-Mod_edited_P/`:
+   `sbmod edit "D:\Modding\Stellar Blade\Downloads\Eve-All-in-One-Mod-1920-1-00-1755872948.zip" --off 1 --off "tabela velha"`
+2. Tire de `~mods` todo mod que traga a `EffectTable` ou a `SkillResultTable`, como o próprio All-in-One e o Modified Execution Damage. `sbmod scan` mostra quem traz o quê. Guarde-os em outra pasta para pôr de volta depois.
+3. Crie a pasta `SBModKit_F4` em `~mods` e copie para ela os três arquivos `Eve-All-in-One-Mod_edited_P.*`.
+4. No jogo, confira:
 
-Use a varredura e conte o tempo. Cerca de 30 s: vale o All-in-One. Cerca de 3,5 s: vale o ESE-Shield.
+| O que fazer | O que deve acontecer | Resultado |
+|---|---|---|
+| Deixar o escudo da EVE chegar a zero | A roupa não muda | `________` |
+| Executar um inimigo comum atordoado | Tira bem mais vida que sem o mod | `________` |
+| Executar um chefe atordoado | Tira bem mais vida que sem o mod | `________` |
+| Usar a varredura do drone | Dura cerca de 30 s (no jogo original, 3,5 s) | `________` |
 
-Resultado: `____________________`
+A varredura do drone serve para saber se o pacote foi carregado: se ela durar 3,5 s, o problema é de instalação, e não da edição.

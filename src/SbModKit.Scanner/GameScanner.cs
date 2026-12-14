@@ -27,4 +27,8 @@ public sealed class GameScanner(Retoc retoc, Repak repak, IFileHasher hasher, IP
         }
         return new Inventory(game, build, mods, warnings);
     }
+
+    /// <summary>Mods em pak de uma pasta qualquer, como a de um zip extraído.</summary>
+    public async Task<IReadOnlyList<ModPackage>> ScanFolderAsync(string folder, CancellationToken cancellation = default) =>
+        (await new PakModScanner(retoc, repak, vanilla, known, Task.FromResult(ArchiveCatalog.Empty)).ScanAsync(folder, logicMods: false, enabled: true, cancellation)).Mods;
 }

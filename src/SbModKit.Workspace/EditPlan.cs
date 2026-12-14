@@ -1,0 +1,54 @@
+using SbModKit.Core.Domain;
+using SbModKit.Edit;
+using SbModKit.Knowledge;
+using SbModKit.Knowledge.Grouping;
+
+namespace SbModKit.Workspace;
+
+/// <summary>O que o usuário quer mudar num mod.</summary>
+public sealed record EditRequest
+{
+    /// <summary>Grupos a desligar, pelo número ou pelo nome, ou mudanças soltas, pelo código.</summary>
+    public IReadOnlyCollection<string> Off { get; init; } = [];
+
+    /// <summary>Valores trocados, como <c>EffectTable/Linha/Campo=5</c>.</summary>
+    public IReadOnlyCollection<string> Set { get; init; } = [];
+}
+
+/// <summary>Uma edição já resolvida: dá para mostrar ao usuário antes de gerar qualquer coisa.</summary>
+public sealed record EditPlan
+{
+    public required ModPackage Mod { get; init; }
+
+    public required ModDiff Diff { get; init; }
+
+    public required IReadOnlyList<ChangeGroup> Groups { get; init; }
+
+    /// <summary>Mudanças que o usuário desligou.</summary>
+    public required IReadOnlyList<Change> Off { get; init; }
+
+    /// <summary>Mudanças desfeitas por dependerem das desligadas.</summary>
+    public required IReadOnlyList<Dependent> Dependents { get; init; }
+
+    public required IReadOnlyList<CustomValue> Custom { get; init; }
+
+    /// <summary>O que o pacote vai mudar em relação ao jogo.</summary>
+    public required IReadOnlyList<Change> Accepted { get; init; }
+
+    /// <summary>O que o usuário deve saber antes de gerar.</summary>
+    public required IReadOnlyList<string> Warnings { get; init; }
+
+    /// <summary>Verdadeiro se alguma mudança do grupo foi desligada ou desfeita.</summary>
+    public bool IsReduced(ChangeGroup group) => group.Changes.Any(c => Off.Contains(c) || Dependents.Any(d => ReferenceEquals(d.Change, c)));
+
+    public IReadOnlyList<Decision> Decisions =>
+    [
+        .. Off.Select(c => new Decision(c.Path, DecisionKind.Off, Mod.Id, Note: Groups.FirstOrDefault(g => g.Changes.Contains(c))?.Title)),
+        .. Dependents.Select(d => new Decision(d.Change.Path, DecisionKind.Dependency, Mod.Id, Note: d.Reason)),
+        .. Custom.Select(c => new Decision(c.Path, DecisionKind.Custom, Value: c.Text)),
+    ];
+}
+
+/// <summary>Pacote pronto na pasta de saída.</summary>
+/// <param name="Files">O trio; vazio de .utoc e .ucas se o pacote só tem arquivos soltos.</param>
+public sealed record BuiltPackage(string Directory, IReadOnlyList<string> Files, BuildManifest Manifest);

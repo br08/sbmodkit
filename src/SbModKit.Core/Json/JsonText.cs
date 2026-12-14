@@ -325,8 +325,7 @@ public sealed class JsonMember(string before, JsonScalar key, string beforeColon
     public JsonValue Value { get; set; } = value;
     public string After { get; internal set; } = after;
 
-    internal JsonMember CloneWith(string before, string after) =>
-        new(before, Key, BeforeColon, AfterColon, Value.Clone(), after);
+    internal JsonMember Clone() => new(Before, Key, BeforeColon, AfterColon, Value.Clone(), After);
 }
 
 public sealed class JsonItem(string before, JsonValue value, string after)
@@ -366,25 +365,31 @@ public sealed class JsonObject : JsonValue
     public override JsonValue Clone()
     {
         var copy = new JsonObject { EmptyTrivia = EmptyTrivia };
-        copy.Members.AddRange(Members.Select(m => m.CloneWith(m.Before, m.After)));
+        copy.Members.AddRange(Members.Select(m => m.Clone()));
         return copy;
     }
 
     public override ValueNode ToValueNode() =>
         new StructNode("json", [.. Members.Select(m => new Member(m.Key.Value, m.Value.ToValueNode()))], isJson: true) { Source = this };
 
-    /// <summary>Acrescenta um campo copiado de outro objeto, no estilo dos campos que já existem aqui.</summary>
-    public void Add(JsonMember source)
+    /// <summary>Troca o valor de um campo ou o acrescenta no fim, no estilo dos campos que já existem aqui.</summary>
+    public void Set(string name, JsonValue value)
     {
-        var separator = Members.Count > 1 ? Members[1].Before : DefaultSeparator;
-        if (Members.Count == 0)
+        if (Find(name) is { } existing)
         {
-            Members.Add(source.CloneWith(EmptyTrivia, ""));
+            existing.Value = value;
             return;
         }
+        var key = JsonScalar.FromString(name);
+        if (Members.Count == 0)
+        {
+            Members.Add(new JsonMember(EmptyTrivia, key, "", "", value, ""));
+            return;
+        }
+        var separator = Members.Count > 1 ? Members[1].Before : DefaultSeparator;
         // O espaço antes do '}' continua antes do '}'.
         var last = Members[^1];
-        Members.Add(source.CloneWith(separator, last.After));
+        Members.Add(new JsonMember(separator, key, Members[0].BeforeColon, Members[0].AfterColon, value, last.After));
         last.After = "";
     }
 

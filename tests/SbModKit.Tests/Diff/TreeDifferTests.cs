@@ -13,8 +13,8 @@ public class TreeDifferTests
     [Fact]
     public void Diferenca_que_o_jogo_nao_enxerga_nao_e_mudanca() =>
         Assert.Empty(DiffRow(
-            Row(("Nome", Names("P_Eve_X")), ("Json", """[{"Alias":"A","Time":1}]"""), ("Vazio", ""), ("Lista", "[]")),
-            Row(("Nome", Names("p_eve_x")), ("Json", """[ { "Time":1.0, "Alias":"A" } ]"""), ("Vazio", ""), ("Lista", ""))));
+            Row(("Nome", Names("P_Eve_X")), ("Json", """[{"Alias":"A","Time":1}]"""), ("Vazio", ""), ("Lista", "[]"), ("Outra", "")),
+            Row(("Nome", Names("p_eve_x")), ("Json", """[ { "Time":1.0, "Alias":"A" } ]"""), ("Vazio", ""), ("Lista", ""), ("Outra", "[]"))));
 
     [Fact]
     public void Json_embutido_e_comparado_por_dentro_e_casado_pela_chave() =>
@@ -59,6 +59,60 @@ public class TreeDifferTests
             DiffRow(
                 Row(("Json", """[{"Alias":"A"},{"Alias":"A","Atraso":1.5}]""")),
                 Row(("Json", """[{"Alias":"A","Atraso":3},{"Alias":"A"},{"Alias":"A","Atraso":1.5}]"""))));
+
+    [Fact]
+    public void Mudar_um_de_dois_elementos_repetidos_nao_aparece_como_troca_de_ordem() =>
+        Assert.Equal(
+            ["+ Json[Alias=A].Atraso: 2"],
+            DiffRow(Row(("Json", """[{"Alias":"A"},{"Alias":"A"}]""")), Row(("Json", """[{"Alias":"A","Atraso":2},{"Alias":"A"}]"""))));
+
+    [Fact]
+    public void Elemento_novo_guarda_os_vizinhos_que_tem_no_mod()
+    {
+        var change = Assert.Single(DiffTables(
+            Table(("K", Row(("Json", """[{"Alias":"A"},{"Alias":"B"}]""")))),
+            Table(("K", Row(("Json", """[{"Alias":"A"},{"Alias":"Novo"},{"Alias":"B"}]"""))))).Changes);
+
+        Assert.NotNull(change.Placement);
+        Assert.Equal(1, change.Placement.Index);
+        Assert.Equal(["[Alias=A]", "[Alias=Novo]", "[Alias=B]"], change.Placement.Siblings.Select(s => s.ToString()));
+    }
+
+    [Fact]
+    public void Entrada_nova_de_mapa_guarda_a_chave_original()
+    {
+        var chave = new ScalarNode(ScalarType.Name, "Nova");
+        var change = Assert.Single(DiffTables(
+            Table(("K", Row(("Mapa", new MapNode([new(new ScalarNode(ScalarType.Name, "A"), Node(1))]))))),
+            Table(("K", Row(("Mapa", new MapNode([new(chave, Node(2)), new(new ScalarNode(ScalarType.Name, "a"), Node(1))])))))).Changes);
+
+        Assert.Equal("+ Mapa{Nova}: 2", Describe(change));
+        Assert.Equal(0, change.Placement?.Index);
+        Assert.Same(chave, change.Placement?.Key);
+    }
+
+    [Fact]
+    public void Linha_nova_guarda_a_posicao_na_tabela_do_mod()
+    {
+        var linha = Row(("V", 1));
+        var change = Assert.Single(DiffTables(Table(("A", linha), ("B", linha)), Table(("A", linha), ("Nova", linha), ("B", linha))).Changes);
+
+        Assert.Equal(1, change.Placement?.Index);
+        Assert.Equal(["{A}", "{Nova}", "{B}"], change.Placement?.Siblings.Select(s => s.ToString()));
+    }
+
+    [Fact]
+    public void Ordem_das_linhas_e_propriedades_da_tabela_viram_aviso()
+    {
+        var linha = Row(("V", 1));
+        AssetTree Tabela(StructNode propriedades, params string[] linhas) =>
+            new("DataTable", new TableTree("/Script/SB.Linha", linhas.Select(l => KeyValuePair.Create(l, () => linha)), propriedades), null);
+        var vanilla = Tabela(Row(("Indice", Names("V"))), "A", "B");
+
+        Assert.Empty(DiffTables(vanilla, Tabela(Row(("Indice", Names("v"))), "A", "Nova", "B")).Warnings);
+        Assert.Contains("ordem das linhas", Assert.Single(DiffTables(vanilla, Tabela(Row(("Indice", Names("V"))), "B", "A")).Warnings));
+        Assert.Contains("propriedades da tabela", Assert.Single(DiffTables(vanilla, Tabela(Row(), "A", "B")).Warnings));
+    }
 
     [Fact]
     public void Array_em_que_falta_a_chave_em_algum_elemento_e_um_valor_so() =>

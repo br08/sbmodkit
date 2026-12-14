@@ -53,8 +53,19 @@ public static class AssetTreeReader
         }
         return new TableTree(
             rowStruct is null ? "" : reader.ObjectPath(rowStruct.Value),
-            rows.Select(r => KeyValuePair.Create(r.Key, () => reader.ReadStruct(r.Value))));
+            rows.Select(r => KeyValuePair.Create(r.Key, () => reader.ReadStruct(r.Value))),
+            new StructNode(DataTableClass, reader.ReadMembers([.. export.Data.Where(p => p != rowStruct)])));
     }
+
+    /// <summary>Lê uma propriedade solta, do mesmo jeito que ela apareceria dentro da árvore do asset.</summary>
+    public static ValueNode ReadProperty(PropertyData property) => new ValueReader((UAsset)property.Name.Asset).Read(property);
+
+    /// <summary>Caminho completo de um objeto importado ou próprio, igual em dois assets mesmo que os números sejam outros.</summary>
+    public static string ObjectPath(UAsset asset, FPackageIndex index) => new ValueReader(asset).ObjectPath(index);
+
+    /// <summary>Nome da propriedade na árvore; arrays estáticos (<c>Foo[3]</c> em C++) têm um número a partir do segundo elemento.</summary>
+    public static string MemberName(PropertyData property) =>
+        property.ArrayIndex == 0 ? property.Name.ToString() : $"{property.Name}({property.ArrayIndex.ToString(CultureInfo.InvariantCulture)})";
 }
 
 /// <summary>Lê propriedades de um asset. Os textos não dependem da numeração interna de nomes e imports.</summary>
@@ -64,15 +75,12 @@ internal sealed class ValueReader(UAsset asset)
         new(value.StructType?.ToString() ?? "", ReadMembers(value.Value)) { Source = value };
 
     public IReadOnlyList<Member> ReadMembers(IReadOnlyCollection<PropertyData> properties) =>
-        [.. properties.Select(p => new Member(MemberName(p), Read(p)))];
-
-    /// <summary>Nome da propriedade; arrays estáticos (<c>Foo[3]</c> em C++) têm um número a partir do segundo elemento.</summary>
-    public static string MemberName(PropertyData property) =>
-        property.ArrayIndex == 0 ? property.Name.ToString() : $"{property.Name}({property.ArrayIndex.ToString(CultureInfo.InvariantCulture)})";
+        [.. properties.Select(p => new Member(AssetTreeReader.MemberName(p), Read(p)))];
 
     public ValueNode Read(PropertyData property) => property switch
     {
-        StructPropertyData { Value: [{ HasCustomStructSerialization: true } native] } => ReadNative(native),
+        StructPropertyData { Value: [{ HasCustomStructSerialization: true } native] } p => ReadNative(p, native),
+        StructPropertyData { Value: null or [] } p when ZeroOf(p.StructType?.ToString()) is { } zero => Scalar(p, ScalarType.Native, zero),
         StructPropertyData p => ReadStruct(p),
         ArrayPropertyData p => new ListNode(p.ArrayType?.ToString() ?? "", [.. p.Value.Select(Read)]) { Source = p },
         MapPropertyData p => new MapNode([.. p.Value.Select(e => new MapEntry(Read(e.Key), Read(e.Value)))]) { Source = p },
@@ -93,16 +101,38 @@ internal sealed class ValueReader(UAsset asset)
         _ => Scalar(property, ScalarType.Other, Describe(property)),
     };
 
-    private ScalarNode ReadNative(PropertyData native) => native switch
+    /// <param name="wrapper">Propriedade que contém a struct; é ela, e não o conteúdo, que pode ser copiada para outro lugar.</param>
+    private ScalarNode ReadNative(StructPropertyData wrapper, PropertyData native) => native switch
     {
-        SoftObjectPathPropertyData p => Scalar(p, ScalarType.SoftPath, SoftPath(p.Value)),
+        SoftObjectPathPropertyData p => Scalar(wrapper, ScalarType.SoftPath, SoftPath(p.Value)),
         // Na UE 4.26 estes componentes são todos float.
-        VectorPropertyData p => Scalar(p, ScalarType.Native, $"(X={Number((float)p.Value.X)}, Y={Number((float)p.Value.Y)}, Z={Number((float)p.Value.Z)})"),
-        Vector2DPropertyData p => Scalar(p, ScalarType.Native, $"(X={Number((float)p.Value.X)}, Y={Number((float)p.Value.Y)})"),
-        RotatorPropertyData p => Scalar(p, ScalarType.Native, $"(Pitch={Number((float)p.Value.Pitch)}, Yaw={Number((float)p.Value.Yaw)}, Roll={Number((float)p.Value.Roll)})"),
-        LinearColorPropertyData p => Scalar(p, ScalarType.Native, $"(R={Number(p.Value.R)}, G={Number(p.Value.G)}, B={Number(p.Value.B)}, A={Number(p.Value.A)})"),
-        _ => Scalar(native, ScalarType.Native, Describe(native)),
+        VectorPropertyData p => Scalar(wrapper, ScalarType.Native, Vector((float)p.Value.X, (float)p.Value.Y, (float)p.Value.Z)),
+        Vector2DPropertyData p => Scalar(wrapper, ScalarType.Native, Vector2D((float)p.Value.X, (float)p.Value.Y)),
+        RotatorPropertyData p => Scalar(wrapper, ScalarType.Native, Rotator((float)p.Value.Pitch, (float)p.Value.Yaw, (float)p.Value.Roll)),
+        LinearColorPropertyData p => Scalar(wrapper, ScalarType.Native, Color(p.Value.R, p.Value.G, p.Value.B, p.Value.A)),
+        _ => Scalar(wrapper, ScalarType.Native, Describe(native)),
     };
+
+    /// <summary>
+    /// Uma struct nativa toda zerada é gravada sem conteúdo. Ela vale o mesmo que os zeros escritos por
+    /// extenso, e é assim que aparece.
+    /// </summary>
+    private static string? ZeroOf(string? structType) => structType switch
+    {
+        "Vector" => Vector(0, 0, 0),
+        "Vector2D" => Vector2D(0, 0),
+        "Rotator" => Rotator(0, 0, 0),
+        "LinearColor" => Color(0, 0, 0, 0),
+        _ => null,
+    };
+
+    private static string Vector(float x, float y, float z) => $"(X={Number(x)}, Y={Number(y)}, Z={Number(z)})";
+
+    private static string Vector2D(float x, float y) => $"(X={Number(x)}, Y={Number(y)})";
+
+    private static string Rotator(float pitch, float yaw, float roll) => $"(Pitch={Number(pitch)}, Yaw={Number(yaw)}, Roll={Number(roll)})";
+
+    private static string Color(float r, float g, float b, float a) => $"(R={Number(r)}, G={Number(g)}, B={Number(b)}, A={Number(a)})";
 
     private static ScalarNode Scalar(PropertyData source, ScalarType type, string? text) => new(type, text) { Source = source };
 

@@ -6,5 +6,6 @@
     <ProjectReference Include="../SbModKit.Cache/SbModKit.Cache.csproj" />
     <ProjectReference Include="../SbModKit.Knowledge/SbModKit.Knowledge.csproj" />
     <ProjectReference Include="../SbModKit.Diff/SbModKit.Diff.csproj" />
+    <ProjectReference Include="../SbModKit.Edit/SbModKit.Edit.csproj" />
   </ItemGroup>
 </Project>

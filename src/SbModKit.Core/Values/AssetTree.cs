@@ -21,9 +21,11 @@ public sealed class TableTree
 
     /// <param name="rowStruct">Struct que define as colunas.</param>
     /// <param name="rows">Nome e leitor de cada linha. Nomes repetidos são erro de quem chama.</param>
-    public TableTree(string rowStruct, IEnumerable<KeyValuePair<string, Func<StructNode>>> rows)
+    /// <param name="properties">Propriedades da própria tabela, fora das linhas.</param>
+    public TableTree(string rowStruct, IEnumerable<KeyValuePair<string, Func<StructNode>>> rows, StructNode? properties = null)
     {
         RowStruct = rowStruct;
+        Properties = properties ?? new StructNode("DataTable", []);
         var names = new List<string>();
         _rows = new Dictionary<string, Func<StructNode>>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, read) in rows)
@@ -35,6 +37,9 @@ public sealed class TableTree
     }
 
     public string RowStruct { get; }
+
+    /// <summary>Propriedades da tabela em si, como as colunas que o jogo indexa. A struct das linhas fica de fora.</summary>
+    public StructNode Properties { get; }
 
     /// <summary>Na ordem em que aparecem no arquivo.</summary>
     public IReadOnlyList<string> RowNames { get; }

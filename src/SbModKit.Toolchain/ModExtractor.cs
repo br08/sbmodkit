@@ -24,6 +24,9 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
 {
     public const string ModTocVersion = "DirectoryIndex";
 
+    /// <summary>Aumentar quando o que sai da extração mudar, para que o que já foi extraído não seja reaproveitado.</summary>
+    public const int Version = 2;
+
     private readonly SemaphoreSlim _globalGate = new(1, 1);
 
     /// <param name="utoc">O <c>.utoc</c> do mod; o <c>.ucas</c> tem de estar ao lado.</param>
@@ -121,6 +124,10 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
     /// <summary>
     /// Empacota os pacotes vanilla que o mod importa, para o retoc conseguir dar nome aos imports.
     /// Só os nomes importam, por isso o bulk data (texturas, malhas) fica de fora.
+    /// <para>
+    /// O retoc só registra o identificador dos exports públicos. No container do jogo os privados também
+    /// têm o seu, e há mods que os importam; por isso aqui todos são marcados como públicos.
+    /// </para>
     /// </summary>
     private async Task StageReferencesAsync(IReadOnlyCollection<ulong> packageIds, string stage, CancellationToken cancellation)
     {
@@ -131,17 +138,13 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
         await vanilla.EnsureFilesAsync(files, cancellation);
 
         using var references = new TempDirectory(workDirectory, "refs");
-        foreach (var file in files)
+        Parallel.ForEach(files, new ParallelOptions { CancellationToken = cancellation }, file =>
         {
-            foreach (var extension in (string[])[".uasset", ".uexp"])
-            {
-                var source = Path.ChangeExtension(vanilla.LocalPath(file), extension);
-                if (!File.Exists(source)) continue;
-                var target = references.Combine(Path.ChangeExtension(file, extension));
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(source, target, overwrite: true);
-            }
-        }
+            var source = vanilla.LocalPath(file);
+            var target = references.Combine(file);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            AssetLoader.CopyWithPublicExports(source, target);
+        });
         await retoc.ToZenAsync(references.Path, Path.Combine(stage, "refs.utoc"), cancellation);
     }
 

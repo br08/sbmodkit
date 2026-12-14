@@ -10,6 +10,9 @@ namespace SbModKit.Workspace;
 public sealed class ModDiffer(
     GameBuild build, VanillaPaks vanilla, ModAssetStore modAssets, AssetLoader loader, AssetDiffer differ, DiffStore store, ModIndex index)
 {
+    /// <summary>Cada uma conta em dobro, a do jogo e a do mod. As maiores passam de 500 MB na memória.</summary>
+    private const int MaxOpenTables = 2;
+
     /// <summary>Diff do cache ou, se não houver, recém-calculado.</summary>
     public async Task<ModDiff> DiffAsync(ModPackage mod, bool refresh = false, CancellationToken cancellation = default)
     {
@@ -37,6 +40,7 @@ public sealed class ModDiffer(
         await vanilla.EnsureAsync(known.Select(a => a.GamePath), cancellation);
         var extracted = await modAssets.GetAsync(mod, known, cancellation);
 
+        using var open = new SemaphoreSlim(MaxOpenTables);
         var results = await Task.WhenAll(mod.Assets.Select(asset => Task.Run(
             async () =>
             {
@@ -47,15 +51,28 @@ public sealed class ModDiffer(
                     return AssetDiffer.Whole(asset.GamePath, asset.AssetClass, AssetDiffKind.Replaced, "O retoc não conseguiu extrair este asset do mod; ele só pode ser usado inteiro.");
                 }
                 var vanillaFile = (await vanilla.GetAsync(asset.GamePath, cancellation))!;
-                var trees = await Task.WhenAll(
-                    Task.Run(() => AssetTreeReader.Read(loader.Load(vanillaFile)), cancellation),
-                    Task.Run(() => AssetTreeReader.Read(loader.Load(modFile)), cancellation));
-                return differ.Compare(asset.GamePath, trees[0], trees[1]);
+                await open.WaitAsync(cancellation);
+                try
+                {
+                    return await CompareAsync(asset.GamePath, vanillaFile, modFile, cancellation);
+                }
+                finally
+                {
+                    open.Release();
+                }
             },
             cancellation)));
 
         index.SaveClasses(results.Where(r => r.Kind == AssetDiffKind.Values).Select(r => (r.GamePath, r.ClassName)));
         return new ModDiff { ModId = mod.Id, Fingerprint = mod.Fingerprint, BuildId = build.Id, Assets = results };
+    }
+
+    private async Task<AssetDiff> CompareAsync(string gamePath, string vanillaFile, string modFile, CancellationToken cancellation)
+    {
+        var assets = await Task.WhenAll(Task.Run(() => loader.Load(vanillaFile), cancellation), Task.Run(() => loader.Load(modFile), cancellation));
+        var diff = differ.Compare(gamePath, AssetTreeReader.Read(assets[0]), AssetTreeReader.Read(assets[1]));
+        foreach (var asset in assets) asset.ReleaseRows();
+        return diff;
     }
 
     /// <summary>Só tabelas são comparadas por dentro; o resto conta como arquivo inteiro.</summary>

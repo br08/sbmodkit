@@ -1,0 +1,64 @@
+using UAssetAPI;
+using UAssetAPI.ExportTypes;
+
+namespace SbModKit.Toolchain;
+
+/// <summary>
+/// Confere se um asset copiado para outro container continua inteiro.
+/// <para>
+/// Comparar os bytes do <c>.uasset</c> não serve: ao reconstruir o cabeçalho, o retoc pode acrescentar
+/// no fim nomes e imports que só indicam ordem de carga. O que importa é que tudo do original esteja lá
+/// no mesmo índice, porque os dados do <c>.uexp</c> se referem a nomes e imports pelo número.
+/// </para>
+/// </summary>
+public static class AssetCopy
+{
+    private static readonly string[] HeaderExtensions = [".uasset", ".umap"];
+
+    /// <summary>O que a cópia perdeu ou trocou; nulo se ela está inteira.</summary>
+    public static string? FindLoss(string original, string copy)
+    {
+        foreach (var part in PartsOf(original))
+        {
+            var other = Path.Combine(Path.GetDirectoryName(copy)!, Path.GetFileName(part));
+            if (!File.Exists(other)) return $"{Path.GetFileName(part)} sumiu";
+            if (!File.ReadAllBytes(part).AsSpan().SequenceEqual(File.ReadAllBytes(other))) return $"o conteúdo de {Path.GetFileName(part)} mudou";
+        }
+
+        var before = AssetLoader.OpenHeader(original);
+        var after = AssetLoader.OpenHeader(copy);
+        return FirstDifference("nome", Names(before), Names(after))
+            ?? FirstDifference("import", before.Imports.Select(Describe), after.Imports.Select(Describe))
+            ?? (before.Exports.Count == after.Exports.Count ? null : $"tinha {before.Exports.Count} objetos e ficou com {after.Exports.Count}")
+            ?? FirstDifference("objeto", before.Exports.Select(Describe), after.Exports.Select(Describe));
+    }
+
+    /// <summary>Todos os arquivos de um asset: cabeçalho, dados, texturas e malhas.</summary>
+    public static IReadOnlyList<string> FilesOf(string uasset) =>
+        [.. Directory.EnumerateFiles(Path.GetDirectoryName(uasset)!, Path.GetFileNameWithoutExtension(uasset) + ".*").Order(StringComparer.Ordinal)];
+
+    private static IEnumerable<string> PartsOf(string uasset) =>
+        FilesOf(uasset).Where(f => !HeaderExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase));
+
+    private static string? FirstDifference(string what, IEnumerable<string> before, IEnumerable<string> after)
+    {
+        var copy = after.ToList();
+        var index = 0;
+        foreach (var item in before)
+        {
+            if (index >= copy.Count) return $"o {what} {index} ({item}) sumiu";
+            if (item != copy[index]) return $"o {what} {index} era {item} e virou {copy[index]}";
+            index++;
+        }
+        return null;
+    }
+
+    private static IEnumerable<string> Names(UAsset asset) => asset.GetNameMapIndexList().Select(n => n.Value);
+
+    private static string Describe(Import import) =>
+        $"{import.ClassPackage}.{import.ClassName} {import.ObjectName} em {import.OuterIndex.Index}";
+
+    private static string Describe(Export export) =>
+        $"{export.ObjectName} (classe {export.ClassIndex.Index}, base {export.SuperIndex.Index}, modelo {export.TemplateIndex.Index}, "
+        + $"dono {export.OuterIndex.Index}, {export.ObjectFlags}, {export.SerialSize} bytes)";
+}
