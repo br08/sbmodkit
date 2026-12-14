@@ -105,9 +105,9 @@ public sealed class AssetLoader
 
     /// <summary>
     /// Copia um asset marcando todos os exports como públicos. O conteúdo fica igual; só o cabeçalho
-    /// muda. A cópia serve para dar nome a imports, não para ir num pacote.
+    /// muda. O retoc só registra o identificador dos exports públicos, e sem ele quem os importa não os acha.
     /// </summary>
-    internal static void CopyWithPublicExports(string source, string target)
+    public static void CopyWithPublicExports(string source, string target)
     {
         var asset = OpenHeader(source);
         foreach (var export in asset.Exports) export.ObjectFlags |= EObjectFlags.RF_Public;

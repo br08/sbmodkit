@@ -39,7 +39,7 @@ public sealed class KnowledgeBase
         var tags = Read<Dictionary<string, List<string>>>(directory, "tags.yaml");
         return new KnowledgeBase(
             new ArrayRules(arrays.Keys, AsReadOnly(arrays.Sets), AsReadOnly(arrays.Positional)),
-            new Catalog(tables.Tables.ToDictionary(t => t.Key, t => t.Value.ToInfo()), tables.Values),
+            new Catalog(tables.Tables.ToDictionary(t => t.Key, t => t.Value.ToInfo()), tables.Classes.ToDictionary(t => t.Key, t => t.Value.ToInfo()), tables.Values),
             new ReferenceFinder(references.ToDictionary(t => t.Key, IReadOnlyDictionary<string, IReadOnlyList<string>> (t) => t.Value.ToDictionary(c => c.Key, c => OneOrMany(c.Value)))),
             [.. groups.Select(g => new KnownGroup(g.Title, Patterns(g.Match), g.Tags))],
             [.. tags.Select(t => (t.Key, Patterns(t.Value)))]);
@@ -96,6 +96,8 @@ public sealed class KnowledgeBase
     private sealed class TablesFile
     {
         public Dictionary<string, TableEntry> Tables { get; set; } = [];
+
+        public Dictionary<string, TableEntry> Classes { get; set; } = [];
 
         public Dictionary<string, string> Values { get; set; } = [];
     }

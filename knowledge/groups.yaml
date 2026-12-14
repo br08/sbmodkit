@@ -72,6 +72,12 @@
 - title: Mortes sem câmera lenta
   match: ["CharacterDeadTable:*NoTimeScale"]
   tags: [SlowMo]
+- title: Câmera lenta dos golpes
+  match: ["SBShowTimeScaleKey:*"]
+  tags: [SlowMo]
+- title: Movimento da câmera nos golpes
+  match: ["SBShowCamShakeKey:*", "SBShowControlCamLagSpeedKey:*"]
+  tags: [Câmera]
 - title: Evolução das armas
   match: ["CharacterLevelTable:BaseGrowth_Weapon_*"]
   tags: [Progressão, Combate]

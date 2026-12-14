@@ -22,7 +22,7 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
     {
         if (changes.All(c => c.Path.Export is null)) return Files(changes);
         var rows = changes
-            .GroupBy(c => new RowId(GamePath.ShortName(c.Path.Asset), c.Path.Row ?? c.Path.Export ?? ""))
+            .GroupBy(c => new RowId(c.Path.Scope, c.Path.Container ?? ""))
             .Select(g => new Row(g.Key, [.. g], Links(g.Key.Table, g)))
             .ToList();
         if (changes.All(c => c.Suspicion is not null)) return Stale(rows);
@@ -178,8 +178,17 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
         else lines.AddRange(Columns(edits, edited.Count, named));
 
         var unnamed = edited.Where(r => !named.Contains(r.Id)).ToList();
-        if (unnamed.Count > 0) lines.Add(new ExplanationLine(0, (edited.Count == 1 ? "Na linha " : "Nas linhas ") + List([.. edited.Select(r => Name(r.Id))])));
+        if (unnamed.Count > 0) lines.Add(new ExplanationLine(0, Where(edited)));
         return lines;
+    }
+
+    private string Where(List<Row> rows)
+    {
+        // Um golpe tem várias chaves do mesmo tipo, numeradas; o que interessa a quem lê é o golpe.
+        if (rows[0].Changes[0].Path.Row is null) rows = [.. rows.DistinctBy(r => r.Changes[0].Path.Asset, StringComparer.OrdinalIgnoreCase)];
+        return rows[0].Changes[0].Path.Row is null
+            ? (rows.Count == 1 ? "No arquivo " : "Nos arquivos ") + List([.. rows.Select(r => GamePath.ShortName(r.Changes[0].Path.Asset))])
+            : (rows.Count == 1 ? "Na linha " : "Nas linhas ") + List([.. rows.Select(r => Name(r.Id))]);
     }
 
     /// <summary>A mesma troca de texto em muitos lugares, contada uma vez só.</summary>
@@ -201,6 +210,7 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
     /// <param name="named">Recebe as linhas que já foram citadas pelo nome.</param>
     private List<ExplanationLine> Columns(List<(RowId Row, Change Change)> edits, int rowCount, HashSet<RowId> named)
     {
+        var isTable = edits.TrueForAll(e => e.Change.Path.Row is not null);
         var columns = edits.GroupBy(e => (e.Row.Table, Column: e.Change.Path.Field.FieldNames, Subject: SubjectOf(e.Change)?.ToLowerInvariant())).ToList();
         var repeated = columns.Select(c => (c.Key.Table, c.Key.Column)).Distinct().CountBy(c => Label(c.Table, c.Column)).Where(l => l.Value > 1).Select(l => l.Key).ToHashSet();
         var lines = new List<ExplanationLine>();
@@ -220,7 +230,7 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
         string Where(List<RowId> rows)
         {
             if (rows.Count == rowCount) return "";
-            if (rows.Count > 1) return $" em {rows.Count} linhas";
+            if (rows.Count > 1) return $" em {rows.Count} {(isTable ? "linhas" : "lugares")}";
             named.Add(rows[0]);
             return $" em {Name(rows[0])}";
         }

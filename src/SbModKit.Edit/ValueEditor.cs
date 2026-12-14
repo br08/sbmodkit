@@ -3,6 +3,7 @@ using SbModKit.Core.Json;
 using SbModKit.Core.Values;
 using SbModKit.Toolchain;
 using UAssetAPI;
+using UAssetAPI.ExportTypes;
 using UAssetAPI.PropertyTypes.Objects;
 
 namespace SbModKit.Edit;
@@ -23,6 +24,14 @@ public static class ValueEditor
                 var text = json.Clone();
                 JsonPatcher.Patch(text, tree);
                 return text.ToValueNode();
+            case NormalExport export:
+                // Um objeto não é uma propriedade: copia-se a lista das que ele tem.
+                var members = export.Data.Select(new PropertyCopier(export.Asset).Copy).ToList();
+                new PropertyPatcher(export.Asset).PatchMembers(members, tree);
+                return new StructNode(((StructNode)value).TypeName, members.Select(m => new Member(AssetTreeReader.MemberName(m), AssetTreeReader.ReadProperty(m))))
+                {
+                    Source = new NormalExport(members, export.Asset, export.Extras),
+                };
             case PropertyData property:
                 // A cópia fica no asset de origem, que só está em memória e nunca é gravado.
                 var asset = (UAsset)property.Name.Asset;

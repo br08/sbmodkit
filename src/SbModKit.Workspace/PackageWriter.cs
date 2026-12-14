@@ -30,7 +30,7 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
     /// <param name="recipe">Manifesto com os dados que não dependem do plano.</param>
     public async Task<BuiltPackage> WriteAsync(PackagePlan plan, BuildManifest recipe, string outputDirectory, CancellationToken cancellation)
     {
-        var tables = plan.Accepted.Where(a => a.Change.Path.Row is not null).GroupBy(a => a.Change.Path.Asset, StringComparer.OrdinalIgnoreCase).ToList();
+        var edited = plan.Accepted.Where(a => a.Change.Path.Export is not null).GroupBy(a => a.Change.Path.Asset, StringComparer.OrdinalIgnoreCase).ToList();
         var whole = plan.Accepted.Where(a => a.Change.Path.Export is null).Select(a => (Mod: a.Mods[0], Asset: a.Mods[0].Assets.First(x => x.GamePath.Equals(a.Change.Path.Asset, StringComparison.OrdinalIgnoreCase)))).ToList();
         var copies = whole.Where(w => GamePath.IsAssetFile(w.Asset.FilePath)).ToList();
         var loose = whole.Except(copies).ToList();
@@ -38,7 +38,7 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
         var content = new PackageContent
         {
             Name = plan.Name,
-            Tables = tables.ToDictionary(t => t.Key, IReadOnlyList<Change> (t) => [.. t.Select(a => a.Change)], StringComparer.OrdinalIgnoreCase),
+            Edited = edited.ToDictionary(t => t.Key, IReadOnlyList<Change> (t) => [.. t.Select(a => a.Change)], StringComparer.OrdinalIgnoreCase),
             Copies = [.. (await Task.WhenAll(copies.GroupBy(c => c.Mod).Select(g => SourcesAsync(g.Key, [.. g.Select(c => c.Asset)], cancellation)))).SelectMany(s => s)],
             LooseFiles = [.. (await Task.WhenAll(loose.GroupBy(c => c.Mod).Select(g => LooseFilesAsync(g.Key, [.. g.Select(c => c.Asset)], cancellation)))).SelectMany(s => s)],
         };
@@ -55,7 +55,7 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
             Decisions = plan.Decisions,
             Assets =
             [
-                .. tables.Select(t => new ManifestAsset(t.Key, AssetOrigin.Patched, [.. t.SelectMany(a => a.Mods).Select(m => m.Id).Distinct()], t.Count())),
+                .. edited.Select(t => new ManifestAsset(t.Key, AssetOrigin.Patched, [.. t.SelectMany(a => a.Mods).Select(m => m.Id).Distinct()], t.Count())),
                 .. copies.Select(c => new ManifestAsset(c.Asset.GamePath, AssetOrigin.Copied, [c.Mod.Id], 1)),
                 .. loose.Select(c => new ManifestAsset(c.Asset.GamePath, AssetOrigin.LooseFile, [c.Mod.Id], 1)),
             ],

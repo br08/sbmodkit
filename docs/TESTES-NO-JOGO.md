@@ -4,7 +4,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Antes de começar:** faça uma cópia do seu save. Nada aqui altera saves de propósito, mas vale a precaução.
 
-**Para desfazer:** os testes 2 e 3 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. No teste 1, feche o jogo e apague de `~mods` só as pastas que ele mandou copiar; todas começam com `SBModKit`.
+**Para desfazer:** os testes 2 a 4 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. No teste 1, feche o jogo e apague de `~mods` só as pastas que ele mandou copiar; todas começam com `SBModKit`.
 
 ## 1. Qual mod vence quando dois trazem o mesmo arquivo (F0)
 
@@ -70,3 +70,25 @@ O único efeito que só o RemoveSlowMotion traz é difícil de achar: o inimigo 
 4. Desfaça com o `sbmod rollback` que a instalação mostrou e confira que os dois mods voltaram a aparecer em `sbmod scan --all`.
 
 Resultado do `rollback`: `____________________`
+
+## 4. Golpes sem câmera lenta, refeitos a partir do jogo (F6)
+
+Junta os sete mods do Smooth Combat e o RemoveSlowMotion num pacote só: 60 shows de skill e uma tabela.
+
+1. Gere o pacote, se ele ainda não estiver em `out/ZZ_SemCameraLenta_P/`:
+   `sbmod merge BetaBurst BlinkRepulse CounterAttacks PerfectDodge PerfectParry Retributions DeadEnemy RemoveSlowMotion --out ZZ_SemCameraLenta`
+2. Se o pacote do teste 3 estiver instalado, desfaça-o antes. Instale: `sbmod install ZZ_SemCameraLenta_P`
+3. No jogo, confira cada golpe. O que pode dar errado aqui é a linha do tempo quebrar: animação que não toca, som ou efeito que some, golpe que trava a personagem.
+
+| O que fazer | Sem câmera lenta? | Animação, som e efeitos normais? |
+|---|---|---|
+| Defesa perfeita | `____` | `____` |
+| Esquiva perfeita | `____` | `____` |
+| Contra-ataque depois da defesa ou da esquiva perfeita | `____` | `____` |
+| Execução de um inimigo comum | `____` | `____` |
+| Execução de um chefe | `____` | `____` |
+| Ataque pelas costas | `____` | `____` |
+| Habilidades Beta, incluindo a sequência de estocadas | `____` | `____` |
+| Habilidades Burst | `____` | `____` |
+| Blink e Repulse | `____` | `____` |
+

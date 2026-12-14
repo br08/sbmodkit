@@ -1,5 +1,6 @@
 using UAssetAPI;
 using UAssetAPI.ExportTypes;
+using UAssetAPI.UnrealTypes;
 
 namespace SbModKit.Toolchain;
 
@@ -30,7 +31,9 @@ public static class AssetCopy
         return FirstDifference("nome", Names(before), Names(after))
             ?? FirstDifference("import", before.Imports.Select(Describe), after.Imports.Select(Describe))
             ?? (before.Exports.Count == after.Exports.Count ? null : $"tinha {before.Exports.Count} objetos e ficou com {after.Exports.Count}")
-            ?? FirstDifference("objeto", before.Exports.Select(Describe), after.Exports.Select(Describe));
+            ?? FirstDifference("objeto", before.Exports.Select(Describe), after.Exports.Select(Describe))
+            // Ganhar a marca de público é inofensivo; perdê-la esconde o objeto de quem o importa.
+            ?? before.Exports.Zip(after.Exports).Where(p => p.First.ObjectFlags.HasFlag(EObjectFlags.RF_Public) && !p.Second.ObjectFlags.HasFlag(EObjectFlags.RF_Public)).Select(p => $"{p.First.ObjectName} deixou de ser público").FirstOrDefault();
     }
 
     /// <summary>Todos os arquivos de um asset: cabeçalho, dados, texturas e malhas.</summary>
@@ -60,5 +63,5 @@ public static class AssetCopy
 
     private static string Describe(Export export) =>
         $"{export.ObjectName} (classe {export.ClassIndex.Index}, base {export.SuperIndex.Index}, modelo {export.TemplateIndex.Index}, "
-        + $"dono {export.OuterIndex.Index}, {export.ObjectFlags}, {export.SerialSize} bytes)";
+        + $"dono {export.OuterIndex.Index}, {export.ObjectFlags & ~EObjectFlags.RF_Public}, {export.SerialSize} bytes)";
 }

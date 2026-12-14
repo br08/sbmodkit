@@ -94,7 +94,7 @@ internal static class MergeCommand
             var options = new List<(string Text, Action Apply)>();
             foreach (var (side, text) in conflict.Sides.Zip(MergeReport.Sides(conflict))) options.Add((text, () => choices.Add(conflict.Id, Choice.Of(side.Mods[0]))));
             if (ConflictText.Vanilla(conflict) is { } vanilla) options.Add(($"manter o jogo: {vanilla}", () => choices.Add(conflict.Id, Choice.Vanilla)));
-            if (conflict.Path.Row is not null && !conflict.Path.Field.IsEmpty) options.Add(("digitar um valor", () => choices.Add(conflict.Id, Choice.Typed(AnsiConsole.Prompt(new TextPrompt<string>("Valor:").AllowEmpty())))));
+            if (!conflict.Path.Field.IsEmpty) options.Add(("digitar um valor", () => choices.Add(conflict.Id, Choice.Typed(AnsiConsole.Prompt(new TextPrompt<string>("Valor:").AllowEmpty())))));
             if (missing > 1)
             {
                 foreach (var mod in conflict.Sides.Select(s => s.Mods[0])) options.Add(($"{ModReference.NameOf(mod)} em todos os que faltam ({conflicts.Count(c => !choices.ContainsKey(c.Id) && c.Sides.Any(s => s.Mods.Contains(mod)))})", () => Prefer(mod, conflicts, choices)));

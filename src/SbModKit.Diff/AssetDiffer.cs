@@ -8,7 +8,7 @@ namespace SbModKit.Diff;
 public sealed class AssetDiffer(ArrayRules rules)
 {
     /// <summary>Aumentar sempre que o resultado do diff mudar, para invalidar o que está em cache.</summary>
-    public const int EngineVersion = 4;
+    public const int EngineVersion = 5;
 
     /// <summary>Identifica motor e regras; diffs com versões diferentes não são comparáveis.</summary>
     public string Version => $"{EngineVersion}-{rules.Version}";
@@ -19,7 +19,9 @@ public sealed class AssetDiffer(ArrayRules rules)
         {
             return Whole(gamePath, mod.ClassName, AssetDiffKind.Replaced, $"Comparado como um arquivo só: {reason}.");
         }
-        if (!vanilla.Table!.RowStruct.Equals(mod.Table!.RowStruct, StringComparison.OrdinalIgnoreCase))
+        if (vanilla.Objects is { } ours && mod.Objects is { } theirs) return CompareObjects(gamePath, mod.ClassName, ours, theirs);
+        if (vanilla.Table is null || mod.Table is null) return Whole(gamePath, mod.ClassName, AssetDiffKind.Replaced, $"O jogo tem aqui um {vanilla.ClassName}, e o mod, um {mod.ClassName}.");
+        if (!vanilla.Table.RowStruct.Equals(mod.Table.RowStruct, StringComparison.OrdinalIgnoreCase))
         {
             return Whole(gamePath, mod.ClassName, AssetDiffKind.Replaced, $"A tabela do mod usa outra struct de linha ({mod.Table.RowStruct}); não dá para comparar coluna a coluna.");
         }
@@ -39,10 +41,55 @@ public sealed class AssetDiffer(ArrayRules rules)
     /// <summary>Compara duas versões de uma entrada só: uma linha ou um valor dentro dela.</summary>
     public TreeDiffer CompareValues(EntryPath path, ValueNode vanilla, ValueNode mod)
     {
-        var differ = new TreeDiffer(rules, GamePath.ShortName(path.Asset));
+        var differ = new TreeDiffer(rules, path.Scope);
         differ.Compare(path, vanilla, mod);
         return differ;
     }
+
+    /// <summary>
+    /// Compara objeto a objeto. Só vale a pena, e só é seguro refazer depois, se os dois lados têm os mesmos
+    /// objetos e o mod não passa a usar nenhum que o original desconhece; senão, conta como arquivo inteiro.
+    /// </summary>
+    private AssetDiff CompareObjects(string gamePath, string className, ObjectTree vanilla, ObjectTree mod)
+    {
+        var theirs = mod.Nodes.ToDictionary(n => n.Path, StringComparer.OrdinalIgnoreCase);
+        var removed = vanilla.Nodes.Where(n => !theirs.ContainsKey(n.Path)).Select(n => n.Path).ToList();
+        var added = theirs.Keys.Except(vanilla.Nodes.Select(n => n.Path), StringComparer.OrdinalIgnoreCase).ToList();
+        if (added.Count + removed.Count > 0)
+        {
+            return Replaced($"o mod {string.Join(" e ", new[] { Cited("acrescenta", added), Cited("tira", removed) }.Where(t => t.Length > 0))}");
+        }
+
+        var changes = new List<Change>();
+        var warnings = new List<string>();
+        foreach (var ours in vanilla.Nodes)
+        {
+            var other = theirs[ours.Path];
+            if (ours.ClassName != other.ClassName || ours.Rest != other.Rest) return Replaced($"{ours.Path} tem dados que não sei comparar por dentro");
+            var differ = CompareValues(new EntryPath(gamePath, ours.Path), ours.Properties, other.Properties);
+            changes.AddRange(differ.Changes);
+            warnings.AddRange(differ.Warnings);
+        }
+        var foreign = changes.SelectMany(c => ObjectsIn(c.Value)).Where(o => !vanilla.References.Contains(o)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return foreign.Count > 0
+            ? Replaced($"o mod {Cited("passa a usar", foreign)}")
+            : new AssetDiff { GamePath = gamePath, ClassName = className, Kind = AssetDiffKind.Values, Changes = changes, Warnings = warnings };
+
+        AssetDiff Replaced(string reason) => Whole(gamePath, className, AssetDiffKind.Replaced, $"Só pode ser usado inteiro: {reason}.");
+    }
+
+    private static string Cited(string verb, List<string> names) =>
+        names.Count == 0 ? "" : $"{verb} {string.Join(", ", names.Take(3))}{(names.Count > 3 ? $" e mais {names.Count - 3}" : "")}";
+
+    /// <summary>Objetos a que um valor se refere.</summary>
+    private static IEnumerable<string> ObjectsIn(ValueNode? value) => value switch
+    {
+        ScalarNode { Type: ScalarType.Object, Text.Length: > 0 } s => [s.Text],
+        StructNode s => s.Members.SelectMany(m => ObjectsIn(m.Value)),
+        ListNode l => l.Items.SelectMany(ObjectsIn),
+        MapNode m => m.Entries.SelectMany(e => ObjectsIn(e.Key).Concat(ObjectsIn(e.Value))),
+        _ => [],
+    };
 
     private AssetDiff CompareTables(string gamePath, TableTree vanilla, TableTree mod, IReadOnlyList<string> modWarnings)
     {

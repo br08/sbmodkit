@@ -64,7 +64,8 @@ public sealed class ModDiffer(
             cancellation)));
         results = [.. results.Zip(mod.Assets, WithContent)];
 
-        index.SaveClasses(results.Where(r => r.Kind == AssetDiffKind.Values).Select(r => (r.GamePath, r.ClassName)));
+        // A classe estimada pelo nome dá lugar à que se viu ao abrir o arquivo.
+        index.SaveClasses(results.Where(r => extracted.ContainsKey(r.GamePath)).Select(r => (r.GamePath, r.ClassName)));
         return new ModDiff { ModId = mod.Id, Fingerprint = mod.Fingerprint, BuildId = build.Id, Assets = results };
     }
 
@@ -81,6 +82,6 @@ public sealed class ModDiffer(
         return diff;
     }
 
-    /// <summary>Só tabelas são comparadas por dentro; o resto conta como arquivo inteiro.</summary>
-    private static bool CanCompare(ProvidedAsset asset) => asset.AssetClass == AssetTreeReader.DataTableClass;
+    /// <summary>Tabelas e arquivos de dados do jogo são comparados por dentro; o resto conta como arquivo inteiro.</summary>
+    private static bool CanCompare(ProvidedAsset asset) => asset.AssetClass == AssetTreeReader.DataTableClass || AssetTreeReader.IsGameData(asset.AssetClass);
 }

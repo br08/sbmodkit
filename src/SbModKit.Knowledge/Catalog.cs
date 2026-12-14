@@ -22,13 +22,15 @@ public sealed class TableInfo
 }
 
 /// <summary>Significado de tabelas, colunas e valores (<c>knowledge/tables.yaml</c>).</summary>
-public sealed class Catalog(IReadOnlyDictionary<string, TableInfo> tables, IReadOnlyDictionary<string, string> values)
+/// <param name="classes">O mesmo que <paramref name="tables"/>, para as classes de objetos de arquivos que não são tabelas.</param>
+public sealed class Catalog(IReadOnlyDictionary<string, TableInfo> tables, IReadOnlyDictionary<string, TableInfo> classes, IReadOnlyDictionary<string, string> values)
 {
-    private readonly Dictionary<string, TableInfo> _tables = new(tables, StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, TableInfo> _tables = new(tables.Concat(classes), StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _values = new(values, StringComparer.OrdinalIgnoreCase);
 
-    internal IEnumerable<string> Tables => _tables.Keys;
+    internal IEnumerable<string> Tables => tables.Keys;
 
+    /// <param name="table">Nome da tabela ou da classe do objeto (<see cref="Core.Domain.EntryPath.Scope"/>).</param>
     public TableInfo? Table(string table) => _tables.GetValueOrDefault(table);
 
     /// <summary>Descrição da coluna; a de um campo interno sem descrição é a da coluna que o contém.</summary>

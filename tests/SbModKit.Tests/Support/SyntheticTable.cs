@@ -1,6 +1,4 @@
-using System.Collections.Concurrent;
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using SbModKit.Core.Domain;
 using SbModKit.Core.Values;
 using SbModKit.Diff;
@@ -90,83 +88,40 @@ internal static class SyntheticTable
 
     private static UsmapArrayData ArrayOf(UsmapPropertyData item) => new(UsmapPropertyType.ArrayProperty) { InnerType = item };
 
-    private static Usmap CreateMappings()
-    {
-        var mappings = new Usmap
+    private static Usmap CreateMappings() => SyntheticAsset.CreateMappings(
+        new Dictionary<string, IReadOnlyList<(string, UsmapPropertyData)>>
         {
-            FilePath = "teste.usmap",
-            NameMap = [],
-            FailedExtensions = [],
-            EnumMap = new ConcurrentDictionary<string, UsmapEnum>(StringComparer.OrdinalIgnoreCase),
-            Schemas = new ConcurrentDictionary<string, UsmapSchema>(StringComparer.OrdinalIgnoreCase),
-        };
-        mappings.EnumMap["ETipo"] = new UsmapEnum("ETipo", new ConcurrentDictionary<long, string>(Types.Select((t, i) => KeyValuePair.Create((long)i, t))), mappings);
-        Add("DataTable", [("RowStruct", Simple(UsmapPropertyType.ObjectProperty))]);
-        Add("Linha", Columns);
-        Add("Parte", PartColumns);
-        return mappings;
-
-        void Add(string name, (string Name, UsmapPropertyData Type)[] columns)
-        {
-            var properties = new ConcurrentDictionary<int, UsmapProperty>(columns.Select((c, i) => KeyValuePair.Create(i, new UsmapProperty(c.Name, i, 0, 1, c.Type))));
-            mappings.Schemas[name] = new UsmapSchema(name, null, columns.Length, properties, isCaseInsensitive: true, null, mappings);
-        }
-    }
-
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "AdditionalPackagesToCook")]
-    private static extern ref List<FString> PackagesToCook(UAsset asset);
-
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "doWeHaveWorldTileInfo")]
-    private static extern ref bool HasWorldTileInfo(UAsset asset);
+            ["DataTable"] = [("RowStruct", Simple(UsmapPropertyType.ObjectProperty))],
+            ["Linha"] = Columns,
+            ["Parte"] = PartColumns,
+        },
+        new Dictionary<string, string[]> { ["ETipo"] = Types });
 
     private static UAsset Build((string Row, Cells Cells)[] rows)
     {
-        var asset = new UAsset(EngineVersion.VER_UE4_26, CreateMappings(), CustomSerializationFlags.SkipPreloadDependencyLoading)
-        {
-            LegacyFileVersion = -7,
-            IsUnversioned = true,
-            UseSeparateBulkDataFiles = true,
-            PackageFlags = EPackageFlags.PKG_FilterEditorOnly | EPackageFlags.PKG_UnversionedProperties,
-            FolderName = new FString(Trees.Asset),
-            Imports = [],
-            DependsMap = [[]],
-            Generations = [new FGenerationInfo(1, 0)],
-            RecordedEngineVersion = new FEngineVersion(0, 0, 0, 0, null),
-            RecordedCompatibleWithEngineVersion = new FEngineVersion(0, 0, 0, 0, null),
-            ChunkIDs = [],
-            AssetRegistryRecords = [],
-            // Marca de fim de arquivo da Unreal.
-            AdditionalFiles = [0xC1, 0x83, 0x2A, 0x9E],
-            WillSerializeNameHashes = true,
-            UsesEventDrivenLoader = true,
-        };
-        // O UAssetAPI só preenche estes dois ao ler um arquivo, e aqui a tabela nasce do zero.
-        PackagesToCook(asset) = [];
-        HasWorldTileInfo(asset) = false;
-        asset.ClearNameIndexList();
-        asset.AddNameReference(new FString(Trees.Asset));
-        Import("/Script/CoreUObject", "Class", "DataTable", -3);
-        Import("/Script/Engine", "DataTable", "Default__DataTable", -3);
-        Import("/Script/CoreUObject", "Package", "/Script/Engine", 0);
-        Import("/Script/CoreUObject", "Package", "/Script/SB", 0);
-        Import("/Script/CoreUObject", "Object", "Linha", -4);
-
-        var table = new DataTableExport(new UDataTable([.. rows.Select(r => Row(asset, r.Row, r.Cells))]), asset, [])
-        {
-            Data = [new ObjectPropertyData(FName.DefineDummy(asset, "RowStruct")) { Value = new FPackageIndex(-5) }],
-            ObjectName = new FName(asset, "EffectTable"),
-            OuterIndex = new FPackageIndex(0),
-            ClassIndex = new FPackageIndex(-1),
-            SuperIndex = new FPackageIndex(0),
-            TemplateIndex = new FPackageIndex(-2),
-            ObjectFlags = EObjectFlags.RF_Public | EObjectFlags.RF_Standalone,
-            bIsAsset = true,
-        };
-        asset.Exports = [table];
+        var asset = SyntheticAsset.Create(
+            Trees.Asset, CreateMappings(),
+            ("/Script/CoreUObject", "Class", "DataTable", -3),
+            ("/Script/Engine", "DataTable", "Default__DataTable", -3),
+            ("/Script/CoreUObject", "Package", "/Script/Engine", 0),
+            ("/Script/CoreUObject", "Package", "/Script/SB", 0),
+            ("/Script/CoreUObject", "Object", "Linha", -4));
+        asset.DependsMap = [[]];
+        asset.Exports =
+        [
+            new DataTableExport(new UDataTable([.. rows.Select(r => Row(asset, r.Row, r.Cells))]), asset, [])
+            {
+                Data = [new ObjectPropertyData(FName.DefineDummy(asset, "RowStruct")) { Value = new FPackageIndex(-5) }],
+                ObjectName = new FName(asset, "EffectTable"),
+                OuterIndex = new FPackageIndex(0),
+                ClassIndex = new FPackageIndex(-1),
+                SuperIndex = new FPackageIndex(0),
+                TemplateIndex = new FPackageIndex(-2),
+                ObjectFlags = EObjectFlags.RF_Public | EObjectFlags.RF_Standalone,
+                bIsAsset = true,
+            },
+        ];
         return asset;
-
-        void Import(string classPackage, string className, string name, int outer) =>
-            asset.Imports.Add(new Import(new FName(asset, classPackage), new FName(asset, className), new FPackageIndex(outer), new FName(asset, name), false));
     }
 
     private static StructPropertyData Row(UAsset asset, string name, Cells cells) =>
