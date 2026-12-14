@@ -2,6 +2,8 @@
 
 `sbmod diff <mod>` mostra o que um mod muda em relação ao jogo instalado, linha por linha e campo por campo. Só lê; não escreve nada na pasta do jogo.
 
+Desde a F3, a saída padrão reúne as mudanças em [grupos explicados](F3-EXPLICACAO.md). O que está aqui vale para o cálculo por baixo dela.
+
 ```text
 sbmod vanilla build          extrai as tabelas do jogo para o cache
 sbmod diff uncapped          aceita nome, caminho ou trecho do nome do mod

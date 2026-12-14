@@ -3,6 +3,7 @@ using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Diff;
 using SbModKit.Knowledge;
+using SbModKit.Knowledge.Grouping;
 using SbModKit.Scanner;
 using SbModKit.Toolchain;
 using SbModKit.Toolchain.Probes;
@@ -15,16 +16,15 @@ namespace SbModKit.Workspace;
 /// </summary>
 public sealed class SbWorkspace
 {
-    /// <summary>Onde ficam todas as DataTables do jogo.</summary>
-    private const string TablesFolder = "/Game/Local/Data/";
-
     private readonly ModIndex _modIndex;
+    private readonly GameTextStore _texts;
     private readonly string? _downloads;
+    private readonly Action<string> _notify;
     private Inventory? _inventory;
 
     private SbWorkspace(
         GameLayout game, GameBuild build, ToolSet tools, KnowledgeBase knowledge, CacheDatabase database, IFileHasher hasher,
-        string cacheDirectory, string outputDirectory, string? downloads)
+        string cacheDirectory, string outputDirectory, string? downloads, Action<string> notify)
     {
         Game = game;
         Build = build;
@@ -34,11 +34,12 @@ public sealed class SbWorkspace
         CacheDirectory = cacheDirectory;
         OutputDirectory = outputDirectory;
         _downloads = downloads;
+        _notify = notify;
         Retoc = new Retoc(tools);
         Repak = new Repak(tools);
         Loader = new AssetLoader(tools.Usmap);
         _modIndex = new ModIndex(database, build.Id);
-        var packages = new PackageIndexStore(database, Retoc);
+        var packages = new PackageIndexStore(database, Retoc, notify);
         var snapshots = new SnapshotStore(Path.Combine(cacheDirectory, "builds"));
         snapshots.Register(build);
         Vanilla = new VanillaPaks(Retoc, game.Paks, snapshots.DirectoryOf(build), token => packages.GetAsync(build.Id, game.Paks, token));
@@ -47,6 +48,8 @@ public sealed class SbWorkspace
         Differ = new ModDiffer(
             build, Vanilla, new ModAssetStore(Extractor, Repak, Path.Combine(cacheDirectory, "mods")), Loader,
             new AssetDiffer(knowledge.Arrays), new DiffStore(database), _modIndex);
+        References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
+        _texts = new GameTextStore(Repak, game.Paks, snapshots.DirectoryOf(build));
     }
 
     public GameLayout Game { get; }
@@ -77,9 +80,12 @@ public sealed class SbWorkspace
 
     public ModDiffer Differ { get; }
 
+    public ReferenceGraph References { get; }
+
     private string TempRoot => Path.Combine(CacheDirectory, "tmp");
 
-    public static async Task<SbWorkspace> OpenAsync(WorkspaceOptions options, CancellationToken cancellation = default)
+    /// <param name="notify">Recebe um aviso antes de cada etapa demorada.</param>
+    public static async Task<SbWorkspace> OpenAsync(WorkspaceOptions options, Action<string>? notify = null, CancellationToken cancellation = default)
     {
         var resolved = options.Resolve();
 
@@ -103,7 +109,7 @@ public sealed class SbWorkspace
         var database = new CacheDatabase(Path.Combine(cache, "cache.db"));
         var hasher = new CachedFileHasher(database);
         var build = await BuildIdentifier.IdentifyAsync(game, hasher, cancellation);
-        return new SbWorkspace(game, build, tools, await knowledge, database, hasher, cache, output, resolved.Downloads ?? GameLocator.FindDownloads());
+        return new SbWorkspace(game, build, tools, await knowledge, database, hasher, cache, output, resolved.Downloads ?? GameLocator.FindDownloads(), notify ?? (_ => { }));
     }
 
     /// <summary>Inventário da instalação; refeito a cada execução e guardado enquanto o workspace existir.</summary>
@@ -126,15 +132,28 @@ public sealed class SbWorkspace
         };
     }
 
+    /// <summary>O que o mod muda, em grupos explicados (§6).</summary>
+    /// <param name="refresh">Recalcula mesmo que o diff já esteja no cache.</param>
+    public async Task<GroupedDiff> GroupAsync(ModPackage mod, bool refresh = false, CancellationToken cancellation = default)
+    {
+        var texts = _texts.LoadAsync(cancellation);
+        var diff = await Differ.DiffAsync(mod, refresh, cancellation);
+        var rows = diff.Changes.Where(c => c.Path.Row is not null).Select(c => new RowId(GamePath.ShortName(c.Path.Asset), c.Path.Row!));
+        var callers = await References.CallersOfAsync(rows, cancellation);
+        return new GroupedDiff(diff, new ChangeGrouper(Knowledge).Group(diff, callers, new GameNames(Knowledge.Catalog, await texts)));
+    }
+
     /// <summary>
-    /// Extrai todas as tabelas do jogo para o cache. O snapshot fica guardado por build; é ele que
+    /// Extrai todas as tabelas do jogo para o cache e monta o grafo de citações. O snapshot fica guardado por build; é ele que
     /// permite, depois de uma atualização, saber o que é "tabela velha" num mod.
     /// </summary>
     public async Task<VanillaSnapshot> BuildVanillaAsync(CancellationToken cancellation = default)
     {
         var index = await Vanilla.GetIndexAsync(cancellation);
-        var tables = index.FindUnder(TablesFolder);
+        var tables = index.FindUnder(GamePath.TablesFolder);
+        _notify("Extraindo as tabelas do jogo…");
         await Vanilla.EnsureAsync(tables, cancellation);
+        await References.EnsureAsync(cancellation);
         return new VanillaSnapshot(Build, Vanilla.StoreDirectory, index.Count, tables.Count);
     }
 
@@ -145,6 +164,9 @@ public sealed class SbWorkspace
         return new PriorityProbe(Vanilla, Loader, Packager, TempRoot).BuildAsync(outputDirectory, cancellation);
     }
 }
+
+/// <summary>As mudanças de um mod e os grupos em que elas foram reunidas.</summary>
+public sealed record GroupedDiff(ModDiff Diff, IReadOnlyList<ChangeGroup> Groups);
 
 /// <param name="Packages">Pacotes do jogo no índice.</param>
 /// <param name="Tables">Tabelas extraídas.</param>

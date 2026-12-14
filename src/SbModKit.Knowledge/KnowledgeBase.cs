@@ -8,20 +8,61 @@ namespace SbModKit.Knowledge;
 /// <summary>O que se sabe sobre as tabelas do jogo, lido dos arquivos de <c>knowledge/</c>.</summary>
 public sealed class KnowledgeBase
 {
-    private KnowledgeBase(ArrayRules arrays) => Arrays = arrays;
+    private readonly IReadOnlyList<KnownGroup> _groups;
+    private readonly IReadOnlyList<(string Tag, IReadOnlyList<NamePattern> Patterns)> _tags;
+
+    private KnowledgeBase(
+        ArrayRules arrays, Catalog catalog, ReferenceFinder references, IReadOnlyList<KnownGroup> groups,
+        IReadOnlyList<(string Tag, IReadOnlyList<NamePattern> Patterns)> tags)
+    {
+        Arrays = arrays;
+        Catalog = catalog;
+        References = references;
+        _groups = groups;
+        _tags = tags;
+    }
 
     public ArrayRules Arrays { get; }
+
+    public Catalog Catalog { get; }
+
+    public ReferenceFinder References { get; }
 
     /// <param name="directory">Pasta dos arquivos; nulo = a que acompanha o programa.</param>
     public static KnowledgeBase Load(string? directory = null)
     {
         directory ??= Path.Combine(AppContext.BaseDirectory, "knowledge");
-        var arrays = Read<ArraysFile>(Path.Combine(directory, "arrays.yaml"));
-        return new KnowledgeBase(new ArrayRules(arrays.Keys, AsReadOnly(arrays.Sets), AsReadOnly(arrays.Positional)));
+        var arrays = Read<ArraysFile>(directory, "arrays.yaml");
+        var tables = Read<TablesFile>(directory, "tables.yaml");
+        var references = Read<Dictionary<string, Dictionary<string, object>>>(directory, "references.yaml");
+        var groups = Read<List<GroupEntry>>(directory, "groups.yaml");
+        var tags = Read<Dictionary<string, List<string>>>(directory, "tags.yaml");
+        return new KnowledgeBase(
+            new ArrayRules(arrays.Keys, AsReadOnly(arrays.Sets), AsReadOnly(arrays.Positional)),
+            new Catalog(tables.Tables.ToDictionary(t => t.Key, t => t.Value.ToInfo()), tables.Values),
+            new ReferenceFinder(references.ToDictionary(t => t.Key, IReadOnlyDictionary<string, IReadOnlyList<string>> (t) => t.Value.ToDictionary(c => c.Key, c => OneOrMany(c.Value)))),
+            [.. groups.Select(g => new KnownGroup(g.Title, Patterns(g.Match), g.Tags))],
+            [.. tags.Select(t => (t.Key, Patterns(t.Value)))]);
     }
 
-    private static T Read<T>(string path)
+    /// <summary>Primeira entrada de <c>groups.yaml</c> que reconhece algum dos nomes.</summary>
+    public KnownGroup? KnownGroupOf(string table, IEnumerable<string> names) => KnownGroupOf([(table, names)]);
+
+    public KnownGroup? KnownGroupOf(IEnumerable<(string Table, IEnumerable<string> Names)> items)
     {
+        var all = items.Select(i => (i.Table, Names: i.Names.ToList())).ToList();
+        return _groups.FirstOrDefault(g => all.Any(i => g.Matches(i.Table, i.Names)));
+    }
+
+    /// <summary>Etiquetas da tabela e as que reconhecem algum dos nomes.</summary>
+    public IEnumerable<string> TagsOf(string table, IReadOnlyList<string> names) =>
+        _tags.Where(t => names.Any(n => t.Patterns.Any(p => p.Matches(table, n)))).Select(t => t.Tag)
+            .Concat(Catalog.Table(table)?.Tags ?? [])
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
+    private static T Read<T>(string directory, string name)
+    {
+        var path = Path.Combine(directory, name);
         if (!File.Exists(path)) throw new KnowledgeException($"Não encontrei {path}.");
         try
         {
@@ -35,6 +76,11 @@ public sealed class KnowledgeBase
         }
     }
 
+    private static IReadOnlyList<NamePattern> Patterns(IEnumerable<string> texts) => [.. texts.Select(t => new NamePattern(t))];
+
+    private static IReadOnlyList<string> OneOrMany(object value) =>
+        value is List<object> many ? [.. many.Select(v => v.ToString()!)] : [value.ToString()!];
+
     private static Dictionary<string, IReadOnlyList<string>> AsReadOnly(Dictionary<string, List<string>> rules) =>
         rules.ToDictionary(r => r.Key, IReadOnlyList<string> (r) => r.Value);
 
@@ -45,6 +91,39 @@ public sealed class KnowledgeBase
         public Dictionary<string, List<string>> Sets { get; set; } = [];
 
         public Dictionary<string, List<string>> Positional { get; set; } = [];
+    }
+
+    private sealed class TablesFile
+    {
+        public Dictionary<string, TableEntry> Tables { get; set; } = [];
+
+        public Dictionary<string, string> Values { get; set; } = [];
+    }
+
+    private sealed class TableEntry
+    {
+        public string Title { get; set; } = "";
+
+        public string About { get; set; } = "";
+
+        public List<string> Tags { get; set; } = [];
+
+        public bool NewRows { get; set; } = true;
+
+        public List<string> RowNames { get; set; } = [];
+
+        public Dictionary<string, string> Columns { get; set; } = [];
+
+        public TableInfo ToInfo() => new() { Title = Title, About = About, Tags = Tags, NewRows = NewRows, RowNames = RowNames, Columns = Columns };
+    }
+
+    private sealed class GroupEntry
+    {
+        public string Title { get; set; } = "";
+
+        public List<string> Match { get; set; } = [];
+
+        public List<string> Tags { get; set; } = [];
     }
 }
 

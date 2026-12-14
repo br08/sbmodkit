@@ -9,6 +9,9 @@ public static class GamePath
     /// <summary>Nome do projeto Unreal do jogo; é a pasta raiz dentro dos containers.</summary>
     public const string ProjectName = "SB";
 
+    /// <summary>Onde ficam todas as DataTables do jogo.</summary>
+    public const string TablesFolder = "/Game/Local/Data/";
+
     private static readonly string[] AssetExtensions =
         [".uasset", ".umap", ".uexp", ".ubulk", ".uptnl", ".m.ubulk"];
 

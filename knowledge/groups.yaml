@@ -1,0 +1,80 @@
+# Mudanças que já apareceram em mods reais e merecem um nome melhor que o da linha.
+#
+# Um padrão é comparado com as linhas mudadas, com o que elas citam e, em mudanças soltas, com o nome
+# da coluna. Com "Tabela:" na frente, vale só para aquela tabela. Mudanças que casam com a mesma
+# entrada ficam no mesmo grupo. Se um grupo casa com mais de uma entrada, vale a primeira.
+- title: Troca de traje quando o escudo quebra
+  match: [P_Eve_BrokenNanoSuit, nanosuit_break]
+  tags: [Traje, Combate]
+- title: Dano das execuções
+  match: ["SkillDamage_EveLink*"]
+  tags: [Combate]
+- title: Asas do modo Tachy
+  match: ["*Tachy*Wing*"]
+  tags: [Traje]
+- title: Energia Explosiva (Burst) ganha por golpe
+  match: ["SkillResultTable:BurstGauge"]
+  tags: [Energia, Combate]
+- title: Energia Beta ganha por golpe
+  match: ["SkillResultTable:BetaGauge"]
+  tags: [Energia, Combate]
+- title: Dano de equilíbrio das habilidades
+  match: ["SkillResultTable:*P_Eve_SkillTree_*_StaminaDamage*"]
+  tags: [Combate]
+- title: Regeneração de energia
+  match: ["T_Eve_*GaugeRegen"]
+  tags: [Energia]
+- title: Bônus de combate corpo a corpo
+  match: ["P_Eve_MeleeCombatBuff*"]
+  tags: [Combate]
+- title: Varredura do drone
+  match: ["N_Drone_Scan*"]
+  tags: [Drone]
+- title: "Componentes: chance de crítico"
+  match: ["Gear_CriticalPercentage*"]
+  tags: [Componentes, Combate]
+- title: "Componentes: dano de crítico"
+  match: ["Gear_CriticalValueRate*"]
+  tags: [Componentes, Combate]
+- title: "Componentes: velocidade de ataque"
+  match: ["Gear_AttackSpeed*"]
+  tags: [Componentes, Combate]
+- title: "Componentes: ganho de energia Beta"
+  match: ["Gear_BetaCrystalAdditiveRate*"]
+  tags: [Componentes, Energia]
+- title: "Componentes: ganho de experiência"
+  match: ["Gear_SPExpAdditiveRate*"]
+  tags: [Componentes, Progressão]
+- title: Travas de movimento durante os golpes
+  match: ["SkillActiveStepTable:BlockAction_Step", "SkillActiveStepTable:BlockMove_Step", "SkillActiveStepTable:BlockRotation_Step"]
+  tags: [Combate, Movimento]
+- title: Travas de habilidade durante os golpes
+  match: ["SkillActiveStepTable:BlockSkill_Step", "SkillActiveStepTable:BlockFirstSkill", BlockGuard_Skill]
+  tags: [Combate]
+- title: Invulnerabilidade durante golpes e esquivas
+  match: ["SkillActiveStepTable:NoDamageNoHit*"]
+  tags: [Combate]
+- title: Resistência a impactos durante os golpes
+  match: ["SkillActiveStepTable:AddHitDefense*"]
+  tags: [Combate]
+- title: Golpes que podem ser interrompidos
+  match: ["SkillActiveStepTable:CanCutoff"]
+  tags: [Combate]
+- title: Duração dos golpes
+  match: ["SkillActiveStepTable:Duration"]
+  tags: [Combate]
+- title: Janela para encadear comandos
+  match: ["SkillCommandTable:InputDuration"]
+  tags: [Combate]
+- title: Como os botões acionam os golpes
+  match: ["SkillCommandTable:HoldDuration", "SkillCommandTable:InputType", "SkillCommandTable:bPressInputTypeWhenNoOtherCommand"]
+  tags: [Combate]
+- title: Mortes sem câmera lenta
+  match: ["CharacterDeadTable:*NoTimeScale"]
+  tags: [SlowMo]
+- title: Evolução das armas
+  match: ["CharacterLevelTable:BaseGrowth_Weapon_*"]
+  tags: [Progressão, Combate]
+- title: Música dos trajes de NieR
+  match: ["SoundEquipmentSetTable:BS_Nier_*"]
+  tags: [Áudio]
