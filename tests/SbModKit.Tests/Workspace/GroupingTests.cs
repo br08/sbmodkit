@@ -77,9 +77,7 @@ public class GroupingTests(GameFixture fixture)
 
     private async Task<IReadOnlyList<ChangeGroup>> GroupAsync(string mod)
     {
-        var cancellation = TestContext.Current.CancellationToken;
-        fixture.RequireMod(mod + ".utoc");
-        var workspace = await fixture.OpenWorkspaceAsync();
-        return (await workspace.GroupAsync(await workspace.FindModAsync(mod, cancellation), cancellation: cancellation)).Groups;
+        var package = await fixture.RequireModAsync(mod);
+        return (await (await fixture.OpenWorkspaceAsync()).GroupAsync(package, cancellation: TestContext.Current.CancellationToken)).Groups;
     }
 }

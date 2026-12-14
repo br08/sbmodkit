@@ -1,3 +1,6 @@
+using System.IO.Compression;
+using SbModKit.Core.Domain;
+using SbModKit.Scanner;
 using SbModKit.Toolchain;
 using SbModKit.Workspace;
 
@@ -14,6 +17,7 @@ public sealed class GameFixture
     private static readonly string[] KnownLocations = ["/mnt/d/Games/Stellar Blade", @"D:\Games\Stellar Blade"];
 
     private readonly Lazy<Task<SbWorkspace>> _workspace;
+    private readonly Lock _downloads = new();
 
     public GameFixture()
     {
@@ -75,13 +79,54 @@ public sealed class GameFixture
         Assert.SkipWhen(GameRoot is null, "Stellar Blade não encontrado; defina SBMODKIT_GAME.");
     }
 
-    /// <summary>Caminho do .utoc de um mod instalado; pula o teste se o mod não estiver lá.</summary>
-    public string RequireMod(string relativeUtoc)
+    /// <summary>
+    /// Caminho do .utoc de um mod. Quem joga tira e põe mods da pasta; se este não estiver instalado,
+    /// vale o zip baixado. Pula o teste se não houver nenhum dos dois.
+    /// </summary>
+    /// <param name="mod">ID do mod, sem extensão.</param>
+    public string RequireMod(string mod)
     {
         RequireGame();
-        var path = Path.Combine(ModsDirectory, relativeUtoc.Replace('/', Path.DirectorySeparatorChar));
-        Assert.SkipUnless(File.Exists(path), $"O mod {relativeUtoc} não está instalado.");
-        return path;
+        var path = InstalledPath(mod);
+        if (File.Exists(path)) return path;
+        string? downloaded;
+        lock (_downloads) downloaded = FindInDownloads(Path.GetFileName(path));
+        Assert.SkipWhen(downloaded is null, $"O mod {mod} não está instalado nem entre os downloads.");
+        return downloaded;
+    }
+
+    /// <summary>Pula o teste se o mod não estiver na pasta do jogo.</summary>
+    public void RequireInstalled(string mod)
+    {
+        RequireGame();
+        Assert.SkipUnless(File.Exists(InstalledPath(mod)), $"O mod {mod} não está instalado.");
+    }
+
+    private string InstalledPath(string mod) => Path.Combine(ModsDirectory, mod.Replace('/', Path.DirectorySeparatorChar) + ".utoc");
+
+    public async Task<ModPackage> RequireModAsync(string mod)
+    {
+        var path = RequireMod(mod);
+        return await (await OpenWorkspaceAsync()).FindModAsync(path, TestContext.Current.CancellationToken);
+    }
+
+    private string? FindInDownloads(string file)
+    {
+        foreach (var zip in Directory.EnumerateFiles(GameLocator.FindDownloads() ?? WorkDirectory, "*.zip"))
+        {
+            using var archive = ZipFile.OpenRead(zip);
+            if (archive.Entries.FirstOrDefault(e => e.Name.Equals(file, StringComparison.OrdinalIgnoreCase)) is not { } utoc) continue;
+            var folder = Path.Combine(WorkDirectory, "mods", Path.GetFileNameWithoutExtension(zip));
+            Directory.CreateDirectory(folder);
+            var stem = utoc.FullName[..^".utoc".Length];
+            foreach (var entry in archive.Entries.Where(e => Path.ChangeExtension(e.FullName, null) == stem))
+            {
+                var target = Path.Combine(folder, entry.Name);
+                if (!File.Exists(target)) entry.ExtractToFile(target);
+            }
+            return Path.Combine(folder, utoc.Name);
+        }
+        return null;
     }
 
     /// <summary>Workspace do jogo real, com cache próprio dos testes; aberto uma vez por execução.</summary>

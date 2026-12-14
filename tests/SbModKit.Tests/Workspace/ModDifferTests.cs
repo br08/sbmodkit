@@ -46,8 +46,8 @@ public class ModDifferTests(GameFixture fixture)
     public async Task Diff_da_EffectTable_cumpre_os_tempos_do_plano()
     {
         var cancellation = TestContext.Current.CancellationToken;
-        var workspace = await RequireAsync(AllInOne);
-        var mod = await workspace.FindModAsync(AllInOne, cancellation);
+        var mod = await fixture.RequireModAsync(AllInOne);
+        var workspace = await fixture.OpenWorkspaceAsync();
 
         var clock = Stopwatch.StartNew();
         var computed = await workspace.Differ.DiffAsync(mod, refresh: true, cancellation);
@@ -61,16 +61,9 @@ public class ModDifferTests(GameFixture fixture)
         Assert.True(warm < TimeSpan.FromSeconds(2), $"Em cache: {warm}");
     }
 
-    private async Task<SbModKit.Workspace.SbWorkspace> RequireAsync(string mod)
-    {
-        fixture.RequireMod(mod + ".utoc");
-        return await fixture.OpenWorkspaceAsync();
-    }
-
     private async Task<ModDiff> DiffAsync(string mod)
     {
-        var cancellation = TestContext.Current.CancellationToken;
-        var workspace = await RequireAsync(mod);
-        return await workspace.Differ.DiffAsync(await workspace.FindModAsync(mod, cancellation), cancellation: cancellation);
+        var package = await fixture.RequireModAsync(mod);
+        return await (await fixture.OpenWorkspaceAsync()).Differ.DiffAsync(package, cancellation: TestContext.Current.CancellationToken);
     }
 }

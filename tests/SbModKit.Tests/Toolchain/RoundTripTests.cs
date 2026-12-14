@@ -38,14 +38,14 @@ public class RoundTripTests(GameFixture game)
     }
 
     [Theory]
-    [InlineData("Uncapped Weapon Scaling/uncapped_weapon_scaling_P.utoc")]
-    [InlineData("Better Gunplay - Remove only the slow motion effect/RemoveSlowMotion_P.utoc")]
-    [InlineData("Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P.utoc")]
-    [InlineData("Smooth Combat - No Slow Motion/PerfectParry_NoSlowMo_P.utoc")]
-    [InlineData("Modified Execution Damage/Eve-All-in-One-Mod_P.utoc")]
-    [InlineData("NierNanoSuitMusicDisabler/NierNanoSuitMusicDisabler_P.utoc")]
-    [InlineData("WalkFix/WalkFix_P.utoc")]
-    [InlineData("Fast-Intro/Fast-Intro_P.utoc")]
+    [InlineData("Uncapped Weapon Scaling/uncapped_weapon_scaling_P")]
+    [InlineData("Better Gunplay - Remove only the slow motion effect/RemoveSlowMotion_P")]
+    [InlineData("Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P")]
+    [InlineData("Smooth Combat - No Slow Motion/PerfectParry_NoSlowMo_P")]
+    [InlineData("Modified Execution Damage/Eve-All-in-One-Mod_P")]
+    [InlineData("NierNanoSuitMusicDisabler/NierNanoSuitMusicDisabler_P")]
+    [InlineData("WalkFix/WalkFix_P")]
+    [InlineData("Fast-Intro/Fast-Intro_P")]
     public async Task Assets_de_mods_tem_round_trip_identico(string mod)
     {
         var utoc = game.RequireMod(mod);
@@ -63,9 +63,9 @@ public class RoundTripTests(GameFixture game)
     /// diferentes: Blueprint, show de skill (importa exports privados do jogo) e widget.
     /// </summary>
     [Theory]
-    [InlineData("WalkFix/WalkFix_P.utoc")]
-    [InlineData("Smooth Combat - No Slow Motion/PerfectParry_NoSlowMo_P.utoc")]
-    [InlineData("Fast-Intro/Fast-Intro_P.utoc")]
+    [InlineData("WalkFix/WalkFix_P")]
+    [InlineData("Smooth Combat - No Slow Motion/PerfectParry_NoSlowMo_P")]
+    [InlineData("Fast-Intro/Fast-Intro_P")]
     public async Task Asset_de_mod_continua_inteiro_ao_ser_empacotado_de_novo(string mod)
     {
         var utoc = game.RequireMod(mod);

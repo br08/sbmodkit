@@ -116,18 +116,30 @@ public sealed class SbWorkspace
     public async Task<Inventory> ScanAsync(bool refresh = false, CancellationToken cancellation = default)
     {
         if (_inventory is not null && !refresh) return _inventory;
-        var index = await Vanilla.GetIndexAsync(cancellation);
-        return _inventory = await new GameScanner(Retoc, Repak, Hasher, index, _modIndex).ScanAsync(Game, Build, _downloads, cancellation);
+        return _inventory = await (await ScannerAsync(cancellation)).ScanAsync(Game, Build, _downloads, cancellation);
     }
 
-    /// <summary>O mod em pak que corresponde ao nome, ao caminho ou a um trecho sem ambiguidade.</summary>
+    private async Task<GameScanner> ScannerAsync(CancellationToken cancellation) =>
+        new(Retoc, Repak, Hasher, await Vanilla.GetIndexAsync(cancellation), _modIndex);
+
+    /// <summary>
+    /// O mod em pak que corresponde ao nome, ao ID ou a um trecho sem ambiguidade. Também aceita o
+    /// caminho de um mod que não está instalado: um zip, um arquivo do trio ou a pasta dele.
+    /// </summary>
     public async Task<ModPackage> FindModAsync(string query, CancellationToken cancellation = default)
     {
-        var found = (await ScanAsync(cancellation: cancellation)).Find(query).Where(m => m.IsMergeable).ToList();
+        var inventory = await ScanAsync(cancellation: cancellation);
+        var path = Path.GetFullPath(HostPath.FromUser(query));
+        if (File.Exists(path) || (Directory.Exists(path) && query.AsSpan().IndexOfAny('/', '\\') >= 0))
+        {
+            return inventory.Mods.FirstOrDefault(m => m.IsMergeable && m.Files.Contains(path, StringComparer.OrdinalIgnoreCase))
+                ?? await new LooseMods(await ScannerAsync(cancellation), Hasher, Path.Combine(CacheDirectory, "avulsos")).OpenAsync(path, cancellation);
+        }
+        var found = inventory.Find(query).Where(m => m.IsMergeable).ToList();
         return found.Count switch
         {
             1 => found[0],
-            0 => throw new WorkspaceException($"Nenhum mod em ~mods corresponde a \"{query}\". Use sbmod scan --all para ver os nomes."),
+            0 => throw new WorkspaceException($"Nenhum mod em ~mods corresponde a \"{query}\". Use sbmod scan --all para ver os nomes, ou informe o caminho de um zip ou .utoc."),
             _ => throw new WorkspaceException($"\"{query}\" corresponde a mais de um mod:\n" + string.Join('\n', found.Select(m => "  " + m.Id))),
         };
     }
