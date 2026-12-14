@@ -32,17 +32,23 @@ internal static class EditCommand
             Print(plan);
             if (parse.GetValue(dryRun)) return CliContext.Ok;
 
-            AnsiConsole.WriteLine();
-            var built = await AnsiConsole.Status().StartAsync("Gerando o pacote e conferindo o resultado…", _ => workspace.BuildEditAsync(plan, parse.GetValue(name), cancellation));
-            AnsiConsole.MarkupLineInterpolated($"[green]Pacote conferido:[/] difere do jogo exatamente {(plan.Accepted.Count == 1 ? "pela mudança acima" : $"pelas {plan.Accepted.Count} mudanças acima")}.");
-            foreach (var file in built.Files) AnsiConsole.MarkupLineInterpolated($"  {file}");
-            AnsiConsole.MarkupLineInterpolated($"Nada foi instalado. Para testar, o pacote toma o lugar de [bold]{package.Id}[/]: os dois não devem ficar ligados ao mesmo tempo.");
-            return CliContext.Ok;
+            return await BuildAsync(workspace, plan, parse.GetValue(name), cancellation);
         });
         return command;
     }
 
-    private static void Print(EditPlan plan)
+    /// <summary>Gera o pacote de uma edição e mostra onde ele ficou.</summary>
+    public static async Task<int> BuildAsync(SbWorkspace workspace, EditPlan plan, string? name, CancellationToken cancellation)
+    {
+        AnsiConsole.WriteLine();
+        var built = await AnsiConsole.Status().StartAsync("Gerando o pacote e conferindo o resultado…", _ => workspace.BuildEditAsync(plan, name, cancellation));
+        AnsiConsole.MarkupLineInterpolated($"[green]Pacote conferido:[/] difere do jogo exatamente {(plan.Accepted.Count == 1 ? "pela mudança acima" : $"pelas {plan.Accepted.Count} mudanças acima")}.");
+        foreach (var file in built.Files) AnsiConsole.MarkupLineInterpolated($"  {file}");
+        AnsiConsole.MarkupLineInterpolated($"Nada foi instalado. Para pôr no jogo no lugar de {plan.Mod.Name}: sbmod install {built.Manifest.Package}");
+        return CliContext.Ok;
+    }
+
+    public static void Print(EditPlan plan)
     {
         AnsiConsole.MarkupLineInterpolated($"[bold]{plan.Mod.Id}[/]");
         if (plan.Off.Count > 0)

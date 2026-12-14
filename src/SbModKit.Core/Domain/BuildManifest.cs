@@ -18,6 +18,8 @@ public enum DecisionKind
     Off,
     /// <summary>Desfeita porque dependia de outra que foi desligada.</summary>
     Dependency,
+    /// <summary>Deixada de lado por parecer tabela velha. Ao refazer o pacote, isto é avaliado de novo.</summary>
+    Stale,
     /// <summary>O usuário digitou o valor.</summary>
     Custom,
     /// <summary>Num conflito, vale a mudança de um dos mods.</summary>

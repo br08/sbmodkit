@@ -191,7 +191,12 @@ internal static class DiffCommand
         foreach (var warning in asset.Warnings) AnsiConsole.MarkupLineInterpolated($"  [red]![/] {warning}");
     }
 
-    private static string Suspicion(Change change) => change.Suspicion is null ? "" : " [yellow](suspeita: tabela velha)[/]";
+    private static string Suspicion(Change change) => change.Suspicion switch
+    {
+        null => "",
+        { Reason: SuspicionReason.OffTheme } => " [yellow](talvez tabela velha)[/]",
+        _ => " [yellow](suspeita: tabela velha)[/]",
+    };
 
     private static string Sign(ChangeKind kind) => kind switch
     {

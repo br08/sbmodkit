@@ -17,7 +17,8 @@ internal sealed class MergePlanner(KnowledgeBase knowledge, CustomValueApplier c
         var changes = new List<ModChanges>();
         foreach (var diff in diffs)
         {
-            var suspects = request.IgnoreSuspect.Contains(diff.ModId, StringComparer.OrdinalIgnoreCase) ? diff.Changes.Where(c => c.Suspicion is not null).ToHashSet() : [];
+            var all = request.IgnoreSuspect.Contains(diff.ModId, StringComparer.OrdinalIgnoreCase);
+            var suspects = diff.Changes.Where(c => all ? c.Suspicion is not null : request.Reversions.Covers(c)).ToHashSet();
             ignored.AddRange(suspects.Select(c => new MergedChange(c, [diff.ModId])));
             changes.Add(new ModChanges(diff.ModId, [.. diff.Changes.Where(c => !suspects.Contains(c))]));
         }
@@ -42,7 +43,7 @@ internal sealed class MergePlanner(KnowledgeBase knowledge, CustomValueApplier c
             Decisions =
             [
                 .. plan.Outcome.Conflicts.Select(c => Describe(c, choices[c.Id])),
-                .. plan.Ignored.Select(i => new Decision(i.Change.Path, DecisionKind.Off, i.Mods[0], Note: "parece ser só tabela velha")),
+                .. plan.Ignored.Select(i => new Decision(i.Change.Path, DecisionKind.Stale, i.Mods[0], Note: i.Change.Suspicion?.Detail)),
                 .. dependents.Select(d => new Decision(d.Change.Path, DecisionKind.Dependency, resolved.Accepted.First(a => ReferenceEquals(a.Change, d.Change)).Mods.FirstOrDefault(), Note: d.Reason)),
             ],
         };
