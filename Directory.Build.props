@@ -11,4 +11,8 @@
     <Product>SBModKit</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+  <!-- Os testes enxergam o que é interno a cada projeto -->
+  <ItemGroup Condition="!$(MSBuildProjectName.EndsWith('.Tests'))">
+    <InternalsVisibleTo Include="SbModKit.Tests" />
+  </ItemGroup>
 </Project>
