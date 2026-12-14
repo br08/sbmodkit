@@ -12,7 +12,8 @@ public static class ChangeText
     {
         if (path.Export is null) return path.Asset;
         var parts = new List<string> { GamePath.ShortName(path.Asset) };
-        if (path.Export != EntryPath.TableExport) parts.Add(path.Export);
+        // O objeto principal tem o mesmo nome do asset; repeti-lo não diz nada.
+        if (path.Export != EntryPath.TableExport && path.Export != parts[0]) parts.Add(path.Export.StartsWith(parts[0] + ".", StringComparison.OrdinalIgnoreCase) ? path.Export[(parts[0].Length + 1)..] : path.Export);
         if (path.Row is not null) parts.Add(path.Row);
         if (!path.Field.IsEmpty) parts.Add(path.Field.ToString());
         return string.Join(" / ", parts);

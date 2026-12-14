@@ -32,7 +32,7 @@ public sealed class VanillaPaks(Retoc retoc, string paksDirectory, string storeD
         {
             return _index ??= indexSource is not null
                 ? await indexSource(cancellation)
-                : new PackageIndex(await retoc.ListAsync(PaksDirectory, cancellation: cancellation));
+                : new PackageIndex(await retoc.ListAsync(PaksDirectory, includeImports: true, cancellation));
         }
         finally
         {

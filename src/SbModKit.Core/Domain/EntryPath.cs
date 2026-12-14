@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using SbModKit.Core.Json;
 using SbModKit.Core.Values;
 
@@ -12,7 +13,7 @@ namespace SbModKit.Core.Domain;
 /// dizer "o arquivo inteiro".
 /// </summary>
 [JsonConverter(typeof(EntryPathJsonConverter))]
-public sealed class EntryPath : IEquatable<EntryPath>
+public sealed partial class EntryPath : IEquatable<EntryPath>
 {
     /// <summary>Nome dado ao export de uma tabela, qualquer que seja o nome do objeto.</summary>
     public const string TableExport = "DataTable";
@@ -59,6 +60,15 @@ public sealed class EntryPath : IEquatable<EntryPath>
 
     public EntryPath WithField(ValuePath field) => new(Asset, Export, Row, field);
 
+    /// <summary>
+    /// De quem são as regras e descrições que valem aqui: o nome curto da tabela ou a classe do objeto. A
+    /// classe sai do nome, que na Unreal é ela seguida de um número (<c>SBShowTimeScaleKey_3</c>).
+    /// </summary>
+    public string Scope => Export is null or TableExport ? GamePath.ShortName(Asset) : ObjectNumberPattern().Replace(Export[(Export.LastIndexOf('.') + 1)..], "");
+
+    /// <summary>A linha ou o objeto; nulo se o endereço é o do asset inteiro.</summary>
+    public string? Container => Row ?? Export;
+
     /// <summary>O endereço sem o asset, para listas que já dizem qual é o asset.</summary>
     public string Local => _text.Length > Asset.Length ? _text[(new EntryPath(Asset)._text.Length + Separator.Length)..] : "";
 
@@ -93,4 +103,7 @@ public sealed class EntryPath : IEquatable<EntryPath>
     }
 
     private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    [GeneratedRegex(@"_\d+$")]
+    private static partial Regex ObjectNumberPattern();
 }

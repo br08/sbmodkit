@@ -10,7 +10,7 @@ public sealed class PackageIndexStore(CacheDatabase database, Retoc retoc, Actio
     {
         if (await ReadCountAsync(buildId, cancellation) is { } count) return new StoredIndex(database, buildId, count);
         notify?.Invoke("Indexando os assets do jogo (só na primeira vez deste build)…");
-        var chunks = await retoc.ListAsync(paksDirectory, cancellation: cancellation);
+        var chunks = await retoc.ListAsync(paksDirectory, includeImports: true, cancellation);
         await SaveAsync(buildId, chunks, cancellation);
         return new StoredIndex(database, buildId, await ReadCountAsync(buildId, cancellation) ?? 0);
     }
@@ -24,17 +24,19 @@ public sealed class PackageIndexStore(CacheDatabase database, Retoc retoc, Actio
         return await command.ExecuteScalarAsync(cancellation) is long count ? (int)count : null;
     }
 
-    internal async Task SaveAsync(string buildId, IEnumerable<ContainerChunk> chunks, CancellationToken cancellation)
+    internal async Task SaveAsync(string buildId, IReadOnlyCollection<ContainerChunk> chunks, CancellationToken cancellation)
     {
         await using var connection = database.Open();
         await using var transaction = connection.BeginTransaction(deferred: false);
         await using var insert = connection.CreateCommand();
         insert.Transaction = transaction;
-        insert.CommandText = "INSERT OR IGNORE INTO package (build, package_id, file_path, game_path) VALUES ($build, $id, $file, $game)";
+        insert.CommandText = "INSERT OR IGNORE INTO package (build, package_id, file_path, game_path, imported) VALUES ($build, $id, $file, $game, $imported)";
         insert.Parameters.AddWithValue("$build", buildId);
         var id = insert.Parameters.Add("$id", Microsoft.Data.Sqlite.SqliteType.Integer);
         var file = insert.Parameters.Add("$file", Microsoft.Data.Sqlite.SqliteType.Text);
         var game = insert.Parameters.Add("$game", Microsoft.Data.Sqlite.SqliteType.Text);
+        var isImported = insert.Parameters.Add("$imported", Microsoft.Data.Sqlite.SqliteType.Integer);
+        var imported = chunks.SelectMany(c => c.ImportedPackages).ToHashSet();
         var count = 0;
         foreach (var chunk in chunks)
         {
@@ -43,6 +45,7 @@ public sealed class PackageIndexStore(CacheDatabase database, Retoc retoc, Actio
             id.Value = unchecked((long)chunk.PackageId!.Value);
             file.Value = chunk.FilePath;
             game.Value = chunk.GamePath;
+            isImported.Value = imported.Contains(chunk.PackageId!.Value) ? 1 : 0;
             count += insert.ExecuteNonQuery();
         }
         if (count == 0) throw new ToolchainException("O retoc não listou nenhum pacote do jogo.");
@@ -77,6 +80,16 @@ public sealed class PackageIndexStore(CacheDatabase database, Retoc retoc, Actio
             command.Parameters.AddWithValue("$build", buildId);
             command.Parameters.AddWithValue("$path", gamePath);
             return command.ExecuteScalar() as string;
+        }
+
+        public bool IsImported(string gamePath)
+        {
+            using var connection = database.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT imported FROM package INDEXED BY package_by_path WHERE build = $build AND game_path = $path";
+            command.Parameters.AddWithValue("$build", buildId);
+            command.Parameters.AddWithValue("$path", gamePath);
+            return command.ExecuteScalar() is 1L;
         }
 
         public IReadOnlyList<string> FindUnder(string folder)

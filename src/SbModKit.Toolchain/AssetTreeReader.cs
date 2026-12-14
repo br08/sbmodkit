@@ -31,9 +31,39 @@ public static class AssetTreeReader
         {
             return AssetTree.Opaque(className, $"o UAssetAPI não entendeu {string.Join(", ", loaded.UnreadableExports.Take(3))}");
         }
-        if (exports is not [DataTableExport table]) return AssetTree.Opaque(className, "não é uma DataTable");
-        var warnings = new List<string>();
-        return new AssetTree(DataTableClass, ReadTable(loaded.Asset, table, warnings), null) { Warnings = warnings };
+        if (exports is [DataTableExport table])
+        {
+            var warnings = new List<string>();
+            return new AssetTree(DataTableClass, ReadTable(loaded.Asset, table, warnings), null) { Warnings = warnings };
+        }
+        // Subclasses de NormalExport têm conteúdo próprio além das propriedades (malha, código de Blueprint).
+        return IsGameData(className) && exports.All(e => e.GetType() == typeof(NormalExport))
+            ? new AssetTree(className, null, null) { Objects = ReadObjects(loaded.Asset) }
+            : AssetTree.Opaque(className, "não é uma tabela nem um arquivo de dados do jogo");
+    }
+
+    /// <summary>
+    /// Classes de dados criadas para este jogo, como <c>SBShowData</c>: são feitas só de propriedades. As da
+    /// própria Unreal guardam malhas, texturas e materiais, que não faz sentido comparar por dentro (§5).
+    /// </summary>
+    public static bool IsGameData(string className) => className.StartsWith("SB", StringComparison.Ordinal);
+
+    private static ObjectTree ReadObjects(UAsset asset)
+    {
+        var reader = new ValueReader(asset);
+        var nodes = new List<ObjectNode>(asset.Exports.Count);
+        for (var i = 0; i < asset.Exports.Count; i++)
+        {
+            var export = (NormalExport)asset.Exports[i];
+            var className = export.GetExportClassType().ToString();
+            nodes.Add(new ObjectNode(
+                reader.ObjectPath(FPackageIndex.FromExport(i)),
+                className,
+                new StructNode(className, reader.ReadMembers(export.Data)) { Source = export },
+                $"{export.ObjectFlags} {reader.ObjectPath(export.SuperIndex)} {reader.ObjectPath(export.TemplateIndex)} {export.ObjectGuid} {Convert.ToHexString(export.Extras)}"));
+        }
+        var known = nodes.Select(n => n.Path).Concat(Enumerable.Range(0, asset.Imports.Count).Select(i => reader.ObjectPath(FPackageIndex.FromImport(i))));
+        return new ObjectTree(nodes, known.ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
     private static TableTree ReadTable(UAsset asset, DataTableExport export, List<string> warnings)

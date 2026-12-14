@@ -12,7 +12,6 @@ public static class AssetClassifier
     [
         ("/Game/Local/Data/", "DataTable"),
         ("/Game/Local/Localize/", "StringTable"),
-        ("/Game/Art/Show/", "SBShowData"),
         ("/Game/Mods/", "Blueprint"),
     ];
 
@@ -35,6 +34,7 @@ public static class AssetClassifier
 
     private static readonly (string Marker, string Class)[] Markers =
     [
+        ("/Show/", "SBShowData"),
         ("/BlendSpace/", "BlendSpace"),
         ("_PhysicsAsset", "PhysicsAsset"),
         ("_Physics", "PhysicsAsset"),

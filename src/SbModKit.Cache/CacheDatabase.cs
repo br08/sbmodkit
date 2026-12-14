@@ -8,7 +8,7 @@ namespace SbModKit.Cache;
 /// </summary>
 public sealed class CacheDatabase
 {
-    private const int SchemaVersion = 4;
+    private const int SchemaVersion = 5;
 
     private const string Schema = """
         CREATE TABLE file_hash (
@@ -23,6 +23,8 @@ public sealed class CacheDatabase
             package_id INTEGER NOT NULL,
             file_path  TEXT NOT NULL,
             game_path  TEXT NOT NULL COLLATE NOCASE,
+            -- 1 se outro pacote do jogo importa este.
+            imported   INTEGER NOT NULL,
             -- Preenchida quando o asset é aberto.
             class      TEXT,
             PRIMARY KEY (build, package_id)
