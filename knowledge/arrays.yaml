@@ -1,0 +1,192 @@
+# Como casar os elementos de cada array no diff e no merge (PLANO.md, §5 e §5.1).
+#
+# Um array que não está aqui e não tem chave natural é comparado inteiro: se dois mods mexerem nele,
+# é conflito. É o lado seguro, porque muitas tabelas têm colunas paralelas. Na EventSpawnTable, por
+# exemplo, o 2º item de ConditionTriggerEvent vale para o 2º item de ConditionsTrigger; juntar
+# elementos de dois mods numa delas desalinharia os pares.
+
+# Arrays de objetos (inclusive em JSON embutido): o primeiro destes campos que todos os elementos
+# tiverem identifica o elemento. Quando a chave se repete, vale também a ordem da repetição.
+keys: [Alias, Effect, CollisionGroupName]
+
+# Arrays de objetos em que a chave existe, mas é a posição que importa.
+positional:
+  ZoneEventActorTable: [CustomEffectValueByFireElement]
+
+# Arrays de nomes que são conjuntos: cada elemento vale por si.
+# A lista saiu de um levantamento das 153 tabelas do jogo. Uma coluna só entra se, no vanilla:
+#   - não tem None no meio e repete valores em uma linha no máximo (essa linha é comparada inteira);
+#   - não tem outra coluna de array com os mesmos tamanhos em todas as linhas;
+#   - tem mais de um elemento em pelo menos uma linha.
+# Exceção: na TargetFilterTable, as colunas "WhenEasyMode" têm os mesmos tamanhos que as normais
+# porque são cópias delas, e não listas paralelas.
+sets:
+  AchievementTable:
+    - CheckAchievementAliasArray
+    - CompleteAcquisitionSkillArray
+    - RewardAcquisitionSkillArray
+    - ProgressAchievementArrayOnCompleted
+  AcquisitionSkillTable:
+    - RequiredAcquisitionSkillAliasArray
+  ActorPlayPresetTable:
+    - AcquisitionSkillList
+    - PreCompleteAchievementAliasList
+    - MaintainCompleteAchievementList
+  AreaControlVolumeTable:
+    - AdmissionPossibleCharacterTagArray
+  BossChallengeTable:
+    - EnemyEventSpawnList
+  CharacterStanceTable:
+    - Condition_DestroyCollisionGroupArray
+    - Condition_ActiveEffectAliasArray
+    - Condition_NoneEffectAliasArray
+    - CommandArray
+    - MountableEquipmentAliasArray
+  CharacterTable:
+    - ConditionList_OverrideTribe
+    - EffectAliasWhenZeroHPArray
+    - EffectAliasWhenZeroStaminaArray
+    - EffectAliasByCriticalHitArray
+    - EffectAliasToTargetByCriticalHitArray
+    - DefaultEffectArray
+    - DefaultEquipmentAliasArray
+    - EffectAliasArrayWhenCollisionGroupGaugeZero1
+    - EffectAliasArrayWhenCollisionGroupGaugeZero2
+    - EffectAliasArrayWhenCollisionGroupGaugeZero3
+    - EffectAliasArrayWhenCollisionGroupGaugeZero4
+    - StanceAliasArray
+    - JumpEffectArray
+  ConditionGroupTable:
+    - Conditions
+  EffectCombinationTable:
+    - ResultEffectAliasArray
+  EffectTable:
+    - DispelFlagsArray
+    - ConditionActive_CheckEffectAliasArray
+    - ConditionActive_CheckNoneEffectAliasArray
+    - ConditionActive_ActiveTribe
+    - ConditionActive_DeactiveTribe
+    - ConditionActive_CheckCharacterRankArray
+    - ConditionActive_CheckNoneCharacterRankArray
+    - ConditionActive_CheckCharacterFlagAliasArray
+    - ActiveTargetEffectAliasArray
+    - LoopTargetEffectAliasArray
+    - DeactiveTargetEffectAliasArray
+    - ChainEffectAliasArray
+    - TargetChainEffectAliasWhenZeroShieldArray
+    - ActiveAttackedCollisionGroupArray
+    - ImmuneEffectGroupArray
+    - ConditionChainSelfEffectAliasArray
+    - ConditionChainTargetEffectAliasArray
+  EffectVolumePropertyTable:
+    - DeadCountEffectAliasList01
+    - DeadCountEffectAliasList02
+  EventLevelSeqTable:
+    - AttachTagNames
+  EventSpawnTable:
+    - EventOnSpawning
+    - EventOnDead
+    - EventOnBattle
+    - EventFirstTimeOnBattle
+    - SpawnEffectList
+  GearStatTable:
+    - EffectAliasArray
+  GuideActionTable:
+    - ZoneEventsWhenStart
+  HintTable:
+    - ActivateZoneTriggerAliasArray
+  ItemConsumableTable:
+    - EffectAliasArray
+  KeyMappingTable:
+    - DuplicateDenyArray
+    - ActionNames
+    - ViewerCategoryTypes
+  MetaAITable:
+    - InitTagArray
+    - ValidThinkArray
+    - BehaviorAliasArray
+  NikkeStageTable:
+    - PlayerStartEffects
+    - PlayerAcquisitionSkillList
+  PassiveSkillFunctionTable:
+    - PassiveSkillEffectAliasArray
+  PhotoModeImageTable:
+    - UIOperateArray
+  PhotoModeOptionTable:
+    - DependencyList
+    - AliasArrayValue1
+  ProjectileTable:
+    - CreateProjectileAliasArrayWhenDestruction
+    - ProjectileEndCreateProjectileAliasArray
+  QuestTable:
+    - TaskGroupAlias
+    - AcquireEventArray
+    - CompleteEventArray
+  QuestTaskGroupTable:
+    - ActivateEvent
+    - ProgressEvent
+    - CompleteEvent
+  QuestTaskTable:
+    - TargetFilter
+    - TrackingTargetFilter
+    - CustomNameArray
+  ShopTable:
+    - Tags
+    - ShopItems
+  SkillActiveStepTable:
+    - TargetMoveAliasArray
+    - CheckValidMoveAliasArray
+  SkillCommandTable:
+    - CheckActiveEffectAliasArray
+    - CheckActiveNoneEffectAliasArray
+    - NextComboCommandArray
+  SkillPriorityTable:
+    - SkillAliasArray
+  SkillTable:
+    - AchievementTags
+    - CheckValidMoveAliasArray
+  SpawnGroupRuleTable:
+    - EventSpawnArray
+  TargetFilterTable:
+    - CheckActiveEffectAliasArray
+    - CheckActiveNoneEffectAliasArray
+    - CheckActiveEffectAliasArrayWhenEasyMode
+    - CheckActiveNoneEffectAliasArrayWhenEasyMode
+  TheaterSelectDataTable:
+    - Conditions
+  TrainingRoomSettingTable:
+    - PlayerStartEffects
+  UITutorialTable:
+    - EnableInputAliases
+  WorldTransitionTable:
+    - EventSpawnAliasArray
+  ZoneEnvSpawnTable:
+    - TagEventList1
+    - TagEventList2
+    - TagEventList3
+    - TagEventList4
+    - TagEventList5
+    - TagEventList6
+    - TagEventList7
+    - TagEventList9
+    - LinkEnvSpawnList
+    - TriggerTrueEvents
+  ZoneEventActorTable:
+    - DestructionEvent_ZoneEventAliasArray
+  ZoneEventTable:
+    - FinishEvents
+    - AddEvents
+  ZoneLayerTable:
+    - ZoneList
+  ZonePhaseEventTable:
+    - ActiveZoneEventList
+    - StartZoneEventList
+    - CompleteZoneEventList
+  ZoneTable:
+    - EnterEvents
+    - LeaveEvents
+    - EnterZoneEffects
+    - UnloadLevels
+  ZoneTriggerTable:
+    - TouchEvents
+    - LeaveEvents
