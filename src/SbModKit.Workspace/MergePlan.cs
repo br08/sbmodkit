@@ -13,6 +13,20 @@ public sealed record MergeRequest
 
     /// <summary>IDs dos mods cujas mudanças com cara de tabela velha devem ser deixadas de lado (§5.1).</summary>
     public IReadOnlyCollection<string> IgnoreSuspect { get; init; } = [];
+
+    /// <summary>Deixa de lado, em todos os mods, as mudanças que só desfariam a atualização do jogo.</summary>
+    public Reversions Reversions { get; init; } = Reversions.Keep;
+}
+
+/// <summary>O que fazer com mudanças que só trazem de volta o conteúdo de uma versão anterior do jogo.</summary>
+public enum Reversions
+{
+    /// <summary>Valem como qualquer outra; só ficam marcadas.</summary>
+    Keep,
+    /// <summary>Saem as que são comprovadamente iguais à versão anterior.</summary>
+    IgnoreProven,
+    /// <summary>Saem também as linhas que faltam no mod. Serve para quando não há snapshot da versão anterior.</summary>
+    IgnoreProvenAndMissingRows,
 }
 
 /// <summary>As mudanças dos mods já comparadas entre si, à espera das decisões.</summary>
@@ -25,7 +39,7 @@ public sealed record MergePlan
 
     public required MergeOutcome Outcome { get; init; }
 
-    /// <summary>Mudanças deixadas de lado por <see cref="MergeRequest.IgnoreSuspect"/>.</summary>
+    /// <summary>Mudanças deixadas de lado por parecerem tabela velha.</summary>
     public required IReadOnlyList<MergedChange> Ignored { get; init; }
 
     public required IReadOnlyList<string> Warnings { get; init; }

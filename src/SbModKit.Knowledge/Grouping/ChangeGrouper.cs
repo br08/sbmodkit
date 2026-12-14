@@ -28,9 +28,10 @@ public sealed class ChangeGrouper(KnowledgeBase knowledge)
             (change.Path.Export is null ? files : rest).Add(item);
         }
 
-        foreach (var stale in rest.Where(i => i.Change.Suspicion is not null).GroupBy(i => (i.Table, i.Change.Suspicion!.Reason)))
+        // O que é só palpite fica à parte do que tem evidência, para ser decidido à parte.
+        foreach (var stale in rest.Where(i => i.Change.Suspicion is not null).GroupBy(i => (i.Table, IsGuess: i.Change.Suspicion!.Reason == SuspicionReason.OffTheme)))
         {
-            groups.Add(new Draft([.. stale], Linked: false, $"{stale.Key.Table}: provável tabela velha"));
+            groups.Add(new Draft([.. stale], Linked: false, $"{stale.Key.Table}: {(stale.Key.IsGuess ? "talvez" : "provável")} tabela velha"));
         }
         rest.RemoveAll(i => i.Change.Suspicion is not null);
         groups.AddRange(Link(rest));

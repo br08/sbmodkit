@@ -32,3 +32,7 @@ Registro do que foi decidido durante a implementação e do que mudou em relaç�
 | 26 | F6 | Só classes `SB*` são comparadas por dentro | A §5 exclui malhas, texturas e materiais. As classes próprias do jogo são feitas só de propriedades; as da Unreal costumam ter dados que o UAssetAPI não interpreta. |
 | 27 | F6 | Um show com objetos a mais ou a menos conta como arquivo inteiro | Acrescentar um objeto exige mexer em imports e na ordem de carga, sem como testar fora do jogo. Nenhum dos 60 shows testados precisa disso. |
 | 28 | F6 | Nos arquivos que outros pacotes do jogo importam, todos os objetos são marcados como públicos | O jogo registra também os objetos privados, e o retoc não. Sem a marca, quem importa um deles ficaria sem ele. É a única diferença em relação ao original, e só nesses arquivos. |
+| 29 | F7 | Um comando a mais, `sbmod rebase` | A §9 pede re-merge a partir dos manifestos, mas a §8 não prevê o comando. |
+| 30 | F7 | No `rebase`, o que só desfaria a atualização fica de fora por padrão | É o motivo de refazer o pacote. Nos outros comandos, a suspeita só é mostrada, e quem decide é o usuário. |
+| 31 | F7 | "Tema do mod" é o começo do nome das linhas que ele muda | A §5 não define o que é tema. Esta definição aponta as linhas certas no CombatOverhaul e nenhuma nos outros mods testados. |
+| 32 | F7 | As suspeitas não ficam no cache dos diffs | Elas dependem da data do mod e das versões antigas guardadas, e não só do conteúdo. |

@@ -47,21 +47,24 @@ public sealed class SbWorkspace
         Loader = new AssetLoader(tools.Usmap);
         _modIndex = new ModIndex(database, build.Id);
         var packages = new PackageIndexStore(database, Retoc, notify);
-        var snapshots = new SnapshotStore(Path.Combine(cacheDirectory, "builds"));
-        snapshots.Register(build);
-        Vanilla = new VanillaPaks(Retoc, game.Paks, snapshots.DirectoryOf(build), token => packages.GetAsync(build.Id, game.Paks, token));
+        Snapshots = new SnapshotStore(Path.Combine(cacheDirectory, "builds"));
+        if (Snapshots.Register(build) && Snapshots.Before(build) is [{ } previous, ..])
+        {
+            notify($"O jogo foi atualizado: da versão de {previous.Build.CompiledAt:yyyy-MM-dd} para a de {build.CompiledAt:yyyy-MM-dd}. Use sbmod rebase para ver e refazer os pacotes feitos para a antiga.");
+        }
+        Vanilla = new VanillaPaks(Retoc, game.Paks, Snapshots.DirectoryOf(build), token => packages.GetAsync(build.Id, game.Paks, token));
         Extractor = new ModExtractor(Retoc, Vanilla, TempRoot);
         Packager = new ZenPackager(Retoc, Extractor, TempRoot);
         _assetDiffer = new AssetDiffer(knowledge.Arrays);
         var modAssets = new ModAssetStore(Extractor, Repak, Path.Combine(cacheDirectory, "mods"));
-        Differ = new ModDiffer(build, Vanilla, modAssets, Loader, _assetDiffer, new DiffStore(database), _modIndex);
+        Differ = new ModDiffer(build, Vanilla, modAssets, Loader, _assetDiffer, new DiffStore(database), _modIndex, new StaleMarker(build, Snapshots, Vanilla, Loader, _assetDiffer, new DiffStore(database)));
         var customValues = new CustomValueApplier(Vanilla, Loader, _assetDiffer);
         _editPlanner = new EditPlanner(knowledge, Vanilla, customValues);
         _mergePlanner = new MergePlanner(knowledge, customValues, _assetDiffer);
         _writer = new PackageWriter(new PackageBuilder(Loader, Vanilla, Packager, Retoc, Repak, _assetDiffer, TempRoot), modAssets, Loader, Retoc, hasher);
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
         Installer = new Installer(game, hasher);
-        _texts = new GameTextStore(Repak, game.Paks, snapshots.DirectoryOf(build));
+        _texts = new GameTextStore(Repak, game.Paks, Snapshots.DirectoryOf(build));
     }
 
     public GameLayout Game { get; }
@@ -93,6 +96,9 @@ public sealed class SbWorkspace
     public ModDiffer Differ { get; }
 
     public ReferenceGraph References { get; }
+
+    /// <summary>Versões do jogo já vistas nesta máquina.</summary>
+    public SnapshotStore Snapshots { get; }
 
     /// <summary>A única peça que escreve na pasta do jogo, e só com a confirmação do plano.</summary>
     public Installer Installer { get; }
@@ -153,7 +159,7 @@ public sealed class SbWorkspace
         var found = inventory.Find(query).Where(m => m.IsMergeable).ToList();
         return found.Count switch
         {
-            1 => await ReadableAsync(found[0], cancellation),
+            1 => await OpenAsync(found[0], cancellation),
             0 => throw new WorkspaceException($"Nenhum mod em ~mods corresponde a \"{query}\". Use sbmod scan --all para ver os nomes, ou informe o caminho de um zip ou .utoc."),
             _ => throw new WorkspaceException($"\"{query}\" corresponde a mais de um mod:\n" + string.Join('\n', found.Select(m => "  " + m.Id))),
         };
@@ -163,7 +169,7 @@ public sealed class SbWorkspace
         new(await ScannerAsync(cancellation), Hasher, Path.Combine(CacheDirectory, "avulsos"));
 
     /// <summary>O próprio mod, ou uma cópia dele no cache se estiver desativado.</summary>
-    private async Task<ModPackage> ReadableAsync(ModPackage mod, CancellationToken cancellation) =>
+    internal async Task<ModPackage> OpenAsync(ModPackage mod, CancellationToken cancellation) =>
         mod.Files.Any(GameLayout.IsDisabledName) ? await (await LooseModsAsync(cancellation)).OpenDisabledAsync(mod, cancellation) : mod;
 
     /// <summary>O que o mod muda, em grupos explicados (§6).</summary>
@@ -262,6 +268,44 @@ public sealed class SbWorkspace
                 IgnoreSuspect = [.. merge.Plan.Request.IgnoreSuspect],
             },
             cancellation);
+    }
+
+    /// <summary>Pacotes gerados que estão na pasta de saída ou instalados, e se servem para a versão atual do jogo.</summary>
+    public IReadOnlyList<GeneratedPackage> FindPackages()
+    {
+        var found = new List<GeneratedPackage>();
+        foreach (var (root, isInstalled) in new[] { (OutputDirectory, false), (Game.Mods, true) })
+        {
+            if (!Directory.Exists(root)) continue;
+            foreach (var directory in Directory.EnumerateDirectories(root).Order(StringComparer.OrdinalIgnoreCase))
+            {
+                var file = Path.Combine(directory, BuildManifest.FileName);
+                if (!File.Exists(file)) continue;
+                try
+                {
+                    var manifest = BuildManifest.Load(file);
+                    found.Add(new GeneratedPackage(directory, manifest, manifest.Game.Id == Build.Id, isInstalled));
+                }
+                catch (InvalidDataException)
+                {
+                    // Outro programa também pode ter um manifest.json; não é um pacote daqui.
+                }
+            }
+        }
+        return found;
+    }
+
+    /// <summary>Refaz um pacote sobre a versão atual do jogo, com as decisões do manifesto. Ainda não gera nada.</summary>
+    /// <param name="package">Nome do pacote, ou a pasta dele.</param>
+    /// <param name="keepReversions">Mantém as mudanças que só trazem de volta a versão anterior do jogo.</param>
+    public async Task<RebasePlan> PlanRebaseAsync(string package, bool keepReversions = false, CancellationToken cancellation = default)
+    {
+        var directory = Path.GetFullPath(HostPath.FromUser(package));
+        var manifest = File.Exists(Path.Combine(directory, BuildManifest.FileName))
+            ? BuildManifest.Load(Path.Combine(directory, BuildManifest.FileName))
+            : FindPackages().FirstOrDefault(p => ModReference.Match(package, [p.Manifest.Package]) is not null)?.Manifest
+                ?? throw new WorkspaceException($"Não achei um pacote gerado pelo SBModKit em \"{package}\", em {OutputDirectory} nem em ~mods.");
+        return await new Rebaser(this, _downloads).PlanAsync(manifest, keepReversions, cancellation);
     }
 
     /// <summary>Planeja a instalação de um pacote gerado: ele entra e os mods que ele junta saem. Não toca em nada.</summary>

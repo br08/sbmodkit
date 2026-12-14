@@ -13,6 +13,9 @@ public sealed record EditRequest
 
     /// <summary>Valores trocados, como <c>EffectTable/Linha/Campo=5</c>.</summary>
     public IReadOnlyCollection<string> Set { get; init; } = [];
+
+    /// <summary>O que fazer com as mudanças que só trazem de volta a versão anterior do jogo.</summary>
+    public Reversions Reversions { get; init; } = Reversions.Keep;
 }
 
 /// <summary>Uma edição já resolvida: dá para mostrar ao usuário antes de gerar qualquer coisa.</summary>
@@ -27,6 +30,9 @@ public sealed record EditPlan
     /// <summary>Mudanças que o usuário desligou.</summary>
     public required IReadOnlyList<Change> Off { get; init; }
 
+    /// <summary>Mudanças deixadas de lado por <see cref="EditRequest.Reversions"/>.</summary>
+    public required IReadOnlyList<Change> Ignored { get; init; }
+
     /// <summary>Mudanças desfeitas por dependerem das desligadas.</summary>
     public required IReadOnlyList<Dependent> Dependents { get; init; }
 
@@ -38,12 +44,10 @@ public sealed record EditPlan
     /// <summary>O que o usuário deve saber antes de gerar.</summary>
     public required IReadOnlyList<string> Warnings { get; init; }
 
-    /// <summary>Verdadeiro se alguma mudança do grupo foi desligada ou desfeita.</summary>
-    public bool IsReduced(ChangeGroup group) => group.Changes.Any(c => Off.Contains(c) || Dependents.Any(d => ReferenceEquals(d.Change, c)));
-
     public IReadOnlyList<Decision> Decisions =>
     [
         .. Off.Select(c => new Decision(c.Path, DecisionKind.Off, Mod.Id, Note: Groups.FirstOrDefault(g => g.Changes.Contains(c))?.Title)),
+        .. Ignored.Select(c => new Decision(c.Path, DecisionKind.Stale, Mod.Id, Note: c.Suspicion?.Detail)),
         .. Dependents.Select(d => new Decision(d.Change.Path, DecisionKind.Dependency, Mod.Id, Note: d.Reason)),
         .. Custom.Select(c => new Decision(c.Path, DecisionKind.Custom, Value: c.Text)),
     ];

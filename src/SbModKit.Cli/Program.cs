@@ -14,6 +14,7 @@ root.Subcommands.Add(DiffCommand.Create());
 root.Subcommands.Add(ConflictsCommand.Create());
 root.Subcommands.Add(EditCommand.Create());
 root.Subcommands.Add(MergeCommand.Create());
+root.Subcommands.Add(RebaseCommand.Create());
 root.Subcommands.Add(InstallCommand.CreateInstall());
 root.Subcommands.Add(InstallCommand.CreateRollback());
 root.Subcommands.Add(LabCommand.Create());

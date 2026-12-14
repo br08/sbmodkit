@@ -29,8 +29,10 @@ public sealed class ReferenceGraph(GameBuild build, VanillaPaks vanilla, AssetLo
         if (await store.ContainsAsync(_key, cancellation)) return;
         notify("Montando o mapa de citações entre as tabelas do jogo (só na primeira vez deste build)…");
         var index = await vanilla.GetIndexAsync(cancellation);
-        var tables = index.FindUnder(GamePath.TablesFolder).Where(t => finder.Knows(GamePath.ShortName(t))).ToList();
-        await vanilla.EnsureAsync(tables, cancellation);
+        var all = index.FindUnder(GamePath.TablesFolder);
+        // Guarda todas, e não só as que citam outras: depois de uma atualização, é este o snapshot da versão antiga.
+        await vanilla.EnsureAsync(all, cancellation);
+        var tables = all.Where(t => finder.Knows(GamePath.ShortName(t))).ToList();
         var files = tables.Select(t => (Table: GamePath.ShortName(t), File: vanilla.LocalPath(index.FilePathOf(t)!)))
             .OrderByDescending(t => new FileInfo(Path.ChangeExtension(t.File, ".uexp")).Length);
 

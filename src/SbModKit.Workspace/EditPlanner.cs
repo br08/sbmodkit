@@ -15,8 +15,10 @@ internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, 
     {
         var changes = diff.Changes.ToList();
         var off = request.Off.SelectMany(query => Pick(query, changes, groups)).Distinct().ToList();
-        var dependents = new DependencyResolver(knowledge.References).FindDependents([.. changes.Except(off)], off, keepListsWhole: true);
-        var kept = changes.Except(off).Except(dependents.Select(d => d.Change)).ToList();
+        var ignored = changes.Except(off).Where(c => request.Reversions.Covers(c)).ToList();
+        List<Change> rejected = [.. off, .. ignored];
+        var dependents = new DependencyResolver(knowledge.References).FindDependents([.. changes.Except(rejected)], rejected, keepListsWhole: true);
+        var kept = changes.Except(rejected).Except(dependents.Select(d => d.Change)).ToList();
 
         var tables = (await vanilla.GetIndexAsync(cancellation)).FindUnder(GamePath.TablesFolder);
         var query = new EntryQuery(changes, tables);
@@ -29,6 +31,7 @@ internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, 
             Diff = diff,
             Groups = groups,
             Off = off,
+            Ignored = ignored,
             Dependents = dependents,
             Custom = custom,
             Accepted = accepted,
@@ -53,7 +56,7 @@ internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, 
         {
             if (groups[i].IsSuspect && groups[i].Changes.Any(accepted.Contains))
             {
-                yield return $"O grupo {i + 1} ({groups[i].Title}) continua ligado e parece ser só tabela velha, não intenção do mod. Para ficar com o conteúdo atual do jogo, desligue-o também.";
+                yield return $"O grupo {i + 1} ({groups[i].Title}) continua ligado e {(groups[i].Changes.All(c => c.Suspicion!.Reason == SuspicionReason.OffTheme) ? "pode" : "parece")} ser só tabela velha, não intenção do mod. Para ficar com o conteúdo atual do jogo, desligue-o também.";
             }
         }
         foreach (var table in accepted.Where(c => c is { Kind: ChangeKind.Added, Path: { Row: not null, Field.IsEmpty: true } }).Select(c => GamePath.ShortName(c.Path.Asset)).Distinct().Where(t => !knowledge.Catalog.AcceptsNewRows(t)))

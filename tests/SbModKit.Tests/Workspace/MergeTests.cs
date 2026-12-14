@@ -105,6 +105,6 @@ public class MergeTests(GameFixture fixture)
         // O jogo ganhou a linha BS_18 depois que o mod foi feito.
         Assert.Equal("BS_18", Assert.Single(plan.Ignored).Change.Path.Row);
         Assert.DoesNotContain(merge.Accepted, a => a.Change.Kind == ChangeKind.Removed);
-        Assert.Equal(DecisionKind.Off, Assert.Single(merge.Decisions).Kind);
+        Assert.Equal(DecisionKind.Stale, Assert.Single(merge.Decisions).Kind);
     }
 }
