@@ -1,0 +1,30 @@
+{
+  "comment": "Versões fixadas das ferramentas de terceiros. Os binários não vão para o git: copie-os para esta pasta. Não atualize sem pedir (AGENTS.md).",
+  "source": "StellarTool 0.6.10 (pasta tools/)",
+  "tools": {
+    "retoc": {
+      "version": "0.1.5",
+      "file": "retoc.exe",
+      "sha256": "a145f3557ec60b163ed1b78b2f380232d2753fa30350c8013c98e171db3ae7e7",
+      "use": "Zen ↔ legacy, empacotar e verificar containers"
+    },
+    "repak": {
+      "version": "0.2.3",
+      "file": "repak.exe",
+      "sha256": "fcd538e5994b9bb833622d425ae346f4e0692f02d4b0025114a559f9b6286022",
+      "use": "Paks legacy (ini, mods antigos)"
+    },
+    "oodle": {
+      "version": "9",
+      "file": "oo2core_9_win64.dll",
+      "sha256": "019cafd2a2a955e4b12b34492162a9261053bef09c6cf3209a85b25a9952c613",
+      "use": "Descompressão Oodle; precisa ficar na mesma pasta do retoc"
+    },
+    "usmap": {
+      "version": "StellarTool 0.6.10",
+      "file": "StellarBlade.usmap",
+      "sha256": "109638218914be342f26ce37980605fd84b98a823df196769cf25ee067fe4d0b",
+      "use": "Mappings das propriedades unversioned"
+    }
+  }
+}

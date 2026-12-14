@@ -1,0 +1,89 @@
+using SbModKit.Core;
+
+namespace SbModKit.Toolchain;
+
+/// <summary>
+/// Gera o trio <c>.utoc/.ucas/.pak</c> numa pasta temporária. O pacote só chega à pasta de saída
+/// por <see cref="StagedPackage.Publish"/>, depois que quem chamou conferir o conteúdo; se algo
+/// falhar antes disso, ele é descartado.
+/// </summary>
+public sealed class ZenPackager(Retoc retoc, ModExtractor extractor, string workDirectory)
+{
+    public async Task<StagedPackage> StageAsync(string legacyRoot, string packageName, CancellationToken cancellation = default)
+    {
+        if (!packageName.EndsWith("_P", StringComparison.Ordinal))
+        {
+            throw new ArgumentException($"O nome \"{packageName}\" precisa terminar em _P: sem isso o jogo não dá prioridade ao pacote.", nameof(packageName));
+        }
+        Directory.CreateDirectory(workDirectory);
+        var staging = new TempDirectory(workDirectory, "pacote");
+        try
+        {
+            var utoc = staging.Combine(packageName + ".utoc");
+            await retoc.ToZenAsync(legacyRoot, utoc, cancellation);
+            if (!await retoc.VerifyAsync(utoc, cancellation))
+            {
+                throw new ToolchainException($"O retoc verify reprovou {packageName}; o pacote foi descartado.");
+            }
+
+            // Reabre o pacote que acabou de sair: é o conteúdo dele que precisa estar certo, não o
+            // da pasta que entrou.
+            var reread = await extractor.ExtractAsync(utoc, staging.Combine("relido"), cancellation: cancellation);
+            if (reread.Errors.Count > 0)
+            {
+                throw new ToolchainException($"O pacote {packageName} não pôde ser relido:\n  - " + string.Join("\n  - ", reread.Errors));
+            }
+            var expected = Directory.EnumerateFiles(legacyRoot, "*.uasset", SearchOption.AllDirectories)
+                .Select(f => GamePath.FromFilePath(Path.GetRelativePath(legacyRoot, f)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missing = expected.Except(reread.Assets.Select(a => a.GamePath), StringComparer.OrdinalIgnoreCase).ToList();
+            if (missing.Count > 0)
+            {
+                throw new ToolchainException($"O pacote {packageName} saiu sem {missing.Count} asset(s), por exemplo {missing[0]}.");
+            }
+            return new StagedPackage(packageName, staging, utoc, reread);
+        }
+        catch
+        {
+            staging.Dispose();
+            throw;
+        }
+    }
+}
+
+public sealed class StagedPackage : IDisposable
+{
+    private static readonly string[] Extensions = [".ucas", ".pak", ".utoc"];
+
+    private readonly TempDirectory _staging;
+    private readonly string _utoc;
+
+    internal StagedPackage(string name, TempDirectory staging, string utoc, ModExtraction reread)
+    {
+        Name = name;
+        _staging = staging;
+        _utoc = utoc;
+        Reread = reread;
+    }
+
+    public string Name { get; }
+
+    /// <summary>Conteúdo relido do pacote pronto, em formato legacy.</summary>
+    public ModExtraction Reread { get; }
+
+    /// <summary>Copia o trio para a pasta de saída e devolve os caminhos finais.</summary>
+    public IReadOnlyList<string> Publish(string outputDirectory)
+    {
+        Directory.CreateDirectory(outputDirectory);
+        var published = new List<string>();
+        foreach (var extension in Extensions)
+        {
+            var target = Path.Combine(outputDirectory, Name + extension);
+            File.Copy(Path.ChangeExtension(_utoc, extension), target, overwrite: true);
+            published.Add(target);
+        }
+        return published;
+    }
+
+    public void Dispose() => _staging.Dispose();
+}

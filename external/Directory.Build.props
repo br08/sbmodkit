@@ -1,0 +1,3 @@
+<Project>
+  <!-- Impede que as regras de build do SBModKit valham para o UAssetAPI (submódulo). -->
+</Project>

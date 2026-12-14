@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- O csproj do UAssetAPI gera um .nupkg a cada build; aqui ele é só uma referência de projeto. -->
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  </PropertyGroup>
+</Project>

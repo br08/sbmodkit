@@ -1,0 +1,24 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Ferramentas de terceiros: só o manifesto com os hashes é versionado
+/tools/*
+!/tools/versions.json
+
+# Nada extraído do jogo ou de mods vai para o git
+/cache/
+/out/
+/tests/fixtures/*
+!/tests/fixtures/README.md
+*.uasset
+*.uexp
+*.ubulk
+*.uptnl
+*.utoc
+*.ucas
+*.pak
+*.usmap
