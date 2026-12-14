@@ -60,6 +60,9 @@ public static class AssetTreeReader
     /// <summary>Lê uma propriedade solta, do mesmo jeito que ela apareceria dentro da árvore do asset.</summary>
     public static ValueNode ReadProperty(PropertyData property) => new ValueReader((UAsset)property.Name.Asset).Read(property);
 
+    /// <summary>Caminho completo de um objeto importado ou próprio, igual em dois assets mesmo que os números sejam outros.</summary>
+    public static string ObjectPath(UAsset asset, FPackageIndex index) => new ValueReader(asset).ObjectPath(index);
+
     /// <summary>Nome da propriedade na árvore; arrays estáticos (<c>Foo[3]</c> em C++) têm um número a partir do segundo elemento.</summary>
     public static string MemberName(PropertyData property) =>
         property.ArrayIndex == 0 ? property.Name.ToString() : $"{property.Name}({property.ArrayIndex.ToString(CultureInfo.InvariantCulture)})";
