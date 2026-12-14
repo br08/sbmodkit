@@ -20,8 +20,8 @@ public sealed record PackageContent
     /// <summary>Termina em <c>_P</c>.</summary>
     public required string Name { get; init; }
 
-    /// <summary>Mudanças aceitas por tabela. Cada tabela é refeita a partir da do jogo.</summary>
-    public IReadOnlyDictionary<string, IReadOnlyList<Change>> Tables { get; init; } = new Dictionary<string, IReadOnlyList<Change>>();
+    /// <summary>Mudanças aceitas por asset. Cada um é refeito a partir do que está no jogo.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<Change>> Edited { get; init; } = new Dictionary<string, IReadOnlyList<Change>>();
 
     public IReadOnlyList<AssetCopySource> Copies { get; init; } = [];
 
@@ -53,7 +53,7 @@ public sealed class PackageBuilder(AssetLoader loader, VanillaPaks vanilla, ZenP
         foreach (var file in content.LooseFiles) Copy(file.File, Path.Combine(loose, file.Path));
 
         // Um mod pode ter só arquivos soltos; aí ele é um .pak comum, sem container.
-        if (content.Tables.Count == 0 && content.Copies.Count == 0)
+        if (content.Edited.Count == 0 && content.Copies.Count == 0)
         {
             if (content.LooseFiles.Count == 0) throw new EditException("Não sobrou nada para empacotar.");
             var pak = Path.Combine(outputDirectory, content.Name + ".pak");
@@ -62,16 +62,18 @@ public sealed class PackageBuilder(AssetLoader loader, VanillaPaks vanilla, ZenP
         }
 
         var assets = work.Combine("assets");
-        foreach (var (gamePath, changes) in content.Tables)
+        foreach (var (gamePath, changes) in content.Edited)
         {
-            var table = loader.Load(await VanillaFileAsync(gamePath, cancellation)).Asset;
-            TablePatcher.Apply(table, changes);
-            loader.Save(table, TargetOf(assets, gamePath));
+            var asset = loader.Load(await VanillaFileAsync(gamePath, cancellation)).Asset;
+            AssetPatcher.Apply(asset, changes);
+            loader.Save(asset, TargetOf(assets, gamePath));
         }
         foreach (var copy in content.Copies)
         {
             foreach (var part in AssetCopy.FilesOf(copy.File)) Copy(part, Path.ChangeExtension(TargetOf(assets, copy.GamePath), null) + Path.GetFileName(part)[Path.GetFileNameWithoutExtension(copy.File).Length..]);
         }
+
+        await KeepVisibleAsync(assets, content, cancellation);
 
         using var staged = await packager.StageAsync(assets, content.Name, cancellation);
         var problems = await CheckAsync(content, staged, cancellation);
@@ -80,11 +82,25 @@ public sealed class PackageBuilder(AssetLoader loader, VanillaPaks vanilla, ZenP
         return staged.Publish(outputDirectory);
     }
 
+    /// <summary>
+    /// Alguns arquivos do jogo importam objetos privados de outros. Ao empacotar, o retoc só registra os
+    /// públicos, e a ligação se perderia; por isso, nos arquivos que alguém importa, todos viram públicos.
+    /// </summary>
+    private async Task KeepVisibleAsync(string assets, PackageContent content, CancellationToken cancellation)
+    {
+        var index = await vanilla.GetIndexAsync(cancellation);
+        foreach (var gamePath in content.Edited.Keys.Concat(content.Copies.Select(c => c.GamePath)).Where(index.IsImported))
+        {
+            var file = TargetOf(assets, gamePath);
+            AssetLoader.CopyWithPublicExports(file, file);
+        }
+    }
+
     private async Task<List<string>> CheckAsync(PackageContent content, StagedPackage staged, CancellationToken cancellation)
     {
-        var expected = content.Tables.Keys.Concat(content.Copies.Select(c => c.GamePath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var expected = content.Edited.Keys.Concat(content.Copies.Select(c => c.GamePath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var problems = staged.Reread.Assets.Where(a => !expected.Contains(a.GamePath)).Select(a => $"{a.GamePath}: está no pacote sem ninguém pedir").ToList();
-        foreach (var (gamePath, changes) in content.Tables)
+        foreach (var (gamePath, changes) in content.Edited)
         {
             var original = AssetTreeReader.Read(loader.Load(await VanillaFileAsync(gamePath, cancellation)));
             var result = AssetTreeReader.Read(loader.Load(staged.Reread.Find(gamePath)!.UassetPath));

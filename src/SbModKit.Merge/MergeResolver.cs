@@ -53,7 +53,7 @@ public static class MergeResolver
                 case ChoiceKind.Vanilla when !conflict.CanKeepVanilla:
                     throw new EditException($"{conflict.Path}: a linha é nova e não há valor do jogo para manter. Escolha um dos mods ou digite um valor.");
                 case ChoiceKind.Custom:
-                    if (conflict.Path.Row is null) throw new EditException($"{conflict.Path}: só dá para digitar valores de tabelas. Escolha um dos mods.");
+                    if (conflict.Path.Export is null) throw new EditException($"{conflict.Path}: é um arquivo inteiro, e não um valor. Escolha um dos mods.");
                     custom.Add(new CustomValue(conflict.Path, choice.Value!));
                     break;
             }
