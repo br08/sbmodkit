@@ -56,10 +56,11 @@ public sealed class ChangeGrouper(KnowledgeBase knowledge)
 
         public IReadOnlyList<RowReference> References { get; } = references;
 
-        public string Table { get; } = GamePath.ShortName(change.Path.Asset);
+        /// <summary>A tabela, ou a classe do objeto num asset que não é uma.</summary>
+        public string Table { get; } = change.Path.Scope;
 
         /// <summary>A linha, ou o objeto num asset que não é tabela.</summary>
-        public string Row { get; } = change.Path.Row ?? change.Path.Export ?? "";
+        public string Row { get; } = change.Path.Container ?? "";
 
         public RowId Id => new(Table, Row);
 

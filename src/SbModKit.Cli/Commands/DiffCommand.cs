@@ -138,8 +138,9 @@ internal static class DiffCommand
         if (removed > 0) parts.Add(Count(removed, "linha a menos", "linhas a menos"));
         if (fields.Count > 0)
         {
-            var rows = fields.Select(c => (c.Path.Asset.ToUpperInvariant(), c.Path.Row?.ToUpperInvariant())).Distinct().Count();
-            parts.Add($"{Count(fields.Count, "valor mudado", "valores mudados")} em {Count(rows, "linha", "linhas")}");
+            var containers = fields.Select(c => (c.Path.Asset.ToUpperInvariant(), c.Path.Container?.ToUpperInvariant())).Distinct().Count();
+            var isTable = fields.TrueForAll(c => c.Path.Row is not null);
+            parts.Add($"{Count(fields.Count, "valor mudado", "valores mudados")} em {(isTable ? Count(containers, "linha", "linhas") : Count(containers, "objeto", "objetos"))}");
         }
         return string.Join(", ", parts);
     }
@@ -155,7 +156,7 @@ internal static class DiffCommand
         PrintWholeRows("Linhas novas", [.. whole[ChangeKind.Added]], limit);
         PrintWholeRows("Linhas do jogo que o mod não tem", [.. whole[ChangeKind.Removed]], limit);
 
-        var rows = changes.Where(c => !c.Path.Field.IsEmpty).GroupBy(c => c.Path.Row!, StringComparer.OrdinalIgnoreCase).ToList();
+        var rows = changes.Where(c => !c.Path.Field.IsEmpty).GroupBy(c => c.Path.Container!, StringComparer.OrdinalIgnoreCase).ToList();
         if (rows.Count == 0) return;
         AnsiConsole.MarkupLine("  Valores mudados");
         foreach (var row in rows.Take(limit))

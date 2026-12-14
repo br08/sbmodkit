@@ -7,6 +7,30 @@
 #   newRows   false se o jogo ignora linhas novas
 #   rowNames  chaves, nos textos traduzidos do jogo, do nome que o jogador vê; {0} é a linha
 #   columns   significado das colunas; * vale por qualquer texto
+#
+# "classes" descreve, do mesmo jeito, os objetos de arquivos que não são tabelas, como as chaves da linha
+# do tempo de um golpe. Um objeto SBShowTimeScaleKey_3 é da classe SBShowTimeScaleKey.
+classes:
+  SBShowCamShakeKey:
+    title: Tremor de câmera
+    about: Um momento do golpe em que a câmera treme.
+    columns:
+      "bEnable": ligado
+
+  SBShowControlCamLagSpeedKey:
+    title: Atraso da câmera
+    about: Um momento do golpe em que a câmera demora mais ou menos para acompanhar a personagem.
+    columns:
+      "bEnable": ligado
+
+  SBShowTimeScaleKey:
+    title: Câmera lenta
+    about: Um momento do golpe em que o tempo corre em outra velocidade.
+    columns:
+      "bEnable": ligada
+      "Duration": duração em segundos
+      "TimeScale": velocidade do tempo (1 é a normal)
+
 tables:
   AcquisitionSkillTable:
     title: Árvore de habilidades
