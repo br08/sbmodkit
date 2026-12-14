@@ -110,6 +110,10 @@ public sealed class ScalarNode(ScalarType type, string? text) : ValueNode
             case ScalarType.Name when Text.Length == 0:
                 sb.Append("None");
                 break;
+            // Um nome feito só de espaços existe em alguns mods; sem aspas, pareceria vazio.
+            case ScalarType.Name when char.IsWhiteSpace(Text[0]) || char.IsWhiteSpace(Text[^1]):
+                sb.Append('"').Append(Text).Append('"');
+                break;
             default:
                 sb.Append(Text);
                 break;

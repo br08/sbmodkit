@@ -11,6 +11,9 @@ public interface IPackageIndex
     /// <summary>Caminho de arquivo com a grafia exata do vanilla, a partir do caminho de jogo.</summary>
     string? FilePathOf(string gamePath);
 
+    /// <summary>Caminhos de jogo de todos os pacotes dentro de uma pasta (<c>/Game/Local/Data/</c>), em ordem alfabética.</summary>
+    IReadOnlyList<string> FindUnder(string folder);
+
     int Count { get; }
 }
 
@@ -36,4 +39,7 @@ public sealed class PackageIndex : IPackageIndex
     public string? FilePathOf(ulong packageId) => _byId.GetValueOrDefault(packageId);
 
     public string? FilePathOf(string gamePath) => _byGamePath.GetValueOrDefault(gamePath);
+
+    public IReadOnlyList<string> FindUnder(string folder) =>
+        [.. _byGamePath.Keys.Where(p => p.StartsWith(folder, StringComparison.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase)];
 }

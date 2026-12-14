@@ -31,6 +31,13 @@ public class ValueNodeTests
         Assert.EndsWith("…", text);
     }
 
+    [Theory]
+    [InlineData("", "None")]
+    [InlineData(" ", "\" \"")]
+    [InlineData("P_Eve", "P_Eve")]
+    public void Nome_em_branco_aparece_entre_aspas(string name, string expected) =>
+        Assert.Equal(expected, new ScalarNode(ScalarType.Name, name).ToDisplay());
+
     [Fact]
     public void Linha_exibida_omite_os_campos_zerados() =>
         Assert.Equal("{Dano: 2}", Row(("Dano", 2), ("Outro", 0), ("Nome", ""), ("Lista", Names()), ("Ligado", false)).ToDisplay());

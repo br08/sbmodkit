@@ -8,7 +8,7 @@ namespace SbModKit.Cache;
 /// </summary>
 public sealed class CacheDatabase
 {
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
 
     private const string Schema = """
         CREATE TABLE file_hash (
@@ -21,16 +21,37 @@ public sealed class CacheDatabase
         CREATE TABLE package (
             build      TEXT NOT NULL,
             package_id INTEGER NOT NULL,
-            file_path  TEXT NOT NULL COLLATE NOCASE,
+            file_path  TEXT NOT NULL,
+            game_path  TEXT NOT NULL COLLATE NOCASE,
+            -- Preenchida quando o asset é aberto.
+            class      TEXT,
             PRIMARY KEY (build, package_id)
         ) WITHOUT ROWID;
-        CREATE INDEX package_by_path ON package (build, file_path);
+        -- As consultas por caminho citam este índice com INDEXED BY: por conta própria, o SQLite escolhe a
+        -- chave primária e percorre o build inteiro.
+        CREATE INDEX package_by_path ON package (build, game_path);
 
         -- Só existe a linha depois que o índice inteiro foi gravado.
         CREATE TABLE package_index (
             build TEXT PRIMARY KEY,
             count INTEGER NOT NULL
         ) WITHOUT ROWID;
+
+        -- O caminho de jogo de cada asset do mod depende do índice do vanilla, por isso o build na chave.
+        CREATE TABLE mod_assets (
+            build       TEXT NOT NULL,
+            fingerprint TEXT NOT NULL,
+            assets      TEXT NOT NULL,
+            PRIMARY KEY (build, fingerprint)
+        ) WITHOUT ROWID;
+
+        CREATE TABLE mod_diff (
+            build       TEXT NOT NULL,
+            fingerprint TEXT NOT NULL,
+            engine      TEXT NOT NULL,
+            diff        BLOB NOT NULL,
+            PRIMARY KEY (build, fingerprint, engine)
+        );
         """;
 
     private readonly string _connectionString;

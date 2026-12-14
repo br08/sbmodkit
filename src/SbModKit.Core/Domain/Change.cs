@@ -41,6 +41,7 @@ public sealed record Change
     [JsonIgnore]
     public ListNode? ValueList { get; init; }
 
+    [JsonIgnore]
     public string Id => Path.Id;
 
     /// <summary>Verdadeiro se as duas mudanças deixam a mesma entrada com o mesmo conteúdo.</summary>

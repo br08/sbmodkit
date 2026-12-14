@@ -1,7 +1,9 @@
 using Microsoft.Data.Sqlite;
 using SbModKit.Cache;
 using SbModKit.Core;
+using SbModKit.Core.Domain;
 using SbModKit.Toolchain;
+using static SbModKit.Tests.Support.Trees;
 
 namespace SbModKit.Tests.Cache;
 
@@ -51,6 +53,46 @@ public sealed class CacheTests : IDisposable
         Assert.Equal("SB/Content/Maps/Xion.umap", index.FilePathOf("/Game/Maps/Xion"));
         Assert.Null(index.FilePathOf("/Game/Local/Data/NaoExiste"));
         Assert.Null(index.FilePathOf("/PluginDoAutor/X"));
+        Assert.Equal(["/Game/Local/Data/EffectTable"], index.FindUnder("/game/local/data/"));
+    }
+
+    [Fact]
+    public async Task Indice_de_mods_e_classes_vale_so_para_o_build()
+    {
+        var database = new CacheDatabase(DatabasePath);
+        await new PackageIndexStore(database, retoc: null!).SaveAsync(
+            "build", [Package(7, "SB/Content/Local/Data/EffectTable.uasset")], TestContext.Current.CancellationToken);
+        var index = new ModIndex(database, "build");
+        var asset = new ListedAsset("/Game/Local/Data/EffectTable", "SB/Content/Local/Data/EffectTable.uasset", ulong.MaxValue, 10, false);
+
+        index.Save("mod", [asset]);
+        index.SaveClasses([("/Game/Local/Data/EffectTable", "DataTable"), ("/Game/Fora/DoVanilla", "X")]);
+
+        Assert.Equal([asset], index.Find("mod"));
+        Assert.Null(index.Find("outro"));
+        Assert.Equal("DataTable", index.ClassOf("/game/local/data/EffectTable"));
+        Assert.Null(index.ClassOf("/Game/Fora/DoVanilla"));
+        Assert.Null(new ModIndex(database, "build novo").Find("mod"));
+    }
+
+    [Fact]
+    public async Task Diff_volta_igual_do_cache_e_depende_da_versao_do_motor()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var store = new DiffStore(new CacheDatabase(DatabasePath));
+        var vanilla = Table(("Igual", Row(("A", 1))), ("Some", Row(("A", 1))), ("Muda", Row(("A", 1.5), ("Efeitos", Names("X")), ("Json", """[{"Alias":"B","V":1}]"""))));
+        var mod = Table(("Igual", Row(("A", 1))), ("Muda", Row(("A", 2.5), ("Efeitos", Names("X", "Y")), ("Json", """[{"Alias":"B","V":2}]"""))), ("Nova", Row(("A", 1))));
+        var diff = new ModDiff { ModId = "Pasta/Mod_P", Fingerprint = "f", BuildId = "b", Assets = [DiffTables(vanilla, mod)] };
+
+        await store.SaveAsync(diff, "1", cancellation);
+
+        Assert.Null(await store.FindAsync("b", "f", "2", cancellation));
+        Assert.Null(await store.FindAsync("outro build", "f", "1", cancellation));
+        var cached = (await store.FindAsync("b", "f", "1", cancellation))!;
+        Assert.Equal(5, diff.Changes.Count());
+        Assert.Equal(diff.Changes.Select(Describe), cached.Changes.Select(Describe));
+        Assert.Equal(diff.Changes.Select(c => (c.Path, c.Suspicion)), cached.Changes.Select(c => (c.Path, c.Suspicion)));
+        Assert.All(diff.Changes.Zip(cached.Changes), pair => Assert.True(pair.First.HasSameEffect(pair.Second)));
     }
 
     [Fact]

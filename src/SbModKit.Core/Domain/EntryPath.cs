@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Serialization;
+using SbModKit.Core.Json;
 using SbModKit.Core.Values;
 
 namespace SbModKit.Core.Domain;
@@ -9,6 +11,7 @@ namespace SbModKit.Core.Domain;
 /// <c>Asset / Export / Linha / Campo</c>. Quanto menos partes, maior o alcance; só o asset quer
 /// dizer "o arquivo inteiro".
 /// </summary>
+[JsonConverter(typeof(EntryPathJsonConverter))]
 public sealed class EntryPath : IEquatable<EntryPath>
 {
     /// <summary>Nome dado ao export de uma tabela, qualquer que seja o nome do objeto.</summary>
