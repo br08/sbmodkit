@@ -9,6 +9,16 @@ using SbModKit.Workspace;
 namespace SbModKit.Tests.Support;
 
 /// <summary>
+/// Testes que carregam tabelas grandes do jogo. Rodam um de cada vez: várias tabelas de 500 MB ao mesmo
+/// tempo esgotariam a memória.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class GameCollection
+{
+    public const string Name = "Jogo";
+}
+
+/// <summary>
 /// Acesso ao jogo e aos mods reais, só para leitura. Onde não houver jogo instalado, os testes de
 /// integração são pulados. O caminho pode ser indicado em <c>SBMODKIT_GAME</c>.
 /// </summary>

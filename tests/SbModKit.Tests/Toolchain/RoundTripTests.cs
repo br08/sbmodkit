@@ -6,6 +6,7 @@ using UAssetAPI.PropertyTypes.Objects;
 namespace SbModKit.Tests.Toolchain;
 
 /// <summary>Aceite da F0: carregar e salvar sem mudar nada produz os mesmos bytes; um valor editado sobrevive ao pacote.</summary>
+[Collection(GameCollection.Name)]
 [Trait("Categoria", "Integração")]
 public class RoundTripTests(GameFixture game)
 {
@@ -27,7 +28,7 @@ public class RoundTripTests(GameFixture game)
         var index = await game.Vanilla.GetIndexAsync(cancellation);
 
         var different = new System.Collections.Concurrent.ConcurrentBag<string>();
-        Parallel.ForEach(tables, new ParallelOptions { MaxDegreeOfParallelism = 6, CancellationToken = cancellation }, table =>
+        Parallel.ForEach(tables, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellation }, table =>
         {
             var path = game.Vanilla.LocalPath(index.FilePathOf(table)!);
             if (game.Loader.Load(path).UnreadableExports.Count > 0) different.Add(table + " (export ilegível)");

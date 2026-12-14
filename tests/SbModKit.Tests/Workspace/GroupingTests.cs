@@ -9,6 +9,7 @@ using SbModKit.Toolchain;
 namespace SbModKit.Tests.Workspace;
 
 /// <summary>Critérios de aceite da F3, com os mods reais.</summary>
+[Collection(GameCollection.Name)]
 [Trait("Categoria", "Integração")]
 public class GroupingTests(GameFixture fixture)
 {

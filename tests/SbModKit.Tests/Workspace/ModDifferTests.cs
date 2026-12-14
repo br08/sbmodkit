@@ -5,6 +5,7 @@ using SbModKit.Tests.Support;
 namespace SbModKit.Tests.Workspace;
 
 /// <summary>Critérios de aceite da F2, com os mods reais.</summary>
+[Collection(GameCollection.Name)]
 [Trait("Categoria", "Integração")]
 public class ModDifferTests(GameFixture fixture)
 {

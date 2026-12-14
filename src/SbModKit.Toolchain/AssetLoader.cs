@@ -16,7 +16,18 @@ public sealed record LoadedAsset(
     string Path,
     UAsset Asset,
     IReadOnlyList<string> UnreadableExports,
-    IReadOnlySet<int> UnresolvedImports);
+    IReadOnlySet<int> UnresolvedImports)
+{
+    /// <summary>
+    /// Esquece as linhas das tabelas. Uma tabela grande ocupa centenas de MB, e quem guarda um único
+    /// valor dela segura todo o resto; depois disto, só os valores guardados continuam na memória. Eles
+    /// ainda podem ser lidos e copiados, mas o asset não pode mais ser gravado.
+    /// </summary>
+    public void ReleaseRows()
+    {
+        foreach (var table in Asset.Exports.OfType<DataTableExport>()) table.Table = new UDataTable();
+    }
+}
 
 /// <summary>Lê e grava assets legacy da UE 4.26 com os mappings do jogo.</summary>
 public sealed class AssetLoader
@@ -56,6 +67,7 @@ public sealed class AssetLoader
         {
             if (IsUnresolved(asset, asset.Imports[i])) unresolved.Add(i);
         }
+        AssetCompactor.Compact(asset);
         return new LoadedAsset(uassetPath, asset, unreadable, unresolved);
     }
 

@@ -3,6 +3,7 @@ using SbModKit.Tests.Support;
 
 namespace SbModKit.Tests.Scanner;
 
+[Collection(GameCollection.Name)]
 [Trait("Categoria", "Integração")]
 public class RealInstallTests(GameFixture fixture)
 {

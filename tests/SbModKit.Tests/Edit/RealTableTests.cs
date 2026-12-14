@@ -7,6 +7,7 @@ using SbModKit.Toolchain;
 namespace SbModKit.Tests.Edit;
 
 /// <summary>O aplicador de mudanças contra as tabelas de verdade.</summary>
+[Collection(GameCollection.Name)]
 [Trait("Categoria", "Integração")]
 public class RealTableTests(GameFixture game)
 {
