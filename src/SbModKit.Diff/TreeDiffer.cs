@@ -106,7 +106,7 @@ public sealed class TreeDiffer(ArrayRules rules, string scope)
         }
         for (var i = 0; i < alignment.Mod.Count; i++)
         {
-            if (!ours.Contains(alignment.Mod[i])) Add(Inside(path, alignment.Mod[i]), ChangeKind.Added, null, mod.Items[i], mod);
+            if (!ours.Contains(alignment.Mod[i])) Add(Inside(path, alignment.Mod[i]), ChangeKind.Added, null, mod.Items[i], new Placement(alignment.Mod, i));
         }
 
         // Só conta como reordenação se os elementos que já existiam trocaram de ordem entre si.
@@ -117,23 +117,23 @@ public sealed class TreeDiffer(ArrayRules rules, string scope)
 
     private void CompareMaps(EntryPath path, MapNode vanilla, MapNode mod)
     {
-        if (!vanilla.Entries.Concat(mod.Entries).All(e => e.Key is ScalarNode))
+        if (ListAligner.Identify(vanilla) is not { } ours || ListAligner.Identify(mod) is not { } theirs)
         {
             Add(path, ChangeKind.Modified, vanilla, mod);
             return;
         }
-        var theirs = mod.Entries.ToDictionary(e => ((ScalarNode)e.Key).Text, e => e, StringComparer.OrdinalIgnoreCase);
-        var ours = vanilla.Entries.Select(e => ((ScalarNode)e.Key).Text).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in vanilla.Entries)
+        var positions = new Dictionary<PathSegment, int>();
+        for (var i = 0; i < theirs.Count; i++) positions.Add(theirs[i], i);
+        for (var i = 0; i < ours.Count; i++)
         {
-            var key = ((ScalarNode)entry.Key).Text;
-            var inner = Inside(path, PathSegment.Entry(key));
-            if (theirs.TryGetValue(key, out var match)) Compare(inner, entry.Value, match.Value);
-            else Add(inner, ChangeKind.Removed, entry.Value, null);
+            var inner = Inside(path, ours[i]);
+            if (positions.Remove(ours[i], out var match)) Compare(inner, vanilla.Entries[i].Value, mod.Entries[match].Value);
+            else Add(inner, ChangeKind.Removed, vanilla.Entries[i].Value, null);
         }
-        foreach (var (key, entry) in theirs)
+        // O que sobrou só existe no mod.
+        foreach (var i in positions.Values.Order())
         {
-            if (!ours.Contains(key)) Add(Inside(path, PathSegment.Entry(key)), ChangeKind.Added, null, entry.Value);
+            Add(Inside(path, theirs[i]), ChangeKind.Added, null, mod.Entries[i].Value, new Placement(theirs, i, mod.Entries[i].Key));
         }
     }
 
@@ -145,11 +145,11 @@ public sealed class TreeDiffer(ArrayRules rules, string scope)
         }
     }
 
-    private void Add(EntryPath path, ChangeKind kind, ValueNode? vanilla, ValueNode? value, ListNode? list = null) =>
-        _changes.Add(new Change { Path = path, Kind = kind, Vanilla = vanilla, Value = value, ValueList = list });
+    private void Add(EntryPath path, ChangeKind kind, ValueNode? vanilla, ValueNode? value, Placement? placement = null) =>
+        _changes.Add(new Change { Path = path, Kind = kind, Vanilla = vanilla, Value = value, Placement = placement });
 
     private static EntryPath Inside(EntryPath path, PathSegment segment) => path.WithField(path.Field.Append(segment));
 
     private static ListNode ToOrder(IEnumerable<PathSegment> segments) =>
-        new("ordem", [.. segments.Select(s => new ScalarNode(ScalarType.Name, s.Key + (s.Occurrence > 1 ? $"#{s.Occurrence}" : "")))]);
+        new("ordem", [.. segments.Select(s => new ScalarNode(ScalarType.Name, s.Key + (s.Occurrence > 1 ? $"#{s.Occurrence}" : "")) { Source = s })]);
 }
