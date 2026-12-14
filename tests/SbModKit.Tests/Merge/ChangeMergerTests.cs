@@ -323,7 +323,7 @@ public class ChangeMergerTests
     private static AssetTree Finish((string, Cells)[] game, ResolvedMerge resolved)
     {
         var vanilla = Read(game);
-        var accepted = CustomValues.Apply(new AssetDiffer(Trees.Rules), Trees.Asset, vanilla.Table!, [.. resolved.Accepted.Select(a => a.Change)], resolved.Custom);
+        var accepted = CustomValues.Apply(new AssetDiffer(Trees.Rules), Trees.Asset, vanilla, [.. resolved.Accepted.Select(a => a.Change)], resolved.Custom);
         var result = Apply(game, accepted);
         Assert.Empty(ChangeCheck.FindProblems(accepted, vanilla, result, Trees.DiffTables));
         return result;

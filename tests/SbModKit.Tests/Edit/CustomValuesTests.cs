@@ -73,7 +73,7 @@ public class CustomValuesTests
     {
         var mod = Compare(Read(Vanilla), Read([.. Vanilla, ("Nova", new Cells { ["Dano"] = 5.0, ["Json"] = """[{"Alias":"X","T":1}]""" })]));
 
-        var accepted = CustomValues.Apply(new AssetDiffer(Trees.Rules), Trees.Asset, Read(Vanilla).Table!, mod, [new(Path("Nova", "Json[Alias=X].T"), "7"), new(Path("nova", "Dano"), "6")]);
+        var accepted = CustomValues.Apply(new AssetDiffer(Trees.Rules), Trees.Asset, Read(Vanilla), mod, [new(Path("Nova", "Json[Alias=X].T"), "7"), new(Path("nova", "Dano"), "6")]);
 
         Assert.Equal(["+ : {Json: [{Alias: \"X\", T: 7}], Dano: 6}"], accepted.Select(Trees.Describe));
         Assert.Empty(ChangeCheck.FindProblems(accepted, Compare(Read(Vanilla), Apply(Vanilla, accepted))));
@@ -86,12 +86,12 @@ public class CustomValuesTests
     {
         var removal = Compare(Read(Vanilla), Read());
 
-        Assert.Contains("não tem a linha \"Z\"", Assert.Throws<EditException>(() => { CustomValues.Apply(new AssetDiffer(Trees.Rules), Trees.Asset, Read(Vanilla).Table!, [], [new(Path("Z", "Dano"), "1")]); }).Message);
+        Assert.Contains("não tem a linha \"Z\"", Assert.Throws<EditException>(() => { CustomValues.Apply(new AssetDiffer(Trees.Rules), Trees.Asset, Read(Vanilla), [], [new(Path("Z", "Dano"), "1")]); }).Message);
         Assert.Contains("tira a linha A", Assert.Throws<EditException>(() => { Set(removal, ("Dano", "1")); }).Message);
     }
 
     private static IReadOnlyList<Change> Set(IReadOnlyList<Change> accepted, params (string Field, string Text)[] values) =>
-        CustomValues.Apply(new AssetDiffer(Trees.Rules), Trees.Asset, Read(Vanilla).Table!, accepted, values.Select(v => new CustomValue(Path("A", v.Field), v.Text)));
+        CustomValues.Apply(new AssetDiffer(Trees.Rules), Trees.Asset, Read(Vanilla), accepted, values.Select(v => new CustomValue(Path("A", v.Field), v.Text)));
 
     private static EntryPath Path(string row, string field) => new(Trees.Asset, EntryPath.TableExport, row, ValuePath.Parse(field));
 }
