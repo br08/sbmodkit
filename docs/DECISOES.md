@@ -9,3 +9,6 @@ Registro do que foi decidido durante a implementação e do que mudou em relaç�
 | 3 | F0 | Um comando a mais, `sbmod lab` | Gera os paks dos testes que dependem do jogo. Não instala nada. |
 | 4 | F0 | Os testes no jogo não bloqueiam as fases | Decisão do usuário. As fases seguem com testes automatizados, e os paks e o [roteiro](TESTES-NO-JOGO.md) ficam prontos para conferência. |
 | 5 | F8 | Interface em **Avalonia** | Decisão do usuário: roda no Windows e no Linux/Steam Deck. |
+| 6 | F1 | A idade do jogo vem da **data de compilação** gravada no executável | A data do arquivo em disco muda a cada cópia ou download. O executável instalado é um arquivo de 2026-05-08, mas foi compilado em 2025-09-12. A §2.5 do plano usava a data do arquivo. |
+| 7 | F1 | A idade de um mod vem do **arquivo baixado**, não da pasta `~mods` | Em `~mods` a data é a da instalação. O nome que o Nexus dá ao download traz a data de publicação; sem ele, vale a data do conteúdo do zip. |
+| 8 | F1 | O hash de um mod Zen é calculado a partir do `.utoc` | O `.utoc` já guarda o hash de cada chunk. Ler os `.ucas` inteiros a cada varredura custaria centenas de MB. |

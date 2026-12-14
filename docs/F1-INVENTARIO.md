@@ -1,0 +1,35 @@
+# F1: inventário
+
+`sbmod scan` lista tudo o que está instalado e mostra quais assets são fornecidos por mais de um mod. Só lê; não escreve nada na pasta do jogo.
+
+```text
+sbmod scan            resumo, sobreposições e avisos
+sbmod scan --all      todos os mods, um a um
+sbmod scan --json     inventário completo, para scripts
+```
+
+Uma varredura de 122 mods em container leva cerca de 4 s.
+
+## De onde vem cada informação
+
+| Informação | Fonte |
+|---|---|
+| Conteúdo de um mod Zen | `retoc list`, uma chamada por pasta |
+| Conteúdo de um pak legacy | `repak list` |
+| Qual asset do jogo é substituído | ID do pacote, comparado com o índice do vanilla |
+| Classe do asset | estimada pelo caminho e pelo nome, e marcada como "pelo nome"; a classe exata só vem ao abrir o asset |
+| Mod do UE4SS ligado ou não | `enabled.txt` dentro do mod; depois `mods.txt`; depois `mods.json` |
+| Versão do jogo (BuildId) | hash dos `pakchunk*.utoc` e do executável; não muda quando mods são instalados |
+
+## Detalhes que enganam
+
+- **O caminho dentro do container é só um rótulo.** Muitos mods foram empacotados com o nome do projeto do autor (`SkinExperiment/Content/…`) e mesmo assim substituem `/Game/…`. O jogo usa o ID do pacote, e o programa também.
+- **O `.pak` de um trio nem sempre é um stub.** Alguns mods repetem os mesmos assets em formato legacy dentro do `.pak`. O programa lê o `.pak` quando ele passa de 1 KB e descarta as repetições.
+- **Um trio quebrado derruba a pasta inteira.** Se falta o `.ucas` de um mod, o `retoc` recusa todos os containers da pasta. Nesse caso os outros mods são lidos um a um.
+
+## Avisos que a varredura dá
+
+- trio incompleto, que o jogo não carrega;
+- `.zip`, `.7z` ou `.rar` esquecido dentro de `~mods`;
+- o mesmo mod instalado mais de uma vez;
+- `mods.txt` e `mods.json` do UE4SS em desacordo.
