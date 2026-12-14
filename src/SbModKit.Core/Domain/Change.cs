@@ -14,6 +14,10 @@ public enum SuspicionReason
 {
     /// <summary>A linha existe no vanilla e falta no mod: quase sempre o mod partiu de uma tabela anterior a ela.</summary>
     MissingRow,
+    /// <summary>O mod deixa a entrada como ela era numa versão anterior do jogo.</summary>
+    OldVersion,
+    /// <summary>O mod é mais antigo que o jogo, e a linha foge do resto do que ele muda. É só um palpite.</summary>
+    OffTheme,
 }
 
 /// <summary>Motivo para desconfiar que a mudança não é intenção do autor do mod, e sim tabela velha (§5).</summary>

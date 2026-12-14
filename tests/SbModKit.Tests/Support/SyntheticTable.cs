@@ -59,9 +59,11 @@ internal static class SyntheticTable
     {
         using var directory = new TempDirectory(Path.GetTempPath(), "sbmodkit-tabela");
         var path = directory.Combine("EffectTable.uasset");
-        Loader.Save(Build(rows), path);
+        Save(path, rows);
         return Loader.Load(path);
     }
+
+    public static void Save(string path, params (string Row, Cells Cells)[] rows) => Loader.Save(Build(rows), path);
 
     /// <summary>Grava, lê de novo e devolve a tabela, como faz quem gera um pacote.</summary>
     public static AssetTree SaveAndRead(LoadedAsset table)
