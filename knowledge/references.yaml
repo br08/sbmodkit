@@ -1,0 +1,705 @@
+# Que colunas citam linhas de outras tabelas. É o que liga uma mudança à outra (§6 do plano).
+#
+# Levantado dos dados do jogo: em cada coluna abaixo, quase todos os valores são nomes de linha da
+# tabela indicada. O caminho da coluna usa pontos para entrar em structs e em JSON, e não diferencia
+# maiúsculas. Quando há mais de uma tabela, a referência pode apontar para qualquer uma delas.
+
+AchievementTable:
+  CheckAchievementAliasArray: AchievementTable
+  CompleteAcquisitionSkillArray: AcquisitionSkillTable
+  ProgressAchievementArrayOnCompleted: AchievementTable
+  ProgressAchievementOnCompleted: AchievementTable
+  ProgressAchievementOnCompleted2: AchievementTable
+  RewardAcquisitionSkillArray: AcquisitionSkillTable
+AcquisitionSkillTable:
+  ConsumeItemAlias: ItemTable
+  PassiveSkillFunctionAlias: PassiveSkillFunctionTable
+  RequiredAcquisitionSkillAliasArray: AcquisitionSkillTable
+  RequiredCompleteAchievement: AchievementTable
+  SkillCommandAlias: SkillCommandTable
+  SkillPriorityAlias: SkillPriorityTable
+  TrainingRoom: TrainingRoomSettingTable
+ActivityTable:
+  EndActivityAchievement: AchievementTable
+  Name: ActivityTable
+  StartActivityAchievement: AchievementTable
+ActorPlayPresetTable:
+  AcquisitionSkillList: AcquisitionSkillTable
+  EquipItem_Gear1: ItemTable
+  EquipItem_Gear2: ItemTable
+  EquipItem_Gear3: ItemTable
+  EquipItem_Gear4: ItemTable
+  EquipItem_Protector1: ItemTable
+  EquipItem_Protector2: ItemTable
+  ItemList: ItemTable
+  MaintainCompleteAchievementList: AchievementTable
+AlbumTable:
+  AchievementPopup: AchievementTable
+  AchievementUnlocked: AchievementTable
+  AchievementUsed: AchievementTable
+  ConditionGroupDisplay: ConditionGroupTable
+AreaControlVolumeTable:
+  AdmissionPossibleTribeArray: CharacterTribeTable
+BossChallengeTable:
+  EnemyEventSpawnList: EventSpawnTable
+  MaximumNewGamePlusPresetAlias: ActorPlayPresetTable
+  MaximumNewGamePlusPresetAliasHardMode: ActorPlayPresetTable
+  MaximumNewGamePlusPresetAliasStoryMode: ActorPlayPresetTable
+  MaximumPresetAlias: ActorPlayPresetTable
+  MaximumPresetAliasHardMode: ActorPlayPresetTable
+  MaximumPresetAliasStoryMode: ActorPlayPresetTable
+  MinimumPresetAlias: ActorPlayPresetTable
+  MinimumPresetAliasHardMode: ActorPlayPresetTable
+  MinimumPresetAliasStoryMode: ActorPlayPresetTable
+  ResourceCacheCharacterAliases: CharacterTable
+  SpawnPointAlias: ZoneCampTable
+  StageGroup: BossChallengeTable
+  UnlockAchievementArray: AchievementTable
+  ZoneAlias: ZoneTable
+CanTable:
+  AchievementAlias: AchievementTable
+  AcquireEnvSpawnAlias: ZoneEnvSpawnTable
+  CollectionEnvSpawnAliases: ZoneEnvSpawnTable
+  DetectEnvSpawnAlias: ZoneEnvSpawnTable
+  ItemAlias: ItemTable
+CharacterDeadTable:
+  MoveAliasWhenDead: CharacterMoveTable
+CharacterLevelTable:
+  ConditionGroup: ConditionGroupTable
+  RequiredItemAlias1: ItemTable
+CharacterMoveTable:
+  TargetFilterAlias: TargetFilterTable
+CharacterStanceTable:
+  AnimSet_Airborne_LowerBody: CharacterAnimSetTable
+  AnimSet_Airborne_UpperBody: CharacterAnimSetTable
+  AnimSet_Battle_LowerBody: CharacterAnimSetTable
+  AnimSet_Battle_UpperBody: CharacterAnimSetTable
+  AnimSet_Dead_LowerBody: CharacterAnimSetTable
+  AnimSet_Dead_UpperBody: CharacterAnimSetTable
+  AnimSet_Down_LowerBody: CharacterAnimSetTable
+  AnimSet_Down_UpperBody: CharacterAnimSetTable
+  AnimSet_Groggy_LowerBody: CharacterAnimSetTable
+  AnimSet_Groggy_UpperBody: CharacterAnimSetTable
+  AnimSet_Peaceful_LowerBody: CharacterAnimSetTable
+  AnimSet_Peaceful_UpperBody: CharacterAnimSetTable
+  CommandArray: SkillCommandTable
+  Condition_ActiveEffectAliasArray: EffectTable
+  Condition_FourthlyWeaponEquipmentAlias: EquipmentTable
+  Condition_NoneEffectAliasArray: EffectTable
+  Condition_SecondaryWeaponEquipmentAlias: EquipmentTable
+  Condition_ThirdlyWeaponEquipmentAlias: EquipmentTable
+  Condition_WeaponEquipmentAlias: EquipmentTable
+  DeadSkillAlias: SkillTable
+  EndEffect.Alias: EffectTable
+  MountableEquipmentAliasArray: EquipmentTable
+  StartEffect.Alias: EffectTable
+CharacterTable:
+  AttackerEffectWhenDead.Alias: EffectTable
+  ConditionList_OverrideTribe: ConditionTable
+  DeadAlias: CharacterDeadTable
+  DefaultDetectAIAlias: CharacterDetectAITable
+  DefaultEffectArray: EffectTable
+  DefaultEquipmentAliasArray: EquipmentTable
+  DefaultStanceAlias: CharacterStanceTable
+  EffectAliasArrayForStoryMode: EffectTable
+  EffectAliasArrayWhenCollisionGroupGaugeZero1: EffectTable
+  EffectAliasArrayWhenCollisionGroupGaugeZero2: EffectTable
+  EffectAliasArrayWhenCollisionGroupGaugeZero3: EffectTable
+  EffectAliasArrayWhenCollisionGroupGaugeZero4: EffectTable
+  EffectAliasArrayWhenCollisionGroupGaugeZero5: EffectTable
+  EffectAliasByCriticalHitArray: EffectTable
+  EffectAliasToTargetByCriticalHitArray: EffectTable
+  EffectAliasWhenZeroHPArray: EffectTable
+  EffectAliasWhenZeroShieldArray: EffectTable
+  EffectAliasWhenZeroStaminaArray: EffectTable
+  JumpEffectArray: EffectTable
+  MonsterWarpEffectList: EffectTable
+  NarrowDetectAIAlias: CharacterDetectAITable
+  OverrideTribe: CharacterTribeTable
+  RefAppearance: CharacterAppearanceTable
+  SpawnEffectList: EffectTable
+  StanceAliasArray: CharacterStanceTable
+  Tribe: CharacterTribeTable
+  Type: CharacterTable
+CharacterTribeTable:
+  TargetTribe1: CharacterTribeTable
+  TargetTribe10: CharacterTribeTable
+  TargetTribe2: CharacterTribeTable
+  TargetTribe3: CharacterTribeTable
+  TargetTribe4: CharacterTribeTable
+  TargetTribe5: CharacterTribeTable
+  TargetTribe6: CharacterTribeTable
+  TargetTribe7: CharacterTribeTable
+  TargetTribe8: CharacterTribeTable
+  TargetTribe9: CharacterTribeTable
+CheatProgressQuestCommandsTable:
+  CompleteQuestList: QuestTable
+  GamePlayProgressRecord: GamePlayProgressRecordTable
+CheatQuestTable:
+  CheatProgressQuestCommandsTable: CheatProgressQuestCommandsTable
+  StartWorld: WorldTable
+ConditionGroupTable:
+  ConditionGroup1: ConditionGroupTable
+  ConditionGroup2: ConditionGroupTable
+  Conditions: ConditionTable
+ConditionTable:
+  CustomStr02: ZoneEnvSpawnTable
+  CustomStr03: QuestTaskTable
+EffectCombinationTable:
+  Effect1: EffectTable
+  Effect2: EffectTable
+  Effect3: EffectTable
+  ResultEffectAliasArray: EffectTable
+EffectTable:
+  ActionValue1: [EquipmentTable, ItemTable, SkillTable, CharacterTable]
+  ActionValue1.CharacterAlias: CharacterTable
+  ActionValue1.CheckEquipmentAlias: EquipmentTable
+  ActionValue1.Effect1: EffectTable
+  ActionValue1.Effect2: EffectTable
+  ActionValue1.Effect3: EffectTable
+  ActionValue1.ItemAlias: ItemBulletTable
+  ActionValue1.SkillAlias: SkillTable
+  ActionValue1.SkillCommandName1: SkillCommandTable
+  ActionValue1.SkillCommandName2: SkillCommandTable
+  ActionValue1.SkillCommandName4: SkillCommandTable
+  ActionValue1.Tag1: CharacterTribeTable
+  ActionValue1.TargetFilterAlias: TargetFilterTable
+  ActionValue2: [EquipmentTable, ItemTable, SkillTable]
+  ActionValue2.BulletAlias: ItemBulletTable
+  ActionValue2.CharacterAlias: CharacterTable
+  ActionValue2.Effect1: EffectTable
+  ActionValue2.Effect2: EffectTable
+  ActionValue2.SkillAlias: SkillTable
+  ActionValue3: SkillTable
+  ActionValue4: SkillTable
+  ActionValue5: SkillTable
+  ActiveProjectileAlias: ProjectileTable
+  ActiveProjectileTargetFilterAlias: TargetFilterTable
+  ActiveTargetEffectAliasArray: EffectTable
+  ActiveTargetFilterAlias: TargetFilterTable
+  ChainEffectAliasArray: EffectTable
+  ConditionActive_ActiveTribe: CharacterTribeTable
+  ConditionActive_CheckEffectAliasArray: EffectTable
+  ConditionActive_CheckNoneCharacterFlagAliasArray: CharacterTable
+  ConditionActive_CheckNoneEffectAliasArray: EffectTable
+  ConditionActive_ConstructorActorAcquisitionAlias: AcquisitionSkillTable
+  ConditionActive_DeactiveConstructorActorAcquisitionAlias: AcquisitionSkillTable
+  ConditionActive_DeactiveTribe: CharacterTribeTable
+  ConditionActive_ItemAlias: ItemTable
+  ConditionActive_MainActorAcquisitionAlias: AcquisitionSkillTable
+  ConditionChainSelfEffectAliasArray: EffectTable
+  ConditionChainTargetEffectAliasArray: EffectTable
+  ConditionEnd1.ChainEffectAlias: EffectTable
+  ConditionEnd1.ItemAlias: ItemTable
+  ConditionEnd2.chainEffectAlias: EffectTable
+  ConditionEnd2.ItemAlias: ItemTable
+  ConditionEnd3.chainEffectAlias: EffectTable
+  ConditionEnd4.chainEffectAlias: EffectTable
+  ConditionEnd5.chainEffectAlias: EffectTable
+  DeactiveTargetEffectAliasArray: EffectTable
+  DeactiveTargetFilterAlias: TargetFilterTable
+  DispelFlagsArray: EffectTable
+  ElementTargetFilterAlias: TargetFilterTable
+  ExpansionFromAcquisitionAlias1: AcquisitionSkillTable
+  ExpansionFromAcquisitionAlias2: AcquisitionSkillTable
+  ExpansionFromAcquisitionAlias3: AcquisitionSkillTable
+  FixedTargetFilterAlias: TargetFilterTable
+  ImmuneEffectGroupArray: EffectTable
+  LoopTargetEffectAliasArray: EffectTable
+  LoopTargetFilterAlias: TargetFilterTable
+  MoveAlias: CharacterMoveTable
+  OverrideTribe: CharacterTribeTable
+  StanceAlias: CharacterStanceTable
+  TargetChainEffectAliasWhenZeroShieldArray: EffectTable
+EffectVolumePropertyTable:
+  DeadCountEffectAliasList01: EffectTable
+  DeadCountEffectAliasList02: EffectTable
+  DeadCountEffectAliasList03: EffectTable
+  DeadCountEffectAliasList04: EffectTable
+  DeadCountEffectAliasList05: EffectTable
+  DeadCountEffectAliasList06: EffectTable
+EffectVolumeTable:
+  ActiveZoneAlias: ZoneTable
+  AlwaysActiveEffectAlias: EffectTable
+  EnterEffectAlias: EffectTable
+  PropertyData: EffectVolumePropertyTable
+  ResetTargetAlias: EventSpawnTable
+EquipStatViewerTable:
+  Achievement: AchievementTable
+  ConditionGroup: ConditionGroupTable
+EventActorEffectTable:
+  ActorEffectAlias: EffectTable
+  EventCondition: ConditionTable
+  EventConditionGroup: ConditionGroupTable
+EventAIDecoratorTable:
+  TargetFilter: LevelTargetFilter
+EventAreaControlVolumeControlTable:
+  AreaControlVolume1: AreaControlVolumeTable
+  AreaControlVolume2: AreaControlVolumeTable
+EventEffectVolumeControlTable:
+  EffectVolume: EffectVolumeTable
+EventEnvControlTable:
+  EnvSpawnAlias: ZoneEnvSpawnTable
+  EventCondition: ConditionTable
+  EventConditionGroup: ConditionGroupTable
+  TargetCamp: ZoneCampTable
+EventGiftTable:
+  ItemList: ItemTable
+EventGuideActionTable:
+  GuideActionAlias: GuideActionTable
+EventInteractCampTable:
+  CampEnvSpawnAlias: ZoneEnvSpawnTable
+  SoundEventAlias: SoundEventTable
+EventItemActionTable:
+  Item: ItemTable
+  TargetFilter: LevelTargetFilter
+EventItemTable:
+  AcquireZoneEvents: ZoneEventTable
+  CheckAchievements: AchievementTable
+  SpawnItemAlias: ItemTable
+  SpawnPointName: EventItemTable
+  World: WorldTable
+  Zone: ZoneTable
+EventLevelSeqTable:
+  EventCondition: ConditionTable
+  EventConditionGroup: ConditionGroupTable
+EventMetaAITable:
+  ForceThink_BehaviorAlias: MetaAIBehaviorTable
+EventNewGamePlusSpawnTable:
+  AIGroupAlias: AIGroupTable
+  CharacterAlias: CharacterTable
+  PathWay: EventNewGamePlusSpawnTable
+  SpawnPointName: EventNewGamePlusSpawnTable
+  Zone: ZoneTable
+EventObjectControlTable:
+  EventCondition: ConditionTable
+  TargetDataAlias: ZoneTriggerTable
+  TargetFilter: LevelTargetFilter
+EventQuestTable:
+  EventConditionGroup: ConditionGroupTable
+  Quest: QuestTable
+EventRequestPathWayTable:
+  LevelTargetFilter: LevelTargetFilter
+EventSpawnTable:
+  AIGroupAlias: AIGroupTable
+  CharacterAlias: CharacterTable
+  CheckAchievements: AchievementTable
+  ConditionsTrigger: ConditionTable
+  ConditionTriggerEvent: ZoneEventTable
+  EventFirstTimeOnBattle: ZoneEventTable
+  EventOnBattle: ZoneEventTable
+  EventOnDead: ZoneEventTable
+  EventOnSpawning: ZoneEventTable
+  InteractionDisable_Condition: ConditionTable
+  MetaAIAlias: MetaAITable
+  PathWay: EventSpawnTable
+  PuzzleInputText1: PuzzleStringArrayTable
+  ShopDataList: ShopTable
+  SpawnEffectList: EffectTable
+  SpawnPointName: EventSpawnTable
+  WorldMapDisplayConditionGroup: ConditionGroupTable
+  Zone: ZoneTable
+EventTheaterTable:
+  EventCondition: ConditionTable
+  EventConditionGroup: ConditionGroupTable
+  EventSpawnAlias: EventSpawnTable
+EventZoneControlTable:
+  ZoneAlias: ZoneTable
+EventZoneWarpTable:
+  TargetWorld: WorldTable
+  TargetZoneCamp: ZoneCampTable
+GamePlayProgressRecordTable:
+  DebugTargetCamp: ZoneCampTable
+  QuestTaskGroup: QuestTaskGroupTable
+  Zone: ZoneTable
+GearStatTable:
+  EffectAliasArray: EffectTable
+GuideActionTable:
+  QuestTaskGroupAlias: QuestTaskGroupTable
+  ZoneEventsWhenArrive: ZoneEventTable
+  ZoneEventsWhenComplete: ZoneEventTable
+  ZoneEventsWhenStart: ZoneEventTable
+GuideMessageTable:
+  CancelConditionGroup: ConditionGroupTable
+  GuideCompleteAchievementAlias: AchievementTable
+  GuideSkipAchievementAlias: AchievementTable
+  GuideTimeOutAchievementAlias: AchievementTable
+  StartConditionGroup: ConditionGroupTable
+  UIActionRequestGroup: UIActionRequestTable
+HintTable:
+  ActivateZoneTriggerAliasArray: ZoneTriggerTable
+ItemConsumableTable:
+  ConditionGroup: ConditionGroupTable
+  ConsumeSkillAlias: SkillTable
+  EffectAliasArray: EffectTable
+ItemEquipableTable:
+  BaseStatGroupAlias: GearStatGroupTable
+ItemFishTable:
+  RewardGroup: ItemTable
+  RewardItemAlias: ItemTable
+ItemReplacementTable:
+  ReplacementItemAlias: ItemTable
+ItemSkillEquipableTable:
+  AcquisitionSkillAliasArray: AcquisitionSkillTable
+  RequiredItemAliasArray: ItemTable
+ItemSpawnTable:
+  ItemAlias: ItemTable
+ItemTable:
+  AfterGainShowParam: ShowParamTable
+  BulletAlias: ItemBulletTable
+  ConsumableAlias: ItemConsumableTable
+  EquipableAlias: ItemEquipableTable
+  EquipmentAlias: EquipmentTable
+  EquipmentAlias2: EquipmentTable
+  InventoryAlias: ItemTable
+  ValidConditionGroup: ConditionGroupTable
+KeyMappingRolloverTable:
+  FirstKey: KeyMappingTable
+  SecondKey: KeyMappingTable
+KeyMappingTable:
+  DuplicateAllowArray: KeyMappingTable
+  DuplicateCombinationKeyAllowArray: KeyMappingTable
+  DuplicateDenyArray: KeyMappingTable
+LevelTargetFilter:
+  EnvAlias: ZoneEnvSpawnTable
+  EnvSpawnAlias: ZoneEnvSpawnTable
+  EventSpawnAlias: EventSpawnTable
+  SpawnPointName: EventSpawnTable
+  TargetAlias: CharacterTable
+LoadingScreenGameTipTable:
+  ConditionGroup: ConditionGroupTable
+MailBoxGiftTable:
+  EnableMailBoxEnvSpawnList: ZoneEnvSpawnTable
+ManualTable:
+  GroupUnlockAchievementAlias: AchievementTable
+  GroupUnlockConditionGroupAlias: ConditionGroupTable
+MetaAITable:
+  BehaviorAliasArray: MetaAIBehaviorTable
+NikkeLostArticleTable:
+  ClearNikkeStageAlias: NikkeStageTable
+  ClearRewardGroupAlias: ItemTable
+  DontDetectConditionGroup: ConditionGroupTable
+  ItemAlias: ItemTable
+NikkeStageTable:
+  BossEnemySpawnList: EventSpawnTable
+  DefenseAreaEnv: ZoneEnvSpawnTable
+  DronFriendlyNpcEffectAfterClear: EffectTable
+  PlayerAcquisitionSkillList: AcquisitionSkillTable
+  PlayerStartEffects: EffectTable
+  PlayerStartItems: ItemTable
+  StartCamp: ZoneCampTable
+PassiveSkillFunctionTable:
+  PassiveSkillEffectAliasArray: EffectTable
+PhotoChallengeTable:
+  LinkedQuestTaskAlias: QuestTaskTable
+  TargetZoneEnvActorAlias: ZoneEnvSpawnTable
+PhotoModeImageTable:
+  EnableConditionGroup: ConditionGroupTable
+ProjectileTable:
+  CreateProjectileAliasArrayWhenDestruction: ProjectileTable
+  ProjectileArriveEffectAlias.Alias: EffectTable
+  ProjectileDestructionOwnerEffectAlias.alias: EffectTable
+  ProjectileEndCreateProjectileAliasArray: ProjectileTable
+  ProjectileEndEffectAlias.Alias: EffectTable
+  ProjectileShotEffectAlias.Alias: EffectTable
+  ReflectDestTargetOverrideAlias: ProjectileTable
+  ReflectJustActionTargetFilterAlias: TargetFilterTable
+  ReflectTargetFilterAlias: TargetFilterTable
+  SkillResultAliasWhenProjectileGuard: SkillResultTable
+  SkillResultAliasWhenProjectileHit: SkillResultTable
+  SkillResultAliasWhenProjectileJustParry: SkillResultTable
+  SkillResultAliasWhenProjectileParry: SkillResultTable
+  SkillResultAliasWhenProjectileReflectHit: SkillResultTable
+  TargetFilterAlias: TargetFilterTable
+QuestTable:
+  AcquireEventArray: ZoneEventTable
+  AvailableConditionGroup: ConditionGroupTable
+  CompleteEventArray: ZoneEventTable
+  FailAchievementCondition: AchievementTable
+  FailConditionGroup: ConditionGroupTable
+  NextQuest: QuestTable
+  QuestPathWorlds: WorldTable
+  reward: QuestTable
+  TaskGroupAlias: QuestTaskGroupTable
+  ValidConditionGroup: ConditionGroupTable
+QuestTaskGroupTable:
+  ActivateEvent: ZoneEventTable
+  CompleteEvent: ZoneEventTable
+  ProgressEvent: ZoneEventTable
+  QuestPathAreas: IsolatedAreaTable
+  QuestPathWorlds: WorldTable
+  RestartRule: RestartRuleTable
+  TaskContainerArray.TaskAliasArray: QuestTaskTable
+  WarpChoiceNoPlayTheater: EventTheaterTable
+  WarpChoiceYesPlayTheater: EventTheaterTable
+  WarpConditionGroup: ConditionGroupTable
+  WarpTargetCamp: ZoneCampTable
+  WarpTargetWorld: WorldTable
+QuestTaskTable:
+  CustomNameArray: QuestTaskTable
+  OwnerFilter: LevelTargetFilter
+  TargetFilter: LevelTargetFilter
+  TaskCompleteEventSpawnAliasList: EventSpawnTable
+  TaskStartEventSpawnAliasList: EventSpawnTable
+  TrackingConditionGroup: ConditionGroupTable
+  TrackingTargetFilter: LevelTargetFilter
+ResourceCacheSequenceTable:
+  CustomGroup1: QuestTaskGroupTable
+  QuestEpic: QuestTable
+  Zone: ZoneTable
+RestartRuleTable:
+  LookAtLevelTarget: LevelTargetFilter
+  OutSideTheaterEvent: EventTheaterTable
+RewardGroupTable:
+  ConditionGroup: ConditionGroupTable
+  ItemAlias: ItemTable
+  ItemVisualAlias: ItemTable
+ShopItemTable:
+  CheckAchievement: AchievementTable
+  CheckCondition: ConditionTable
+  CheckConditionGroup: ConditionGroupTable
+  ItemAlias: ItemTable
+  LinkedShopItemAlias: ShopItemTable
+  MoneyItemAlias1: ItemTable
+  MoneyItemAlias2: ItemTable
+  MoneyItemAlias3: ItemTable
+  NanosuitAliasForRecipe: ItemTable
+ShopTable:
+  ConditionGroup_ApplyDiscount: ConditionGroupTable
+  CurrencyItemAlias: ItemTable
+  ShopItems: ShopItemTable
+SkillActiveStepTable:
+  ActionAssistTargetFilter: TargetFilterTable
+  CheckValidMoveAliasArray: CharacterMoveTable
+  ConditionEnd1.EffectAliasArray: EffectTable
+  ConditionEnd1.NextStepAlias: SkillActiveStepTable
+  CreateEffectSelfPosition.Alias: EffectTable
+  CreateEffectTargetPosition.Alias: EffectTable
+  NextStepAlias: SkillActiveStepTable
+  NextStepAliasWhenAttacked: SkillActiveStepTable
+  NextStepAliasWhenCancel: SkillActiveStepTable
+  NextStepAliasWhenGuard: SkillActiveStepTable
+  NextStepAliasWhenHit: SkillActiveStepTable
+  NextStepAliasWhenHoldRelease: SkillActiveStepTable
+  NextStepAliasWhenJustParry: SkillActiveStepTable
+  NextStepAliasWhenLinkBreak: SkillActiveStepTable
+  NextStepAliasWhenNoTarget: SkillActiveStepTable
+  NextStepAliasWhenParry: SkillActiveStepTable
+  NextStepAliasWhenPerfectParry: SkillActiveStepTable
+  NextStepCheckEffectArray.Effect: EffectTable
+  NextStepCheckEffectArray.NextStepAlias: SkillActiveStepTable
+  OverrideTargetFilterAlias: TargetFilterTable
+  SelfMoveAliasArray: CharacterMoveTable
+  SkillResultAlias: SkillResultTable
+  SkillResultAliasWhenGuard: SkillResultTable
+  SkillResultAliasWhenJustParry: SkillResultTable
+  SkillResultAliasWhenParry: SkillResultTable
+  SkillResultAliasWhenPerfectParry: SkillResultTable
+  StartSelfEffect.Alias: EffectTable
+  StartTargetEffect.Alias: EffectTable
+  TargetMoveAliasArray: CharacterMoveTable
+  TrainingRoomOverrideAcquisitionSkillAlias: AcquisitionSkillTable
+  UsableNonTargetProjectileAliasArray: ProjectileTable
+  UsableTargetProjectileAliasArray: ProjectileTable
+SkillCommandTable:
+  BulletItemAlias: ItemBulletTable
+  CheckActiveEffectAliasArray: EffectTable
+  CheckActiveNoneEffectAliasArray: EffectTable
+  NextComboCommandArray: SkillCommandTable
+  SkillAlias: SkillTable
+  SkillPriorityAlias: SkillPriorityTable
+SkillPriorityTable:
+  SkillAliasArray: SkillTable
+SkillResultTable:
+  HitLevelResultTargetAirEffect.Alias: EffectTable
+  HitLevelResultTargetCommonEffect.Alias: EffectTable
+  HitLevelResultTargetCommonMoveAlias: CharacterMoveTable
+  HitLevelResultTargetDownMoveAlias: CharacterMoveTable
+  HitLevelResultTargetEventMovingEffect.Alias: EffectTable
+  HitLevelResultTargetGroggyMoveAlias: CharacterMoveTable
+  HitLevelResultTargetSwimmingMoveAlias: CharacterMoveTable
+  ResultSelfCommonEffect.Alias: EffectTable
+  ResultSelfCriticalEffect.Alias: EffectTable
+  ResultSelfWeakpointHitEffect.Alias: EffectTable
+  ResultTargetCommonEffect.Alias: EffectTable
+  ResultTargetDownEffect.Alias: EffectTable
+  ResultTargetEventMovingEffect.Alias: EffectTable
+  ResultTargetWeakpointHitEffect.Alias: EffectTable
+SkillTable:
+  AcquisitionSkillAlias: AcquisitionSkillTable
+  CheckInvalidMoveAliasArray: CharacterMoveTable
+  CheckValidMoveAliasArray: CharacterMoveTable
+  ConsumeItemAlias: ItemTable
+  ExpansionFromAcquisitionAlias1: AcquisitionSkillTable
+  ExpansionFromAcquisitionAlias2: AcquisitionSkillTable
+  ExpansionFromAcquisitionAlias3: AcquisitionSkillTable
+  ExpansionValue1.Alias: EffectTable
+  ExpansionValue2.Alias: EffectTable
+  FirstActiveStepByEffect.Effect: EffectTable
+  FirstActiveStepByEffect.SkillActiveStepAlias: SkillActiveStepTable
+  FirstSkillActiveAlias: SkillActiveStepTable
+  JustSkillActiveAlias: SkillActiveStepTable
+  LockOnOverrideTargetFilterAlias: TargetFilterTable
+  TargetFilterAlias: TargetFilterTable
+  ZoneEventActorTargetFilterAlias: TargetFilterTable
+SoundEquipmentSetTable:
+  EquipmentAlias: EquipmentTable
+  SoundEventAlias: SoundEventTable
+SoundEventLevelSequenceTable:
+  LevelSequenceBeginSoundEvent: SoundEventTable
+  LevelSequenceFinishSoundEvent: SoundEventTable
+SpawnGroupRuleTable:
+  EventSpawnArray: EventSpawnTable
+  ZoneAlias: ZoneTable
+StudioTransitionTable:
+  TransitionShowTag: StudioTransitionTable
+TargetFilterTable:
+  CheckActiveEffectAliasArray: EffectTable
+  CheckActiveEffectAliasArrayWhenEasyMode: EffectTable
+  CheckActiveNoneEffectAliasArray: EffectTable
+  CheckActiveNoneEffectAliasArrayWhenEasyMode: EffectTable
+TheaterSelectDataTable:
+  ConditionGroup: ConditionGroupTable
+  Conditions: ConditionTable
+  QuestSymbol_VisibilityConditionGorup: ConditionGroupTable
+TrainingRoomSettingTable:
+  EnemySpawnList: EventSpawnTable
+  EnemyStartEffects: EffectTable
+  PlayerStartEffects: EffectTable
+  PlayerStartSkill: SkillTable
+  Zone: ZoneTable
+TransformCharacterTable:
+  CharacterAlias1: TransformCharacterTable
+  CharacterAlias10: TransformCharacterTable
+  CharacterAlias2: TransformCharacterTable
+  CharacterAlias3: TransformCharacterTable
+  CharacterAlias4: TransformCharacterTable
+  CharacterAlias5: TransformCharacterTable
+  CharacterAlias6: TransformCharacterTable
+  CharacterAlias7: TransformCharacterTable
+  CharacterAlias8: TransformCharacterTable
+  CharacterAlias9: TransformCharacterTable
+TrophyTable:
+  Name: TrophyTable
+  ProgressAchievement: AchievementTable
+TurntableSoundTable:
+  ConditionGroup: ConditionGroupTable
+  NotifyAchievement: AchievementTable
+UIActionRequestTable:
+  AchievementAction: AchievementTable
+  Arg2.CanAlias: CanTable
+  Arg2.CollectionEnvSpawnAlias: ZoneEnvSpawnTable
+  Arg2.CouponEnvSpawnAlias: ZoneEnvSpawnTable
+  Arg2.EffectAliasList: EffectTable
+  Arg2.ItemArray.ItemAlias: ItemTable
+  Arg2.MailBoxEnvSpawnAlias: ZoneEnvSpawnTable
+  Arg2.NextCampSpawnAlias: ZoneCampTable
+  Arg2.NikkeLostArticleAlias: NikkeLostArticleTable
+  Arg3.GuideDataAlias: GuideMessageTable
+  StartConditionGroup: ConditionGroupTable
+UITutorialTable:
+  CompleteAchievementAlias: AchievementTable
+  NextTutorialAlias: UITutorialTable
+  StartConditionGroup: ConditionGroupTable
+WorldMapTable:
+  ExceptIsolatedAreaAlias: IsolatedAreaTable
+  NextWorldMapAlias: WorldMapTable
+  PrevWorldMapAlias: WorldMapTable
+  WorldAlias: WorldTable
+WorldTransitionTable:
+  EnableConditionGroup: ConditionGroupTable
+  EnvSpawnAlias: ZoneEnvSpawnTable
+  EventSpawnAliasArray: EventSpawnTable
+  FromIsolatedAreaAlias: IsolatedAreaTable
+  FromWorldAlias: WorldTable
+  ToIsolatedAreaAlias: IsolatedAreaTable
+  ToWorldAlias: WorldTable
+  TriggerAlias: ZoneTriggerTable
+  ZoneEventAlias: ZoneEventTable
+ZoneCampTable:
+  CampDisplayLinkAlias: ZoneEnvSpawnTable
+  CoinSpawnPointName: ItemSpawnTable
+  EnableMapMakerCondition: ConditionGroupTable
+  ForceCampTrophyAchievementForEnvState: AchievementTable
+  LinkCampAlias: ZoneCampTable
+ZoneEnvSpawnTable:
+  ActiveEnterEvents: ZoneEventTable
+  ActiveLeaveEvents: ZoneEventTable
+  EnvActorName: ZoneEnvSpawnTable
+  EnvAlias: ZoneEnvTable
+  InteractionDisable_Condition: ConditionTable
+  InteractionDisable_ConditionGroup: ConditionGroupTable
+  LinkEnvSpawnList: ZoneEnvSpawnTable
+  LoopAttachTagNames: SoundEventTable
+  NikkeFriendlyNpc: EventSpawnTable
+  NikkeLostArticle: NikkeLostArticleTable
+  ProgressNotifyEventList.ProgressNotifyList.NotifyZoneEvent: ZoneEventTable
+  PuzzleInputText1: PuzzleStringArrayTable
+  PuzzleInputText2: PuzzleStringArrayTable
+  ShopDataList: ZoneEnvSpawnTable
+  SpawnConditionGroup: ConditionGroupTable
+  SpawnPointName: ZoneEnvSpawnTable
+  TagEventList1: ZoneEventTable
+  TagEventList10: ZoneEventTable
+  TagEventList2: ZoneEventTable
+  TagEventList3: ZoneEventTable
+  TagEventList4: ZoneEventTable
+  TagEventList5: ZoneEventTable
+  TagEventList6: ZoneEventTable
+  TagEventList7: ZoneEventTable
+  TagEventList8: ZoneEventTable
+  TagEventList9: ZoneEventTable
+  TargetCamp: ZoneCampTable
+  TriggerCondition: ConditionTable
+  TriggerFalseEvents: ZoneEventTable
+  TriggerTrueEvents: ZoneEventTable
+  WorldMapDisplayConditionGroup: ConditionGroupTable
+  ZoneList: ZoneTable
+ZoneEnvTable:
+  NikkeDefenseArea_EnemyEmpty_Events: ZoneEventTable
+  NikkeDefenseArea_EnemyEnter_Events: ZoneEventTable
+  TriggerCondition: ConditionTable
+ZoneEventActorTable:
+  CountEventZoneEventAliasArray: ZoneEventTable
+  CustomEffectValue.alias: EffectTable
+  CustomEffectValueByFireElement.alias: EffectTable
+  DestructionEvent_EffectAlias: EffectTable
+  DestructionEvent_EffectAliasArray: EffectTable
+  DestructionEvent_ZoneEventAlias: ZoneEventTable
+  DestructionEvent_ZoneEventAliasArray: ZoneEventTable
+ZoneEventTable:
+  AddEvents: ZoneEventTable
+  EventAlias: ZoneEventTable
+  EventCondition: ConditionTable
+  EventConditionGroup: ConditionGroupTable
+  FinishEvents: ZoneEventTable
+ZoneLayerTable:
+  ZoneList: ZoneTable
+ZonePhaseEventTable:
+  ActiveEvent: EventSpawnTable
+  ActiveZoneEventList: ZoneEventTable
+  CompleteZoneEventList: ZoneEventTable
+  EventCondition: ConditionTable
+  NextPhaseEvent: ZonePhaseEventTable
+  StartEvent: EventSpawnTable
+  StartZoneEventList: ZoneEventTable
+ZoneTable:
+  ActiveEvents: ZoneEventTable
+  EnterEvents: ZoneEventTable
+  EnterZoneEffects: EffectTable
+  IsolatedAreaAlias: IsolatedAreaTable
+  LeaveEvents: ZoneEventTable
+  LeaveZoneResetLayerList: ZoneLayerTable
+  LevelGraphicsOptionsAlias: LevelGraphicsOptions
+  SpiritRoomEscapeCondition: ConditionTable
+  StartPointAlias: ZoneCampTable
+  TransitAchievement: AchievementTable
+  TransitZone: ZoneTable
+  WorldAlias: WorldTable
+ZoneTriggerTable:
+  Condition: ConditionTable
+  ConditionGroup: ConditionGroupTable
+  LeaveEvents: ZoneEventTable
+  LevelTargetFilter: LevelTargetFilter
+  TouchEvents: ZoneEventTable
+  Zone: ZoneTable
