@@ -3,11 +3,13 @@ using SbModKit.Toolchain;
 namespace SbModKit.Cache;
 
 /// <summary>Índice ID ↔ caminho de todos os pacotes do vanilla, gravado uma vez por build.</summary>
-public sealed class PackageIndexStore(CacheDatabase database, Retoc retoc)
+/// <param name="notify">Recebe um aviso quando o índice precisa ser montado, o que demora.</param>
+public sealed class PackageIndexStore(CacheDatabase database, Retoc retoc, Action<string>? notify = null)
 {
     public async Task<IPackageIndex> GetAsync(string buildId, string paksDirectory, CancellationToken cancellation = default)
     {
         if (await ReadCountAsync(buildId, cancellation) is { } count) return new StoredIndex(database, buildId, count);
+        notify?.Invoke("Indexando os assets do jogo (só na primeira vez deste build)…");
         var chunks = await retoc.ListAsync(paksDirectory, cancellation: cancellation);
         await SaveAsync(buildId, chunks, cancellation);
         return new StoredIndex(database, buildId, await ReadCountAsync(buildId, cancellation) ?? 0);

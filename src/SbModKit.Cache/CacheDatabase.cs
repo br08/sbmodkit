@@ -8,7 +8,7 @@ namespace SbModKit.Cache;
 /// </summary>
 public sealed class CacheDatabase
 {
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
 
     private const string Schema = """
         CREATE TABLE file_hash (
@@ -52,6 +52,21 @@ public sealed class CacheDatabase
             diff        BLOB NOT NULL,
             PRIMARY KEY (build, fingerprint, engine)
         );
+
+        -- Quantas linhas de source_table citam a linha, e alguns exemplos.
+        CREATE TABLE caller (
+            graph         TEXT NOT NULL,
+            target_table  TEXT NOT NULL COLLATE NOCASE,
+            target_row    TEXT NOT NULL COLLATE NOCASE,
+            source_table  TEXT NOT NULL,
+            source_column TEXT NOT NULL,
+            count         INTEGER NOT NULL,
+            examples      TEXT NOT NULL,
+            PRIMARY KEY (graph, target_table, target_row, source_table, source_column)
+        ) WITHOUT ROWID;
+
+        -- Só existe a linha depois que o grafo inteiro foi gravado.
+        CREATE TABLE caller_graph (graph TEXT PRIMARY KEY) WITHOUT ROWID;
         """;
 
     private readonly string _connectionString;

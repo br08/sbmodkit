@@ -38,6 +38,27 @@ public sealed class CacheTests : IDisposable
     }
 
     [Fact]
+    public async Task Grafo_devolve_quem_cita_cada_linha()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var store = new CallerStore(new CacheDatabase(DatabasePath));
+        Assert.False(await store.ContainsAsync("build-1", cancellation));
+
+        await store.SaveAsync("build-1", [
+            new RowCallers("EffectTable", "Quebra", "CharacterTable", "Inicio", 2, ["Player", "Player_NoHair"]),
+            new RowCallers("EffectTable", "Quebra", "SkillTable", "Alvo.Alias", 1, ["Golpe"]),
+            new RowCallers("ItemTable", "Quebra", "ShopTable", "Item", 1, ["Loja"]),
+        ], cancellation);
+
+        Assert.True(await store.ContainsAsync("build-1", cancellation));
+        Assert.False(await store.ContainsAsync("build-2", cancellation));
+        // Maiúsculas não contam, e pedir a mesma linha duas vezes não a repete.
+        var found = await store.FindAsync("build-1", [new RowId("effecttable", "QUEBRA"), new RowId("EffectTable", "Quebra"), new RowId("EffectTable", "Outra")], cancellation);
+        Assert.Equal(["CharacterTable.Inicio x2", "SkillTable.Alvo.Alias x1"], found.Select(c => $"{c.SourceTable}.{c.Column} x{c.Count}").Order());
+        Assert.Equal(["Player", "Player_NoHair"], found.Single(c => c.SourceTable == "CharacterTable").Examples);
+    }
+
+    [Fact]
     public async Task Indice_acha_pacotes_por_id_e_por_caminho()
     {
         var cancellation = TestContext.Current.CancellationToken;
