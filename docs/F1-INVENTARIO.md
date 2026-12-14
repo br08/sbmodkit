@@ -8,7 +8,7 @@ sbmod scan --all      todos os mods, um a um
 sbmod scan --json     inventário completo, para scripts
 ```
 
-Uma varredura de 122 mods em container leva cerca de 4 s.
+A primeira varredura de 122 mods em container leva cerca de 15 s, porque também indexa os 200 mil assets do jogo. As seguintes só leem os mods novos e levam de 1 a 2 s.
 
 ## De onde vem cada informação
 
