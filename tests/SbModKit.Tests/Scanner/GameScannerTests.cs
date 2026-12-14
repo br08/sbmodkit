@@ -1,0 +1,104 @@
+using SbModKit.Core;
+using SbModKit.Core.Domain;
+using SbModKit.Scanner;
+using SbModKit.Tests.Support;
+using SbModKit.Toolchain;
+
+namespace SbModKit.Tests.Scanner;
+
+/// <summary>Varredura de uma instalação montada em pasta temporária, sem mods em container.</summary>
+public sealed class GameScannerTests : IDisposable
+{
+    private readonly GameFixture _fixture;
+    private readonly TempDirectory _root = new(Path.GetTempPath(), "sbmodkit-instalacao");
+    private readonly GameLayout _game;
+
+    public GameScannerTests(GameFixture fixture)
+    {
+        _fixture = fixture;
+        _game = new GameLayout(_root.Path);
+    }
+
+    public void Dispose() => _root.Dispose();
+
+    [Fact]
+    public async Task Trio_incompleto_fica_desligado_e_gera_aviso()
+    {
+        Write(_game.Mods, "Pasta/SemUtoc_P.ucas", "SemUtoc_P.pak");
+        Write(_game.Mods, "SemUcas_P.utoc", "SemUcas_P.pak");
+        File.Delete(Path.Combine(_game.Mods, "SemUtoc_P.pak"));
+
+        var inventory = await ScanAsync();
+
+        Assert.Equal(2, inventory.Mods.Count);
+        Assert.All(inventory.Mods, m => Assert.False(m.Enabled));
+        Assert.Contains(inventory.Warnings, w => w.Subject == "SemUcas_P" && w.Message.Contains("falta o .ucas"));
+        Assert.Contains(inventory.Warnings, w => w.Subject == "Pasta/SemUtoc_P" && w.Message.Contains("falta o .utoc"));
+    }
+
+    [Fact]
+    public async Task Zip_dentro_da_pasta_de_mods_gera_aviso()
+    {
+        Write(_game.Mods, "Esquecido.zip");
+        Assert.Contains((await ScanAsync()).Warnings, w => w.Subject == "Esquecido.zip");
+    }
+
+    [Fact]
+    public async Task Mods_do_ue4ss_seguem_enabled_txt_depois_mods_txt()
+    {
+        Write(_game.Ue4ssMods, "Ligado/Scripts/main.lua", "Desligado/Scripts/main.lua", "Forcado/Scripts/main.lua", "Forcado/enabled.txt", "Ausente/Scripts/main.lua", "shared/util.lua");
+        File.WriteAllText(Path.Combine(_game.Ue4ssMods, "mods.txt"), "Ligado : 1\nDesligado : 0\nForcado : 0\n; Comentado : 1\n");
+
+        var mods = (await ScanAsync()).Mods.ToDictionary(m => m.Name);
+
+        Assert.Equal(4, mods.Count);
+        Assert.True(mods["Ligado"].Enabled);
+        Assert.False(mods["Desligado"].Enabled);
+        Assert.Equal(("enabled.txt", true), (mods["Forcado"].EnabledSource, mods["Forcado"].Enabled));
+        Assert.False(mods["Ausente"].Enabled);
+        Assert.All(mods.Values, m => Assert.Equal(ModKind.Ue4ssLua, m.Kind));
+    }
+
+    [Fact]
+    public async Task Divergencia_entre_mods_txt_e_mods_json_gera_aviso()
+    {
+        Write(_game.Ue4ssMods, "Duvidoso/Scripts/main.lua");
+        File.WriteAllText(Path.Combine(_game.Ue4ssMods, "mods.txt"), "Duvidoso : 1");
+        File.WriteAllText(Path.Combine(_game.Ue4ssMods, "mods.json"), """[{ "mod_name": "Duvidoso", "mod_enabled": false }]""");
+
+        var inventory = await ScanAsync();
+
+        Assert.True(Assert.Single(inventory.Mods).Enabled);
+        Assert.Contains(inventory.Warnings, w => w.Subject == "ue4ss/Duvidoso");
+    }
+
+    [Fact]
+    public async Task Plugins_do_cps_e_dlls_carregadoras_entram_no_inventario()
+    {
+        Write(_game.CpsPlugins, "Camera.cps");
+        Write(_game.Binaries, "winmm.dll", "dwmapi.dll", "CPS/CPS.dll", "steam_api64.dll");
+
+        var mods = (await ScanAsync()).Mods.ToDictionary(m => m.Id);
+
+        Assert.Equal(["CPS/Camera", "dll/dwmapi", "dll/winmm"], mods.Keys.Order());
+        Assert.Equal("carregador do CPS", mods["dll/winmm"].Detail);
+        Assert.Null(mods["dll/dwmapi"].Detail);
+    }
+
+    private Task<Inventory> ScanAsync()
+    {
+        _fixture.RequireTools();
+        var build = new GameBuild(new string('0', 64), DateTimeOffset.UnixEpoch);
+        return new GameScanner(_fixture.Retoc, _fixture.Repak, FileHasher.Instance).ScanAsync(_game, build, cancellation: TestContext.Current.CancellationToken);
+    }
+
+    private static void Write(string directory, params string[] files)
+    {
+        foreach (var file in files)
+        {
+            var path = Path.Combine(directory, file.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, file);
+        }
+    }
+}

@@ -27,6 +27,11 @@ public static partial class GameLocator
         return Candidates().Select(p => new GameLayout(p)).FirstOrDefault(l => l.IsInstalled);
     }
 
+    /// <summary>Pasta de downloads de mods em algum dos locais de costume; nulo se não houver.</summary>
+    public static string? FindDownloads() => DriveRoots()
+        .Select(root => Path.Combine(root, "Modding", "Stellar Blade", "Downloads"))
+        .FirstOrDefault(Directory.Exists);
+
     private static IEnumerable<string> Candidates()
     {
         foreach (var root in DriveRoots())
