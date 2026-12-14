@@ -5,13 +5,14 @@ using SbModKit.Toolchain;
 namespace SbModKit.Scanner;
 
 /// <summary>Monta o inventário completo da instalação. Só lê.</summary>
-public sealed class GameScanner(Retoc retoc, Repak repak, IFileHasher hasher)
+/// <param name="vanilla">Índice do jogo, para saber que asset cada pacote substitui.</param>
+/// <param name="known">Mods já lidos antes; sem ele, tudo é lido de novo.</param>
+public sealed class GameScanner(Retoc retoc, Repak repak, IFileHasher hasher, IPackageIndex? vanilla = null, IModIndex? known = null)
 {
-    public async Task<Inventory> ScanAsync(
-        GameLayout game, GameBuild build, IPackageIndex? vanilla = null, string? downloadsDirectory = null, CancellationToken cancellation = default)
+    public async Task<Inventory> ScanAsync(GameLayout game, GameBuild build, string? downloadsDirectory = null, CancellationToken cancellation = default)
     {
-        var archives = await Task.Run(() => ArchiveCatalog.Load(downloadsDirectory), cancellation);
-        var paks = new PakModScanner(retoc, repak, vanilla, archives);
+        var archives = Task.Run(() => ArchiveCatalog.Load(downloadsDirectory), cancellation);
+        var paks = new PakModScanner(retoc, repak, vanilla, known, archives);
         var results = await Task.WhenAll(
             Task.Run(() => paks.ScanAsync(game.Mods, logicMods: false, enabled: true, cancellation), cancellation),
             Task.Run(() => paks.ScanAsync(game.LogicMods, logicMods: true, enabled: true, cancellation), cancellation),

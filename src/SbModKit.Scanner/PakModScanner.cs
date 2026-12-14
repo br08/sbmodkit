@@ -7,7 +7,7 @@ using SbModKit.Toolchain;
 namespace SbModKit.Scanner;
 
 /// <summary>Mods em pak: <c>~mods</c>, <c>~mods_disabled</c> e <c>LogicMods</c>.</summary>
-internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? vanilla, ArchiveCatalog archives)
+internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? vanilla, IModIndex? known, Task<ArchiveCatalog> archives)
 {
     private const int Parallelism = 16;
 
@@ -22,16 +22,16 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
     {
         if (!Directory.Exists(root)) return ([], []);
         var warnings = new List<ScanWarning>();
-        var files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).ToList();
-        foreach (var file in files.Where(f => ArchiveExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)))
+        var files = FindFiles(root);
+        foreach (var file in files.Where(f => ArchiveExtensions.Contains(f.Extension, StringComparer.OrdinalIgnoreCase)))
         {
-            warnings.Add(new ScanWarning(Relative(root, file), "Arquivo compactado dentro da pasta de mods: o jogo não o lê."));
+            warnings.Add(new ScanWarning(Relative(root, file.FullName), "Arquivo compactado dentro da pasta de mods: o jogo não o lê."));
         }
 
         var groups = files
-            .Where(f => ContainerExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
-            .GroupBy(f => Path.Combine(Path.GetDirectoryName(f)!, Path.GetFileNameWithoutExtension(f)), StringComparer.OrdinalIgnoreCase)
-            .Select(g => new Group(g.Key, [.. g.OrderBy(f => f, StringComparer.OrdinalIgnoreCase)]))
+            .Where(f => ContainerExtensions.Contains(f.Extension, StringComparer.OrdinalIgnoreCase))
+            .GroupBy(f => Path.Combine(f.DirectoryName!, Path.GetFileNameWithoutExtension(f.Name)), StringComparer.OrdinalIgnoreCase)
+            .Select(g => new Group(g.Key, [.. g.OrderBy(f => f.FullName, StringComparer.OrdinalIgnoreCase)]))
             .OrderBy(g => g.Stem, StringComparer.OrdinalIgnoreCase)
             .ToList();
         foreach (var group in groups)
@@ -39,18 +39,48 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             if (group.Problem is { } problem) warnings.Add(new ScanWarning(Relative(root, group.Stem), problem));
         }
 
-        var listings = await ListContainersAsync(groups, warnings, cancellation);
+        var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellation };
+        var fingerprints = new string[groups.Count];
+        var contents = new IReadOnlyList<ListedAsset>?[groups.Count];
+        await Parallel.ForEachAsync(Enumerable.Range(0, groups.Count), options, async (i, token) =>
+        {
+            fingerprints[i] = await FingerprintAsync(groups[i], token);
+            contents[i] = known?.Find(fingerprints[i]);
+        });
+
+        var listings = await ListContainersAsync([.. groups.Where((_, i) => contents[i] is null)], warnings, cancellation);
+        await Parallel.ForEachAsync(Enumerable.Range(0, groups.Count).Where(i => contents[i] is null), options, async (i, token) =>
+        {
+            var read = await ReadContentAsync(groups[i], listings.GetValueOrDefault(groups[i].Stem), warnings, token);
+            contents[i] = read ?? [];
+            // Um mod que não pôde ser lido é tentado de novo na próxima varredura.
+            if (read is not null) known?.Save(fingerprints[i], read);
+        });
+        var catalog = await archives;
         var mods = new ModPackage[groups.Count];
-        await Parallel.ForEachAsync(
-            Enumerable.Range(0, groups.Count),
-            new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellation },
-            async (i, token) => mods[i] = await DescribeAsync(groups[i], root, logicMods, enabled, listings.GetValueOrDefault(groups[i].Stem), warnings, token));
+        Parallel.For(0, groups.Count, options, i => mods[i] = Describe(groups[i], root, logicMods, enabled, fingerprints[i], contents[i]!, catalog));
         return (mods, warnings);
     }
 
-    private sealed record Group(string Stem, IReadOnlyList<string> Files)
+    /// <summary>
+    /// Uma subpasta por vez, em paralelo: visto do WSL, o disco do Windows leva milissegundos para
+    /// responder por cada arquivo. Os <see cref="FileInfo"/> já vêm com tamanho e data.
+    /// </summary>
+    private static List<FileInfo> FindFiles(string root)
     {
-        public string? Find(string extension) => Files.FirstOrDefault(f => f.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
+        var top = new DirectoryInfo(root);
+        return top.EnumerateDirectories()
+            .AsParallel().WithDegreeOfParallelism(Parallelism)
+            .SelectMany(d => d.EnumerateFiles("*", SearchOption.AllDirectories).ToList())
+            .AsEnumerable()
+            .Concat(top.EnumerateFiles())
+            .OrderBy(f => f.FullName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private sealed record Group(string Stem, IReadOnlyList<FileInfo> Files)
+    {
+        public FileInfo? Find(string extension) => Files.FirstOrDefault(f => f.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase));
 
         public bool HasContainer => Find(".utoc") is not null && Find(".ucas") is not null;
 
@@ -101,7 +131,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
         {
             try
             {
-                var chunks = await retoc.ListAsync(group.Find(".utoc")!, cancellation: token);
+                var chunks = await retoc.ListAsync(group.Find(".utoc")!.FullName, cancellation: token);
                 lock (result) result[group.Stem] = chunks;
             }
             catch (ToolchainException e)
@@ -112,26 +142,34 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
         return result;
     }
 
-    private async Task<ModPackage> DescribeAsync(
-        Group group, string root, bool logicMods, bool enabled, IReadOnlyList<ContainerChunk>? chunks, List<ScanWarning> warnings, CancellationToken cancellation)
+    /// <summary>Assets do mod; nulo se alguma ferramenta falhou.</summary>
+    private async Task<IReadOnlyList<ListedAsset>?> ReadContentAsync(
+        Group group, IReadOnlyList<ContainerChunk>? chunks, List<ScanWarning> warnings, CancellationToken cancellation)
     {
-        var assets = new List<ProvidedAsset>();
+        var complete = chunks is not null || !group.HasContainer;
+        var assets = new List<ListedAsset>();
         if (chunks is not null) assets.AddRange(FromContainer(chunks));
 
         var pak = group.Find(".pak");
-        if (pak is not null && (chunks is null || new FileInfo(pak).Length > StubLimit))
+        if (pak is not null && (chunks is null || pak.Length > StubLimit))
         {
             try
             {
-                var known = assets.Select(a => a.GamePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                assets.AddRange(FromPak(await repak.ListAsync(pak, cancellation)).Where(a => known.Add(a.GamePath)));
+                var seen = assets.Select(a => a.GamePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                assets.AddRange(FromPak(await repak.ListAsync(pak.FullName, cancellation)).Where(a => seen.Add(a.GamePath)));
             }
             catch (ToolchainException e)
             {
-                lock (warnings) warnings.Add(new ScanWarning(Path.GetFileName(pak), "O repak não conseguiu ler o pak: " + e.Message.Split('\n')[^1]));
+                complete = false;
+                lock (warnings) warnings.Add(new ScanWarning(pak.Name, "O repak não conseguiu ler o pak: " + e.Message.Split('\n')[^1]));
             }
         }
+        return complete ? assets : null;
+    }
 
+    private ModPackage Describe(
+        Group group, string root, bool logicMods, bool enabled, string fingerprint, IReadOnlyList<ListedAsset> assets, ArchiveCatalog archives)
+    {
         var name = Path.GetFileName(group.Stem);
         return new ModPackage
         {
@@ -139,17 +177,24 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             Name = name,
             Folder = Path.GetDirectoryName(group.Stem)!,
             Kind = logicMods ? ModKind.LogicMod : group.Find(".utoc") is null && group.Find(".ucas") is null ? ModKind.LegacyPak : ModKind.Zen,
-            Files = group.Files,
-            Fingerprint = await FingerprintAsync(group, cancellation),
+            Files = [.. group.Files.Select(f => f.FullName)],
+            Fingerprint = fingerprint,
             Enabled = enabled && group.Problem is null,
             EnabledSource = enabled ? (group.Problem is null ? null : "trio incompleto") : "~mods_disabled",
             Detail = group.Problem,
             Archive = archives.Match(group.Files, name, Path.GetFileName(Path.GetDirectoryName(group.Stem)!)),
-            Assets = assets,
+            Assets = [.. assets.Select(Classify)],
         };
     }
 
-    private IEnumerable<ProvidedAsset> FromContainer(IReadOnlyList<ContainerChunk> chunks)
+    private ProvidedAsset Classify(ListedAsset asset)
+    {
+        var exact = known?.ClassOf(asset.GamePath);
+        return new ProvidedAsset(
+            asset.GamePath, asset.FilePath, asset.PackageId, exact ?? AssetClassifier.Guess(asset.GamePath, asset.HasBulkData), exact is null, asset.Size, asset.HasBulkData);
+    }
+
+    private IEnumerable<ListedAsset> FromContainer(IReadOnlyList<ContainerChunk> chunks)
     {
         var bulk = chunks
             .Where(c => c.FilePath is not null && c.Type.EndsWith("BulkData", StringComparison.Ordinal))
@@ -162,11 +207,11 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             // é ele que está sendo substituído.
             var gamePath = vanilla?.FilePathOf(chunk.PackageId!.Value) is { } original ? GamePath.FromFilePath(original) : labelled;
             var extra = bulk.GetValueOrDefault(labelled);
-            yield return new ProvidedAsset(gamePath, chunk.FilePath!, chunk.PackageId, AssetClassifier.Guess(gamePath, extra > 0), true, chunk.Size + extra, extra > 0);
+            yield return new ListedAsset(gamePath, chunk.FilePath!, chunk.PackageId, chunk.Size + extra, extra > 0);
         }
     }
 
-    private static IEnumerable<ProvidedAsset> FromPak(IReadOnlyList<string> files)
+    private static IEnumerable<ListedAsset> FromPak(IReadOnlyList<string> files)
     {
         var bulk = files.Where(f => f.EndsWith(".ubulk", StringComparison.OrdinalIgnoreCase)).Select(GamePath.FromFilePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var file in files)
@@ -174,8 +219,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             // .uexp e .ubulk acompanham o .uasset.
             if (GamePath.IsAssetFile(file) && Path.GetExtension(file).ToLowerInvariant() is not (".uasset" or ".umap")) continue;
             var gamePath = GamePath.FromFilePath(file);
-            var hasBulk = bulk.Contains(gamePath);
-            yield return new ProvidedAsset(gamePath, file, null, AssetClassifier.Guess(gamePath, hasBulk), true, 0, hasBulk);
+            yield return new ListedAsset(gamePath, file, null, 0, bulk.Contains(gamePath));
         }
     }
 
@@ -184,18 +228,18 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (var file in group.Files)
         {
-            var info = new FileInfo(file);
-            hash.AppendData(Encoding.UTF8.GetBytes($"{info.Extension.ToLowerInvariant()}:{info.Length}\n"));
-            switch (info.Extension.ToLowerInvariant())
+            var extension = file.Extension.ToLowerInvariant();
+            hash.AppendData(Encoding.UTF8.GetBytes($"{extension}:{file.Length}\n"));
+            switch (extension)
             {
                 case ".utoc":
-                    hash.AppendData(await File.ReadAllBytesAsync(file, cancellation));
+                    hash.AppendData(await File.ReadAllBytesAsync(file.FullName, cancellation));
                     break;
                 case ".pak":
                 {
                     // O índice, com o hash de cada arquivo, fica no fim do .pak.
                     const int tail = 64 * 1024;
-                    await using var stream = File.OpenRead(file);
+                    await using var stream = file.OpenRead();
                     stream.Seek(-Math.Min(tail, stream.Length), SeekOrigin.End);
                     var buffer = new byte[Math.Min(tail, stream.Length)];
                     await stream.ReadExactlyAsync(buffer, cancellation);
