@@ -24,6 +24,9 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
 {
     public const string ModTocVersion = "DirectoryIndex";
 
+    /// <summary>Aumentar quando o que sai da extração mudar, para que o que já foi extraído não seja reaproveitado.</summary>
+    public const int Version = 2;
+
     private readonly SemaphoreSlim _globalGate = new(1, 1);
 
     /// <param name="utoc">O <c>.utoc</c> do mod; o <c>.ucas</c> tem de estar ao lado.</param>

@@ -1,0 +1,22 @@
+namespace SbModKit.Edit;
+
+public static class PackageName
+{
+    /// <summary>O jogo só dá prioridade sobre os próprios arquivos a pacotes com este final (§2.1).</summary>
+    public const string Suffix = "_P";
+
+    /// <summary><c>Mod_P</c> → <c>Mod_edited_P</c>.</summary>
+    public static string ForEdit(string mod) => (mod.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase) ? mod[..^Suffix.Length] : mod) + "_edited" + Suffix;
+
+    /// <summary>Acrescenta o final que falta e recusa o que não serve para nome de arquivo no Windows.</summary>
+    public static string Normalize(string name)
+    {
+        name = name.Trim();
+        if (name.Length == 0 || name.IndexOfAny([.. "<>:\"/\\|?*", .. Enumerable.Range(0, 32).Select(c => (char)c)]) >= 0)
+        {
+            throw new EditException($"\"{name}\" não serve como nome de pacote: use só o nome, sem pasta nem os caracteres < > : \" / \\ | ? *.");
+        }
+        if (name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase)) name = name[..^Suffix.Length];
+        return name + Suffix;
+    }
+}

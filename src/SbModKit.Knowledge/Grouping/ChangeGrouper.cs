@@ -34,7 +34,7 @@ public sealed class ChangeGrouper(KnowledgeBase knowledge)
         }
         rest.RemoveAll(i => i.Change.Suspicion is not null);
         groups.AddRange(Link(rest));
-        if (files.Count > 0) groups.Add(new Draft(files, Linked: false, files.Count == 1 ? GamePath.ShortName(files[0].Change.Path.Asset) : $"{files.Count} arquivos trocados inteiros"));
+        if (files.Count > 0) groups.Add(new Draft(files, Linked: false, files.Count == 1 ? GamePath.ShortName(files[0].Change.Path.Asset) : "Arquivos trocados inteiros"));
 
         var titles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         return

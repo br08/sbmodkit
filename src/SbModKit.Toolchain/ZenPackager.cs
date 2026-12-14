@@ -56,17 +56,21 @@ public sealed class StagedPackage : IDisposable
     private static readonly string[] Extensions = [".ucas", ".pak", ".utoc"];
 
     private readonly TempDirectory _staging;
-    private readonly string _utoc;
 
     internal StagedPackage(string name, TempDirectory staging, string utoc, ModExtraction reread)
     {
         Name = name;
         _staging = staging;
-        _utoc = utoc;
+        Utoc = utoc;
         Reread = reread;
     }
 
     public string Name { get; }
+
+    public string Utoc { get; }
+
+    /// <summary>O <c>.pak</c> do trio. Sai vazio; é nele que entram arquivos que não são assets.</summary>
+    public string Pak => Path.ChangeExtension(Utoc, ".pak");
 
     /// <summary>Conteúdo relido do pacote pronto, em formato legacy.</summary>
     public ModExtraction Reread { get; }
@@ -79,7 +83,7 @@ public sealed class StagedPackage : IDisposable
         foreach (var extension in Extensions)
         {
             var target = Path.Combine(outputDirectory, Name + extension);
-            File.Copy(Path.ChangeExtension(_utoc, extension), target, overwrite: true);
+            File.Copy(Path.ChangeExtension(Utoc, extension), target, overwrite: true);
             published.Add(target);
         }
         return published;

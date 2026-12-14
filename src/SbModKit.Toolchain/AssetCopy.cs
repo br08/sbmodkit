@@ -33,10 +33,12 @@ public static class AssetCopy
             ?? FirstDifference("objeto", before.Exports.Select(Describe), after.Exports.Select(Describe));
     }
 
-    /// <summary>Os arquivos que acompanham o cabeçalho: dados, texturas e malhas.</summary>
+    /// <summary>Todos os arquivos de um asset: cabeçalho, dados, texturas e malhas.</summary>
+    public static IReadOnlyList<string> FilesOf(string uasset) =>
+        [.. Directory.EnumerateFiles(Path.GetDirectoryName(uasset)!, Path.GetFileNameWithoutExtension(uasset) + ".*").Order(StringComparer.Ordinal)];
+
     private static IEnumerable<string> PartsOf(string uasset) =>
-        Directory.EnumerateFiles(Path.GetDirectoryName(uasset)!, Path.GetFileNameWithoutExtension(uasset) + ".*")
-            .Where(f => !HeaderExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase));
+        FilesOf(uasset).Where(f => !HeaderExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase));
 
     private static string? FirstDifference(string what, IEnumerable<string> before, IEnumerable<string> after)
     {

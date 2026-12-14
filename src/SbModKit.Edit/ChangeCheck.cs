@@ -10,9 +10,22 @@ namespace SbModKit.Edit;
 /// </summary>
 public static class ChangeCheck
 {
+    /// <summary>Confere uma tabela relida do pacote pronto, inclusive o que não pertence a nenhuma linha.</summary>
     /// <param name="accepted">O que foi pedido.</param>
-    /// <param name="found">Diff entre o jogo e o asset relido do pacote pronto.</param>
     /// <returns>Cada caminho divergente; vazio se está tudo certo.</returns>
+    public static IReadOnlyList<string> FindProblems(IReadOnlyCollection<Change> accepted, AssetTree vanilla, AssetTree result, Func<AssetTree, AssetTree, AssetDiff> compare)
+    {
+        if (result.Table is null || vanilla.Table is null) return [$"a tabela não pôde ser relida: {result.OpaqueReason ?? vanilla.OpaqueReason}"];
+        var diff = compare(vanilla, result);
+        if (diff.Kind != AssetDiffKind.Values) return [$"{diff.GamePath}: {string.Join(" ", diff.Warnings)}"];
+        var problems = new List<string>(FindProblems(accepted, diff.Changes));
+        if (!vanilla.Table.Properties.SameValue(result.Table.Properties)) problems.Add($"{diff.GamePath}: as propriedades da tabela mudaram sem ninguém pedir");
+        if (!vanilla.Table.RowNames.Where(result.Table.Contains).SequenceEqual(result.Table.RowNames.Where(vanilla.Table.Contains), StringComparer.OrdinalIgnoreCase)) problems.Add($"{diff.GamePath}: a ordem das linhas mudou sem ninguém pedir");
+        return problems;
+    }
+
+    /// <param name="accepted">O que foi pedido.</param>
+    /// <param name="found">Diff entre o jogo e o resultado.</param>
     public static IReadOnlyList<string> FindProblems(IReadOnlyCollection<Change> accepted, IEnumerable<Change> found)
     {
         var problems = new List<string>();

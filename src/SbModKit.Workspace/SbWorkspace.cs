@@ -2,6 +2,7 @@ using SbModKit.Cache;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Diff;
+using SbModKit.Edit;
 using SbModKit.Knowledge;
 using SbModKit.Knowledge.Grouping;
 using SbModKit.Scanner;
@@ -20,6 +21,9 @@ public sealed class SbWorkspace
     private readonly GameTextStore _texts;
     private readonly string? _downloads;
     private readonly Action<string> _notify;
+    private readonly EditPlanner _editPlanner;
+    private readonly PackageWriter _writer;
+    private readonly AssetDiffer _assetDiffer;
     private Inventory? _inventory;
 
     private SbWorkspace(
@@ -45,9 +49,11 @@ public sealed class SbWorkspace
         Vanilla = new VanillaPaks(Retoc, game.Paks, snapshots.DirectoryOf(build), token => packages.GetAsync(build.Id, game.Paks, token));
         Extractor = new ModExtractor(Retoc, Vanilla, TempRoot);
         Packager = new ZenPackager(Retoc, Extractor, TempRoot);
-        Differ = new ModDiffer(
-            build, Vanilla, new ModAssetStore(Extractor, Repak, Path.Combine(cacheDirectory, "mods")), Loader,
-            new AssetDiffer(knowledge.Arrays), new DiffStore(database), _modIndex);
+        _assetDiffer = new AssetDiffer(knowledge.Arrays);
+        var modAssets = new ModAssetStore(Extractor, Repak, Path.Combine(cacheDirectory, "mods"));
+        Differ = new ModDiffer(build, Vanilla, modAssets, Loader, _assetDiffer, new DiffStore(database), _modIndex);
+        _editPlanner = new EditPlanner(knowledge, Vanilla, Loader, _assetDiffer);
+        _writer = new PackageWriter(new PackageBuilder(Loader, Vanilla, Packager, Retoc, Repak, _assetDiffer, TempRoot), modAssets, Loader, Retoc, hasher);
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
         _texts = new GameTextStore(Repak, game.Paks, snapshots.DirectoryOf(build));
     }
@@ -146,13 +152,60 @@ public sealed class SbWorkspace
 
     /// <summary>O que o mod muda, em grupos explicados (§6).</summary>
     /// <param name="refresh">Recalcula mesmo que o diff já esteja no cache.</param>
-    public async Task<GroupedDiff> GroupAsync(ModPackage mod, bool refresh = false, CancellationToken cancellation = default)
+    public async Task<GroupedDiff> GroupAsync(ModPackage mod, bool refresh = false, CancellationToken cancellation = default) =>
+        await GroupAsync(await Differ.DiffAsync(mod, refresh, cancellation), cancellation);
+
+    private async Task<GroupedDiff> GroupAsync(ModDiff diff, CancellationToken cancellation)
     {
         var texts = _texts.LoadAsync(cancellation);
-        var diff = await Differ.DiffAsync(mod, refresh, cancellation);
         var rows = diff.Changes.Where(c => c.Path.Row is not null).Select(c => new RowId(GamePath.ShortName(c.Path.Asset), c.Path.Row!));
         var callers = await References.CallersOfAsync(rows, cancellation);
         return new GroupedDiff(diff, new ChangeGrouper(Knowledge).Group(diff, callers, new GameNames(Knowledge.Catalog, await texts)));
+    }
+
+    /// <summary>Resolve uma edição sem gerar nada: mostra o que fica, o que sai e o que precisa sair junto.</summary>
+    /// <exception cref="EditException">O pedido não faz sentido para este mod.</exception>
+    public async Task<EditPlan> PlanEditAsync(ModPackage mod, EditRequest request, CancellationToken cancellation = default)
+    {
+        var (diff, groups) = await GroupAsync(await Differ.ComputeAsync(mod, cancellation), cancellation);
+        return await _editPlanner.PlanAsync(mod, diff, groups, request, cancellation);
+    }
+
+    /// <summary>Gera o pacote de uma edição, confere o resultado e o grava na pasta de saída. Não instala nada.</summary>
+    /// <param name="name">Nome do pacote; nulo = <c>&lt;Mod&gt;_edited_P</c>.</param>
+    /// <exception cref="PackageCheckException">O pacote não saiu como pedido; nada foi gravado.</exception>
+    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string? name = null, CancellationToken cancellation = default)
+    {
+        if (plan.Accepted.Count == 0) throw new EditException("Não sobrou nenhuma mudança: sem este mod, o jogo já fica assim.");
+        return WriteAsync(
+            new PackagePlan
+            {
+                Name = name is null ? PackageName.ForEdit(plan.Mod.Name) : PackageName.Normalize(name),
+                Kind = PackageKind.Edit,
+                Inputs = [plan.Mod],
+                Accepted = [.. plan.Accepted.Select(c => (c, (IReadOnlyList<ModPackage>)(plan.Diff.Changes.Any(m => ReferenceEquals(m, c)) ? [plan.Mod] : [])))],
+                Decisions = plan.Decisions,
+            },
+            cancellation);
+    }
+
+    private Task<BuiltPackage> WriteAsync(PackagePlan plan, CancellationToken cancellation)
+    {
+        Game.EnsureOutside(OutputDirectory);
+        var recipe = new BuildManifest
+        {
+            Package = plan.Name,
+            Kind = plan.Kind,
+            CreatedAt = DateTimeOffset.UtcNow,
+            Game = Build,
+            Rules = _assetDiffer.Version,
+            Tools = Tools.Entries.ToDictionary(t => t.Key, t => t.Value.Version),
+            Inputs = [],
+            Decisions = [],
+            Assets = [],
+            Outputs = [],
+        };
+        return _writer.WriteAsync(plan, recipe, OutputDirectory, cancellation);
     }
 
     /// <summary>

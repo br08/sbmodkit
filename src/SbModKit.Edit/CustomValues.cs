@@ -37,9 +37,17 @@ public static class CustomValues
         return result;
     }
 
+    private static string SimilarColumns(StructNode row, string column)
+    {
+        var similar = row.Members.Select(m => m.Name).Where(n => n.Contains(column, StringComparison.OrdinalIgnoreCase) || column.Contains(n, StringComparison.OrdinalIgnoreCase)).Take(8).ToList();
+        return similar.Count == 0 ? "" : $" Parecidas: {string.Join(", ", similar)}.";
+    }
+
     private static ValueNode Set(ValueNode row, CustomValue value)
     {
         if (value.Path.Field.IsEmpty) throw new EditException($"Falta dizer qual campo da linha {value.Path.Row} mudar.");
+        var column = value.Path.Field.Segments[0].Name;
+        if (((StructNode)row)[column] is null) throw new EditException($"{GamePath.ShortName(value.Path.Asset)} não tem a coluna \"{column}\".{SimilarColumns((StructNode)row, column)}");
         var current = ValueLookup.Find(row, value.Path.Field)
             ?? throw new EditException($"{value.Path.Local}: não existe. Para acrescentar um elemento ou um campo a um JSON, digite o JSON inteiro que o contém.");
         try

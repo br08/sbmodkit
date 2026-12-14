@@ -1,0 +1,94 @@
+using SbModKit.Core;
+using SbModKit.Core.Domain;
+using SbModKit.Edit;
+using SbModKit.Toolchain;
+
+namespace SbModKit.Workspace;
+
+/// <summary>O que vai num pacote, antes de virar arquivo.</summary>
+internal sealed record PackagePlan
+{
+    public required string Name { get; init; }
+
+    public required PackageKind Kind { get; init; }
+
+    public required IReadOnlyList<ModPackage> Inputs { get; init; }
+
+    /// <summary>Mudanças aceitas e os mods de que vêm. Um valor digitado não vem de mod nenhum.</summary>
+    public required IReadOnlyList<(Change Change, IReadOnlyList<ModPackage> Mods)> Accepted { get; init; }
+
+    public required IReadOnlyList<Decision> Decisions { get; init; }
+}
+
+/// <summary>Gera o pacote de um plano e o grava junto com o manifesto.</summary>
+internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAssets, AssetLoader loader, Retoc retoc, IFileHasher hasher)
+{
+    private static readonly string[] ContainerExtensions = [".utoc", ".ucas", ".pak"];
+
+    /// <param name="recipe">Manifesto com os dados que não dependem do plano.</param>
+    public async Task<BuiltPackage> WriteAsync(PackagePlan plan, BuildManifest recipe, string outputDirectory, CancellationToken cancellation)
+    {
+        var tables = plan.Accepted.Where(a => a.Change.Path.Row is not null).GroupBy(a => a.Change.Path.Asset, StringComparer.OrdinalIgnoreCase).ToList();
+        var whole = plan.Accepted.Where(a => a.Change.Path.Export is null).Select(a => (Mod: a.Mods[0], Asset: a.Mods[0].Assets.First(x => x.GamePath.Equals(a.Change.Path.Asset, StringComparison.OrdinalIgnoreCase)))).ToList();
+        var copies = whole.Where(w => GamePath.IsAssetFile(w.Asset.FilePath)).ToList();
+        var loose = whole.Except(copies).ToList();
+
+        var content = new PackageContent
+        {
+            Name = plan.Name,
+            Tables = tables.ToDictionary(t => t.Key, IReadOnlyList<Change> (t) => [.. t.Select(a => a.Change)], StringComparer.OrdinalIgnoreCase),
+            Copies = [.. (await Task.WhenAll(copies.GroupBy(c => c.Mod).Select(g => SourcesAsync(g.Key, [.. g.Select(c => c.Asset)], cancellation)))).SelectMany(s => s)],
+            LooseFiles = [.. (await Task.WhenAll(loose.GroupBy(c => c.Mod).Select(g => LooseFilesAsync(g.Key, [.. g.Select(c => c.Asset)], cancellation)))).SelectMany(s => s)],
+        };
+        var directory = Path.Combine(outputDirectory, plan.Name);
+        var files = await builder.BuildAsync(content, directory, cancellation);
+        // Uma versão anterior do mesmo pacote pode ter tido um container, e esta só o .pak.
+        foreach (var old in ContainerExtensions.Select(e => Path.Combine(directory, plan.Name + e)).Except(files)) File.Delete(old);
+
+        var manifest = recipe with
+        {
+            Package = plan.Name,
+            Kind = plan.Kind,
+            Inputs = [.. await Task.WhenAll(plan.Inputs.Select(async m => new ManifestInput(m.Id, m.Fingerprint, m.Archive?.FileName, await RecordAsync(m.Files, cancellation))))],
+            Decisions = plan.Decisions,
+            Assets =
+            [
+                .. tables.Select(t => new ManifestAsset(t.Key, AssetOrigin.Patched, [.. t.SelectMany(a => a.Mods).Select(m => m.Id).Distinct()], t.Count())),
+                .. copies.Select(c => new ManifestAsset(c.Asset.GamePath, AssetOrigin.Copied, [c.Mod.Id], 1)),
+                .. loose.Select(c => new ManifestAsset(c.Asset.GamePath, AssetOrigin.LooseFile, [c.Mod.Id], 1)),
+            ],
+            Outputs = await RecordAsync(files, cancellation),
+        };
+        manifest.Save(Path.Combine(directory, BuildManifest.FileName));
+        return new BuiltPackage(directory, files, manifest);
+    }
+
+    private async Task<IReadOnlyList<FileRecord>> RecordAsync(IReadOnlyList<string> files, CancellationToken cancellation) =>
+        await Task.WhenAll(files.Order(StringComparer.Ordinal).Select(async f => new FileRecord(Path.GetFileName(f), new FileInfo(f).Length, await hasher.Sha256Async(f, cancellation))));
+
+    private async Task<IReadOnlyList<AssetCopySource>> SourcesAsync(ModPackage mod, IReadOnlyList<ProvidedAsset> assets, CancellationToken cancellation)
+    {
+        var files = await modAssets.GetAsync(mod, assets, cancellation);
+        var imports = mod.Utoc is null
+            ? null
+            : (await retoc.ListAsync(mod.Utoc, includeImports: true, cancellation)).Where(c => c.IsPackage).ToDictionary(c => c.PackageId!.Value, c => c.ImportedPackages);
+        return
+        [
+            .. assets.Select(asset =>
+            {
+                // Sem o nome de tudo o que o asset importa, a cópia quebraria no jogo.
+                if (!files.TryGetValue(asset.GamePath, out var file) || loader.Load(file).UnresolvedImports.Count > 0)
+                {
+                    throw new WorkspaceException($"{GamePath.ShortName(asset.GamePath)}, de {mod.Id}, depende de arquivos de outro mod e não pode ser copiado para um pacote novo. Deixe esse mod instalado como está.");
+                }
+                return new AssetCopySource(asset.GamePath, file, asset.PackageId is { } id ? imports?[id] : null);
+            }),
+        ];
+    }
+
+    private async Task<IReadOnlyList<LooseFile>> LooseFilesAsync(ModPackage mod, IReadOnlyList<ProvidedAsset> assets, CancellationToken cancellation)
+    {
+        var files = await modAssets.GetAsync(mod, assets, cancellation);
+        return [.. assets.Select(a => new LooseFile(a.FilePath, files.GetValueOrDefault(a.GamePath) ?? throw new WorkspaceException($"Não consegui extrair {a.FilePath} de {mod.Id}.")))];
+    }
+}
