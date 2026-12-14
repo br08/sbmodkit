@@ -34,6 +34,7 @@ public sealed record SourceArchive(string FileName, DateTimeOffset? PublishedAt,
 /// <summary>Asset (ou arquivo solto, como um ini) que um mod traz.</summary>
 /// <param name="PackageId">ID do pacote no container Zen; nulo em paks legacy.</param>
 /// <param name="ClassIsGuess">A classe foi estimada pelo nome, sem abrir o asset.</param>
+/// <param name="ContentHash">Igual em dois mods que trazem exatamente o mesmo arquivo; nulo se não se sabe.</param>
 public sealed record ProvidedAsset(
     string GamePath,
     string FilePath,
@@ -41,7 +42,8 @@ public sealed record ProvidedAsset(
     string AssetClass,
     bool ClassIsGuess,
     long Size,
-    bool HasBulkData);
+    bool HasBulkData,
+    string? ContentHash = null);
 
 public sealed record ModPackage
 {

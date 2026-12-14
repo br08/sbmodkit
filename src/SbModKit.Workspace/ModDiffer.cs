@@ -62,10 +62,16 @@ public sealed class ModDiffer(
                 }
             },
             cancellation)));
+        results = [.. results.Zip(mod.Assets, WithContent)];
 
         index.SaveClasses(results.Where(r => r.Kind == AssetDiffKind.Values).Select(r => (r.GamePath, r.ClassName)));
         return new ModDiff { ModId = mod.Id, Fingerprint = mod.Fingerprint, BuildId = build.Id, Assets = results };
     }
+
+    /// <summary>Num arquivo trocado inteiro, anota o que o identifica, para reconhecer quando dois mods trazem o mesmo.</summary>
+    private static AssetDiff WithContent(AssetDiff diff, ProvidedAsset asset) => diff.Kind == AssetDiffKind.Values || asset.ContentHash is null
+        ? diff
+        : diff with { Changes = [.. diff.Changes.Select(c => c with { Value = new ScalarNode(ScalarType.Bytes, asset.ContentHash) })] };
 
     private async Task<AssetDiff> CompareAsync(string gamePath, string vanillaFile, string modFile, CancellationToken cancellation)
     {

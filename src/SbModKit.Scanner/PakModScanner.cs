@@ -191,25 +191,30 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
     {
         var exact = known?.ClassOf(asset.GamePath);
         return new ProvidedAsset(
-            asset.GamePath, asset.FilePath, asset.PackageId, exact ?? AssetClassifier.Guess(asset.GamePath, asset.HasBulkData), exact is null, asset.Size, asset.HasBulkData);
+            asset.GamePath, asset.FilePath, asset.PackageId, exact ?? AssetClassifier.Guess(asset.GamePath, asset.HasBulkData), exact is null, asset.Size, asset.HasBulkData, asset.ContentHash);
     }
 
     private IEnumerable<ListedAsset> FromContainer(IReadOnlyList<ContainerChunk> chunks)
     {
         var bulk = chunks
             .Where(c => c.FilePath is not null && c.Type.EndsWith("BulkData", StringComparison.Ordinal))
-            .GroupBy(c => GamePath.FromFilePath(c.FilePath!), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.Sum(c => c.Size), StringComparer.OrdinalIgnoreCase);
+            .ToLookup(c => GamePath.FromFilePath(c.FilePath!), StringComparer.OrdinalIgnoreCase);
         foreach (var chunk in chunks.Where(c => c.IsPackage && c.FilePath is not null).OrderBy(c => c.FilePath, StringComparer.OrdinalIgnoreCase))
         {
             var labelled = GamePath.FromFilePath(chunk.FilePath!);
             // O caminho dentro do container é só um rótulo; se o vanilla tem um pacote com este ID,
             // é ele que está sendo substituído.
             var gamePath = vanilla?.FilePathOf(chunk.PackageId!.Value) is { } original ? GamePath.FromFilePath(original) : labelled;
-            var extra = bulk.GetValueOrDefault(labelled);
-            yield return new ListedAsset(gamePath, chunk.FilePath!, chunk.PackageId, chunk.Size + extra, extra > 0);
+            var extra = bulk[labelled].ToList();
+            yield return new ListedAsset(gamePath, chunk.FilePath!, chunk.PackageId, chunk.Size + extra.Sum(c => c.Size), extra.Any(c => c.Size > 0), HashOf([chunk, .. extra]));
         }
     }
+
+    /// <summary>O container guarda o hash de cada pedaço. Um empacotador que os deixasse zerados faria tudo parecer igual.</summary>
+    private static string? HashOf(IReadOnlyList<ContainerChunk> chunks) =>
+        chunks.Any(c => c.ContentHash is null || c.ContentHash.All(h => h == '0'))
+            ? null
+            : string.Join('+', chunks.Select(c => $"{c.Type}:{c.ContentHash}").Order(StringComparer.Ordinal));
 
     private static IEnumerable<ListedAsset> FromPak(IReadOnlyList<string> files)
     {

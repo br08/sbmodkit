@@ -35,7 +35,10 @@ public sealed record Change
     /// <summary>Nulo quando a entrada não existe no vanilla.</summary>
     public ValueNode? Vanilla { get; init; }
 
-    /// <summary>Nulo quando o mod remove a entrada.</summary>
+    /// <summary>
+    /// Nulo quando o mod remove a entrada. Num asset trocado inteiro, é a impressão digital do conteúdo,
+    /// ou nulo se ela não é conhecida.
+    /// </summary>
     public ValueNode? Value { get; init; }
 
     public Suspicion? Suspicion { get; init; }
@@ -53,7 +56,8 @@ public sealed record Change
     /// <summary>Verdadeiro se as duas mudanças deixam a mesma entrada com o mesmo conteúdo.</summary>
     public bool HasSameEffect(Change other) =>
         Path.Equals(other.Path)
-        && (Value is null ? other.Value is null : other.Value is not null && Value.SameValue(other.Value));
+        // Dois arquivos inteiros de conteúdo desconhecido não podem ser dados como iguais.
+        && (Value is null ? other.Value is null && Path.Export is not null : other.Value is not null && Value.SameValue(other.Value));
 
     public override string ToString() => $"{Kind} {Path}";
 }

@@ -8,7 +8,7 @@ namespace SbModKit.Cache;
 /// </summary>
 public sealed class CacheDatabase
 {
-    private const int SchemaVersion = 3;
+    private const int SchemaVersion = 4;
 
     private const string Schema = """
         CREATE TABLE file_hash (
