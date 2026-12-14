@@ -1,0 +1,110 @@
+using System.CommandLine;
+using System.Text.Json;
+using SbModKit.Core.Domain;
+using Spectre.Console;
+
+namespace SbModKit.Cli.Commands;
+
+/// <summary><c>sbmod scan</c>: inventário e matriz de sobreposição (F1).</summary>
+internal static class ScanCommand
+{
+    private static readonly (ModKind Kind, string Title)[] Sections =
+    [
+        (ModKind.Zen, "Mods em ~mods (IoStore)"),
+        (ModKind.LegacyPak, "Mods em ~mods (pak legacy)"),
+        (ModKind.LogicMod, "LogicMods (Blueprints do UE4SS)"),
+        (ModKind.Ue4ssLua, "Mods do UE4SS"),
+        (ModKind.CpsPlugin, "Plugins do CPS"),
+        (ModKind.DllProxy, "DLLs carregadoras"),
+    ];
+
+    public static Command Create()
+    {
+        var json = new Option<bool>("--json") { Description = "Imprime o inventário completo em JSON." };
+        var all = new Option<bool>("--all") { Description = "Lista todos os mods, não só o resumo." };
+        var command = new Command("scan", "Inventário dos mods instalados e dos assets fornecidos por mais de um.") { json, all };
+        command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
+        {
+            var inventory = await workspace.ScanAsync(cancellation: cancellation);
+            if (parse.GetValue(json))
+            {
+                Console.WriteLine(JsonSerializer.Serialize(ToJson(inventory), CliContext.Json));
+                return CliContext.Ok;
+            }
+            Print(inventory, parse.GetValue(all));
+            return CliContext.Ok;
+        });
+        return command;
+    }
+
+    private static object ToJson(Inventory inventory) => new
+    {
+        game = inventory.Game.Root,
+        build = new { inventory.Build.Id, inventory.Build.CompiledAt },
+        mods = inventory.Mods,
+        overlaps = inventory.Overlaps().Select(o => new { o.GamePath, o.AssetClass, o.ClassIsGuess, providedBy = o.ProvidedBy.Select(m => m.Id) }),
+        warnings = inventory.Warnings,
+    };
+
+    private static void Print(Inventory inventory, bool all)
+    {
+        AnsiConsole.MarkupLineInterpolated($"Jogo: [bold]{inventory.Game.Root}[/]");
+        AnsiConsole.MarkupLineInterpolated($"Build: [bold]{inventory.Build.ShortId}[/], compilado em {inventory.Build.CompiledAt:yyyy-MM-dd}");
+        AnsiConsole.WriteLine();
+
+        foreach (var (kind, title) in Sections)
+        {
+            var mods = inventory.Mods.Where(m => m.Kind == kind).ToList();
+            if (mods.Count == 0) continue;
+            var off = mods.Count(m => !m.Enabled);
+            AnsiConsole.MarkupLineInterpolated($"[bold]{title}[/]: {mods.Count}{(off > 0 ? $" ({off} desligado{(off > 1 ? "s" : "")})" : "")}");
+            // Mods em pak costumam passar de cem; os outros tipos cabem na tela.
+            if (!all && mods.Count > 20) continue;
+            foreach (var mod in mods.OrderBy(m => m.Id, StringComparer.OrdinalIgnoreCase)) PrintMod(mod);
+        }
+        PrintOverlaps(inventory);
+        PrintWarnings(inventory);
+    }
+
+    private static void PrintMod(ModPackage mod)
+    {
+        var notes = new List<string>();
+        if (mod.Assets.Count > 0) notes.Add($"{mod.Assets.Count} asset{(mod.Assets.Count > 1 ? "s" : "")}");
+        if (mod.Detail is not null) notes.Add(mod.Detail);
+        if (mod.Archive?.PublishedAt is { } date) notes.Add($"publicado em {date:yyyy-MM-dd}");
+        if (!mod.Enabled) notes.Add($"desligado: {mod.EnabledSource}");
+        var id = mod.Enabled ? Markup.Escape(mod.Id) : $"[grey]{Markup.Escape(mod.Id)}[/]";
+        AnsiConsole.MarkupLine($"  {id}{(notes.Count > 0 ? $" [grey]({Markup.Escape(string.Join("; ", notes))})[/]" : "")}");
+    }
+
+    private static void PrintOverlaps(Inventory inventory)
+    {
+        var overlaps = inventory.Overlaps();
+        AnsiConsole.WriteLine();
+        if (overlaps.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[green]Nenhum asset é fornecido por mais de um mod ligado.[/]");
+            return;
+        }
+        AnsiConsole.MarkupLineInterpolated($"[bold]{overlaps.Count} assets fornecidos por mais de um mod[/] (sem merge, só um deles tem efeito):");
+        // O mesmo par de mods costuma repetir várias texturas; junta tudo numa entrada só.
+        foreach (var group in overlaps.GroupBy(o => string.Join('\n', o.ProvidedBy.Select(m => m.Id))).OrderByDescending(g => g.Any(o => o.AssetClass == "DataTable")))
+        {
+            AnsiConsole.WriteLine();
+            foreach (var asset in group.Take(6))
+            {
+                AnsiConsole.MarkupLine($"  [yellow]{Markup.Escape(asset.GamePath)}[/] [grey]{Markup.Escape(asset.AssetClass)}{(asset.ClassIsGuess ? " (pelo nome)" : "")}[/]");
+            }
+            if (group.Count() > 6) AnsiConsole.MarkupLineInterpolated($"  [grey]… e mais {group.Count() - 6}[/]");
+            foreach (var mod in group.First().ProvidedBy) AnsiConsole.MarkupLineInterpolated($"    ← {mod.Id}");
+        }
+    }
+
+    private static void PrintWarnings(Inventory inventory)
+    {
+        if (inventory.Warnings.Count == 0) return;
+        AnsiConsole.WriteLine();
+        AnsiConsole.MarkupLine("[bold]Avisos[/]");
+        foreach (var warning in inventory.Warnings) AnsiConsole.MarkupLineInterpolated($"  [red]![/] {warning.Subject}: {warning.Message}");
+    }
+}

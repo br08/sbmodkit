@@ -3,5 +3,6 @@
     <ProjectReference Include="../SbModKit.Core/SbModKit.Core.csproj" />
     <ProjectReference Include="../SbModKit.Toolchain/SbModKit.Toolchain.csproj" />
     <ProjectReference Include="../SbModKit.Scanner/SbModKit.Scanner.csproj" />
+    <ProjectReference Include="../SbModKit.Cache/SbModKit.Cache.csproj" />
   </ItemGroup>
 </Project>

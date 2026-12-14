@@ -1,4 +1,6 @@
+using SbModKit.Cache;
 using SbModKit.Core;
+using SbModKit.Core.Domain;
 using SbModKit.Scanner;
 using SbModKit.Toolchain;
 using SbModKit.Toolchain.Probes;
@@ -11,23 +13,40 @@ namespace SbModKit.Workspace;
 /// </summary>
 public sealed class SbWorkspace
 {
-    private SbWorkspace(GameLayout game, ToolSet tools, string cacheDirectory, string outputDirectory)
+    private readonly PackageIndexStore _indexStore;
+    private readonly string? _downloads;
+    private Inventory? _inventory;
+
+    private SbWorkspace(GameLayout game, GameBuild build, ToolSet tools, CacheDatabase database, IFileHasher hasher, string cacheDirectory, string outputDirectory, string? downloads)
     {
         Game = game;
+        Build = build;
         Tools = tools;
+        Database = database;
+        Hasher = hasher;
         CacheDirectory = cacheDirectory;
         OutputDirectory = outputDirectory;
+        _downloads = downloads;
         Retoc = new Retoc(tools);
         Repak = new Repak(tools);
         Loader = new AssetLoader(tools.Usmap);
-        Vanilla = new VanillaPaks(Retoc, game.Paks, Path.Combine(cacheDirectory, "vanilla"));
+        _indexStore = new PackageIndexStore(database, Retoc);
+        // Uma pasta por build: os snapshots antigos são o que permite achar "tabela velha" (§5).
+        Vanilla = new VanillaPaks(
+            Retoc, game.Paks, Path.Combine(cacheDirectory, "builds", build.ShortId), token => _indexStore.GetAsync(build.Id, game.Paks, token));
         Extractor = new ModExtractor(Retoc, Vanilla, TempRoot);
         Packager = new ZenPackager(Retoc, Extractor, TempRoot);
     }
 
     public GameLayout Game { get; }
 
+    public GameBuild Build { get; }
+
     public ToolSet Tools { get; }
+
+    public CacheDatabase Database { get; }
+
+    public IFileHasher Hasher { get; }
 
     public string CacheDirectory { get; }
 
@@ -47,7 +66,7 @@ public sealed class SbWorkspace
 
     private string TempRoot => Path.Combine(CacheDirectory, "tmp");
 
-    public static SbWorkspace Open(WorkspaceOptions options)
+    public static async Task<SbWorkspace> OpenAsync(WorkspaceOptions options, CancellationToken cancellation = default)
     {
         var resolved = options.Resolve();
 
@@ -66,7 +85,19 @@ public sealed class SbWorkspace
         game.EnsureOutside(output);
         Directory.CreateDirectory(cache);
 
-        return new SbWorkspace(game, ToolSet.Load(toolsDirectory), cache, output);
+        var tools = ToolSet.Load(toolsDirectory);
+        var database = new CacheDatabase(Path.Combine(cache, "cache.db"));
+        var hasher = new CachedFileHasher(database);
+        var build = await BuildIdentifier.IdentifyAsync(game, hasher, cancellation);
+        return new SbWorkspace(game, build, tools, database, hasher, cache, output, resolved.Downloads ?? GameLocator.FindDownloads());
+    }
+
+    /// <summary>Inventário da instalação; refeito a cada execução e guardado enquanto o workspace existir.</summary>
+    public async Task<Inventory> ScanAsync(bool refresh = false, CancellationToken cancellation = default)
+    {
+        if (_inventory is not null && !refresh) return _inventory;
+        var index = await Vanilla.GetIndexAsync(cancellation);
+        return _inventory = await new GameScanner(Retoc, Repak, Hasher).ScanAsync(Game, Build, index, _downloads, cancellation);
     }
 
     /// <summary>Gera os paks do teste de prioridade (F0). Não instala nada.</summary>
