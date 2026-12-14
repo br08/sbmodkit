@@ -8,7 +8,7 @@ namespace SbModKit.Diff;
 public sealed class AssetDiffer(ArrayRules rules)
 {
     /// <summary>Aumentar sempre que o resultado do diff mudar, para invalidar o que está em cache.</summary>
-    public const int EngineVersion = 2;
+    public const int EngineVersion = 3;
 
     /// <summary>Identifica motor e regras; diffs com versões diferentes não são comparáveis.</summary>
     public string Version => $"{EngineVersion}-{rules.Version}";
@@ -36,11 +36,18 @@ public sealed class AssetDiffer(ArrayRules rules)
         Warnings = warning is null ? [] : [warning],
     };
 
+    /// <summary>Compara duas versões de uma linha só.</summary>
+    public TreeDiffer CompareRow(string gamePath, string row, StructNode vanilla, StructNode mod)
+    {
+        var differ = new TreeDiffer(rules, GamePath.ShortName(gamePath));
+        differ.Compare(new EntryPath(gamePath, EntryPath.TableExport, row), vanilla, mod);
+        return differ;
+    }
+
     private AssetDiff CompareTables(string gamePath, TableTree vanilla, TableTree mod, IReadOnlyList<string> modWarnings)
     {
         var changes = new List<Change>();
         var warnings = new List<string>(modWarnings);
-        var scope = GamePath.ShortName(gamePath);
         var rows = mod.RowNames.Select(PathSegment.Entry).ToList();
         for (var i = 0; i < mod.RowNames.Count; i++)
         {
@@ -51,9 +58,7 @@ public sealed class AssetDiffer(ArrayRules rules)
                 changes.Add(new Change { Path = new EntryPath(gamePath, EntryPath.TableExport, row), Kind = ChangeKind.Added, Value = theirs, Placement = new Placement(rows, i) });
                 continue;
             }
-            if (ours.SameValue(theirs)) continue;
-            var differ = new TreeDiffer(rules, scope);
-            differ.Compare(new EntryPath(gamePath, EntryPath.TableExport, row), ours, theirs);
+            var differ = CompareRow(gamePath, row, ours, theirs);
             changes.AddRange(differ.Changes);
             warnings.AddRange(differ.Warnings);
         }

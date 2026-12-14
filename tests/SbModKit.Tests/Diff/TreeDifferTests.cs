@@ -13,8 +13,8 @@ public class TreeDifferTests
     [Fact]
     public void Diferenca_que_o_jogo_nao_enxerga_nao_e_mudanca() =>
         Assert.Empty(DiffRow(
-            Row(("Nome", Names("P_Eve_X")), ("Json", """[{"Alias":"A","Time":1}]"""), ("Vazio", ""), ("Lista", "[]")),
-            Row(("Nome", Names("p_eve_x")), ("Json", """[ { "Time":1.0, "Alias":"A" } ]"""), ("Vazio", ""), ("Lista", ""))));
+            Row(("Nome", Names("P_Eve_X")), ("Json", """[{"Alias":"A","Time":1}]"""), ("Vazio", ""), ("Lista", "[]"), ("Outra", "")),
+            Row(("Nome", Names("p_eve_x")), ("Json", """[ { "Time":1.0, "Alias":"A" } ]"""), ("Vazio", ""), ("Lista", ""), ("Outra", "[]"))));
 
     [Fact]
     public void Json_embutido_e_comparado_por_dentro_e_casado_pela_chave() =>
