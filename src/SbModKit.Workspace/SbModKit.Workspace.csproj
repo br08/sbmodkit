@@ -4,5 +4,7 @@
     <ProjectReference Include="../SbModKit.Toolchain/SbModKit.Toolchain.csproj" />
     <ProjectReference Include="../SbModKit.Scanner/SbModKit.Scanner.csproj" />
     <ProjectReference Include="../SbModKit.Cache/SbModKit.Cache.csproj" />
+    <ProjectReference Include="../SbModKit.Knowledge/SbModKit.Knowledge.csproj" />
+    <ProjectReference Include="../SbModKit.Diff/SbModKit.Diff.csproj" />
   </ItemGroup>
 </Project>

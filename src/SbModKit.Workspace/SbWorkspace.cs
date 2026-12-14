@@ -1,6 +1,8 @@
 using SbModKit.Cache;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
+using SbModKit.Diff;
+using SbModKit.Knowledge;
 using SbModKit.Scanner;
 using SbModKit.Toolchain;
 using SbModKit.Toolchain.Probes;
@@ -13,16 +15,21 @@ namespace SbModKit.Workspace;
 /// </summary>
 public sealed class SbWorkspace
 {
-    private readonly PackageIndexStore _indexStore;
+    /// <summary>Onde ficam todas as DataTables do jogo.</summary>
+    private const string TablesFolder = "/Game/Local/Data/";
+
+    private readonly ModIndex _modIndex;
     private readonly string? _downloads;
     private Inventory? _inventory;
 
-    private SbWorkspace(GameLayout game, GameBuild build, ToolSet tools, CacheDatabase database, IFileHasher hasher, string cacheDirectory, string outputDirectory, string? downloads)
+    private SbWorkspace(
+        GameLayout game, GameBuild build, ToolSet tools, KnowledgeBase knowledge, CacheDatabase database, IFileHasher hasher,
+        string cacheDirectory, string outputDirectory, string? downloads)
     {
         Game = game;
         Build = build;
         Tools = tools;
-        Database = database;
+        Knowledge = knowledge;
         Hasher = hasher;
         CacheDirectory = cacheDirectory;
         OutputDirectory = outputDirectory;
@@ -30,12 +37,16 @@ public sealed class SbWorkspace
         Retoc = new Retoc(tools);
         Repak = new Repak(tools);
         Loader = new AssetLoader(tools.Usmap);
-        _indexStore = new PackageIndexStore(database, Retoc);
-        // Uma pasta por build: os snapshots antigos são o que permite achar "tabela velha" (§5).
-        Vanilla = new VanillaPaks(
-            Retoc, game.Paks, Path.Combine(cacheDirectory, "builds", build.ShortId), token => _indexStore.GetAsync(build.Id, game.Paks, token));
+        _modIndex = new ModIndex(database, build.Id);
+        var packages = new PackageIndexStore(database, Retoc);
+        var snapshots = new SnapshotStore(Path.Combine(cacheDirectory, "builds"));
+        snapshots.Register(build);
+        Vanilla = new VanillaPaks(Retoc, game.Paks, snapshots.DirectoryOf(build), token => packages.GetAsync(build.Id, game.Paks, token));
         Extractor = new ModExtractor(Retoc, Vanilla, TempRoot);
         Packager = new ZenPackager(Retoc, Extractor, TempRoot);
+        Differ = new ModDiffer(
+            build, Vanilla, new ModAssetStore(Extractor, Repak, Path.Combine(cacheDirectory, "mods")), Loader,
+            new AssetDiffer(knowledge.Arrays), new DiffStore(database), _modIndex);
     }
 
     public GameLayout Game { get; }
@@ -44,7 +55,7 @@ public sealed class SbWorkspace
 
     public ToolSet Tools { get; }
 
-    public CacheDatabase Database { get; }
+    public KnowledgeBase Knowledge { get; }
 
     public IFileHasher Hasher { get; }
 
@@ -63,6 +74,8 @@ public sealed class SbWorkspace
     public ModExtractor Extractor { get; }
 
     public ZenPackager Packager { get; }
+
+    public ModDiffer Differ { get; }
 
     private string TempRoot => Path.Combine(CacheDirectory, "tmp");
 
@@ -85,11 +98,12 @@ public sealed class SbWorkspace
         game.EnsureOutside(output);
         Directory.CreateDirectory(cache);
 
+        var knowledge = Task.Run(() => KnowledgeBase.Load(), cancellation);
         var tools = ToolSet.Load(toolsDirectory);
         var database = new CacheDatabase(Path.Combine(cache, "cache.db"));
         var hasher = new CachedFileHasher(database);
         var build = await BuildIdentifier.IdentifyAsync(game, hasher, cancellation);
-        return new SbWorkspace(game, build, tools, database, hasher, cache, output, resolved.Downloads ?? GameLocator.FindDownloads());
+        return new SbWorkspace(game, build, tools, await knowledge, database, hasher, cache, output, resolved.Downloads ?? GameLocator.FindDownloads());
     }
 
     /// <summary>Inventário da instalação; refeito a cada execução e guardado enquanto o workspace existir.</summary>
@@ -97,7 +111,31 @@ public sealed class SbWorkspace
     {
         if (_inventory is not null && !refresh) return _inventory;
         var index = await Vanilla.GetIndexAsync(cancellation);
-        return _inventory = await new GameScanner(Retoc, Repak, Hasher).ScanAsync(Game, Build, index, _downloads, cancellation);
+        return _inventory = await new GameScanner(Retoc, Repak, Hasher, index, _modIndex).ScanAsync(Game, Build, _downloads, cancellation);
+    }
+
+    /// <summary>O mod em pak que corresponde ao nome, ao caminho ou a um trecho sem ambiguidade.</summary>
+    public async Task<ModPackage> FindModAsync(string query, CancellationToken cancellation = default)
+    {
+        var found = (await ScanAsync(cancellation: cancellation)).Find(query).Where(m => m.IsMergeable).ToList();
+        return found.Count switch
+        {
+            1 => found[0],
+            0 => throw new WorkspaceException($"Nenhum mod em ~mods corresponde a \"{query}\". Use sbmod scan --all para ver os nomes."),
+            _ => throw new WorkspaceException($"\"{query}\" corresponde a mais de um mod:\n" + string.Join('\n', found.Select(m => "  " + m.Id))),
+        };
+    }
+
+    /// <summary>
+    /// Extrai todas as tabelas do jogo para o cache. O snapshot fica guardado por build; é ele que
+    /// permite, depois de uma atualização, saber o que é "tabela velha" num mod.
+    /// </summary>
+    public async Task<VanillaSnapshot> BuildVanillaAsync(CancellationToken cancellation = default)
+    {
+        var index = await Vanilla.GetIndexAsync(cancellation);
+        var tables = index.FindUnder(TablesFolder);
+        await Vanilla.EnsureAsync(tables, cancellation);
+        return new VanillaSnapshot(Build, Vanilla.StoreDirectory, index.Count, tables.Count);
     }
 
     /// <summary>Gera os paks do teste de prioridade (F0). Não instala nada.</summary>
@@ -107,3 +145,7 @@ public sealed class SbWorkspace
         return new PriorityProbe(Vanilla, Loader, Packager, TempRoot).BuildAsync(outputDirectory, cancellation);
     }
 }
+
+/// <param name="Packages">Pacotes do jogo no índice.</param>
+/// <param name="Tables">Tabelas extraídas.</param>
+public sealed record VanillaSnapshot(GameBuild Build, string Directory, int Packages, int Tables);
