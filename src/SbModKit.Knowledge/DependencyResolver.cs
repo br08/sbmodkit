@@ -1,0 +1,63 @@
+using SbModKit.Core;
+using SbModKit.Core.Domain;
+using SbModKit.Core.Values;
+
+namespace SbModKit.Knowledge;
+
+/// <summary>Uma mudança que não pode continuar sem outra que foi desligada.</summary>
+/// <param name="Reason">O que as liga, para completar "foi desfeita porque…".</param>
+public sealed record Dependent(Change Change, string Reason);
+
+/// <summary>
+/// Fecho de dependências (§6): desligar uma mudança que cria uma linha obriga a desfazer também as que
+/// passaram a citá-la, senão sobra uma citação para uma linha que não existe.
+/// </summary>
+public sealed class DependencyResolver(ReferenceFinder references)
+{
+    /// <param name="accepted">Mudanças que continuariam ligadas.</param>
+    /// <param name="rejected">Mudanças desligadas.</param>
+    /// <returns>O que, entre as aceitas, precisa ser desfeito junto.</returns>
+    public IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected)
+    {
+        var kept = accepted.Select(c => (Change: c, Cites: NewCitations(c.Path, from: c.Vanilla, to: c.Value).ToHashSet())).ToList();
+        var repeated = RepeatedElements.ListsOf([.. accepted, .. rejected]);
+        var pending = new Queue<Change>(rejected);
+        var dependents = new List<Dependent>();
+        while (pending.TryDequeue(out var off))
+        {
+            // Outro mod pode ter criado a mesma linha, e então ela continua existindo.
+            RowId? missing = IsRow(off, ChangeKind.Added) && !kept.Any(k => IsRow(k.Change, ChangeKind.Added) && RowOf(k.Change).Equals(RowOf(off))) ? RowOf(off) : null;
+            // Desfazer a mudança traz de volta o que o jogo citava ali.
+            var restored = NewCitations(off.Path, from: off.Value, to: off.Vanilla).ToHashSet();
+            var list = repeated.GetValueOrDefault(off);
+            for (var i = kept.Count - 1; i >= 0; i--)
+            {
+                var (change, cites) = kept[i];
+                string? reason = null;
+                if (missing is not null && cites.Contains(missing.Value)) reason = $"cita {missing}, que deixaria de existir";
+                else if (IsRow(change, ChangeKind.Removed) && restored.Contains(RowOf(change))) reason = $"tira {RowOf(change)}, que volta a ser citada";
+                else if (list is not null && list.Equals(repeated.GetValueOrDefault(change))) reason = "mexe na mesma lista, que tem elementos repetidos";
+                if (reason is null) continue;
+                kept.RemoveAt(i);
+                pending.Enqueue(change);
+                dependents.Add(new Dependent(change, reason));
+            }
+        }
+        return dependents;
+    }
+
+    /// <summary>
+    /// Linhas que o valor novo cita e o antigo não. Algumas colunas citam linhas de mais de uma tabela;
+    /// aí vale qualquer uma delas, porque na dúvida é melhor desfazer do que deixar a citação quebrada.
+    /// </summary>
+    private IEnumerable<RowId> NewCitations(EntryPath path, ValueNode? from, ValueNode? to)
+    {
+        var table = GamePath.ShortName(path.Asset);
+        var before = references.In(table, path.Field, from).ToList();
+        return references.In(table, path.Field, to).Where(r => !before.Any(r.SameTarget)).SelectMany(r => r.Targets);
+    }
+
+    private static bool IsRow(Change change, ChangeKind kind) => change.Kind == kind && change.Path is { Row: not null, Field.IsEmpty: true };
+
+    private static RowId RowOf(Change change) => new(GamePath.ShortName(change.Path.Asset), change.Path.Row!);
+}
