@@ -27,7 +27,26 @@ public static class ToolProcess
     /// </summary>
     public const int SafeCommandLength = 24_000;
 
-    public static async Task<ToolResult> RunAsync(string executable, IEnumerable<string> arguments, CancellationToken cancellation = default)
+    private const int MaxAttempts = 3;
+
+    public static async Task<ToolResult> RunAsync(string executable, IReadOnlyCollection<string> arguments, CancellationToken cancellation = default)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var result = await RunOnceAsync(executable, arguments, cancellation);
+            if (attempt == MaxAttempts || !FailedToStart(result)) return result;
+            await Task.Delay(TimeSpan.FromSeconds(attempt), cancellation);
+        }
+    }
+
+    /// <summary>
+    /// Com a máquina ocupada, o WSL às vezes desiste de esperar o Windows abrir o .exe. A ferramenta
+    /// não chegou a rodar, então dá para tentar de novo.
+    /// </summary>
+    private static bool FailedToStart(ToolResult result) =>
+        result.ExitCode != 0 && result.StdOut.Length == 0 && result.StdErr.Contains("UtilAcceptVsock", StringComparison.Ordinal);
+
+    private static async Task<ToolResult> RunOnceAsync(string executable, IReadOnlyCollection<string> arguments, CancellationToken cancellation)
     {
         var info = new ProcessStartInfo(executable)
         {
