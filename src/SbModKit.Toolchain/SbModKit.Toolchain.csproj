@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../SbModKit.Core/SbModKit.Core.csproj" />
+    <ProjectReference Include="../../external/UAssetAPI/UAssetAPI/UAssetAPI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SbModKit.Tests" />
+  </ItemGroup>
+</Project>
