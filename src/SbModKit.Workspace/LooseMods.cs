@@ -29,6 +29,23 @@ internal sealed class LooseMods(GameScanner scanner, IFileHasher hasher, string 
         return Single(path, [.. (await ScanAsync(Path.GetDirectoryName(path)!, cancellation)).Where(m => m.Id.Equals(name, StringComparison.OrdinalIgnoreCase))]);
     }
 
+    /// <summary>
+    /// Um mod desativado tem o nome dos arquivos alterado, e as ferramentas não os abrem assim. Aqui ele ganha
+    /// uma cópia no cache com os nomes de sempre.
+    /// </summary>
+    public async Task<ModPackage> OpenDisabledAsync(ModPackage mod, CancellationToken cancellation)
+    {
+        var target = Path.Combine(storeDirectory, mod.Fingerprint[..16]);
+        Directory.CreateDirectory(target);
+        foreach (var file in mod.Files)
+        {
+            var copy = Path.Combine(target, GameLayout.ActiveName(Path.GetFileName(file)));
+            if (!File.Exists(copy) || new FileInfo(copy).Length != new FileInfo(file).Length) File.Copy(file, copy, overwrite: true);
+        }
+        var opened = Single(target, await ScanAsync(target, cancellation));
+        return mod with { Folder = opened.Folder, Files = opened.Files, Assets = opened.Assets };
+    }
+
     private async Task<IReadOnlyList<ModPackage>> ScanAsync(string folder, CancellationToken cancellation) =>
         [.. (await scanner.ScanFolderAsync(folder, cancellation)).Select(m => m with { Enabled = false, EnabledSource = "fora da instalação" })];
 

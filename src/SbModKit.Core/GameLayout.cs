@@ -9,7 +9,18 @@ public sealed record GameLayout(string Root)
 
     public string Mods => Path.Combine(Paks, "~mods");
 
-    /// <summary>Mods desativados ficam fora de <c>~mods</c>, então o jogo não os carrega.</summary>
+    /// <summary>
+    /// Acrescentado ao nome dos arquivos de um mod desativado. A Unreal procura arquivos <c>.pak</c> em todas
+    /// as subpastas de <c>Paks</c>, então mudar de pasta não basta para o jogo deixar de vê-los.
+    /// </summary>
+    public const string DisabledSuffix = ".disabled";
+
+    /// <summary>O nome que um arquivo de mod tem, ou teria, com o mod ligado.</summary>
+    public static string ActiveName(string path) => IsDisabledName(path) ? path[..^DisabledSuffix.Length] : path;
+
+    public static bool IsDisabledName(string path) => path.EndsWith(DisabledSuffix, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Para onde vão os mods desativados, com <see cref="DisabledSuffix"/> no nome.</summary>
     public string DisabledMods => Path.Combine(Paks, "~mods_disabled");
 
     public string LogicMods => Path.Combine(Paks, "LogicMods");
@@ -25,9 +36,12 @@ public sealed record GameLayout(string Root)
     public bool IsInstalled => File.Exists(GlobalUtoc);
 
     /// <summary>Verdadeiro se o caminho é a pasta do jogo ou está dentro dela.</summary>
-    public bool Contains(string path)
+    public bool Contains(string path) => IsIn(Root, path);
+
+    /// <summary>Verdadeiro se o caminho é a pasta dada ou está dentro dela.</summary>
+    public static bool IsIn(string folder, string path)
     {
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Root));
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         // O disco do Windows não diferencia maiúsculas, nem quando é visto pelo WSL.
         return full.Equals(root, StringComparison.OrdinalIgnoreCase)

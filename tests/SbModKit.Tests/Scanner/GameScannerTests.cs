@@ -37,6 +37,26 @@ public sealed class GameScannerTests : IDisposable
     }
 
     [Fact]
+    public async Task Mod_desativado_e_reconhecido_pelo_nome_de_sempre()
+    {
+        Write(_game.DisabledMods, "Pasta/Antigo_P.utoc.disabled", "Pasta/Antigo_P.ucas.disabled", "Pasta/Antigo_P.pak.disabled");
+
+        var inventory = await ScanAsync();
+
+        var mod = Assert.Single(inventory.Mods);
+        Assert.Equal(("Pasta/Antigo_P", "Antigo_P", ModKind.Zen, false), (mod.Id, mod.Name, mod.Kind, mod.Enabled));
+        Assert.Empty(inventory.Warnings);
+    }
+
+    [Fact]
+    public async Task Mod_movido_para_desativados_sem_trocar_o_nome_gera_aviso()
+    {
+        Write(_game.DisabledMods, "Ainda_P.utoc", "Ainda_P.ucas", "Ainda_P.pak");
+
+        Assert.Contains((await ScanAsync()).Warnings, w => w.Subject == "Ainda_P.pak" && w.Message.Contains("provavelmente ainda o carrega"));
+    }
+
+    [Fact]
     public async Task Zip_dentro_da_pasta_de_mods_gera_aviso()
     {
         Write(_game.Mods, "Esquecido.zip");

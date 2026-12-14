@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
+using SbModKit.Core;
 using SbModKit.Core.Domain;
 
 namespace SbModKit.Scanner;
@@ -47,8 +48,8 @@ public sealed partial class ArchiveCatalog
     /// </summary>
     public SourceArchive? Match(IReadOnlyList<FileInfo> modFiles, string modName, string modFolder)
     {
-        var main = modFiles.FirstOrDefault(f => f.Extension.Equals(".ucas", StringComparison.OrdinalIgnoreCase)) ?? modFiles.FirstOrDefault();
-        if (main is { Exists: true } && _byContent.TryGetValue((main.Name.ToLowerInvariant(), main.Length), out var exact))
+        var main = modFiles.FirstOrDefault(f => GameLayout.ActiveName(f.Name).EndsWith(".ucas", StringComparison.OrdinalIgnoreCase)) ?? modFiles.FirstOrDefault();
+        if (main is { Exists: true } && _byContent.TryGetValue((GameLayout.ActiveName(main.Name).ToLowerInvariant(), main.Length), out var exact))
         {
             return exact.MaxBy(a => a.PublishedAt ?? DateTimeOffset.MinValue);
         }
