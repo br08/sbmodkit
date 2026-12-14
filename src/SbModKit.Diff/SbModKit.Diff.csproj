@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../SbModKit.Core/SbModKit.Core.csproj" />
+  </ItemGroup>
+</Project>
