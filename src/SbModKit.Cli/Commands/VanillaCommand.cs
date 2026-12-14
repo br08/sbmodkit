@@ -14,7 +14,7 @@ internal static class VanillaCommand
         build.SetWorkspaceAction(async (workspace, _, cancellation) =>
         {
             var clock = Stopwatch.StartNew();
-            var snapshot = await AnsiConsole.Status().StartAsync("Extraindo as tabelas do jogo…", _ => workspace.BuildVanillaAsync(cancellation));
+            var snapshot = await workspace.BuildVanillaAsync(cancellation);
             AnsiConsole.MarkupLineInterpolated($"Build [bold]{snapshot.Build.ShortId}[/], compilado em {snapshot.Build.CompiledAt:yyyy-MM-dd}: {snapshot.Packages} assets indexados e {snapshot.Tables} tabelas prontas ({clock.Elapsed.TotalSeconds:0.0} s).");
             AnsiConsole.MarkupLineInterpolated($"[grey]{snapshot.Directory}[/]");
             return CliContext.Ok;

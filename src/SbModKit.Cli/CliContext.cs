@@ -56,6 +56,9 @@ internal static class CliContext
         foreach (var option in (Option[])[Game, Tools, Cache, Output, Downloads]) root.Options.Add(option);
     }
 
+    /// <summary>Vai para a saída de erro, para não se misturar com o JSON de quem usa a CLI em scripts.</summary>
+    private static void Notify(string message) => Console.Error.WriteLine(message);
+
     /// <summary>Executa a ação com o workspace aberto e traduz erros esperados em mensagem curta.</summary>
     public static void SetWorkspaceAction(this Command command, Func<SbWorkspace, ParseResult, CancellationToken, Task<int>> action)
     {
@@ -70,7 +73,7 @@ internal static class CliContext
                     Cache = parse.GetValue(Cache),
                     Output = parse.GetValue(Output),
                     Downloads = parse.GetValue(Downloads),
-                }, cancellation);
+                }, Notify, cancellation);
                 return await action(workspace, parse, cancellation);
             }
             catch (Exception e) when (e is WorkspaceException or ToolchainException or KnowledgeException or InvalidOperationException or IOException or UnauthorizedAccessException)
