@@ -1,4 +1,5 @@
 using SbModKit.Toolchain;
+using SbModKit.Workspace;
 
 [assembly: AssemblyFixture(typeof(SbModKit.Tests.Support.GameFixture))]
 
@@ -12,6 +13,8 @@ public sealed class GameFixture
 {
     private static readonly string[] KnownLocations = ["/mnt/d/Games/Stellar Blade", @"D:\Games\Stellar Blade"];
 
+    private readonly Lazy<Task<SbWorkspace>> _workspace;
+
     public GameFixture()
     {
         RepositoryRoot = FindRepositoryRoot();
@@ -20,6 +23,13 @@ public sealed class GameFixture
             .FirstOrDefault(p => !string.IsNullOrEmpty(p) && File.Exists(Path.Combine(p, "SB", "Content", "Paks", "global.utoc")));
         WorkDirectory = Path.Combine(RepositoryRoot, "cache", "testes");
         Directory.CreateDirectory(WorkDirectory);
+        _workspace = new(() => SbWorkspace.OpenAsync(new WorkspaceOptions
+        {
+            Game = GameRoot,
+            Tools = Path.Combine(RepositoryRoot, "tools"),
+            Cache = Path.Combine(WorkDirectory, "workspace"),
+            Output = Path.Combine(WorkDirectory, "saida"),
+        }));
 
         var tools = Path.Combine(RepositoryRoot, "tools");
         if (!File.Exists(Path.Combine(tools, "retoc.exe"))) return;
@@ -72,6 +82,13 @@ public sealed class GameFixture
         var path = Path.Combine(ModsDirectory, relativeUtoc.Replace('/', Path.DirectorySeparatorChar));
         Assert.SkipUnless(File.Exists(path), $"O mod {relativeUtoc} não está instalado.");
         return path;
+    }
+
+    /// <summary>Workspace do jogo real, com cache próprio dos testes; aberto uma vez por execução.</summary>
+    public Task<SbWorkspace> OpenWorkspaceAsync()
+    {
+        RequireGame();
+        return _workspace.Value;
     }
 
     public async Task<string> RequireVanillaAsync(string gamePath)

@@ -1,0 +1,128 @@
+namespace SbModKit.Core.Domain;
+
+public enum ModKind
+{
+    /// <summary>Trio IoStore <c>.utoc/.ucas/.pak</c> em <c>~mods</c>.</summary>
+    Zen,
+    /// <summary>Só um <c>.pak</c>, sem IoStore.</summary>
+    LegacyPak,
+    /// <summary>Blueprint carregado pelo BPModLoader do UE4SS.</summary>
+    LogicMod,
+    Ue4ssLua,
+    CpsPlugin,
+    DllProxy,
+}
+
+/// <summary>Identidade de uma versão do jogo.</summary>
+/// <param name="Id">SHA-256 dos <c>pakchunk*.utoc</c> e do executável.</param>
+/// <param name="CompiledAt">
+/// Data de compilação gravada no executável. A data do arquivo em disco não serve: ela muda
+/// conforme o jogo foi copiado ou baixado.
+/// </param>
+public sealed record GameBuild(string Id, DateTimeOffset CompiledAt)
+{
+    public string ShortId => Id[..12];
+}
+
+/// <summary>Arquivo baixado que deu origem a um mod instalado.</summary>
+/// <param name="PublishedAt">Data de publicação, tirada do nome do arquivo ou do conteúdo do zip.</param>
+public sealed record SourceArchive(string FileName, DateTimeOffset? PublishedAt, int? NexusId);
+
+/// <summary>Asset (ou arquivo solto, como um ini) que um mod traz.</summary>
+/// <param name="PackageId">ID do pacote no container Zen; nulo em paks legacy.</param>
+/// <param name="ClassIsGuess">A classe foi estimada pelo nome, sem abrir o asset.</param>
+public sealed record ProvidedAsset(
+    string GamePath,
+    string FilePath,
+    ulong? PackageId,
+    string AssetClass,
+    bool ClassIsGuess,
+    long Size,
+    bool HasBulkData);
+
+public sealed record ModPackage
+{
+    /// <summary>Caminho relativo à pasta do tipo, sem extensão: <c>ESE-Shield/ESE-Shield_P</c>.</summary>
+    public required string Id { get; init; }
+
+    public required string Name { get; init; }
+
+    /// <summary>Pasta em disco.</summary>
+    public required string Folder { get; init; }
+
+    public required ModKind Kind { get; init; }
+
+    public required IReadOnlyList<string> Files { get; init; }
+
+    /// <summary>
+    /// Impressão digital do conteúdo. No trio Zen vem do <c>.utoc</c>, que já guarda o hash de cada
+    /// chunk, então não é preciso ler centenas de MB a cada varredura.
+    /// </summary>
+    public required string Fingerprint { get; init; }
+
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>De onde saiu a informação de ligado/desligado, por exemplo <c>mods.txt</c>.</summary>
+    public string? EnabledSource { get; init; }
+
+    public string? Detail { get; init; }
+
+    public SourceArchive? Archive { get; init; }
+
+    public IReadOnlyList<ProvidedAsset> Assets { get; init; } = [];
+
+    /// <summary>Só trios Zen e paks legacy de <c>~mods</c> podem ser editados e mesclados.</summary>
+    public bool IsMergeable => Kind is ModKind.Zen or ModKind.LegacyPak;
+
+    public string? Utoc => Files.FirstOrDefault(f => f.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase));
+
+    public string? Pak => Files.FirstOrDefault(f => f.EndsWith(".pak", StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>Um asset e todos os mods que o fornecem.</summary>
+public sealed record AssetEntry(string GamePath, string AssetClass, bool ClassIsGuess, IReadOnlyList<ModPackage> ProvidedBy);
+
+/// <param name="Subject">Arquivo ou mod a que o aviso se refere.</param>
+public sealed record ScanWarning(string Subject, string Message);
+
+public sealed record Inventory(
+    GameLayout Game,
+    GameBuild Build,
+    IReadOnlyList<ModPackage> Mods,
+    IReadOnlyList<ScanWarning> Warnings)
+{
+    /// <summary>
+    /// Matriz de sobreposição: assets fornecidos por mais de um mod ligado. Dois mods na mesma
+    /// linha não são um conflito por si só; quer dizer que, sem merge, só um deles tem efeito.
+    /// </summary>
+    public IReadOnlyList<AssetEntry> Overlaps() =>
+    [
+        .. Mods
+            .Where(m => m.Enabled)
+            .SelectMany(m => m.Assets.Select(a => (Mod: m, Asset: a)))
+            // Containers Zen identificam o pacote por ID; em paks legacy sobra o caminho.
+            .GroupBy(x => x.Asset.GamePath, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (Asset: g.First().Asset, Exact: g.FirstOrDefault(x => !x.Asset.ClassIsGuess).Asset, Mods: g.Select(x => x.Mod).DistinctBy(m => m.Id).ToList()))
+            .Where(x => x.Mods.Count > 1)
+            .Select(x => new AssetEntry(x.Asset.GamePath, (x.Exact ?? x.Asset).AssetClass, x.Exact is null, x.Mods))
+            .OrderBy(e => e.GamePath, StringComparer.OrdinalIgnoreCase),
+    ];
+
+    /// <summary>Procura mods por nome ou ID; aceita um trecho se ele não for ambíguo.</summary>
+    public IReadOnlyList<ModPackage> Find(string query)
+    {
+        static string Normalize(string s) => s.Replace('\\', '/').Trim('/');
+        var wanted = Normalize(query);
+        foreach (var match in (Func<ModPackage, bool>[])
+                 [
+                     m => m.Id.Equals(wanted, StringComparison.OrdinalIgnoreCase),
+                     m => m.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase) || m.Name.Equals(wanted + "_P", StringComparison.OrdinalIgnoreCase),
+                     m => m.Id.Contains(wanted, StringComparison.OrdinalIgnoreCase),
+                 ])
+        {
+            var found = Mods.Where(match).ToList();
+            if (found.Count > 0) return found;
+        }
+        return [];
+    }
+}

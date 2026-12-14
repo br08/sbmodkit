@@ -19,6 +19,9 @@ public sealed record WorkspaceOptions
     /// <summary>Onde os pacotes gerados são gravados.</summary>
     public string? Output { get; init; }
 
+    /// <summary>Pasta dos arquivos baixados, usada para descobrir a data de cada mod.</summary>
+    public string? Downloads { get; init; }
+
     public static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "SbModKit", "settings.json");
 
@@ -31,6 +34,7 @@ public sealed record WorkspaceOptions
             Tools = Pick(Tools, "SBMODKIT_TOOLS", file?.Tools),
             Cache = Pick(Cache, "SBMODKIT_CACHE", file?.Cache),
             Output = Pick(Output, "SBMODKIT_OUT", file?.Output),
+            Downloads = Pick(Downloads, "SBMODKIT_DOWNLOADS", file?.Downloads),
         };
     }
 

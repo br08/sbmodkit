@@ -1,0 +1,53 @@
+using System.IO.Compression;
+using SbModKit.Scanner;
+using SbModKit.Toolchain;
+
+namespace SbModKit.Tests.Scanner;
+
+public class ArchiveCatalogTests
+{
+    [Theory]
+    [InlineData("ActivelyKnockEnemyOffBalance-2799-1-0-1771499030.zip", 2799, "2026-02-19")]
+    [InlineData("Eve All-in-One Mod-1234-1-2-1755820800.7z", 1234, "2025-08-22")]
+    [InlineData("Smooth Combat 1622 1.0.3 2025-09-26T14-05Z abc123.zip", 1622, "2025-09-26")]
+    public void Data_e_id_saem_do_nome_que_o_nexus_da(string file, int id, string date)
+    {
+        var archive = ArchiveCatalog.Describe(file);
+        Assert.Equal(id, archive.NexusId);
+        Assert.Equal(date, archive.PublishedAt?.ToString("yyyy-MM-dd", null));
+    }
+
+    [Fact]
+    public void Nome_fora_do_padrao_usa_a_data_do_conteudo()
+    {
+        var date = new DateTimeOffset(2025, 7, 1, 0, 0, 0, TimeSpan.Zero);
+        Assert.Equal(date, ArchiveCatalog.Describe("meu mod.zip", date).PublishedAt);
+        Assert.Null(ArchiveCatalog.Describe("meu mod.zip").PublishedAt);
+    }
+
+    [Fact]
+    public void Mod_instalado_e_ligado_ao_zip_pelo_conteudo()
+    {
+        using var directory = new TempDirectory(Path.GetTempPath(), "sbmodkit-downloads");
+        var installed = directory.Combine("Outro nome_P.ucas");
+        File.WriteAllBytes(installed, new byte[1234]);
+        using (var zip = ZipFile.Open(directory.Combine("Mod Bonito-77-1-0-1755820800.zip"), ZipArchiveMode.Create))
+        {
+            zip.CreateEntryFromFile(installed, "pasta/Outro nome_P.ucas");
+        }
+
+        var catalog = ArchiveCatalog.Load(directory.Path);
+
+        Assert.Equal(77, catalog.Match([installed], "Outro nome_P", "pasta")?.NexusId);
+        Assert.Equal(77, catalog.Match([], "Mod Bonito", "~mods")?.NexusId);
+        Assert.Null(catalog.Match([], "Desconhecido", "~mods"));
+    }
+
+    [Fact]
+    public void Zip_corrompido_nao_interrompe_a_varredura()
+    {
+        using var directory = new TempDirectory(Path.GetTempPath(), "sbmodkit-downloads");
+        File.WriteAllText(directory.Combine("Quebrado-9-1-0-1755820800.zip"), "isto não é um zip");
+        Assert.Equal(9, ArchiveCatalog.Load(directory.Path).Match([], "Quebrado", "~mods")?.NexusId);
+    }
+}

@@ -1,6 +1,6 @@
 # F0: o que aprendemos sobre as ferramentas
 
-Tudo aqui foi medido com `retoc` 0.1.5, `repak` 0.2.3 e o jogo de 2026-05-08. O que ainda depende do jogo aberto está marcado como **pendente**.
+Tudo aqui foi medido com `retoc` 0.1.5, `repak` 0.2.3 e o build `cd3d0b17e6ee` do jogo. O que ainda depende do jogo aberto está marcado como **pendente**.
 
 ## Listar um `.utoc` sem extrair
 
@@ -48,5 +48,7 @@ O jogo não registra a ordem de montagem em nenhum log que tenhamos encontrado. 
 
 - O `retoc` assume que vence o último nome de arquivo em ordem alfabética. É o modelo dele, não uma prova sobre o jogo.
 - Pelo funcionamento conhecido da UE 4.26, o resultado pode ser o oposto para containers IoStore: os paks seriam montados em ordem decrescente de caminho e, com prioridade igual, valeria o último montado. Isso não foi conferido no código-fonte da engine, e o jogo usa uma versão modificada dela.
+
+- Há um indício a favor da segunda hipótese: um conjunto de mods instalado numera a variante com `0_` e a versão base com `9_`. Isso só faz sentido se vencer a primeira pasta em ordem alfabética.
 
 As duas hipóteses se contradizem, então a resposta tem de vir do jogo. O teste está pronto em [TESTES-NO-JOGO.md](TESTES-NO-JOGO.md). Até lá, o programa mostra os dois mods sobrepostos e não afirma qual vence.

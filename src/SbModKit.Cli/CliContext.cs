@@ -1,4 +1,7 @@
 using System.CommandLine;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using SbModKit.Toolchain;
 using SbModKit.Workspace;
 using Spectre.Console;
@@ -33,9 +36,23 @@ internal static class CliContext
         Description = "Pasta dos pacotes gerados (também SBMODKIT_OUT). Padrão: ./out", Recursive = true, HelpName = "pasta",
     };
 
+    private static readonly Option<string?> Downloads = new("--downloads")
+    {
+        Description = "Pasta dos mods baixados, para datar cada mod (também SBMODKIT_DOWNLOADS).", Recursive = true, HelpName = "pasta",
+    };
+
+    /// <summary>Saída para scripts: JSON com acentos legíveis e enums por nome.</summary>
+    public static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web)
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter() },
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
     public static void AddGlobalOptions(RootCommand root)
     {
-        foreach (var option in (Option[])[Game, Tools, Cache, Output]) root.Options.Add(option);
+        foreach (var option in (Option[])[Game, Tools, Cache, Output, Downloads]) root.Options.Add(option);
     }
 
     /// <summary>Executa a ação com o workspace aberto e traduz erros esperados em mensagem curta.</summary>
@@ -45,13 +62,14 @@ internal static class CliContext
         {
             try
             {
-                var workspace = SbWorkspace.Open(new WorkspaceOptions
+                var workspace = await SbWorkspace.OpenAsync(new WorkspaceOptions
                 {
                     Game = parse.GetValue(Game),
                     Tools = parse.GetValue(Tools),
                     Cache = parse.GetValue(Cache),
                     Output = parse.GetValue(Output),
-                });
+                    Downloads = parse.GetValue(Downloads),
+                }, cancellation);
                 return await action(workspace, parse, cancellation);
             }
             catch (Exception e) when (e is WorkspaceException or ToolchainException or InvalidOperationException or IOException or UnauthorizedAccessException)
