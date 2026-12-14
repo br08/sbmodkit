@@ -28,17 +28,19 @@ public sealed class PackageIndexStore(CacheDatabase database, Retoc retoc)
         await using var transaction = connection.BeginTransaction(deferred: false);
         await using var insert = connection.CreateCommand();
         insert.Transaction = transaction;
-        insert.CommandText = "INSERT OR IGNORE INTO package (build, package_id, file_path) VALUES ($build, $id, $path)";
+        insert.CommandText = "INSERT OR IGNORE INTO package (build, package_id, file_path, game_path) VALUES ($build, $id, $file, $game)";
         insert.Parameters.AddWithValue("$build", buildId);
         var id = insert.Parameters.Add("$id", Microsoft.Data.Sqlite.SqliteType.Integer);
-        var path = insert.Parameters.Add("$path", Microsoft.Data.Sqlite.SqliteType.Text);
+        var file = insert.Parameters.Add("$file", Microsoft.Data.Sqlite.SqliteType.Text);
+        var game = insert.Parameters.Add("$game", Microsoft.Data.Sqlite.SqliteType.Text);
         var count = 0;
         foreach (var chunk in chunks)
         {
             if (!chunk.IsPackage || chunk.FilePath is null) continue;
             // O SQLite só tem inteiros com sinal; a conversão preserva os 64 bits.
             id.Value = unchecked((long)chunk.PackageId!.Value);
-            path.Value = chunk.FilePath;
+            file.Value = chunk.FilePath;
+            game.Value = chunk.GamePath;
             count += insert.ExecuteNonQuery();
         }
         if (count == 0) throw new ToolchainException("O retoc não listou nenhum pacote do jogo.");
@@ -67,29 +69,25 @@ public sealed class PackageIndexStore(CacheDatabase database, Retoc retoc)
 
         public string? FilePathOf(string gamePath)
         {
-            if (!TryToFilePath(gamePath, out var asset)) return null;
             using var connection = database.Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT file_path FROM package WHERE build = $build AND file_path IN ($asset, $map)";
+            command.CommandText = "SELECT file_path FROM package INDEXED BY package_by_path WHERE build = $build AND game_path = $path";
             command.Parameters.AddWithValue("$build", buildId);
-            command.Parameters.AddWithValue("$asset", asset);
-            command.Parameters.AddWithValue("$map", Path.ChangeExtension(asset, ".umap"));
+            command.Parameters.AddWithValue("$path", gamePath);
             return command.ExecuteScalar() as string;
         }
 
-        private static bool TryToFilePath(string gamePath, out string filePath)
+        public IReadOnlyList<string> FindUnder(string folder)
         {
-            try
-            {
-                filePath = Core.GamePath.ToFilePath(gamePath);
-                return true;
-            }
-            catch (ArgumentException)
-            {
-                // Conteúdo de plugin do autor do mod: nunca é um asset do vanilla.
-                filePath = "";
-                return false;
-            }
+            using var connection = database.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT game_path FROM package WHERE build = $build AND substr(game_path, 1, length($folder)) = $folder COLLATE NOCASE ORDER BY game_path";
+            command.Parameters.AddWithValue("$build", buildId);
+            command.Parameters.AddWithValue("$folder", folder);
+            using var reader = command.ExecuteReader();
+            var found = new List<string>();
+            while (reader.Read()) found.Add(reader.GetString(0));
+            return found;
         }
     }
 }

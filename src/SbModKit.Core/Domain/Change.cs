@@ -1,0 +1,93 @@
+using System.Text.Json.Serialization;
+using SbModKit.Core.Values;
+
+namespace SbModKit.Core.Domain;
+
+public enum ChangeKind
+{
+    Added,
+    Removed,
+    Modified,
+}
+
+public enum SuspicionReason
+{
+    /// <summary>A linha existe no vanilla e falta no mod: quase sempre o mod partiu de uma tabela anterior a ela.</summary>
+    MissingRow,
+}
+
+/// <summary>Motivo para desconfiar que a mudança não é intenção do autor do mod, e sim tabela velha (§5).</summary>
+public sealed record Suspicion(SuspicionReason Reason, string Detail);
+
+/// <summary>Uma entrada de valor que o mod deixa diferente do vanilla atual.</summary>
+public sealed record Change
+{
+    public required EntryPath Path { get; init; }
+
+    public required ChangeKind Kind { get; init; }
+
+    /// <summary>Nulo quando a entrada não existe no vanilla.</summary>
+    public ValueNode? Vanilla { get; init; }
+
+    /// <summary>Nulo quando o mod remove a entrada.</summary>
+    public ValueNode? Value { get; init; }
+
+    public Suspicion? Suspicion { get; init; }
+
+    /// <summary>
+    /// Lista do mod em que o elemento novo aparece; diz em que posição inseri-lo. Só existe num diff
+    /// recém-calculado, não num lido do cache.
+    /// </summary>
+    [JsonIgnore]
+    public ListNode? ValueList { get; init; }
+
+    [JsonIgnore]
+    public string Id => Path.Id;
+
+    /// <summary>Verdadeiro se as duas mudanças deixam a mesma entrada com o mesmo conteúdo.</summary>
+    public bool HasSameEffect(Change other) =>
+        Path.Equals(other.Path)
+        && (Value is null ? other.Value is null : other.Value is not null && Value.SameValue(other.Value));
+
+    public override string ToString() => $"{Kind} {Path}";
+}
+
+public enum AssetDiffKind
+{
+    /// <summary>Comparado valor a valor.</summary>
+    Values,
+    /// <summary>Trocado como um arquivo só: malha, textura, Blueprint ou algo que não dá para comparar por dentro.</summary>
+    Replaced,
+    /// <summary>O vanilla não tem este asset.</summary>
+    New,
+}
+
+/// <summary>Diferenças de um asset do mod em relação ao vanilla atual.</summary>
+public sealed record AssetDiff
+{
+    public required string GamePath { get; init; }
+
+    public required string ClassName { get; init; }
+
+    public required AssetDiffKind Kind { get; init; }
+
+    /// <summary>Vazio quer dizer que o asset é igual ao do vanilla.</summary>
+    public IReadOnlyList<Change> Changes { get; init; } = [];
+
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+}
+
+/// <summary>Tudo o que um mod muda em relação ao vanilla de um build.</summary>
+public sealed record ModDiff
+{
+    public required string ModId { get; init; }
+
+    public required string Fingerprint { get; init; }
+
+    public required string BuildId { get; init; }
+
+    public required IReadOnlyList<AssetDiff> Assets { get; init; }
+
+    [JsonIgnore]
+    public IEnumerable<Change> Changes => Assets.SelectMany(a => a.Changes);
+}

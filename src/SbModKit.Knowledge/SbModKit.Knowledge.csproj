@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../SbModKit.Core/SbModKit.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+  <!-- O conhecimento sobre o jogo fica em arquivos editáveis, copiados para junto do programa -->
+  <ItemGroup>
+    <None Include="../../knowledge/*.yaml" Link="knowledge/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

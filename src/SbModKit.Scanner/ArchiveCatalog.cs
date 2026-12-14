@@ -45,11 +45,10 @@ public sealed partial class ArchiveCatalog
     /// Procura primeiro pelo conteúdo (nome e tamanho exatos dentro do zip) e só então pelo título.
     /// O .NET não lê .7z e .rar, então para esses só existe o título.
     /// </summary>
-    public SourceArchive? Match(IReadOnlyList<string> modFiles, string modName, string modFolder)
+    public SourceArchive? Match(IReadOnlyList<FileInfo> modFiles, string modName, string modFolder)
     {
-        var main = modFiles.FirstOrDefault(f => f.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase)) ?? modFiles.FirstOrDefault();
-        if (main is not null && File.Exists(main)
-            && _byContent.TryGetValue((Path.GetFileName(main).ToLowerInvariant(), new FileInfo(main).Length), out var exact))
+        var main = modFiles.FirstOrDefault(f => f.Extension.Equals(".ucas", StringComparison.OrdinalIgnoreCase)) ?? modFiles.FirstOrDefault();
+        if (main is { Exists: true } && _byContent.TryGetValue((main.Name.ToLowerInvariant(), main.Length), out var exact))
         {
             return exact.MaxBy(a => a.PublishedAt ?? DateTimeOffset.MinValue);
         }

@@ -38,7 +38,7 @@ public class ArchiveCatalogTests
 
         var catalog = ArchiveCatalog.Load(directory.Path);
 
-        Assert.Equal(77, catalog.Match([installed], "Outro nome_P", "pasta")?.NexusId);
+        Assert.Equal(77, catalog.Match([new FileInfo(installed)], "Outro nome_P", "pasta")?.NexusId);
         Assert.Equal(77, catalog.Match([], "Mod Bonito", "~mods")?.NexusId);
         Assert.Null(catalog.Match([], "Desconhecido", "~mods"));
     }

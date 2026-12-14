@@ -27,7 +27,7 @@ internal sealed class RuntimeModScanner(IFileHasher hasher)
         var mods = new List<ModPackage>();
         var warnings = new List<ScanWarning>();
         var ue4ss = new[] { game.Ue4ssMods, Path.Combine(game.Binaries, "Mods") }.FirstOrDefault(d => Directory.Exists(d) && (File.Exists(Path.Combine(d, "mods.txt")) || File.Exists(Path.Combine(d, "mods.json"))));
-        if (ue4ss is not null) await ScanUe4ssAsync(ue4ss, mods, warnings, cancellation);
+        if (ue4ss is not null) mods.AddRange(await ScanUe4ssAsync(ue4ss, warnings, cancellation));
         if (Directory.Exists(game.CpsPlugins))
         {
             foreach (var file in Directory.EnumerateFiles(game.CpsPlugins, "*.cps").Order(StringComparer.OrdinalIgnoreCase))
@@ -61,24 +61,28 @@ internal sealed class RuntimeModScanner(IFileHasher hasher)
         Detail = detail,
     };
 
-    private static async Task ScanUe4ssAsync(string root, List<ModPackage> mods, List<ScanWarning> warnings, CancellationToken cancellation)
+    private static Task<ModPackage[]> ScanUe4ssAsync(string root, List<ScanWarning> warnings, CancellationToken cancellation)
     {
         var text = ReadModsTxt(Path.Combine(root, "mods.txt"));
         var json = ReadModsJson(Path.Combine(root, "mods.json"), warnings);
-        foreach (var folder in Directory.EnumerateDirectories(root).Order(StringComparer.OrdinalIgnoreCase))
+        var folders = Directory.EnumerateDirectories(root)
+            // "shared" é biblioteca comum, não um mod.
+            .Where(f => !Path.GetFileName(f).Equals("shared", StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.OrdinalIgnoreCase);
+        return Task.WhenAll(folders.Select(folder => Task.Run(() => DescribeAsync(folder), cancellation)));
+
+        async Task<ModPackage> DescribeAsync(string folder)
         {
             var name = Path.GetFileName(folder);
-            // "shared" é biblioteca comum, não um mod.
-            if (name.Equals("shared", StringComparison.OrdinalIgnoreCase)) continue;
             var forced = File.Exists(Path.Combine(folder, "enabled.txt"));
             bool? inText = text.TryGetValue(name, out var t) ? t : null;
             bool? inJson = json.TryGetValue(name, out var j) ? j : null;
             if (!forced && inText is not null && inJson is not null && inText != inJson)
             {
-                warnings.Add(new ScanWarning("ue4ss/" + name, $"mods.txt diz {(inText.Value ? "ligado" : "desligado")} e mods.json diz o contrário."));
+                lock (warnings) warnings.Add(new ScanWarning("ue4ss/" + name, $"mods.txt diz {(inText.Value ? "ligado" : "desligado")} e mods.json diz o contrário."));
             }
             var files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase).ToList();
-            mods.Add(new ModPackage
+            return new ModPackage
             {
                 Id = "ue4ss/" + name,
                 Name = name,
@@ -89,7 +93,7 @@ internal sealed class RuntimeModScanner(IFileHasher hasher)
                 Enabled = forced || (inText ?? inJson ?? false),
                 EnabledSource = forced ? "enabled.txt" : inText is not null ? "mods.txt" : inJson is not null ? "mods.json" : "não está em mods.txt",
                 Detail = BundledUe4ss.Contains(name) ? "vem com o UE4SS" : Directory.Exists(Path.Combine(folder, "dlls")) ? "mod em C++" : null,
-            });
+            };
         }
     }
 
