@@ -55,7 +55,7 @@ public sealed class ChangeMerger(AssetDiffer differ)
             if (inside.Count == 0 && !OwnerHasValue(node))
             {
                 var first = node.Items[0].Change;
-                if (node.Items.All(v => v.Change.HasSameEffect(first)))
+                if (node.Items.Skip(1).All(v => v.Change.HasSameEffect(first)))
                 {
                     accepted.Add(new MergedChange(first, [.. node.Items.Select(v => v.Mod)]));
                     return;
@@ -121,8 +121,8 @@ public sealed class ChangeMerger(AssetDiffer differ)
 
         /// <summary>
         /// Votos numa lista que não dá para juntar elemento a elemento: ou os mods identificam os elementos
-        /// por chaves diferentes, ou mexem em elementos com a mesma chave e alguém põe, tira ou reordena um
-        /// deles, o que muda a numeração dos outros.
+        /// por chaves diferentes, ou mexem em elementos com a mesma chave sem concordar sobre quais entram,
+        /// saem ou mudam de lugar. Nesse caso, o número de cada repetido quer dizer coisas diferentes neles.
         /// </summary>
         private static List<Vote> FindAmbiguous(PathTree<Vote> list)
         {
@@ -131,25 +131,29 @@ public sealed class ChangeMerger(AssetDiffer differ)
             if (elements.DistinctBy(c => (c.Segment!.Kind, c.Segment.Name.ToLowerInvariant())).Count() > 1) return [.. list.All()];
 
             var orders = list[PathSegment.Order]?.Items ?? [];
-            var ambiguous = new List<Vote>();
+            var ambiguous = new HashSet<Vote>();
             foreach (var key in elements.Where(c => c.Segment!.Kind == SegmentKind.Element).GroupBy(c => c.Segment!.Key, StringComparer.OrdinalIgnoreCase))
             {
-                var reordered = orders.Where(o => ((ListNode)o.Change.Value!).Items.Count(i => IsRepeated(i, key.Key)) > 1).ToList();
-                if (key.Count() < 2 && reordered.Count == 0) continue;
-                var votes = key.SelectMany(c => c.All()).Concat(reordered).ToList();
-                var mods = votes.Select(v => v.Mod).Distinct().Count();
-                var changesNumbering = reordered.Count > 0 || key.SelectMany(c => c.Items).Any(v => v.Change.Kind is ChangeKind.Added or ChangeKind.Removed);
-                if (mods < 2 || !changesNumbering || AllAgree(votes, mods)) continue;
-                ambiguous.AddRange(votes);
+                if (key.All(c => c.Segment!.Occurrence < 2) && !orders.Any(o => Cited(o, key.Key).Count() > 1)) continue;
+                var votes = key.SelectMany(c => c.All()).Concat(orders.Where(o => Cited(o, key.Key).Any())).ToList();
+                if (votes.GroupBy(v => v.Mod).Select(g => StructureOf(g, key.Key)).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1) ambiguous.UnionWith(votes);
             }
-            return ambiguous;
+            return [.. ambiguous];
         }
 
-        private static bool IsRepeated(ValueNode item, string key) =>
-            item.Source is PathSegment segment && segment.Key.Equals(key, StringComparison.OrdinalIgnoreCase);
+        /// <summary>O que um mod faz com a quantidade e a ordem dos elementos que têm esta chave.</summary>
+        private static string StructureOf(IEnumerable<Vote> votes, string key) => string.Join('\n', votes.Select(v => v.Change switch
+        {
+            { Path.Field.Segments: [.., { Kind: SegmentKind.Order }] } => $"ordem {string.Join(' ', Cited(v, key))}",
+            { Kind: ChangeKind.Added, Path.Field.Segments: [.., { Kind: SegmentKind.Element } element], Placement: var place } when element.Key.Equals(key, StringComparison.OrdinalIgnoreCase) =>
+                $"põe {element} entre {string.Join(' ', place?.Siblings.Where(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) ?? [])}",
+            { Kind: ChangeKind.Removed, Path.Field.Segments: [.., { Kind: SegmentKind.Element } element] } when element.Key.Equals(key, StringComparison.OrdinalIgnoreCase) => $"tira {element}",
+            _ => "",
+        }).Where(s => s.Length > 0).Order(StringComparer.Ordinal));
 
-        private static bool AllAgree(List<Vote> votes, int mods) =>
-            votes.GroupBy(v => v.Change.Path).All(g => g.Count() == mods && g.All(v => v.Change.HasSameEffect(g.First().Change)));
+        /// <summary>Elementos com esta chave que uma mudança de ordem cita.</summary>
+        private static IEnumerable<PathSegment> Cited(Vote order, string key) =>
+            ((ListNode)order.Change.Value!).Items.Select(i => i.Source).OfType<PathSegment>().Where(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool Exists(ValueNode? value) => value is not (null or DefaultNode);

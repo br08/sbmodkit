@@ -1,3 +1,4 @@
+using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Core.Values;
 
@@ -6,6 +7,17 @@ namespace SbModKit.Diff;
 /// <summary>Mudanças em texto curto, para a CLI e a interface.</summary>
 public static class ChangeText
 {
+    /// <summary>Endereço sem o que é óbvio para quem lê: <c>EffectTable / Linha / Campo</c>.</summary>
+    public static string Address(EntryPath path)
+    {
+        if (path.Export is null) return path.Asset;
+        var parts = new List<string> { GamePath.ShortName(path.Asset) };
+        if (path.Export != EntryPath.TableExport) parts.Add(path.Export);
+        if (path.Row is not null) parts.Add(path.Row);
+        if (!path.Field.IsEmpty) parts.Add(path.Field.ToString());
+        return string.Join(" / ", parts);
+    }
+
     /// <summary>O valor antes e depois, por exemplo <c>1.5 → 4</c>.</summary>
     public static string Values(Change change, int width = 120) => change switch
     {

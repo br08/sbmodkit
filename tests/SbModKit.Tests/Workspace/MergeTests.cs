@@ -1,0 +1,110 @@
+using SbModKit.Core.Domain;
+using SbModKit.Edit;
+using SbModKit.Merge;
+using SbModKit.Tests.Support;
+using SbModKit.Workspace;
+
+namespace SbModKit.Tests.Workspace;
+
+/// <summary>Critérios de aceite da F5 que não dependem do jogo aberto, com os mods reais.</summary>
+[Collection(GameCollection.Name)]
+[Trait("Categoria", "Integração")]
+public class MergeTests(GameFixture fixture)
+{
+    private const string SlowMotion = "Better Gunplay - Remove only the slow motion effect/RemoveSlowMotion_P";
+    private const string DeadEnemy = "Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P";
+    private const string Intro = "Fast-Intro/Fast-Intro_P";
+    private const string Uncapped = "Uncapped Weapon Scaling/uncapped_weapon_scaling_P";
+
+    private static readonly IReadOnlyDictionary<string, Choice> NoChoices = new Dictionary<string, Choice>();
+
+    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Dois_mods_da_CharacterDeadTable_se_juntam_sem_nenhum_conflito()
+    {
+        var workspace = await fixture.OpenWorkspaceAsync();
+        ModPackage[] mods = [await fixture.RequireModAsync(SlowMotion), await fixture.RequireModAsync(DeadEnemy)];
+
+        var plan = await workspace.PlanMergeAsync(new MergeRequest { Mods = mods }, Cancellation);
+        Assert.Empty(plan.Outcome.Conflicts);
+        Assert.Equal((1088, 69), (plan.Outcome.Automatic, plan.Outcome.Identical));
+
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, NoChoices, Cancellation), "TesteMerge_P", Cancellation);
+        var result = (await workspace.Differ.DiffAsync(await workspace.FindModAsync(built.Directory, Cancellation), cancellation: Cancellation)).Changes.ToList();
+
+        // Tudo o que cada mod faz está no pacote, e nada além disso.
+        Assert.All(plan.Diffs.SelectMany(d => d.Changes), c => Assert.Contains(result, c.HasSameEffect));
+        Assert.Equal(plan.Outcome.Accepted.Count, result.Count);
+        Assert.Equal(PackageKind.Merge, built.Manifest.Kind);
+        Assert.Equal(mods.Select(m => m.Id), built.Manifest.Inputs.Select(i => i.Mod));
+        Assert.Equal(mods.Select(m => m.Id).Order(), Assert.Single(built.Manifest.Assets).Mods.Order());
+    }
+
+    [Fact]
+    public async Task O_que_so_um_mod_traz_passa_inteiro_para_o_pacote()
+    {
+        var workspace = await fixture.OpenWorkspaceAsync();
+        ModPackage[] mods = [await fixture.RequireModAsync(Uncapped), await fixture.RequireModAsync(Intro)];
+
+        var plan = await workspace.PlanMergeAsync(new MergeRequest { Mods = mods }, Cancellation);
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, NoChoices, Cancellation), "TestePassagem_P", Cancellation);
+
+        var package = await workspace.FindModAsync(built.Directory, Cancellation);
+        Assert.Equal(mods.SelectMany(m => m.Assets).Select(a => a.GamePath).Order(), package.Assets.Select(a => a.GamePath).Order());
+        Assert.Equal([AssetOrigin.Patched, AssetOrigin.Copied, AssetOrigin.LooseFile], built.Manifest.Assets.Select(a => a.Origin));
+    }
+
+    [Fact]
+    public async Task Conflito_e_decidido_por_arquivo_por_mod_ou_por_valor()
+    {
+        var workspace = await fixture.OpenWorkspaceAsync();
+        var mod = await fixture.RequireModAsync(Uncapped);
+        var changes = (await workspace.Differ.DiffAsync(mod, cancellation: Cancellation)).Changes.Take(3).ToList();
+        // Uma variante do mesmo mod, gerada aqui, com três valores diferentes.
+        var edit = await workspace.PlanEditAsync(mod, new EditRequest { Set = [.. changes.Select(c => $"{c.Id}=777")] }, Cancellation);
+        var variant = await workspace.FindModAsync((await workspace.BuildEditAsync(edit, "TesteVariante_P", Cancellation)).Directory, Cancellation);
+
+        var plan = await workspace.PlanMergeAsync(new MergeRequest { Mods = [mod, variant] }, Cancellation);
+        Assert.Equal(changes.Select(c => c.Id).Order(), plan.Outcome.Conflicts.Select(c => c.Id).Order());
+        Assert.Contains("Falta decidir", (await Assert.ThrowsAsync<EditException>(() => workspace.FinishMergeAsync(plan, NoChoices, Cancellation))).Message);
+
+        var choices = new Dictionary<string, Choice> { [changes[0].Id] = Choice.Of(variant.Id), [changes[1].Id] = Choice.Vanilla, [changes[2].Id] = Choice.Typed("555") };
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, choices, Cancellation), "TesteConflito_P", Cancellation);
+        var result = (await workspace.Differ.DiffAsync(await workspace.FindModAsync(built.Directory, Cancellation), cancellation: Cancellation)).Changes.ToDictionary(c => c.Id);
+
+        Assert.Equal("777", result[changes[0].Id].Value!.ToDisplay());
+        Assert.DoesNotContain(changes[1].Id, result.Keys);
+        Assert.Equal("555", result[changes[2].Id].Value!.ToDisplay());
+        Assert.Equal([DecisionKind.Mod, DecisionKind.Vanilla, DecisionKind.Custom], changes.Select(c => built.Manifest.Decisions.Single(d => d.Path.Id == c.Id).Kind));
+    }
+
+    [Fact]
+    public async Task Relatorio_de_conflitos_separa_o_que_se_junta_do_que_nao()
+    {
+        var workspace = await fixture.OpenWorkspaceAsync();
+        ModPackage[] mods = [await fixture.RequireModAsync(SlowMotion), await fixture.RequireModAsync(DeadEnemy), await fixture.RequireModAsync(Uncapped)];
+
+        var shared = Assert.Single((await workspace.FindConflictsAsync(mods, Cancellation)).Assets);
+
+        Assert.Equal("/Game/Local/Data/CharacterDeadTable", shared.GamePath);
+        Assert.Equal(2, shared.Mods.Count);
+        Assert.Empty(shared.Outcome.Conflicts);
+    }
+
+    [Fact]
+    public async Task Mudancas_suspeitas_de_um_mod_podem_ser_ignoradas()
+    {
+        var workspace = await fixture.OpenWorkspaceAsync();
+        var music = await fixture.RequireModAsync("NierNanoSuitMusicDisabler/NierNanoSuitMusicDisabler_P");
+        var request = new MergeRequest { Mods = [music, await fixture.RequireModAsync(Uncapped)], IgnoreSuspect = [music.Id] };
+
+        var plan = await workspace.PlanMergeAsync(request, Cancellation);
+        var merge = await workspace.FinishMergeAsync(plan, NoChoices, Cancellation);
+
+        // O jogo ganhou a linha BS_18 depois que o mod foi feito.
+        Assert.Equal("BS_18", Assert.Single(plan.Ignored).Change.Path.Row);
+        Assert.DoesNotContain(merge.Accepted, a => a.Change.Kind == ChangeKind.Removed);
+        Assert.Equal(DecisionKind.Off, Assert.Single(merge.Decisions).Kind);
+    }
+}

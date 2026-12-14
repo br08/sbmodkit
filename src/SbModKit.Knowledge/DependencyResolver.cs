@@ -16,12 +16,16 @@ public sealed record Dependent(Change Change, string Reason);
 public sealed class DependencyResolver(ReferenceFinder references)
 {
     /// <param name="accepted">Mudanças que continuariam ligadas.</param>
-    /// <param name="rejected">Mudanças desligadas.</param>
+    /// <param name="rejected">Mudanças desligadas, ou que perderam um conflito.</param>
+    /// <param name="keepListsWhole">
+    /// Numa lista com elementos repetidos, desfaz todas as mudanças se uma for desligada. Vale ao editar um
+    /// mod só; num merge, quem trata dos repetidos é o próprio conflito.
+    /// </param>
     /// <returns>O que, entre as aceitas, precisa ser desfeito junto.</returns>
-    public IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected)
+    public IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected, bool keepListsWhole = false)
     {
         var kept = accepted.Select(c => (Change: c, Cites: NewCitations(c.Path, from: c.Vanilla, to: c.Value).ToHashSet())).ToList();
-        var repeated = RepeatedElements.ListsOf([.. accepted, .. rejected]);
+        var repeated = RepeatedElements.ListsOf(keepListsWhole ? [.. accepted, .. rejected] : []);
         var dependents = new List<Dependent>();
         var cited = kept.SelectMany(k => k.Cites).ToHashSet();
         foreach (var (change, cites) in kept.Where(k => IsRow(k.Change, ChangeKind.Removed) && cited.Contains(RowOf(k.Change))).ToList())

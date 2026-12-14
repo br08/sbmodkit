@@ -189,8 +189,9 @@ public class ChangeMergerTests
         var merger = new ChangeMerger(new AssetDiffer(Trees.Rules));
 
         Assert.Equal(1, merger.Merge([Replaces(A, "aa"), Replaces(B, "aa")]).Identical);
-        // Sem saber o conteúdo, não dá para dizer que é igual.
+        // Sem saber o conteúdo, não dá para dizer que é igual; mas um mod sozinho não disputa com ninguém.
         Assert.Single(merger.Merge([Replaces(A, null), Replaces(B, null)]).Conflicts);
+        Assert.Equal(1, merger.Merge([Replaces(A, null), new ModChanges(B, [])]).Automatic);
 
         var conflict = Assert.Single(merger.Merge([Replaces(A, "aa"), Replaces(B, "bb"), Replaces("ModC", "bb")]).Conflicts);
         Assert.Equal("/Game/Art/Textura", conflict.Path.ToString());
@@ -248,6 +249,21 @@ public class ChangeMergerTests
         Assert.Equal(1, outcome.Automatic);
         Assert.Equal(["""[{Alias: "X", T: 2}, {Alias: "Y", T: 7}]"""], Values(Result(game, outcome, Choice.Of(A)), "K", "Json"));
         Assert.Equal(["""[{Alias: "X", T: 1}, {Alias: "X", T: 9}, {Alias: "Y", T: 7}]"""], Values(Result(game, outcome, Choice.Of(B)), "K", "Json"));
+    }
+
+    [Fact]
+    public void Elemento_repetido_que_os_dois_acrescentam_e_conflito_so_no_valor()
+    {
+        (string, Cells)[] Json(string json) => [("K", new Cells { ["Json"] = json })];
+
+        var outcome = Merge(
+            Json("""[{"Alias":"X","T":1}]"""),
+            Json("""[{"Alias":"X","T":9},{"Alias":"X","T":2}]"""),
+            Json("""[{"Alias":"X","T":9},{"Alias":"X","T":6}]"""));
+
+        Assert.Equal("K / Json[Alias=X#2].T", Local(Assert.Single(outcome.Conflicts).Path));
+        Assert.Equal(1, outcome.Identical);
+        Assert.Equal(["""[{Alias: "X", T: 9}, {Alias: "X", T: 6}]"""], Values(Result(Json("""[{"Alias":"X","T":1}]"""), outcome, Choice.Of(B)), "K", "Json"));
     }
 
     [Fact]

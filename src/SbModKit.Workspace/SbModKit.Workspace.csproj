@@ -7,5 +7,7 @@
     <ProjectReference Include="../SbModKit.Knowledge/SbModKit.Knowledge.csproj" />
     <ProjectReference Include="../SbModKit.Diff/SbModKit.Diff.csproj" />
     <ProjectReference Include="../SbModKit.Edit/SbModKit.Edit.csproj" />
+    <ProjectReference Include="../SbModKit.Install/SbModKit.Install.csproj" />
+    <ProjectReference Include="../SbModKit.Merge/SbModKit.Merge.csproj" />
   </ItemGroup>
 </Project>

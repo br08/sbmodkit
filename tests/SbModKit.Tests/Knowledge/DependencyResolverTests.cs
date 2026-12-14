@@ -80,9 +80,12 @@ public class DependencyResolverTests
             Table(("A", Row(("Json", """[{"Alias":"X","T":5},{"Alias":"X","T":6},{"Alias":"Y"}]"""), ("Dano", 2)))));
         var off = changes.Single(c => c.Path.Field.ToString() == "Json[Alias=X].T");
 
-        var dependents = Resolve(changes.Where(c => c != off), off);
+        var resolver = new DependencyResolver(Conhecimento.Base.References);
+        var dependents = resolver.FindDependents([.. changes.Where(c => c != off)], [off], keepListsWhole: true);
 
         Assert.Equal(["Json[Alias=X#2].T", "Json[Alias=Y]"], dependents.Select(d => d.Change.Path.Field.ToString()).Order());
+        // Num merge, perder a disputa por um dos valores não desfaz os outros.
+        Assert.Empty(resolver.FindDependents([.. changes.Where(c => c != off)], [off]));
     }
 
     [Fact]

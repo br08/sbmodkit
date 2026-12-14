@@ -18,6 +18,8 @@ internal sealed record PackagePlan
     public required IReadOnlyList<(Change Change, IReadOnlyList<ModPackage> Mods)> Accepted { get; init; }
 
     public required IReadOnlyList<Decision> Decisions { get; init; }
+
+    public IReadOnlyList<string> IgnoreSuspect { get; init; } = [];
 }
 
 /// <summary>Gera o pacote de um plano e o grava junto com o manifesto.</summary>
