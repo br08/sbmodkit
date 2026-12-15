@@ -28,10 +28,21 @@ public sealed class ChangeGrouper(KnowledgeBase knowledge)
             (change.Path.Export is null ? files : rest).Add(item);
         }
 
-        // O que é só palpite fica à parte do que tem evidência, para ser decidido à parte.
-        foreach (var stale in rest.Where(i => i.Change.Suspicion is not null).GroupBy(i => (i.Table, IsGuess: i.Change.Suspicion!.Reason == SuspicionReason.OffTheme)))
+        // O que é só palpite fica à parte do que tem evidência, e a citação quebrada à parte da tabela velha,
+        // para cada coisa ser decidida à parte.
+        foreach (var suspect in rest.Where(i => i.Change.Suspicion is not null).GroupBy(i => (i.Table, i.Change.Suspicion!.Reason switch
         {
-            groups.Add(new Draft([.. stale], Linked: false, $"{stale.Key.Table}: {(stale.Key.IsGuess ? "talvez" : "provável")} tabela velha"));
+            SuspicionReason.OffTheme => SuspectKind.Guess,
+            SuspicionReason.MissingAsset => SuspectKind.Missing,
+            _ => SuspectKind.Stale,
+        })))
+        {
+            groups.Add(new Draft([.. suspect], Linked: false, suspect.Key.Item2 switch
+            {
+                SuspectKind.Guess => $"{suspect.Key.Table}: talvez tabela velha",
+                SuspectKind.Missing => $"{suspect.Key.Table}: {(suspect.All(i => i.Change.Suspicion!.IsMissingShow) ? "shows" : "arquivos")} que não existem",
+                _ => $"{suspect.Key.Table}: provável tabela velha",
+            }));
         }
         rest.RemoveAll(i => i.Change.Suspicion is not null);
         groups.AddRange(Link(rest));
@@ -50,6 +61,13 @@ public sealed class ChangeGrouper(KnowledgeBase knowledge)
     }
 
     private sealed record Draft(IReadOnlyList<Item> Items, bool Linked, string? Title = null);
+
+    private enum SuspectKind
+    {
+        Stale,
+        Guess,
+        Missing,
+    }
 
     private sealed class Item(Change change, IReadOnlyList<RowReference> references)
     {

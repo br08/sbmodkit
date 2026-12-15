@@ -8,7 +8,8 @@ namespace SbModKit.Workspace;
 
 /// <summary>Calcula o que um mod muda em relação ao vanilla do build instalado.</summary>
 public sealed class ModDiffer(
-    GameBuild build, VanillaPaks vanilla, ModAssetStore modAssets, AssetLoader loader, AssetDiffer differ, DiffStore store, ModIndex index, StaleMarker marker)
+    GameBuild build, VanillaPaks vanilla, ModAssetStore modAssets, AssetLoader loader, AssetDiffer differ, DiffStore store, ModIndex index, StaleMarker marker,
+    MissingAssetMarker missing)
 {
     /// <summary>Cada uma conta em dobro, a do jogo e a do mod. As maiores passam de 500 MB na memória.</summary>
     private const int MaxOpenTables = 2;
@@ -19,12 +20,12 @@ public sealed class ModDiffer(
         if (!refresh && await store.FindAsync(build.Id, mod.Fingerprint, differ.Version, cancellation) is { } cached)
         {
             // O conteúdo é o mesmo, mas o mod pode ter mudado de pasta.
-            return await marker.MarkAsync(mod, cached with { ModId = mod.Id }, cancellation);
+            return await MarkAsync(mod, cached with { ModId = mod.Id }, cancellation);
         }
         var diff = await CompareAsync(mod, cancellation);
-        // As suspeitas ficam de fora do cache: dependem da data do mod e de que versões antigas existem.
+        // As suspeitas ficam de fora do cache: dependem da data do mod, de que versões antigas existem e dos outros mods instalados.
         await store.SaveAsync(diff, differ.Version, cancellation);
-        return await marker.MarkAsync(mod, diff, cancellation);
+        return await MarkAsync(mod, diff, cancellation);
     }
 
     /// <summary>
@@ -32,7 +33,10 @@ public sealed class ModDiffer(
     /// (<see cref="ValueNode.Source"/>), que é de onde a edição e o merge os copiam.
     /// </summary>
     public async Task<ModDiff> ComputeAsync(ModPackage mod, CancellationToken cancellation = default) =>
-        await marker.MarkAsync(mod, await CompareAsync(mod, cancellation), cancellation);
+        await MarkAsync(mod, await CompareAsync(mod, cancellation), cancellation);
+
+    private async Task<ModDiff> MarkAsync(ModPackage mod, ModDiff diff, CancellationToken cancellation) =>
+        await missing.MarkAsync(mod, await marker.MarkAsync(mod, diff, cancellation), cancellation);
 
     private async Task<ModDiff> CompareAsync(ModPackage mod, CancellationToken cancellation)
     {
