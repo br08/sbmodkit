@@ -15,28 +15,26 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
     private const long StubLimit = 1024;
 
     private static readonly string[] ContainerExtensions = [".utoc", ".ucas", ".pak"];
-    private static readonly string[] ArchiveExtensions = [".zip", ".7z", ".rar"];
 
     public async Task<(IReadOnlyList<ModPackage> Mods, IReadOnlyList<ScanWarning> Warnings)> ScanAsync(
         string root, bool logicMods, bool enabled, CancellationToken cancellation)
     {
         if (!Directory.Exists(root)) return ([], []);
         var warnings = new List<ScanWarning>();
+        // Zips não entram: o jogo não os lê, e quem joga costuma desativar mods compactando-os.
         var files = FindFiles(root);
-        foreach (var file in files.Where(f => ArchiveExtensions.Contains(f.Extension, StringComparer.OrdinalIgnoreCase)))
-        {
-            warnings.Add(new ScanWarning(Relative(root, file.FullName), "Arquivo compactado dentro da pasta de mods: o jogo não o lê."));
-        }
         foreach (var file in files.Where(f => !enabled && f.Extension.Equals(".pak", StringComparison.OrdinalIgnoreCase)))
         {
             warnings.Add(new ScanWarning(Relative(root, file.FullName), $"Está em ~mods_disabled sem o final {GameLayout.DisabledSuffix}. A Unreal procura .pak em todas as subpastas de Paks, então o jogo provavelmente ainda o carrega."));
         }
 
+        // Um mod desativado no lugar, com .disabled no nome, é outro mod que o ligado de mesmo nome, se houver um.
         var groups = files
             .Where(f => ContainerExtensions.Contains(ExtensionOf(f), StringComparer.OrdinalIgnoreCase))
-            .GroupBy(f => Path.Combine(f.DirectoryName!, Path.GetFileNameWithoutExtension(GameLayout.ActiveName(f.Name))), StringComparer.OrdinalIgnoreCase)
-            .Select(g => new Group(g.Key, [.. g.OrderBy(f => f.FullName, StringComparer.OrdinalIgnoreCase)]))
+            .GroupBy(f => (Stem: Path.Combine(f.DirectoryName!, Path.GetFileNameWithoutExtension(GameLayout.ActiveName(f.Name))).ToUpperInvariant(), Renamed: GameLayout.IsDisabledName(f.Name)))
+            .Select(g => new Group(Path.Combine(g.First().DirectoryName!, Path.GetFileNameWithoutExtension(GameLayout.ActiveName(g.First().Name))), [.. g.OrderBy(f => f.FullName, StringComparer.OrdinalIgnoreCase)]))
             .OrderBy(g => g.Stem, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(g => g.IsRenamed)
             .ToList();
         foreach (var group in groups)
         {
@@ -187,8 +185,14 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             Kind = logicMods ? ModKind.LogicMod : group.Find(".utoc") is null && group.Find(".ucas") is null ? ModKind.LegacyPak : ModKind.Zen,
             Files = [.. group.Files.Select(f => f.FullName)],
             Fingerprint = fingerprint,
-            Enabled = enabled && group.Problem is null,
-            EnabledSource = enabled ? (group.Problem is null ? null : "trio incompleto") : "~mods_disabled",
+            Enabled = enabled && !group.IsRenamed && group.Problem is null,
+            EnabledSource = (enabled, group.IsRenamed, group.Problem) switch
+            {
+                (false, _, _) => "~mods_disabled",
+                (_, true, _) => $"com {GameLayout.DisabledSuffix} no nome",
+                (_, _, not null) => "trio incompleto",
+                _ => null,
+            },
             Detail = group.Problem,
             Archive = archives.Match(group.Files, name, Path.GetFileName(Path.GetDirectoryName(group.Stem)!)),
             Assets = [.. assets.Select(Classify)],

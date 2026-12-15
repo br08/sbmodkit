@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text.Json.Nodes;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
@@ -28,15 +30,19 @@ public sealed class InstallerTests : IDisposable
 
     public void Dispose() => _root.Dispose();
 
-    [Fact]
-    public async Task Planejar_nao_toca_em_nada()
+    [Theory]
+    [InlineData(DisableMethod.Move)]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task Planejar_nao_toca_em_nada(DisableMethod method)
     {
         var before = Snapshot();
 
-        var plan = await PlanAsync(CreatePackage("v1"), _first, _second);
+        var plan = await PlanAsync(CreatePackage("v1"), method, _first, _second);
 
         Assert.Equal(before, Snapshot());
         Assert.Equal(10, plan.Steps.Count);
+        Assert.Equal(method, plan.Method);
         Assert.Equal([_first.Id, _second.Id], plan.Disabled);
         Assert.EndsWith(".utoc", plan.Steps[^1].Source);
     }
@@ -47,7 +53,7 @@ public sealed class InstallerTests : IDisposable
     [InlineData("00000000")]
     public async Task Sem_a_confirmacao_do_plano_nada_acontece(string confirmation)
     {
-        var plan = await PlanAsync(CreatePackage("v1"), _first);
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, _first);
         var before = Snapshot();
 
         Assert.Contains("confirmação não corresponde", Assert.Throws<InstallException>(() => { _installer.Execute(plan, confirmation); }).Message);
@@ -59,14 +65,28 @@ public sealed class InstallerTests : IDisposable
     public async Task Confirmacao_de_um_plano_nao_vale_para_outro()
     {
         var package = CreatePackage("v1");
-        Assert.NotEqual((await PlanAsync(package, _first)).Code, (await PlanAsync(package, _first, _second)).Code);
+        Assert.NotEqual((await PlanAsync(package, DisableMethod.Move, _first)).Code, (await PlanAsync(package, DisableMethod.Move, _first, _second)).Code);
+    }
+
+    [Fact]
+    public async Task O_codigo_de_confirmacao_muda_com_o_metodo()
+    {
+        var package = CreatePackage("v1");
+        var codes = new List<string>();
+        foreach (var method in Enum.GetValues<DisableMethod>())
+        {
+            codes.Add((await PlanAsync(package, method, _first)).Code);
+            // Mesmo quando nenhum mod sai, a confirmação é do método que estava na tela.
+            codes.Add((await PlanAsync(package, method)).Code);
+        }
+        Assert.Equal(codes.Count, codes.Distinct().Count());
     }
 
     [Fact]
     public async Task O_pacote_entra_e_os_mods_substituidos_saem_com_outro_nome()
     {
         var before = Snapshot();
-        var plan = await PlanAsync(CreatePackage("v1"), _first, _second);
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, _first, _second);
 
         var record = _installer.Execute(plan, plan.Code);
 
@@ -83,32 +103,83 @@ public sealed class InstallerTests : IDisposable
         Assert.DoesNotContain(after.Keys, f => f.StartsWith("~mods_disabled") && f.EndsWith(".pak"));
         AssertNothingLost(before, after);
         Assert.Equal((record, Package), Assert.Single(_installer.Records().Select(r => (r.Path, r.Record.Package))));
+        Assert.Equal(DisableMethod.Move, InstallRecord.Load(record).Method);
     }
 
     [Fact]
-    public async Task Desfazer_devolve_a_pasta_de_mods_ao_que_era()
+    public async Task Renomear_deixa_os_mods_onde_estao_com_disabled_no_nome()
     {
         var before = Snapshot();
-        var plan = await PlanAsync(CreatePackage("v1"), _first, _second);
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Rename, _first, _second);
+
+        _installer.Execute(plan, plan.Code);
+
+        var after = Snapshot();
+        Assert.Equal("um.pak", after["~mods/Pasta A/Um_P.pak.disabled"]);
+        Assert.Equal("dois.utoc", after["~mods/Dois_P.utoc.disabled"]);
+        Assert.DoesNotContain(after.Keys, f => f.EndsWith(".pak", StringComparison.Ordinal) && f.Contains("/Um_P") || f == "~mods/Dois_P.pak");
+        Assert.DoesNotContain(after.Keys, f => f.StartsWith("~mods_disabled/", StringComparison.Ordinal));
+        Assert.Equal("v1.pak", after[$"~mods/{Package}/{Package}.pak"]);
+        Assert.Equal("do autor", after["~mods/Pasta A/leia-me.txt"]);
+        AssertNothingLost(before, after);
+        Assert.Equal(DisableMethod.Rename, Assert.Single(_installer.Records()).Record.Method);
+    }
+
+    [Fact]
+    public async Task Compactar_poe_cada_mod_num_zip_conferido_e_so_entao_tira_os_originais()
+    {
+        var before = Snapshot();
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Zip, _first, _second);
+
+        _installer.Execute(plan, plan.Code);
+
+        var after = Snapshot();
+        // Os arquivos ficam na raiz do zip, que fica na pasta do mod e tem o nome dele.
+        Assert.Equal("um.pak", after["~mods/Pasta A/Um_P.zip!Um_P.pak"]);
+        Assert.Equal("um.utoc", after["~mods/Pasta A/Um_P.zip!Um_P.utoc"]);
+        Assert.Equal("dois.ucas", after["~mods/Dois_P.zip!Dois_P.ucas"]);
+        Assert.Equal(3, after.Keys.Count(k => k.StartsWith("~mods/Dois_P.zip!", StringComparison.Ordinal)));
+        Assert.DoesNotContain(after.Keys, f => f.StartsWith("~mods/Pasta A/Um_P.", StringComparison.Ordinal) && !f.Contains(".zip!"));
+        Assert.DoesNotContain("~mods/Dois_P.pak", after.Keys);
+        Assert.Equal("fica.pak", after["~mods/Fica_P.pak"]);
+        Assert.Equal("do autor", after["~mods/Pasta A/leia-me.txt"]);
+        Assert.DoesNotContain(after.Keys, f => f.EndsWith(".sbmodkit-tmp", StringComparison.Ordinal));
+        AssertNothingLost(before, after);
+    }
+
+    [Theory]
+    [InlineData(DisableMethod.Move, $"~mods_disabled/{Package}/{Package}.pak.disabled")]
+    [InlineData(DisableMethod.Rename, $"~mods/{Package}/{Package}.pak.disabled")]
+    [InlineData(DisableMethod.Zip, $"~mods/{Package}/{Package}.zip!{Package}.pak")]
+    public async Task Desfazer_devolve_a_pasta_de_mods_ao_que_era(DisableMethod method, string package)
+    {
+        var before = Snapshot();
+        var plan = await PlanAsync(CreatePackage("v1"), method, _first, _second);
         var record = _installer.Execute(plan, plan.Code);
         var installed = Snapshot();
 
         Assert.Throws<InstallException>(() => _installer.Rollback(record, "errado"));
         Assert.Equal(installed, Snapshot());
-        _installer.Rollback(record, _installer.PlanRollback(record).Code);
+        var undo = _installer.PlanRollback(record);
+        Assert.Equal(method, undo.Method);
+        _installer.Rollback(record, undo.Code);
 
         var after = Snapshot();
-        Assert.Equal(before, Mods(after));
-        Assert.Equal("v1.pak", after[$"~mods_disabled/{Package}/{Package}.pak.disabled"]);
+        Assert.Equal(before, Active(Mods(after)));
+        // O pacote sai do mesmo jeito que os mods saíram.
+        Assert.Equal("v1.pak", after[package]);
         Assert.Contains("já foi desfeita", Assert.Throws<InstallException>(() => { _installer.PlanRollback(record); }).Message);
     }
 
-    [Fact]
-    public async Task Falha_no_meio_devolve_tudo_ao_lugar()
+    [Theory]
+    [InlineData(DisableMethod.Move)]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task Falha_no_meio_devolve_tudo_ao_lugar(DisableMethod method)
     {
         var before = Snapshot();
         var package = CreatePackage("v1");
-        var plan = await PlanAsync(package, _first, _second);
+        var plan = await PlanAsync(package, method, _first, _second);
         // Some depois do plano feito: os mods já foram tirados quando a cópia falha.
         File.Move(Path.Combine(package, Package + ".ucas"), Path.Combine(package, "sumiu"));
 
@@ -118,11 +189,14 @@ public sealed class InstallerTests : IDisposable
         Assert.NotNull(Assert.Single(_installer.Records()).Record.UndoneAt);
     }
 
-    [Fact]
-    public async Task Instalacao_interrompida_pode_ser_desfeita()
+    [Theory]
+    [InlineData(DisableMethod.Move)]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task Instalacao_interrompida_pode_ser_desfeita(DisableMethod method)
     {
         var before = Snapshot();
-        var plan = await PlanAsync(CreatePackage("v1"), _first);
+        var plan = await PlanAsync(CreatePackage("v1"), method, _first);
         var record = _installer.Execute(plan, plan.Code);
         // Como se a energia tivesse caído antes de copiar o último arquivo e de fechar o registro.
         (InstallRecord.Load(record) with { FinishedAt = null }).Save(record);
@@ -130,22 +204,25 @@ public sealed class InstallerTests : IDisposable
 
         _installer.Rollback(record, _installer.PlanRollback(record).Code);
 
-        Assert.Equal(before, Mods(Snapshot()));
+        Assert.Equal(before, Active(Mods(Snapshot())));
     }
 
-    [Fact]
-    public async Task Versao_anterior_do_mesmo_pacote_sai_e_nada_e_sobrescrito()
+    [Theory]
+    [InlineData(DisableMethod.Move, $"~mods_disabled/{Package}/{Package}.pak.disabled", $"~mods_disabled/outra cópia 2/{Package}/{Package}.pak.disabled")]
+    [InlineData(DisableMethod.Rename, $"~mods/{Package}/{Package}.pak.disabled", $"~mods/{Package}/outra cópia 2/{Package}.pak.disabled")]
+    [InlineData(DisableMethod.Zip, $"~mods/{Package}/{Package}.zip!{Package}.pak", $"~mods/{Package}/{Package} (2).zip!{Package}.pak")]
+    public async Task Versao_anterior_do_mesmo_pacote_sai_e_nada_e_sobrescrito(DisableMethod method, string first, string second)
     {
         foreach (var version in new[] { "v1", "v2", "v3" })
         {
-            var plan = await PlanAsync(CreatePackage(version));
+            var plan = await PlanAsync(CreatePackage(version), method);
             _installer.Execute(plan, plan.Code);
         }
 
         var after = Snapshot();
         Assert.Equal("v3.pak", after[$"~mods/{Package}/{Package}.pak"]);
-        Assert.Equal("v1.pak", after[$"~mods_disabled/{Package}/{Package}.pak.disabled"]);
-        Assert.Equal("v2.pak", after[$"~mods_disabled/outra cópia 2/{Package}/{Package}.pak.disabled"]);
+        Assert.Equal("v1.pak", after[first]);
+        Assert.Equal("v2.pak", after[second]);
     }
 
     [Fact]
@@ -154,13 +231,16 @@ public sealed class InstallerTests : IDisposable
         var package = CreatePackage("v1");
         File.WriteAllText(Path.Combine(package, Package + ".ucas"), "outra coisa");
 
-        Assert.Contains("não é o arquivo que o manifesto descreve", (await Assert.ThrowsAsync<InstallException>(() => PlanAsync(package))).Message);
+        Assert.Contains("não é o arquivo que o manifesto descreve", (await Assert.ThrowsAsync<InstallException>(() => PlanAsync(package, DisableMethod.Move))).Message);
     }
 
-    [Fact]
-    public async Task Nao_desfaz_por_cima_de_um_mod_posto_de_volta()
+    [Theory]
+    [InlineData(DisableMethod.Move)]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task Nao_desfaz_por_cima_de_um_mod_posto_de_volta(DisableMethod method)
     {
-        var plan = await PlanAsync(CreatePackage("v1"), _second);
+        var plan = await PlanAsync(CreatePackage("v1"), method, _second);
         var record = _installer.Execute(plan, plan.Code);
         AddMod("Dois_P", "nova versão");
 
@@ -172,11 +252,140 @@ public sealed class InstallerTests : IDisposable
     {
         var outside = _first with { Files = [_root.Combine("Downloads", "Um_P.pak")] };
 
-        Assert.Contains("não está em", (await Assert.ThrowsAsync<InstallException>(() => PlanAsync(CreatePackage("v1"), outside))).Message);
+        Assert.Contains("não está em", (await Assert.ThrowsAsync<InstallException>(() => PlanAsync(CreatePackage("v1"), DisableMethod.Move, outside))).Message);
     }
 
-    private Task<InstallPlan> PlanAsync(string package, params ModPackage[] disable) =>
-        _installer.PlanAsync(package, BuildManifest.Load(Path.Combine(package, BuildManifest.FileName)), disable, TestContext.Current.CancellationToken);
+    [Fact]
+    public async Task Zip_com_o_nome_ocupado_ganha_outro_nome()
+    {
+        File.WriteAllText(Path.Combine(_game.Mods, "Dois_P.zip"), "o zip de sempre do usuário");
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Zip, _second);
+
+        _installer.Execute(plan, plan.Code);
+
+        var after = Snapshot();
+        Assert.Equal("o zip de sempre do usuário", File.ReadAllText(Path.Combine(_game.Mods, "Dois_P.zip")));
+        Assert.Equal("dois.pak", after["~mods/Dois_P (2).zip!Dois_P.pak"]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Zip_que_aparece_depois_do_plano_nao_e_sobrescrito_nem_tirado(bool sameNames)
+    {
+        var before = Snapshot();
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Zip, _first, _second);
+        var zip = Path.Combine(_game.Mods, "Dois_P.zip");
+        // O pior caso é um zip do usuário com os mesmos nomes de arquivo, mas outro conteúdo.
+        if (sameNames)
+        {
+            using var archive = ZipFile.Open(zip, ZipArchiveMode.Create);
+            foreach (var name in (string[])["Dois_P.pak", "Dois_P.ucas", "Dois_P.utoc"])
+            {
+                using var writer = new StreamWriter(archive.CreateEntry(name).Open());
+                writer.Write("versão do usuário");
+            }
+        }
+        else
+        {
+            File.WriteAllText(zip, "do usuário");
+        }
+        var users = File.ReadAllBytes(zip);
+
+        Assert.Contains("falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Execute(plan, plan.Code); }).Message);
+
+        Assert.Equal(users, File.ReadAllBytes(zip));
+        Assert.Equal(before, Mods(Mods(Snapshot()).Where(f => !f.Key.StartsWith("~mods/Dois_P.zip", StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public async Task Mod_que_mudou_depois_do_plano_nao_e_compactado()
+    {
+        var before = Snapshot();
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Zip, _second);
+        File.WriteAllText(Path.Combine(_game.Mods, "Dois_P.ucas"), "trocado depois do plano");
+
+        Assert.Contains("não confere", Assert.Throws<InstallException>(() => { _installer.Execute(plan, plan.Code); }).Message);
+
+        var after = Mods(Snapshot());
+        Assert.Equal("trocado depois do plano", after["~mods/Dois_P.ucas"]);
+        Assert.Equal(before.Keys, after.Keys);
+    }
+
+    [Fact]
+    public async Task Original_que_nao_sai_desfaz_o_zip_e_devolve_o_que_ja_tinha_saido()
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "Com privilégio de administrador, a pasta protegida não impede nada.");
+        // O .pak sai primeiro; o .ucas, numa pasta protegida, não consegue sair.
+        var stem = Path.Combine(_game.Mods, "Tres");
+        Directory.CreateDirectory(Path.Combine(stem, "protegida"));
+        File.WriteAllText(Path.Combine(stem, "Tres_P.pak"), "tres.pak");
+        File.WriteAllText(Path.Combine(stem, "protegida", "Tres_P.ucas"), "tres.ucas");
+        var mod = new ModPackage
+        {
+            Id = "Tres/Tres_P", Name = "Tres_P", Folder = stem, Kind = ModKind.Zen, Fingerprint = "tres",
+            Files = [Path.Combine(stem, "Tres_P.pak"), Path.Combine(stem, "protegida", "Tres_P.ucas")],
+        };
+        var before = Snapshot();
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Zip, _second, mod);
+        Protect(Path.Combine(stem, "protegida"), true);
+        try
+        {
+            Assert.Contains("falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Execute(plan, plan.Code); }).Message);
+        }
+        finally
+        {
+            Protect(Path.Combine(stem, "protegida"), false);
+        }
+
+        Assert.Equal(before, Mods(Snapshot()));
+    }
+
+    [Fact]
+    public async Task Desfazer_que_falha_no_meio_nao_muda_nada()
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "Com privilégio de administrador, a pasta protegida não impede nada.");
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Zip, _first, _second);
+        var record = _installer.Execute(plan, plan.Code);
+        var installed = Snapshot();
+        var undo = _installer.PlanRollback(record);
+        // O pacote vira zip na pasta dele; o Dois_P não consegue voltar para ~mods, que ficou protegida.
+        Protect(_game.Mods, true);
+        try
+        {
+            Assert.Contains("nada mudou", Assert.Throws<InstallException>(() => _installer.Rollback(record, undo.Code)).Message);
+        }
+        finally
+        {
+            Protect(_game.Mods, false);
+        }
+
+        Assert.Equal(installed, Snapshot());
+        Assert.Null(InstallRecord.Load(record).UndoneAt);
+    }
+
+    [Fact]
+    public async Task Registro_de_formato_1_continua_podendo_ser_desfeito()
+    {
+        var before = Snapshot();
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, _first, _second);
+        var record = _installer.Execute(plan, plan.Code);
+        // Como a versão anterior gravava: sem método e sem hash.
+        var json = JsonNode.Parse(File.ReadAllText(record))!.AsObject();
+        json["format"] = 1;
+        json.Remove("method");
+        foreach (var step in json["steps"]!.AsArray()) step!.AsObject().Remove("sha256");
+        File.WriteAllText(record, json.ToJsonString());
+
+        var old = InstallRecord.Load(record);
+        Assert.Equal((1, DisableMethod.Move), (old.Format, old.Method));
+        _installer.Rollback(record, _installer.PlanRollback(record).Code);
+
+        Assert.Equal(before, Mods(Snapshot()));
+    }
+
+    private Task<InstallPlan> PlanAsync(string package, DisableMethod method, params ModPackage[] disable) =>
+        _installer.PlanAsync(package, BuildManifest.Load(Path.Combine(package, BuildManifest.FileName)), disable, method, TestContext.Current.CancellationToken);
 
     private ModPackage AddMod(string id, string content)
     {
@@ -208,12 +417,54 @@ public sealed class InstallerTests : IDisposable
         return directory;
     }
 
-    /// <summary>Todos os arquivos debaixo de Paks, com o conteúdo. Os registros de instalação ficam de fora.</summary>
-    private SortedDictionary<string, string> Snapshot() => new(Directory.GetFiles(_game.Paks, "*", SearchOption.AllDirectories)
-        .Where(f => !f.EndsWith(InstallRecord.FileSuffix, StringComparison.Ordinal))
-        .ToDictionary(f => Path.GetRelativePath(_game.Paks, f).Replace('\\', '/'), File.ReadAllText));
+    /// <summary>
+    /// Todos os arquivos debaixo de Paks, com o conteúdo; o de cada arquivo dentro de um zip aparece como
+    /// <c>zip!arquivo</c>. Os registros de instalação ficam de fora.
+    /// </summary>
+    private SortedDictionary<string, string> Snapshot()
+    {
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in Directory.GetFiles(_game.Paks, "*", SearchOption.AllDirectories).Where(f => !f.EndsWith(InstallRecord.FileSuffix, StringComparison.Ordinal)))
+        {
+            var name = Path.GetRelativePath(_game.Paks, file).Replace('\\', '/');
+            if (!name.EndsWith(".zip", StringComparison.Ordinal) || !IsZip(file))
+            {
+                files[name] = File.ReadAllText(file);
+                continue;
+            }
+            using var archive = ZipFile.OpenRead(file);
+            foreach (var entry in archive.Entries)
+            {
+                using var reader = new StreamReader(entry.Open());
+                files[$"{name}!{entry.FullName}"] = reader.ReadToEnd();
+            }
+        }
+        return files;
+    }
 
-    private static SortedDictionary<string, string> Mods(SortedDictionary<string, string> files) => new(files.Where(f => f.Key.StartsWith("~mods/", StringComparison.Ordinal)).ToDictionary());
+    private static bool IsZip(string file)
+    {
+        using var stream = File.OpenRead(file);
+        return stream.ReadByte() == 'P' && stream.ReadByte() == 'K';
+    }
+
+    private static SortedDictionary<string, string> Mods(IEnumerable<KeyValuePair<string, string>> files) => new(files.Where(f => f.Key.StartsWith("~mods/", StringComparison.Ordinal)).ToDictionary(), StringComparer.Ordinal);
+
+    /// <summary>Só o que o jogo carrega: sem os arquivos com <c>.disabled</c> no nome e sem o que está em zips.</summary>
+    private static SortedDictionary<string, string> Active(IEnumerable<KeyValuePair<string, string>> files) =>
+        new(files.Where(f => !GameLayout.IsDisabledName(f.Key) && !f.Key.Contains(".zip!", StringComparison.Ordinal)).ToDictionary(), StringComparer.Ordinal);
+
+    /// <summary>Impede que se crie ou apague qualquer coisa na pasta, no Linux e no Windows.</summary>
+    private static void Protect(string folder, bool on)
+    {
+        foreach (var file in Directory.GetFiles(folder)) File.SetAttributes(file, on ? FileAttributes.ReadOnly : FileAttributes.Normal);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(folder, on
+                ? UnixFileMode.UserRead | UnixFileMode.UserExecute
+                : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
 
     private static void AssertNothingLost(SortedDictionary<string, string> before, SortedDictionary<string, string> after)
     {

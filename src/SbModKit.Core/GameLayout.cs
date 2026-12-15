@@ -20,6 +20,9 @@ public sealed record GameLayout(string Root)
 
     public static bool IsDisabledName(string path) => path.EndsWith(DisabledSuffix, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Arquivo compactado. O jogo não lê o que está dentro, e quem joga costuma desativar mods assim.</summary>
+    public static bool IsArchive(string path) => Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".7z" or ".rar";
+
     /// <summary>Para onde vão os mods desativados, com <see cref="DisabledSuffix"/> no nome.</summary>
     public string DisabledMods => Path.Combine(Paks, "~mods_disabled");
 

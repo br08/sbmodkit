@@ -57,10 +57,43 @@ public sealed class GameScannerTests : IDisposable
     }
 
     [Fact]
-    public async Task Zip_dentro_da_pasta_de_mods_gera_aviso()
+    public async Task Zip_nas_pastas_de_mods_e_ignorado_sem_aviso()
     {
-        Write(_game.Mods, "Esquecido.zip");
-        Assert.Contains((await ScanAsync()).Warnings, w => w.Subject == "Esquecido.zip");
+        // Quem joga desativa mods compactando-os, e o jogo não lê o que está dentro.
+        Write(_game.Mods, "Desativado_P.zip", "Pasta/Outro.7z");
+        Write(_game.DisabledMods, "Antigo.rar");
+        Write(_game.LogicMods, "Velho.zip");
+
+        var inventory = await ScanAsync();
+
+        Assert.Empty(inventory.Mods);
+        Assert.Empty(inventory.Warnings);
+    }
+
+    [Fact]
+    public async Task Mod_com_disabled_no_nome_dentro_de_mods_sai_desligado()
+    {
+        Write(_game.Mods, "Pasta/Velho_P.utoc.disabled", "Pasta/Velho_P.ucas.disabled", "Pasta/Velho_P.pak.disabled");
+        Write(_game.LogicMods, "Blueprint/Blueprint_P.pak.disabled");
+
+        var mods = (await ScanAsync()).Mods.ToDictionary(m => m.Id);
+
+        Assert.Equal(("Velho_P", ModKind.Zen, false, "com .disabled no nome"), (mods["Pasta/Velho_P"].Name, mods["Pasta/Velho_P"].Kind, mods["Pasta/Velho_P"].Enabled, mods["Pasta/Velho_P"].EnabledSource));
+        Assert.Equal((ModKind.LogicMod, false), (mods["LogicMods/Blueprint/Blueprint_P"].Kind, mods["LogicMods/Blueprint/Blueprint_P"].Enabled));
+    }
+
+    [Fact]
+    public async Task Copia_desativada_ao_lado_do_mod_ligado_e_outro_mod()
+    {
+        Write(_game.Mods, "Pasta/Duplo_P.pak", "Pasta/Duplo_P.pak.disabled");
+
+        var mods = (await ScanAsync()).Mods;
+
+        Assert.Equal(2, mods.Count);
+        Assert.All(mods, m => Assert.Equal("Pasta/Duplo_P", m.Id));
+        Assert.Equal(["Duplo_P.pak"], mods.Single(m => m.EnabledSource is null).Files.Select(Path.GetFileName));
+        Assert.Equal(["Duplo_P.pak.disabled"], mods.Single(m => m.EnabledSource is not null).Files.Select(Path.GetFileName));
+        Assert.False(mods.Single(m => m.EnabledSource is not null).Enabled);
     }
 
     [Fact]

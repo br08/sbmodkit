@@ -1,4 +1,5 @@
 using System.CommandLine;
+using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
 using Spectre.Console;
@@ -19,12 +20,17 @@ internal static class InstallCommand
     {
         var package = new Argument<string>("pacote") { Description = "Nome do pacote na pasta de saída, ou o caminho da pasta dele." };
         var disable = new Option<string[]>("--disable") { Description = "Outro mod instalado que deve sair. Os que o pacote junta já saem sozinhos. Pode repetir.", HelpName = "mod", AllowMultipleArgumentsPerToken = true };
-        var command = new Command("install", "Põe um pacote gerado em ~mods e tira os mods que ele substitui. Mostra o plano e pede confirmação; nada é apagado.") { package, disable, Confirm };
+        var method = new Option<DisableMethod>("--disable-method")
+        {
+            Description = "Como os mods que saem deixam de valer: move (vão para ~mods_disabled, o padrão), rename (ficam onde estão, com .disabled no nome) ou zip (viram um zip na mesma pasta; os originais só saem depois que o zip é relido e conferido).",
+            HelpName = "move|rename|zip",
+        };
+        var command = new Command("install", "Põe um pacote gerado em ~mods e tira os mods que ele substitui. Mostra o plano e pede confirmação; nada se perde.") { package, disable, method, Confirm };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var mods = new List<ModPackage>();
             foreach (var name in parse.GetValue(disable) ?? []) mods.Add(await workspace.FindModAsync(name, cancellation));
-            var preview = await workspace.PlanInstallAsync(parse.GetRequiredValue(package), mods, cancellation);
+            var preview = await workspace.PlanInstallAsync(parse.GetRequiredValue(package), mods, parse.GetValue(method), cancellation);
 
             AnsiConsole.MarkupLineInterpolated($"Instalar [bold]{preview.Plan.Package}[/] em {workspace.Game.Mods}");
             Print(preview.Plan, workspace.Game.Paks);
@@ -80,15 +86,31 @@ internal static class InstallCommand
         }
     }
 
-    /// <summary>Um bloco por mod, com a pasta de onde os arquivos saem e para onde vão.</summary>
+    /// <summary>Um bloco por mod, com o que acontece com os arquivos dele: de onde saem e para onde vão.</summary>
     private static void Print(InstallPlan plan, string paks)
     {
         foreach (var group in plan.Steps.GroupBy(s => (s.Mod, s.Kind, From: Path.GetDirectoryName(s.Source)!, To: Path.GetDirectoryName(s.Target)!)))
         {
-            var from = group.Key.Kind == StepKind.Copy ? group.Key.From : Path.GetRelativePath(paks, group.Key.From);
-            AnsiConsole.MarkupLineInterpolated($"  {(group.Key.Kind == StepKind.Copy ? "copia" : "move ")} [bold]{group.Key.Mod}[/] ({group.Count()} arquivos): {from} → {Path.GetRelativePath(paks, group.Key.To)}");
+            var (_, kind, from, to) = group.Key;
+            var first = group.First();
+            var (verb, detail) = kind switch
+            {
+                StepKind.Copy => ("copia", $"{from} → {Path.GetRelativePath(paks, to)}"),
+                StepKind.Compress => ("compacta", $"{Path.GetRelativePath(paks, from)} → {Path.GetRelativePath(paks, first.Target)}"),
+                StepKind.Extract => ("extrai", $"{Path.GetRelativePath(paks, first.Source)} → {Path.GetRelativePath(paks, to)}"),
+                _ when from.Equals(to, StringComparison.OrdinalIgnoreCase) => ("renomeia", $"{Path.GetRelativePath(paks, from)}, {(GameLayout.IsDisabledName(first.Target) ? "com" : "sem")} {GameLayout.DisabledSuffix} no nome"),
+                _ => ("move", $"{Path.GetRelativePath(paks, from)} → {Path.GetRelativePath(paks, to)}"),
+            };
+            AnsiConsole.MarkupLineInterpolated($"  {verb,-8} [bold]{group.Key.Mod}[/] ({(group.Count() == 1 ? "1 arquivo" : $"{group.Count()} arquivos")}): {detail}");
         }
     }
+
+    /// <summary>O que acontece com o que sai, conforme o método.</summary>
+    private static string Promise(InstallPlan plan) => plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
+        ? "Nada se perde: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que tudo o que está nele volta para o lugar, conferido."
+        : plan.Method == DisableMethod.Rename
+            ? $"Nada é apagado: o que sai fica onde está, com {GameLayout.DisabledSuffix} no nome."
+            : "Nada é apagado: o que sai vai para ~mods_disabled.";
 
     /// <summary>A regra 1 da §4.2: sem um "sim" explícito, nada acontece.</summary>
     private static bool IsConfirmed(ParseResult parse, InstallPlan plan)
@@ -104,7 +126,7 @@ internal static class InstallCommand
             AnsiConsole.MarkupLineInterpolated($"Nada foi feito. Para confirmar este plano, rode de novo com [bold]--confirm {plan.Code}[/]");
             return false;
         }
-        AnsiConsole.MarkupLine("Feche o jogo antes de continuar. Nada é apagado: o que sai vai para ~mods_disabled.");
+        AnsiConsole.MarkupLineInterpolated($"Feche o jogo antes de continuar. {Promise(plan)}");
         if (AnsiConsole.Prompt(new TextPrompt<string>($"Digite [bold]{Yes}[/] para confirmar:").AllowEmpty()).Trim().Equals(Yes, StringComparison.OrdinalIgnoreCase)) return true;
         AnsiConsole.MarkupLine("Nada foi feito.");
         return false;

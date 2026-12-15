@@ -5,14 +5,15 @@ using System.Text.Json.Serialization;
 namespace SbModKit.Install;
 
 /// <summary>
-/// Registro de uma instalação, guardado em <c>~mods_disabled</c> junto dos mods que ela tirou. É com ele que
-/// ela pode ser desfeita.
+/// Registro de uma instalação, guardado em <c>~mods_disabled</c> qualquer que seja o <see cref="DisableMethod"/>. É
+/// com ele que ela pode ser desfeita.
 /// </summary>
 public sealed record InstallRecord
 {
     public const string FileSuffix = ".sbmodkit.json";
 
-    private const int CurrentFormat = 1;
+    /// <summary>2: método de desativação, passos de zip e hash nas cópias. Os de formato 1 continuam sendo lidos.</summary>
+    private const int CurrentFormat = 2;
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerOptions.Web)
     {
@@ -38,6 +39,9 @@ public sealed record InstallRecord
 
     public required IReadOnlyList<InstallStep> Steps { get; init; }
 
+    /// <summary>Como os mods saíram. Os registros de formato 1 não dizem, e neles tudo foi para <c>~mods_disabled</c>.</summary>
+    public DisableMethod Method { get; init; } = DisableMethod.Move;
+
     public void Save(string path) => File.WriteAllText(path, JsonSerializer.Serialize(this, Options));
 
     /// <exception cref="InstallException">O arquivo não é um registro de instalação.</exception>
@@ -46,7 +50,7 @@ public sealed record InstallRecord
         try
         {
             var record = JsonSerializer.Deserialize<InstallRecord>(File.ReadAllText(path), Options);
-            return record is { Format: CurrentFormat } ? record : throw new InstallException($"{path} não é um registro de instalação que esta versão entenda.");
+            return record is { Format: 1 or CurrentFormat } ? record : throw new InstallException($"{path} não é um registro de instalação que esta versão entenda.");
         }
         catch (Exception e) when (e is JsonException or IOException)
         {

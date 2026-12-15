@@ -7,21 +7,23 @@ namespace SbModKit.Tests.Interface;
 
 public class InstallScreenTests
 {
-    private static async Task<(ShellViewModel Shell, FakeKit Kit)> OpenAsync()
+    /// <param name="saved">Como desativar os mods, segundo a escolha guardada.</param>
+    private static async Task<(ShellViewModel Shell, FakeKit Kit, FakePlatform Platform)> OpenAsync(DisableMethod saved = DisableMethod.Move)
     {
         var kit = new FakeKit();
         kit.Mods.AddRange([Samples.Mod("A_P", Samples.Effects), Samples.Mod("B_P", Samples.Effects), Samples.Mod("C_P", Samples.Effects)]);
         kit.Leaving.AddRange([kit.Mods[0], kit.Mods[1]]);
         kit.Overlapping.Add(kit.Mods[2]);
-        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        var platform = new FakePlatform(_ => kit) { DisableMethod = saved };
+        var shell = new ShellViewModel(platform);
         await shell.StartAsync();
-        return (shell, kit);
+        return (shell, kit, platform);
     }
 
     [Fact]
     public async Task So_instala_depois_de_dizer_que_o_jogo_esta_fechado_e_confirmar()
     {
-        var (shell, kit) = await OpenAsync();
+        var (shell, kit, _) = await OpenAsync();
         await shell.InstallAsync("/saida/ZZ_Merged_P", ["2 mudanças ficaram de fora."]);
         var dialog = shell.Dialog!;
         Assert.False(shell.IsFree);
@@ -43,9 +45,62 @@ public class InstallScreenTests
     }
 
     [Fact]
+    public async Task Escolher_compactar_refaz_o_plano_e_a_escolha_fica_guardada()
+    {
+        var (shell, kit, platform) = await OpenAsync();
+        await shell.InstallAsync("/saida/ZZ_Merged_P");
+        var dialog = shell.Dialog!;
+        Assert.True(dialog.ShowsMethods);
+        Assert.True(dialog.IsMove);
+        Assert.Equal([DisableMethod.Move], kit.InstallMethods);
+        Assert.StartsWith("Nada é apagado: o que sai de ~mods vai para ~mods_disabled", dialog.Promise);
+
+        dialog.IsZip = true;
+        await Task.Yield();
+
+        Assert.Equal([DisableMethod.Move, DisableMethod.Zip], kit.InstallMethods);
+        Assert.Equal(DisableMethod.Zip, platform.DisableMethod);
+        Assert.Equal(DisableMethod.Zip, dialog.Plan!.Method);
+        Assert.Equal(["A_P vira A_P.zip, na mesma pasta", "B_P vira B_P.zip, na mesma pasta", "ZZ_Merged_P entra em ~mods"], dialog.Lines.Select(l => $"{l.Mod} {l.Text}"));
+        Assert.Equal("compacta SB/Content/Paks/~mods/A_P.pak  →  SB/Content/Paks/~mods/A_P.zip", dialog.FilesText.Split('\n')[0]);
+        Assert.Contains("zip relido e conferido", dialog.Promise);
+        dialog.IsGameClosed = true;
+        await dialog.ConfirmCommand.ExecuteAsync(null);
+        Assert.Equal(DisableMethod.Zip, Assert.Single(kit.Installed).Method);
+    }
+
+    [Fact]
+    public async Task A_escolha_guardada_vale_na_proxima_instalacao()
+    {
+        var (shell, kit, _) = await OpenAsync(DisableMethod.Rename);
+        await shell.InstallAsync("/saida/ZZ_Merged_P");
+        var dialog = shell.Dialog!;
+
+        Assert.True(dialog.IsRename);
+        Assert.Equal([DisableMethod.Rename], kit.InstallMethods);
+        Assert.Equal("A_P fica em ~mods, com .disabled no nome", $"{dialog.Lines[0].Mod} {dialog.Lines[0].Text}");
+        Assert.StartsWith("renomeia ", dialog.FilesText);
+        Assert.Contains("com .disabled no nome", dialog.Promise);
+    }
+
+    [Fact]
+    public void Nao_confirma_o_plano_de_um_metodo_que_nao_esta_marcado()
+    {
+        var dialog = new InstallViewModel("Instalar no jogo", "Instalar", "/jogo", _ => Task.CompletedTask, () => { }) { MethodChanged = () => Task.CompletedTask };
+        dialog.Show(Samples.InstallPlan("ZZ_Merged_P", Samples.Mod("A_P")));
+        dialog.IsGameClosed = true;
+        Assert.True(dialog.ConfirmCommand.CanExecute(null));
+
+        // Enquanto o plano novo não chega, o que está na tela é o do método anterior.
+        dialog.IsZip = true;
+
+        Assert.False(dialog.ConfirmCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task Agora_nao_fecha_sem_tocar_em_nada()
     {
-        var (shell, kit) = await OpenAsync();
+        var (shell, kit, _) = await OpenAsync();
         await shell.InstallAsync("/saida/ZZ_Merged_P");
 
         shell.Dialog!.CancelCommand.Execute(null);
@@ -57,7 +112,7 @@ public class InstallScreenTests
     [Fact]
     public async Task Marcar_um_mod_que_disputa_arquivos_refaz_o_plano()
     {
-        var (shell, kit) = await OpenAsync();
+        var (shell, kit, _) = await OpenAsync();
         await shell.InstallAsync("/saida/ZZ_Merged_P");
         var dialog = shell.Dialog!;
         var rival = Assert.Single(dialog.Rivals);
@@ -75,7 +130,7 @@ public class InstallScreenTests
     [Fact]
     public async Task Desfazer_mostra_o_plano_e_so_executa_ao_confirmar()
     {
-        var (shell, kit) = await OpenAsync();
+        var (shell, kit, _) = await OpenAsync();
         var plan = Samples.InstallPlan("ZZ_Merged_P", kit.Mods[0]);
         kit.Installations.Add(("/registro.sbmodkit.json", new InstallRecord { Package = "ZZ_Merged_P", StartedAt = DateTimeOffset.Now, FinishedAt = DateTimeOffset.Now, Disabled = ["A_P"], Steps = plan.Steps }));
         var packages = shell.Pages.OfType<PackagesViewModel>().Single();
@@ -98,9 +153,29 @@ public class InstallScreenTests
     }
 
     [Fact]
+    public async Task Desfazer_uma_instalacao_com_zip_mostra_os_mods_saindo_do_zip_sem_escolha_de_metodo()
+    {
+        var (shell, kit, _) = await OpenAsync();
+        var plan = Samples.InstallPlan("ZZ_Merged_P", DisableMethod.Zip, kit.Mods[0]);
+        kit.Installations.Add(("/registro.sbmodkit.json", new InstallRecord { Package = "ZZ_Merged_P", StartedAt = DateTimeOffset.Now, FinishedAt = DateTimeOffset.Now, Disabled = ["A_P"], Steps = plan.Steps, Method = DisableMethod.Zip }));
+        var packages = shell.Pages.OfType<PackagesViewModel>().Single();
+        shell.Page = packages;
+        await packages.ShowAsync();
+
+        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+        var dialog = shell.Dialog!;
+
+        Assert.False(dialog.ShowsMethods);
+        Assert.Contains(dialog.Lines, l => l.Mod == "A_P" && l.IsEntering && l.Text == "sai de A_P.zip e volta a valer");
+        Assert.Contains("zip relido e conferido", dialog.Promise);
+        dialog.IsGameClosed = true;
+        Assert.True(dialog.ConfirmCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task Pacote_instalado_com_versao_nova_pronta_pode_ser_instalado_de_novo()
     {
-        var (shell, kit) = await OpenAsync();
+        var (shell, kit, _) = await OpenAsync();
         var installed = Samples.Manifest("ZZ_Merged_P", PackageKind.Merge, Samples.Build, "A_P", "B_P");
         var ready = installed with { CreatedAt = installed.CreatedAt.AddDays(1), Outputs = [new FileRecord("ZZ_Merged_P.utoc", 10, "outro")] };
         kit.Packages.AddRange([new GeneratedPackage("/saida/ZZ_Merged_P", ready, true, false), new GeneratedPackage("/jogo/~mods/ZZ_Merged_P", installed, true, true)]);

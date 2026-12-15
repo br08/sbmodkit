@@ -41,8 +41,11 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
         _ => "DLL carregadora",
     };
 
-    /// <summary>Identifica o mod numa lista: um ligado e uma cópia desativada dele têm o mesmo ID.</summary>
-    internal static string KeyOf(ModPackage mod) => $"{mod.Id}|{mod.Enabled}".ToUpperInvariant();
+    /// <summary>
+    /// Identifica o mod numa lista. Um ligado e uma cópia desativada dele têm o mesmo ID, e pode haver uma cópia em
+    /// <c>~mods_disabled</c> e outra com <c>.disabled</c> no nome, dentro de <c>~mods</c>.
+    /// </summary>
+    internal static string KeyOf(ModPackage mod) => $"{mod.Id}|{mod.Enabled}|{mod.Folder}".ToUpperInvariant();
 
     private static bool IsTable(ProvidedAsset asset) => asset.AssetClass == "DataTable";
 

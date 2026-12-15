@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
@@ -105,6 +106,25 @@ public class ScreenTests
         // Com a confirmação aberta, o menu atrás não responde.
         screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
         Assert.IsType<ModsViewModel>(shell.Page);
+        screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task Instalar_compactando_os_mods_que_saem()
+    {
+        var (screen, shell, _) = await OpenAsync();
+        using var _ = screen;
+        await shell.InstallAsync("/saida/ZZ_Merged_P");
+        screen.Pump();
+
+        screen.Click(screen.Find<RadioButton>(r => AutomationProperties.GetName(r) == "Compactar em zip"));
+        await Task.Yield();
+        screen.Pump();
+
+        var dialog = shell.Dialog!;
+        Assert.Equal(DisableMethod.Zip, dialog.Plan!.Method);
+        Assert.Contains(dialog.Lines, l => l.Text == "vira Eve-All-in-One-Mod_P.zip, na mesma pasta");
+        screen.Save("6b-instalar-zip");
         screen.AssertNoBindingErrors();
     }
 

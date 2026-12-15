@@ -240,7 +240,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     public async Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null)
     {
-        var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null);
+        var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
+        dialog.MethodChanged = ChangeMethodAsync;
         foreach (var note in notes ?? []) dialog.Notes.Add(note);
         InstallPreview? preview = null;
         if (!await PlanAsync()) return;
@@ -250,9 +251,16 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
         Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
         {
-            preview = await _kit!.PlanInstallAsync(packageDirectory, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], cancellation);
+            preview = await _kit!.PlanInstallAsync(packageDirectory, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, cancellation);
             dialog.Show(preview.Plan);
         });
+
+        // A escolha fica guardada para a próxima instalação.
+        async Task ChangeMethodAsync()
+        {
+            _platform.DisableMethod = dialog.Method;
+            await ReplanAsync();
+        }
 
         async Task ReplanAsync()
         {

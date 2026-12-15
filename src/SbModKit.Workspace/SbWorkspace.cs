@@ -343,7 +343,9 @@ public sealed class SbWorkspace
     /// <summary>Planeja a instalação de um pacote gerado: ele entra e os mods que ele junta saem. Não toca em nada.</summary>
     /// <param name="package">Pasta do pacote, ou só o nome dele na pasta de saída.</param>
     /// <param name="alsoDisable">Outros mods instalados que devem sair.</param>
-    public async Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, CancellationToken cancellation = default)
+    /// <param name="method">Como os mods que saem deixam de valer.</param>
+    public async Task<InstallPreview> PlanInstallAsync(
+        string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method = DisableMethod.Move, CancellationToken cancellation = default)
     {
         var given = HostPath.FromUser(package);
         var directory = new[] { Path.GetFullPath(given), Path.Combine(OutputDirectory, package), Path.Combine(OutputDirectory, package + PackageName.Suffix) }
@@ -357,8 +359,8 @@ public sealed class SbWorkspace
         var enabled = (await ScanAsync(refresh: true, cancellation)).Mods.Where(m => m is { Enabled: true, IsMergeable: true }).ToList();
         var inputs = manifest.Inputs.ToLookup(i => enabled.FirstOrDefault(m => m.Fingerprint == i.Fingerprint));
         var disable = inputs.Where(g => g.Key is not null).Select(g => g.Key!).UnionBy(alsoDisable, m => m.Id).ToList();
-        var plan = await Installer.PlanAsync(directory, manifest, disable, cancellation);
-        var leaving = plan.Steps.Where(s => s.Kind == StepKind.Move).Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var plan = await Installer.PlanAsync(directory, manifest, disable, method, cancellation);
+        var leaving = plan.Steps.Where(s => s.Kind is StepKind.Move or StepKind.Compress).Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var assets = manifest.Assets.Select(a => a.GamePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return new InstallPreview
         {

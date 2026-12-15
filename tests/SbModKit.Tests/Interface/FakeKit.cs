@@ -39,6 +39,9 @@ internal sealed class FakeKit : IModKit
 
     public List<IReadOnlyList<ModPackage>> InstallPlans { get; } = [];
 
+    /// <summary>O método de cada plano de instalação pedido.</summary>
+    public List<DisableMethod> InstallMethods { get; } = [];
+
     public List<InstallPlan> Installed { get; } = [];
 
     public List<string> RolledBack { get; } = [];
@@ -92,14 +95,15 @@ internal sealed class FakeKit : IModKit
 
     public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, CancellationToken cancellation) => Task.FromResult(Built(name, PackageKind.Edit, plan.Mod.Id));
 
-    public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, CancellationToken cancellation)
+    public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation)
     {
         InstallPlans.Add(alsoDisable);
+        InstallMethods.Add(method);
         var name = Path.GetFileName(package);
         var manifest = Samples.Manifest(name, PackageKind.Merge, Samples.Build);
         return Task.FromResult(new InstallPreview
         {
-            Plan = Samples.InstallPlan(name, [.. Leaving, .. alsoDisable]),
+            Plan = Samples.InstallPlan(name, method, [.. Leaving, .. alsoDisable]),
             Manifest = manifest,
             Overlapping = [.. Overlapping.Where(m => !alsoDisable.Contains(m))],
             NotInstalled = [],
@@ -118,7 +122,13 @@ internal sealed class FakeKit : IModKit
     public Task<InstallPlan> PlanRollbackAsync(string record, CancellationToken cancellation)
     {
         var installation = Installations.Single(i => i.Path == record).Record;
-        return Task.FromResult(new InstallPlan { Package = installation.Package, Steps = [.. installation.Steps.Select(s => s with { Source = s.Target, Target = s.Source })], Disabled = [installation.Package] });
+        return Task.FromResult(new InstallPlan
+        {
+            Package = installation.Package,
+            Steps = [.. installation.Steps.Select(s => s with { Kind = s.Kind == StepKind.Compress ? StepKind.Extract : s.Kind, Source = s.Target, Target = s.Source })],
+            Disabled = [installation.Package],
+            Method = installation.Method,
+        });
     }
 
     public async Task InstallAsync(InstallPlan confirmed)
@@ -160,6 +170,8 @@ internal sealed class FakePlatform(Func<string?, IModKit> open) : IPlatform
     }
 
     public void SaveGameFolder(string folder) => Saved.Add(folder);
+
+    public DisableMethod DisableMethod { get; set; }
 
     public Task<string?> PickFolderAsync(string title) => Task.FromResult(PickedFolder);
 

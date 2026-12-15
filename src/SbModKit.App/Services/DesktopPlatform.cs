@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using SbModKit.Install;
 using SbModKit.Workspace;
 
 namespace SbModKit.App.Services;
@@ -18,6 +19,12 @@ internal sealed class DesktopPlatform(Func<TopLevel> window) : IPlatform
         cancellation);
 
     public void SaveGameFolder(string folder) => WorkspaceOptions.SaveGame(folder);
+
+    public DisableMethod DisableMethod
+    {
+        get => WorkspaceOptions.SavedDisableMethod;
+        set => WorkspaceOptions.SaveDisableMethod(value);
+    }
 
     public async Task<string?> PickFolderAsync(string title)
     {

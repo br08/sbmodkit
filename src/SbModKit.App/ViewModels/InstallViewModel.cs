@@ -37,6 +37,7 @@ public sealed partial class RivalViewModel(ModPackage mod, Func<Task> changed) :
 public sealed partial class InstallViewModel : ObservableObject
 {
     private readonly string _root;
+    private readonly string _disabledMods;
     private readonly Func<InstallPlan, Task> _confirm;
     private readonly Action _close;
 
@@ -45,6 +46,7 @@ public sealed partial class InstallViewModel : ObservableObject
         Title = title;
         Action = action;
         _root = root;
+        _disabledMods = new GameLayout(root).DisabledMods;
         _confirm = confirm;
         _close = close;
         Rivals.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasRivals));
@@ -72,9 +74,60 @@ public sealed partial class InstallViewModel : ObservableObject
 
     public bool HasRivals => Rivals.Count > 0;
 
+    /// <summary>
+    /// Refaz o plano com o método escolhido. Só a instalação deixa escolher; ao desfazer, vale o método com que
+    /// os mods saíram.
+    /// </summary>
+    public Func<Task>? MethodChanged { get; set; }
+
+    public bool CanChooseMethod => MethodChanged is not null;
+
+    /// <summary>Como os mods que saem deixam de valer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMove), nameof(IsRename), nameof(IsZip))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    public partial DisableMethod Method { get; set; }
+
+    public bool IsMove
+    {
+        get => Method == DisableMethod.Move;
+        set
+        {
+            if (value) Method = DisableMethod.Move;
+        }
+    }
+
+    public bool IsRename
+    {
+        get => Method == DisableMethod.Rename;
+        set
+        {
+            if (value) Method = DisableMethod.Rename;
+        }
+    }
+
+    public bool IsZip
+    {
+        get => Method == DisableMethod.Zip;
+        set
+        {
+            if (value) Method = DisableMethod.Zip;
+        }
+    }
+
+    /// <summary>A escolha do método aparece: dá para escolher, e algum mod sai.</summary>
+    [ObservableProperty]
+    public partial bool ShowsMethods { get; set; }
+
+    /// <summary>O que acontece com o que sai, conforme o plano.</summary>
+    [ObservableProperty]
+    public partial string Promise { get; set; } = "";
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     public partial bool IsGameClosed { get; set; }
+
+    partial void OnMethodChanged(DisableMethod value) => _ = MethodChanged?.Invoke();
 
     public void Show(InstallPlan plan)
     {
@@ -83,24 +136,58 @@ public sealed partial class InstallViewModel : ObservableObject
         var entering = plan.Steps.Where(IsEntering).Select(s => s.Mod).ToHashSet();
         foreach (var group in plan.Steps.GroupBy(s => (s.Mod, IsEntering: IsEntering(s))))
         {
-            var text = (group.Key.IsEntering, entering.Contains(group.Key.Mod)) switch
-            {
-                (true, _) => "entra em ~mods",
-                (_, true) => "a cópia atual sai de ~mods e vai para ~mods_disabled",
-                _ => "sai de ~mods e vai para ~mods_disabled",
-            };
+            var first = group.First();
+            var text = group.Key.IsEntering ? Entering(first) : (entering.Contains(group.Key.Mod) ? "a cópia atual " : "") + Leaving(first);
             Lines.Add(new InstallLine(ModReference.NameOf(group.Key.Mod), group.Key.IsEntering, text));
         }
         FilesHeader = $"Ver cada arquivo ({plan.Steps.Count})";
-        FilesText = string.Join('\n', plan.Steps.Select(s => $"{(s.Kind == StepKind.Copy ? "copia" : "move")} {Shorten(s.Source)}  →  {Shorten(s.Target)}"));
+        FilesText = string.Join('\n', plan.Steps.Select(s => $"{Verb(s)} {Shorten(s.Source)}  →  {Shorten(s.Target)}"));
+        ShowsMethods = CanChooseMethod && plan.Steps.Any(s => !IsEntering(s));
+        Promise = PromiseOf(plan);
         ConfirmCommand.NotifyCanExecuteChanged();
     }
 
-    private static bool IsEntering(InstallStep step) => !GameLayout.IsDisabledName(step.Target);
+    private static bool IsEntering(InstallStep step) => step.Kind switch
+    {
+        StepKind.Copy or StepKind.Extract => true,
+        StepKind.Compress => false,
+        _ => !GameLayout.IsDisabledName(step.Target),
+    };
+
+    private string Leaving(InstallStep step) => step.Kind switch
+    {
+        StepKind.Compress => $"vira {Path.GetFileName(step.Target)}, na mesma pasta",
+        _ when GameLayout.IsIn(_disabledMods, step.Target) => "sai de ~mods e vai para ~mods_disabled",
+        _ => $"fica em ~mods, com {GameLayout.DisabledSuffix} no nome",
+    };
+
+    private string Entering(InstallStep step) => step.Kind switch
+    {
+        StepKind.Copy => "entra em ~mods",
+        StepKind.Extract => $"sai de {Path.GetFileName(step.Source)} e volta a valer",
+        _ when GameLayout.IsIn(_disabledMods, step.Source) => "volta de ~mods_disabled para ~mods",
+        _ => $"perde o {GameLayout.DisabledSuffix} do nome e volta a valer",
+    };
+
+    private static string Verb(InstallStep step) => step.Kind switch
+    {
+        StepKind.Copy => "copia",
+        StepKind.Compress => "compacta",
+        StepKind.Extract => "extrai",
+        _ when string.Equals(Path.GetDirectoryName(step.Source), Path.GetDirectoryName(step.Target), StringComparison.OrdinalIgnoreCase) => "renomeia",
+        _ => "move",
+    };
+
+    private static string PromiseOf(InstallPlan plan) => plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
+        ? "Nada se perde: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que tudo o que está nele volta para o lugar, conferido. A tela Pacotes desfaz a instalação."
+        : plan.Method == DisableMethod.Rename
+            ? $"Nada é apagado: o que sai fica em ~mods, com {GameLayout.DisabledSuffix} no nome, e a tela Pacotes desfaz a instalação."
+            : "Nada é apagado: o que sai de ~mods vai para ~mods_disabled, e a tela Pacotes desfaz a instalação.";
 
     private string Shorten(string path) => path.StartsWith(_root, StringComparison.OrdinalIgnoreCase) ? path[_root.Length..].TrimStart('/', '\\') : path;
 
-    private bool CanConfirm => IsGameClosed && Plan is not null;
+    /// <summary>Só confirma o plano que está na tela, feito com o método que está marcado.</summary>
+    private bool CanConfirm => IsGameClosed && Plan is not null && (!CanChooseMethod || Plan.Method == Method);
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
     private Task ConfirmAsync() => _confirm(Plan!);

@@ -61,8 +61,8 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, CancellationToken cancellation) => RunAsync(() => workspace.BuildEditAsync(plan, name, cancellation), cancellation);
 
-    public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, CancellationToken cancellation) =>
-        RunAsync(() => workspace.PlanInstallAsync(package, alsoDisable, cancellation), cancellation);
+    public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation) =>
+        RunAsync(() => workspace.PlanInstallAsync(package, alsoDisable, method, cancellation), cancellation);
 
     public Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Installer.Records()), cancellation);
 

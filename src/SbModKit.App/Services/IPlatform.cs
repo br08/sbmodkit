@@ -1,3 +1,5 @@
+using SbModKit.Install;
+
 namespace SbModKit.App.Services;
 
 /// <summary>O que as telas precisam do sistema: abrir o jogo, escolher arquivos, guardar a configuração e os erros.</summary>
@@ -8,6 +10,9 @@ public interface IPlatform
     Task<IModKit> OpenGameAsync(string? folder, IProgress<string> progress, CancellationToken cancellation);
 
     void SaveGameFolder(string folder);
+
+    /// <summary>Como desativar os mods que saem numa instalação: a última escolha, que fica guardada.</summary>
+    DisableMethod DisableMethod { get; set; }
 
     /// <returns>Nulo se o usuário desistiu.</returns>
     Task<string?> PickFolderAsync(string title);
