@@ -24,4 +24,10 @@ public static class ModReference
 
     /// <summary>O nome do mod, sem a pasta.</summary>
     public static string NameOf(string id) => id[(id.LastIndexOf('/') + 1)..];
+
+    /// <summary>
+    /// O nome do mod, com a marca dos que ficam em LogicMods, que só podem ser comparados. O ID deles começa com a
+    /// pasta, como o inventário os registra.
+    /// </summary>
+    public static string LabelOf(string id) => id.StartsWith("LogicMods/", StringComparison.OrdinalIgnoreCase) ? $"{NameOf(id)} (LogicMods)" : NameOf(id);
 }

@@ -21,6 +21,19 @@ public class InventoryTests
     }
 
     [Fact]
+    public void Mod_de_LogicMods_conta_na_matriz_como_os_outros()
+    {
+        const string actor = "/Game/Mods/QuickSprintAnywhere/ModActor";
+        var inventory = Inventory(Mod("Herald/Herald_P", [actor]), Mod("LogicMods/Quick/QuickSprintAnywhere", [actor]) with { Kind = ModKind.LogicMod });
+
+        var entry = Assert.Single(inventory.Overlaps());
+
+        Assert.Equal(["Herald/Herald_P", "LogicMods/Quick/QuickSprintAnywhere"], entry.ProvidedBy.Select(m => m.Id));
+        static string Describe(AssetEntry e) => $"{e.GamePath}: {string.Join(" × ", e.ProvidedBy.Select(m => m.Id))}";
+        Assert.Equal(inventory.Overlaps().Select(Describe), SbModKit.Core.Domain.Inventory.OverlapsOf(inventory.Mods).Select(Describe));
+    }
+
+    [Fact]
     public void Mod_desligado_nao_conta_como_sobreposicao() =>
         Assert.Empty(Inventory(Mod("A_P", [DeadTable]), Mod("B_P", [DeadTable], enabled: false)).Overlaps());
 

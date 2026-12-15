@@ -27,6 +27,7 @@ public sealed class SbWorkspace
     private readonly MergePlanner _mergePlanner;
     private readonly PackageWriter _writer;
     private readonly AssetDiffer _assetDiffer;
+    private readonly ContentComparer _contents;
     private Inventory? _inventory;
 
     private SbWorkspace(
@@ -57,6 +58,7 @@ public sealed class SbWorkspace
         Packager = new ZenPackager(Retoc, Extractor, TempRoot);
         _assetDiffer = new AssetDiffer(knowledge.Arrays);
         var modAssets = new ModAssetStore(Extractor, Repak, Path.Combine(cacheDirectory, "mods"));
+        _contents = new ContentComparer(modAssets.GetAsync, hasher);
         Differ = new ModDiffer(build, Vanilla, modAssets, Loader, _assetDiffer, new DiffStore(database), _modIndex, new StaleMarker(build, Snapshots, Vanilla, Loader, _assetDiffer, new DiffStore(database)));
         var customValues = new CustomValueApplier(Vanilla, Loader, _assetDiffer);
         _editPlanner = new EditPlanner(knowledge, Vanilla, customValues);
@@ -147,20 +149,30 @@ public sealed class SbWorkspace
     /// O mod em pak que corresponde ao nome, ao ID ou a um trecho sem ambiguidade. Também aceita o
     /// caminho de um mod que não está instalado: um zip, um arquivo do trio ou a pasta dele.
     /// </summary>
-    public async Task<ModPackage> FindModAsync(string query, CancellationToken cancellation = default)
+    public Task<ModPackage> FindModAsync(string query, CancellationToken cancellation = default) =>
+        FindAsync(query, m => m.IsMergeable, "~mods", cancellation);
+
+    /// <summary>
+    /// Como <see cref="FindModAsync"/>, mas aceita também os mods de LogicMods. Eles não entram em pacotes: só
+    /// servem para comparar o que trazem com os outros.
+    /// </summary>
+    public Task<ModPackage> FindPakModAsync(string query, CancellationToken cancellation = default) =>
+        FindAsync(query, m => m.IsMergeable || m.Kind == ModKind.LogicMod, "~mods ou LogicMods", cancellation);
+
+    private async Task<ModPackage> FindAsync(string query, Func<ModPackage, bool> accepts, string folders, CancellationToken cancellation)
     {
         var inventory = await ScanAsync(cancellation: cancellation);
         var path = Path.GetFullPath(HostPath.FromUser(query));
         if (File.Exists(path) || (Directory.Exists(path) && query.AsSpan().IndexOfAny('/', '\\') >= 0))
         {
-            return inventory.Mods.FirstOrDefault(m => m.IsMergeable && m.Files.Contains(path, StringComparer.OrdinalIgnoreCase))
+            return inventory.Mods.FirstOrDefault(m => accepts(m) && m.Files.Contains(path, StringComparer.OrdinalIgnoreCase))
                 ?? await (await LooseModsAsync(cancellation)).OpenAsync(path, cancellation);
         }
-        var found = inventory.Find(query).Where(m => m.IsMergeable).ToList();
+        var found = inventory.Find(query).Where(accepts).ToList();
         return found.Count switch
         {
             1 => await OpenAsync(found[0], cancellation),
-            0 => throw new WorkspaceException($"Nenhum mod em ~mods corresponde a \"{query}\". Use sbmod scan --all para ver os nomes, ou informe o caminho de um zip ou .utoc."),
+            0 => throw new WorkspaceException($"Nenhum mod em {folders} corresponde a \"{query}\". Use sbmod scan --all para ver os nomes, ou informe o caminho de um zip ou .utoc."),
             _ => throw new WorkspaceException($"\"{query}\" corresponde a mais de um mod:\n" + string.Join('\n', found.Select(m => "  " + m.Id))),
         };
     }
@@ -215,24 +227,34 @@ public sealed class SbWorkspace
             cancellation);
     }
 
-    /// <summary>Disputas entre os mods ligados, ou entre os informados, só nos assets que mais de um traz.</summary>
+    /// <summary>
+    /// O que acontece nos assets que mais de um mod traz, entre os mods ligados ou entre os informados. Entram
+    /// também os que não dá para mesclar, como os de LogicMods: nos arquivos em que eles aparecem, a comparação é
+    /// só pelo conteúdo, e o resultado é "iguais" ou "diferentes".
+    /// </summary>
     public async Task<ConflictReport> FindConflictsAsync(IReadOnlyList<ModPackage>? mods = null, CancellationToken cancellation = default)
     {
         var inventory = await ScanAsync(cancellation: cancellation);
-        var candidates = mods ?? [.. inventory.Mods.Where(m => m is { Enabled: true, IsMergeable: true })];
-        var shared = candidates.SelectMany(m => m.Assets.Select(a => (Mod: m, a.GamePath))).GroupBy(a => a.GamePath, StringComparer.OrdinalIgnoreCase).Where(g => g.Select(a => a.Mod.Id).Distinct().Count() > 1).ToList();
-        var paths = shared.Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // A mesma regra da contagem de arquivos em comum na lista de mods.
+        var candidates = mods ?? [.. inventory.Mods.Where(m => m.Enabled && m.Assets.Count > 0)];
+        var shared = Inventory.OverlapsOf(candidates);
+        var byContent = shared.Where(e => e.ProvidedBy.Any(m => !m.IsMergeable)).ToList();
+        var byValue = shared.Except(byContent).Select(e => e.GamePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var changes = new List<ModChanges>();
-        foreach (var mod in candidates.Where(m => m.Assets.Any(a => paths.Contains(a.GamePath))))
+        foreach (var mod in candidates.Where(m => m.IsMergeable && m.Assets.Any(a => byValue.Contains(a.GamePath))))
         {
             var diff = await Differ.DiffAsync(mod, cancellation: cancellation);
-            changes.Add(new ModChanges(mod.Id, [.. diff.Assets.Where(a => paths.Contains(a.GamePath)).SelectMany(a => a.Changes)]));
+            changes.Add(new ModChanges(mod.Id, [.. diff.Assets.Where(a => byValue.Contains(a.GamePath)).SelectMany(a => a.Changes)]));
         }
         var outcome = new ChangeMerger(_assetDiffer).Merge(changes);
-        return new ConflictReport(candidates, [.. shared.Select(g => new SharedAsset(
-            g.Key,
-            [.. g.Select(a => a.Mod.Id).Distinct()],
-            new MergeOutcome([.. outcome.Accepted.Where(a => a.Change.Path.Asset.Equals(g.Key, StringComparison.OrdinalIgnoreCase))], [.. outcome.Conflicts.Where(c => c.Path.Asset.Equals(g.Key, StringComparison.OrdinalIgnoreCase))])))]);
+        var index = await Vanilla.GetIndexAsync(cancellation);
+        var compared = await _contents.CompareAsync(byContent, path => index.FilePathOf(path) is not null, cancellation);
+        return new ConflictReport(candidates, [.. shared.Select(e => new SharedAsset(
+            e.GamePath,
+            [.. e.ProvidedBy.Select(m => m.Id)],
+            compared.GetValueOrDefault(e.GamePath) ?? new MergeOutcome(
+                [.. outcome.Accepted.Where(a => a.Change.Path.Asset.Equals(e.GamePath, StringComparison.OrdinalIgnoreCase))],
+                [.. outcome.Conflicts.Where(c => c.Path.Asset.Equals(e.GamePath, StringComparison.OrdinalIgnoreCase))])))]);
     }
 
     /// <summary>Compara os mods entre si e separa o que se junta sozinho do que precisa de decisão.</summary>
@@ -402,7 +424,31 @@ public sealed record GroupedDiff(ModDiff Diff, IReadOnlyList<ChangeGroup> Groups
 public sealed record ConflictReport(IReadOnlyList<ModPackage> Mods, IReadOnlyList<SharedAsset> Assets);
 
 /// <summary>Um asset que mais de um mod traz, e o que aconteceria num merge.</summary>
-public sealed record SharedAsset(string GamePath, IReadOnlyList<string> Mods, MergeOutcome Outcome);
+public sealed record SharedAsset(string GamePath, IReadOnlyList<string> Mods, MergeOutcome Outcome)
+{
+    /// <summary>
+    /// Se os mods trazem o mesmo arquivo, quando ele só pode ser comparado inteiro: malhas, texturas,
+    /// Blueprints e tudo o que vem de LogicMods. Nulo quando ele é comparado valor a valor.
+    /// </summary>
+    public ContentMatch? Content => Outcome switch
+    {
+        { Conflicts: [], Accepted: [{ Change.Path.Export: null, Mods.Count: > 1 }] } => ContentMatch.Identical,
+        // Um lado que mexe por dentro tem certamente outro conteúdo; um que troca o arquivo sem hash, não se sabe.
+        { Conflicts: [{ Path.Export: null } whole] } => whole.Sides.Any(s => s is { IsPartial: false, Value: null }) ? ContentMatch.Unknown : ContentMatch.Different,
+        _ => null,
+    };
+}
+
+/// <summary>Como mods que trazem o mesmo arquivo inteiro se comparam.</summary>
+public enum ContentMatch
+{
+    /// <summary>O mesmo conteúdo em todos: tanto faz qual deles vale.</summary>
+    Identical,
+    /// <summary>Cada um tem a sua versão, e só uma aparece no jogo.</summary>
+    Different,
+    /// <summary>Faltou o hash de algum deles, e a extração também não deu.</summary>
+    Unknown,
+}
 
 /// <param name="Packages">Pacotes do jogo no índice.</param>
 /// <param name="Tables">Tabelas extraídas.</param>

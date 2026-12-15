@@ -93,6 +93,30 @@ public class MergeTests(GameFixture fixture)
     }
 
     [Fact]
+    public async Task Arquivos_em_comum_incluem_LogicMods_comparados_pelo_conteudo()
+    {
+        var workspace = await fixture.OpenWorkspaceAsync();
+        var inventory = await workspace.ScanAsync(cancellation: Cancellation);
+        var herald = inventory.Mods.FirstOrDefault(m => m is { Id: "Herald of Goddess/Herald_of_Goddess_P", Enabled: true });
+        var sprint = inventory.Mods.FirstOrDefault(m => m is { Id: "LogicMods/Quick Sprint - 2.5 seconds/QuickSprintAnywhere", Enabled: true });
+        Assert.SkipWhen(herald is null || sprint is null, "O Herald of Goddess e o Quick Sprint de LogicMods precisam estar instalados.");
+
+        var report = await workspace.FindConflictsAsync(cancellation: Cancellation);
+
+        // A mesma regra da contagem de arquivos em comum na lista de mods.
+        Assert.Equal(inventory.Overlaps().Select(o => $"{o.GamePath}: {string.Join(" × ", o.ProvidedBy.Select(m => m.Id))}"), report.Assets.Select(a => $"{a.GamePath}: {string.Join(" × ", a.Mods)}"));
+        var pair = report.Assets.Where(a => a.Mods.Contains(sprint.Id)).ToList();
+        Assert.Equal(3, pair.Count);
+        Assert.All(pair, a => Assert.Equal((ContentMatch?)ContentMatch.Identical, a.Content));
+
+        // Sem o hash do container, os bytes extraídos dizem o mesmo.
+        static ModPackage WithoutHashes(ModPackage mod) => mod with { Assets = [.. mod.Assets.Select(a => a with { ContentHash = null })] };
+        var extracted = await workspace.FindConflictsAsync([WithoutHashes(herald), WithoutHashes(sprint)], Cancellation);
+        Assert.Equal(pair.Select(a => a.GamePath), extracted.Assets.Select(a => a.GamePath));
+        Assert.All(extracted.Assets, a => Assert.Equal((ContentMatch?)ContentMatch.Identical, a.Content));
+    }
+
+    [Fact]
     public async Task Mudancas_suspeitas_de_um_mod_podem_ser_ignoradas()
     {
         var workspace = await fixture.OpenWorkspaceAsync();

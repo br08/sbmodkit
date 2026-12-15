@@ -12,13 +12,13 @@ internal static class ConflictsCommand
 
     public static Command Create()
     {
-        var mods = new Argument<string[]>("mods") { Description = "Mods a comparar. Sem isto, todos os que estão ligados.", Arity = ArgumentArity.ZeroOrMore };
+        var mods = new Argument<string[]>("mods") { Description = "Mods a comparar, de ~mods ou de LogicMods. Sem isto, todos os que estão ligados.", Arity = ArgumentArity.ZeroOrMore };
         var all = new Option<bool>("--all") { Description = "Mostra todos os conflitos." };
         var command = new Command("conflicts", "Mostra o que os mods disputam entre si e o que um merge juntaria sozinho.") { mods, all };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var chosen = new List<ModPackage>();
-            foreach (var name in parse.GetValue(mods) ?? []) chosen.Add(await workspace.FindModAsync(name, cancellation));
+            foreach (var name in parse.GetValue(mods) ?? []) chosen.Add(await workspace.FindPakModAsync(name, cancellation));
             var report = await workspace.FindConflictsAsync(chosen.Count > 0 ? chosen : null, cancellation);
             if (report.Assets.Count == 0)
             {
@@ -36,6 +36,11 @@ internal static class ConflictsCommand
                 MergeReport.Print(conflicts, parse.GetValue(all) ? int.MaxValue : Limit);
             }
             AnsiConsole.WriteLine();
+            var logicMods = report.Mods.Where(m => m.Kind == ModKind.LogicMod).Select(m => m.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (report.Assets.Any(a => a.Mods.Any(logicMods.Contains)))
+            {
+                AnsiConsole.MarkupLine("Os mods de LogicMods são carregados pelo UE4SS e não entram em pacotes: só são comparados pelo conteúdo.");
+            }
             AnsiConsole.MarkupLine("Para juntar mods num pacote só: [bold]sbmod merge <mods…> --out ZZ_Merged_P[/]");
             return CliContext.Ok;
         });

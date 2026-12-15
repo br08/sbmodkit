@@ -100,10 +100,15 @@ public sealed record Inventory(
     /// Matriz de sobreposição: assets fornecidos por mais de um mod ligado. Dois mods na mesma
     /// linha não são um conflito por si só; quer dizer que, sem merge, só um deles tem efeito.
     /// </summary>
-    public IReadOnlyList<AssetEntry> Overlaps() =>
+    public IReadOnlyList<AssetEntry> Overlaps() => OverlapsOf(Mods.Where(m => m.Enabled));
+
+    /// <summary>
+    /// Assets que mais de um dos mods dados traz, de qualquer tipo: os de LogicMods também contam. É a mesma
+    /// regra da contagem na lista de mods e da tela de arquivos em comum.
+    /// </summary>
+    public static IReadOnlyList<AssetEntry> OverlapsOf(IEnumerable<ModPackage> mods) =>
     [
-        .. Mods
-            .Where(m => m.Enabled)
+        .. mods
             .SelectMany(m => m.Assets.Select(a => (Mod: m, Asset: a)))
             // Containers Zen identificam o pacote por ID; em paks legacy sobra o caminho.
             .GroupBy(x => x.Asset.GamePath, StringComparer.OrdinalIgnoreCase)

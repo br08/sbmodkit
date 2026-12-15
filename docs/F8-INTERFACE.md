@@ -41,9 +41,17 @@ Mods de UE4SS, plugins do CPS e DLLs aparecem na lista para constar. O programa 
 
 ### Arquivos em comum
 
-É a matriz de sobreposição da F1 junto com a tela de conflitos: cada cartão é um conjunto de mods que trazem os mesmos arquivos, com o que um merge faria em cada arquivo. A frase do topo do cartão diz o que isso significa: só um deles tem efeito hoje, e dá para juntar com ou sem conflitos; ou eles trazem exatamente o mesmo conteúdo; ou cada um tem a sua versão de um arquivo inteiro, e só dá para escolher um.
+É a matriz de sobreposição da F1 junto com a tela de conflitos: cada cartão é um conjunto de mods que trazem os mesmos arquivos, com o que um merge faria em cada arquivo. A frase do topo do cartão diz o que isso significa: só um deles tem efeito hoje, e dá para juntar com ou sem conflitos; ou eles trazem exatamente o mesmo conteúdo; ou cada um tem a sua versão de um arquivo inteiro, e só dá para escolher um. A frase não diz qual deles vence: a ordem em que o jogo carrega os mods é a pergunta do teste 1 do roteiro.
 
-**Juntar estes mods** abre o assistente de merge já com eles escolhidos e comparados.
+Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: é a mesma regra da contagem de arquivos em comum na tela **Mods**. Os de `LogicMods` aparecem com a marca **(LogicMods)** no título do cartão, e uma nota explica que eles são carregados pelo UE4SS e não entram em pacotes. Num arquivo em que entra um deles, não há valores para juntar, e a comparação é só pelo conteúdo:
+
+- **idêntico nos mods**: os containers guardam o hash de cada pacote, e eles são iguais. Se faltar o hash em algum dos mods, os arquivos de todos são extraídos e comparados byte a byte.
+- **cada um tem a sua versão do arquivo**: o conteúdo é diferente, e só uma das versões aparece no jogo.
+- **não deu para comparar o conteúdo**: faltou o hash e a extração também falhou. A mesma frase vale para dois mods de `~mods` que trocam um arquivo inteiro sem o hash no container.
+
+É o caso do Herald of Goddess, que traz uma cópia dos três Blueprints do Quick Sprint (`/Game/Mods/QuickSprintAnywhere/*`), idêntica à da pasta `LogicMods/Quick Sprint - 2.5 seconds`. O cartão diz que hoje tanto faz qual deles vale, e lembra que, se um dos dois for trocado por outra versão, a cópia do outro pode continuar valendo. O `sbmod conflicts` segue a mesma regra e aceita os mods de `LogicMods` pelo nome.
+
+**Juntar estes mods** abre o assistente de merge já com eles escolhidos e comparados. O botão só aparece quando todos os mods do cartão podem ir para um pacote e mudam valores, e não só arquivos inteiros.
 
 ### Juntar mods
 

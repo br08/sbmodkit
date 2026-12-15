@@ -57,6 +57,9 @@ public class RealScreenTests(GameFixture fixture)
         shell.Page = shared;
         await shared.ShowAsync();
         Assert.Contains(shared.Groups, g => g.Title.Contains(AllInOne, StringComparison.Ordinal));
+        // Um cartão por conjunto de mods que trazem o mesmo arquivo, com a regra que a lista de mods usa para contar.
+        var overlaps = (await kit.ScanAsync(false, TestContext.Current.CancellationToken)).Overlaps();
+        Assert.Equal(overlaps.Select(o => string.Join('|', o.ProvidedBy.Select(m => m.Id).Order(StringComparer.OrdinalIgnoreCase))).Distinct().Count(), shared.Groups.Count);
         screen.Save("real-2-arquivos-em-comum");
 
         var merge = shell.Pages.OfType<MergeViewModel>().Single();
