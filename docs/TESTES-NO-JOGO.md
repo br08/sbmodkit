@@ -16,15 +16,15 @@ Este teste também confirma que o jogo carrega os paks gerados pelo SBModKit.
 
 Todas as dicas do jogo viram uma só. A que aparecer diz qual regra vale:
 
-| A dica fala de… | Texto | Regra |
-|---|---|---|
-| **Peixe** | Cada peixe tem um local e uma isca preferidos. | vence a primeira pasta em ordem alfabética |
-| **Telefone** | Use o Telefone para viajar rapidamente para outros locais. | vence a última pasta |
-| **Rabo de cavalo** | Você pode ajustar o comprimento do rabo de cavalo da EVE… | vence o primeiro nome de arquivo |
-| **Mapa** | Abra o Mapa para ver os pedidos disponíveis nas proximidades. | vence o último nome de arquivo |
-| Dicas variadas | as de sempre | o jogo não carregou os paks |
+| A dica fala de…    | Texto                                                         | Regra                                      |
+| ------------------ | ------------------------------------------------------------- | ------------------------------------------ |
+| **Peixe**          | Cada peixe tem um local e uma isca preferidos.                | vence a primeira pasta em ordem alfabética |
+| **Telefone**       | Use o Telefone para viajar rapidamente para outros locais.    | vence a última pasta                       |
+| **Rabo de cavalo** | Você pode ajustar o comprimento do rabo de cavalo da EVE…     | vence o primeiro nome de arquivo           |
+| **Mapa**           | Abra o Mapa para ver os pedidos disponíveis nas proximidades. | vence o último nome de arquivo             |
+| Dicas variadas     | as de sempre                                                  | o jogo não carregou os paks                |
 
-Resultado: `____________________`
+Resultado: `Peixe`
 
 ### Confirmação com os seus mods, sem instalar nada
 
@@ -36,15 +36,15 @@ Vale enquanto `Eve-All-in-One-Mod_P`, `ESE-Shield_P` e `Modified Execution Damag
 1. Use a varredura do drone e conte o tempo.
 2. Faça bloqueios perfeitos com a espada num inimigo comum e veja quanto o Equilíbrio dele cai em cada um. Se for difícil contar os pontos, conte quantos bloqueios são precisos para quebrá-lo: com 6 por bloqueio, bem menos que com 2.
 
-| Varredura | Equilíbrio por bloqueio | Quer dizer |
-|---|---|---|
-| 3,5 s | 2 | vence o primeiro em ordem alfabética: o ESE-Shield na EffectTable e o All-in-One na SkillResultTable |
-| 30 s | 6 | vence o último: o All-in-One na EffectTable e o Modified Execution Damage na SkillResultTable |
-| outra combinação | | a ordem não é a alfabética; anote o que viu |
+| Varredura        | Equilíbrio por bloqueio | Quer dizer                                                                                           |
+| ---------------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| 3,5 s            | 2                       | vence o primeiro em ordem alfabética: o ESE-Shield na EffectTable e o All-in-One na SkillResultTable |
+| 30 s             | 6                       | vence o último: o All-in-One na EffectTable e o Modified Execution Damage na SkillResultTable        |
+| outra combinação |                         | a ordem não é a alfabética; anote o que viu                                                          |
 
 O resultado deve concordar com o da dica da tela de carregamento. Ele também mostra o que está valendo hoje: em cada tabela, o que o mod perdedor muda não tem efeito, inclusive a troca de traje do mod que perde a EffectTable. Para ter os três, junte-os na tela **Juntar mods** da interface ou com `sbmod merge`.
 
-Varredura: `________`  Equilíbrio por bloqueio: `________`
+Varredura: `3,5 s` Equilíbrio por bloqueio: `2`
 
 ## 2. All-in-One sem a troca de traje e com o dano de execução (F4)
 
@@ -55,12 +55,12 @@ Varredura: `________`  Equilíbrio por bloqueio: `________`
    Se algum deles não estiver instalado, tire-o do comando. O próprio programa avisa se sobrar um mod que atrapalhe o teste.
 3. No jogo, confira:
 
-| O que fazer | O que deve acontecer | Resultado |
-|---|---|---|
-| Deixar o escudo da EVE chegar a zero | A roupa não muda | `________` |
-| Executar um inimigo comum atordoado | Tira bem mais vida que sem o mod | `________` |
-| Executar um chefe atordoado | Tira bem mais vida que sem o mod | `________` |
-| Usar a varredura do drone | Dura cerca de 30 s (no jogo original, 3,5 s) | `________` |
+| O que fazer                          | O que deve acontecer                         | Resultado  |
+| ------------------------------------ | -------------------------------------------- | ---------- |
+| Deixar o escudo da EVE chegar a zero | A roupa não muda                             | `________` |
+| Executar um inimigo comum atordoado  | Tira bem mais vida que sem o mod             | `________` |
+| Executar um chefe atordoado          | Tira bem mais vida que sem o mod             | `________` |
+| Usar a varredura do drone            | Dura cerca de 30 s (no jogo original, 3,5 s) | `________` |
 
 A varredura do drone serve para saber se o pacote foi carregado: se ela durar 3,5 s, o problema é de instalação, e não da edição.
 
@@ -71,11 +71,11 @@ A varredura do drone serve para saber se o pacote foi carregado: se ela durar 3,
 2. Instale: `sbmod install ZZ_Merged_P`
 3. No jogo, confira:
 
-| O que fazer | O que deve acontecer | Resultado |
-|---|---|---|
-| Matar inimigos com a arma de fogo | Nenhuma câmera lenta na morte (os dois mods fazem isto) | `________` |
-| Matar inimigos com a espada, em pé, caídos e no ar | Nenhuma câmera lenta na morte (só o Smooth Combat faz isto) | `________` |
-| Jogar alguns minutos, com viagem rápida e troca de área | Nenhum travamento | `________` |
+| O que fazer                                             | O que deve acontecer                                        | Resultado  |
+| ------------------------------------------------------- | ----------------------------------------------------------- | ---------- |
+| Matar inimigos com a arma de fogo                       | Nenhuma câmera lenta na morte (os dois mods fazem isto)     | `________` |
+| Matar inimigos com a espada, em pé, caídos e no ar      | Nenhuma câmera lenta na morte (só o Smooth Combat faz isto) | `________` |
+| Jogar alguns minutos, com viagem rápida e troca de área | Nenhum travamento                                           | `________` |
 
 O pacote deixa de fora as 291 mudanças do DeadEnemy que citam shows de morte que não existem (veja o teste 7). Nessas mortes vale o show do jogo, que pode ter câmera lenta; se uma morte ainda tiver câmera lenta, anote o inimigo e a arma.
 
@@ -94,17 +94,17 @@ Junta os sete mods do Smooth Combat e o RemoveSlowMotion num pacote só: 60 show
 2. Se o pacote do teste 3 estiver instalado, desfaça-o antes. Instale: `sbmod install ZZ_SemCameraLenta_P`
 3. No jogo, confira cada golpe. O que pode dar errado aqui é a linha do tempo quebrar: animação que não toca, som ou efeito que some, golpe que trava a personagem.
 
-| O que fazer | Sem câmera lenta? | Animação, som e efeitos normais? |
-|---|---|---|
-| Bloqueio Perfeito | `____` | `____` |
-| Esquiva Perfeita | `____` | `____` |
-| Contra-ataque depois do Bloqueio Perfeito ou da Esquiva Perfeita | `____` | `____` |
-| Execução de um inimigo comum | `____` | `____` |
-| Execução de um chefe | `____` | `____` |
-| Ataque pelas costas | `____` | `____` |
-| Habilidades Beta, incluindo a sequência de estocadas | `____` | `____` |
-| Habilidades Burst | `____` | `____` |
-| Blink e Repulse | `____` | `____` |
+| O que fazer                                                      | Sem câmera lenta? | Animação, som e efeitos normais? |
+| ---------------------------------------------------------------- | ----------------- | -------------------------------- |
+| Bloqueio Perfeito                                                | `____`            | `____`                           |
+| Esquiva Perfeita                                                 | `____`            | `____`                           |
+| Contra-ataque depois do Bloqueio Perfeito ou da Esquiva Perfeita | `____`            | `____`                           |
+| Execução de um inimigo comum                                     | `____`            | `____`                           |
+| Execução de um chefe                                             | `____`            | `____`                           |
+| Ataque pelas costas                                              | `____`            | `____`                           |
+| Habilidades Beta, incluindo a sequência de estocadas             | `____`            | `____`                           |
+| Habilidades Burst                                                | `____`            | `____`                           |
+| Blink e Repulse                                                  | `____`            | `____`                           |
 
 A sequência de estocadas aprimorada merece atenção: o show dela no BetaBurst tem um byte a mais num trecho que o jogo já desativa, e o pacote o leva exatamente como veio no mod. Como no teste 3, o pacote deixa de fora as 291 citações quebradas do DeadEnemy.
 
@@ -120,13 +120,13 @@ A interface foi testada sem janela, no Linux. Este teste confere a janela de ver
 6. Abra o jogo e repita a conferência do teste 3.
 7. Feche o jogo e, na tela **Pacotes**, use **Desfazer…** na instalação. Confira se os dois mods voltaram para `~mods` e se os zips sumiram.
 
-| Conferência | Resultado |
-|---|---|
-| A janela abriu, com o texto legível no tema do Windows | `____` |
-| Escolher arquivo e **Abrir a pasta** funcionaram | `____` |
-| O pacote gerado pela interface funcionou no jogo | `____` |
-| **Desfazer** devolveu os mods | `____` |
-| **Compactar em zip** deixou só os zips, e **Desfazer** devolveu os arquivos como eram | `____` |
+| Conferência                                                                           | Resultado |
+| ------------------------------------------------------------------------------------- | --------- |
+| A janela abriu, com o texto legível no tema do Windows                                | `____`    |
+| Escolher arquivo e **Abrir a pasta** funcionaram                                      | `____`    |
+| O pacote gerado pela interface funcionou no jogo                                      | `____`    |
+| **Desfazer** devolveu os mods                                                         | `____`    |
+| **Compactar em zip** deixou só os zips, e **Desfazer** devolveu os arquivos como eram | `____`    |
 
 ## 6. Contra-ataques com JSON malformado (All-in-One e Modified Execution Damage)
 
@@ -140,11 +140,11 @@ O começo é igual ao do jogo; o resto, que tiraria Equilíbrio do inimigo, fica
 
 Com o All-in-One ou o Modified Execution Damage valendo na `SkillResultTable` (veja o teste 1), faça uma Esquiva Perfeita e segure o ataque fraco; depois, repita segurando o forte:
 
-| O inimigo… | Quer dizer |
-|---|---|
+| O inimigo…                                    | Quer dizer                                                                                              |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | perde vida, e o Equilíbrio cai como sem o mod | o jogo lê só o começo da célula: o efeito que o autor quis acrescentar nunca funcionou, mas nada quebra |
-| perde vida e muito Equilíbrio | o jogo junta as partes: o golpe funciona como o autor quis |
-| não perde vida | o jogo descarta a célula: o mod deixa esses golpes sem dano |
+| perde vida e muito Equilíbrio                 | o jogo junta as partes: o golpe funciona como o autor quis                                              |
+| não perde vida                                | o jogo descarta a célula: o mod deixa esses golpes sem dano                                             |
 
 Resultado: `____________________`
 
@@ -154,14 +154,14 @@ Hoje o SBModKit copia essas células como estão. Com o resultado, dá para deci
 
 Para tirar a câmera lenta, o DeadEnemy acrescenta `NoTimeScale` ao nome do show de morte de cada inimigo. O jogo só tem essa versão para 10 dos 38 shows de morte, então 291 das 1156 mudanças do mod citam um show que não existe:
 
-| Show citado | Mudanças | O que aconteceu |
-|---|---|---|
-| `…NoTimeScaleNoTimeScale` | 39 | o jogo já usava a versão `NoTimeScale`, e o mod repetiu o sufixo |
-| `Dead_Monster_EffectType_ZoneEffectNoTimeScale` | 89 | o show só existe sem o sufixo |
-| `Dead_Monster_SkillType_Range1_NikkeNoTimeScale` | 80 | o show só existe sem o sufixo |
-| `Dead_Monster_SkillType_Laser1NoTimeScale` | 69 | o show só existe sem o sufixo |
-| `Dead_Monster_SkillType_DeathKeepNoTimeScale` | 13 | o show só existe sem o sufixo |
-| `Dead_Monster_StandCommonNoRagdollNoTimeScale` | 1 | o show só existe sem o sufixo |
+| Show citado                                      | Mudanças | O que aconteceu                                                  |
+| ------------------------------------------------ | -------- | ---------------------------------------------------------------- |
+| `…NoTimeScaleNoTimeScale`                        | 39       | o jogo já usava a versão `NoTimeScale`, e o mod repetiu o sufixo |
+| `Dead_Monster_EffectType_ZoneEffectNoTimeScale`  | 89       | o show só existe sem o sufixo                                    |
+| `Dead_Monster_SkillType_Range1_NikkeNoTimeScale` | 80       | o show só existe sem o sufixo                                    |
+| `Dead_Monster_SkillType_Laser1NoTimeScale`       | 69       | o show só existe sem o sufixo                                    |
+| `Dead_Monster_SkillType_DeathKeepNoTimeScale`    | 13       | o show só existe sem o sufixo                                    |
+| `Dead_Monster_StandCommonNoRagdollNoTimeScale`   | 1        | o show só existe sem o sufixo                                    |
 
 As 39 de sufixo repetido atingem o Kokeshi (`M_DollHead`, 14), o Observador da praia (13), o Espinhudo da praia (11) e o Grilo Vomitador (1). O Kokeshi é o mais afetado: tem 16 citações quebradas, inclusive na morte comum.
 
@@ -173,11 +173,11 @@ O SBModKit aponta essas mudanças num grupo próprio do DeadEnemy, e o merge pod
 3. Mate alguns Kokeshis e Grilos Vomitadores, que explodem ao morrer, e, se encontrar, um Observador ou um Espinhudo da praia. Confira a animação, a explosão e o som da morte, e se o jogo trava ou fecha.
 4. Desfaça com o `sbmod rollback` que a instalação mostrou, instale o pacote do teste 3 e repita. Nele, essas mortes usam o show do jogo.
 
-| Inimigo | Com as 291 (este pacote) | Sem elas (pacote do teste 3) |
-|---|---|---|
-| Kokeshi | `____` | `____` |
-| Grilo Vomitador | `____` | `____` |
-| Observador ou Espinhudo da praia | `____` | `____` |
+| Inimigo                          | Com as 291 (este pacote) | Sem elas (pacote do teste 3) |
+| -------------------------------- | ------------------------ | ---------------------------- |
+| Kokeshi                          | `____`                   | `____`                       |
+| Grilo Vomitador                  | `____`                   | `____`                       |
+| Observador ou Espinhudo da praia | `____`                   | `____`                       |
 
 As mortes das colunas Custom1, Custom7 e Custom8 são as que mais aparecem na tabela, mas não se sabe que golpe as aciona, então são difíceis de provocar de propósito.
 
@@ -193,14 +193,14 @@ O pak do teste traz a tabela de dicas da tela de carregamento duas vezes, uma em
 2. Copie a pasta `SBModKit_Copias` para `D:\Games\Stellar Blade\SB\Content\Paks\~mods\`.
 3. Abra o jogo, carregue um save e leia a dica na tela de carregamento. Use uma viagem rápida para ver a tela de novo.
 
-| A dica fala de… | Texto | Quer dizer |
-|---|---|---|
-| **Modo de Fotografia** | Encontre suas melhores fotos e edite-as como você quiser no Modo de Fotografia. | o jogo lê a cópia do `.ucas`, como o SBModKit supõe |
-| **Clyde** | Se você perdeu itens no Elevador Orbital, fale com o Clyde. | o jogo lê a cópia do `.pak`: nos mods que trazem as duas, o SBModKit está olhando a cópia errada |
-| Dicas variadas | as de sempre | o jogo não carregou o pak |
+| A dica fala de…        | Texto                                                                           | Quer dizer                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Modo de Fotografia** | Encontre suas melhores fotos e edite-as como você quiser no Modo de Fotografia. | o jogo lê a cópia do `.ucas`, como o SBModKit supõe                                              |
+| **Clyde**              | Se você perdeu itens no Elevador Orbital, fale com o Clyde.                     | o jogo lê a cópia do `.pak`: nos mods que trazem as duas, o SBModKit está olhando a cópia errada |
+| Dicas variadas         | as de sempre                                                                    | o jogo não carregou o pak                                                                        |
 
 Se aparecerem as dicas de sempre e o teste 1 tiver funcionado, o problema está no `.pak` com arquivos dentro, já que no teste 1 ele vai vazio. Vale anotar: os pacotes gerados pelo SBModKit também levam arquivos no `.pak` quando um mod traz algum que não é asset.
 
 4. Feche o jogo e apague a pasta `SBModKit_Copias` de `~mods`.
 
-Resultado: `____________________`
+Resultado: `Modo de Fotografia`
