@@ -23,6 +23,27 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <StackPanel Spacing="6" IsVisible="{Binding ShowsMethods}">
+            <TextBlock Classes="wrap" Text="Como os mods que saem deixam de valer:" />
+            <RadioButton GroupName="metodo" IsChecked="{Binding IsMove}" AutomationProperties.Name="Mover para ~mods_disabled">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Mover para ~mods_disabled" />
+                <TextBlock Classes="muted small wrap" Text="Os arquivos ganham .disabled no nome e vão para outra pasta. É o que o programa sempre fez." />
+              </StackPanel>
+            </RadioButton>
+            <RadioButton GroupName="metodo" IsChecked="{Binding IsRename}" AutomationProperties.Name="Renomear no lugar">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Renomear no lugar" />
+                <TextBlock Classes="muted small wrap" Text="Os arquivos ficam onde estão, com .disabled no fim do nome." />
+              </StackPanel>
+            </RadioButton>
+            <RadioButton GroupName="metodo" IsChecked="{Binding IsZip}" AutomationProperties.Name="Compactar em zip">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Compactar em zip" />
+                <TextBlock Classes="muted small wrap" Text="Cada mod vira um zip na pasta dele. Os originais só saem depois que o zip é relido e conferido." />
+              </StackPanel>
+            </RadioButton>
+          </StackPanel>
           <TextBlock Classes="wrap" Text="O que muda na pasta do jogo:" />
           <ItemsControl ItemsSource="{Binding Lines}">
             <ItemsControl.ItemTemplate>
@@ -47,7 +68,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-          <TextBlock Classes="muted small wrap" Text="Nada é apagado: o que sai de ~mods vai para ~mods_disabled, e a tela Pacotes desfaz a instalação." />
+          <TextBlock Classes="muted small wrap" Text="{Binding Promise}" />
         </StackPanel>
       </ScrollViewer>
     </DockPanel>

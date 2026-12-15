@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SbModKit.Install;
 using SbModKit.Toolchain;
 
 namespace SbModKit.Workspace;
@@ -27,6 +28,13 @@ public sealed record WorkspaceOptions
     /// <summary>Pasta dos arquivos baixados, usada para descobrir a data de cada mod.</summary>
     public string? Downloads { get; init; }
 
+    /// <summary>Como a interface desativa os mods que saem numa instalação: a última escolha do usuário.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter<DisableMethod>))]
+    public DisableMethod? DisableMethod { get; init; }
+
+    /// <summary>A última escolha guardada; sem ela, o padrão.</summary>
+    public static DisableMethod SavedDisableMethod => ReadSettings()?.DisableMethod ?? Install.DisableMethod.Move;
+
     public static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "SbModKit", "settings.json");
 
@@ -44,10 +52,15 @@ public sealed record WorkspaceOptions
     }
 
     /// <summary>Guarda a pasta do jogo escolhida pelo usuário, sem mexer nas outras configurações.</summary>
-    public static void SaveGame(string folder)
+    public static void SaveGame(string folder) => Save(o => o with { Game = folder });
+
+    /// <summary>Guarda como desativar os mods que saem, sem mexer nas outras configurações.</summary>
+    public static void SaveDisableMethod(DisableMethod method) => Save(o => o with { DisableMethod = method });
+
+    private static void Save(Func<WorkspaceOptions, WorkspaceOptions> change)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-        File.WriteAllText(SettingsPath, JsonSerializer.Serialize((ReadSettings() ?? new WorkspaceOptions()) with { Game = folder }, new JsonSerializerOptions(JsonSerializerOptions.Web) { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
+        File.WriteAllText(SettingsPath, JsonSerializer.Serialize(change(ReadSettings() ?? new WorkspaceOptions()), new JsonSerializerOptions(JsonSerializerOptions.Web) { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
     }
 
     private static string? Pick(string? option, string variable, string? setting)

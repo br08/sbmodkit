@@ -47,7 +47,8 @@ public interface IModKit
 
     Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, CancellationToken cancellation);
 
-    Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, CancellationToken cancellation);
+    /// <param name="method">Como os mods que saem deixam de valer.</param>
+    Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation);
 
     Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation);
 

@@ -107,14 +107,22 @@ internal static class Samples
     };
 
     /// <summary>O plano que o instalador faria: tira os mods e copia o pacote.</summary>
-    public static InstallPlan InstallPlan(string package, params ModPackage[] disable) => new()
+    public static InstallPlan InstallPlan(string package, params ModPackage[] disable) => InstallPlan(package, DisableMethod.Move, disable);
+
+    public static InstallPlan InstallPlan(string package, DisableMethod method, params ModPackage[] disable) => new()
     {
         Package = package,
         Steps =
         [
-            .. disable.SelectMany(m => m.Files.Select(f => new InstallStep(StepKind.Move, m.Id, f, f.Replace("~mods", "~mods_disabled", StringComparison.Ordinal) + GameLayout.DisabledSuffix))),
+            .. disable.SelectMany(m => m.Files.Select(f => method switch
+            {
+                DisableMethod.Move => new InstallStep(StepKind.Move, m.Id, f, f.Replace("~mods", "~mods_disabled", StringComparison.Ordinal) + GameLayout.DisabledSuffix),
+                DisableMethod.Rename => new InstallStep(StepKind.Move, m.Id, f, f + GameLayout.DisabledSuffix),
+                _ => new InstallStep(StepKind.Compress, m.Id, f, Path.Combine(Path.GetDirectoryName(f)!, m.Name + ".zip"), "hash"),
+            })),
             new InstallStep(StepKind.Copy, package, $"/saida/{package}/{package}.utoc", $"/jogo/SB/Content/Paks/~mods/{package}/{package}.utoc"),
         ],
         Disabled = [.. disable.Select(m => m.Id)],
+        Method = method,
     };
 }
