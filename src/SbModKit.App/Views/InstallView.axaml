@@ -63,7 +63,12 @@
             <ItemsControl ItemsSource="{Binding Rivals}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:RivalViewModel">
-                  <CheckBox IsChecked="{Binding IsLeaving}" Margin="0,2"><TextBlock Text="{Binding Name}" /></CheckBox>
+                  <CheckBox IsChecked="{Binding IsLeaving}" Margin="0,2">
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Name}" />
+                      <TextBlock Classes="muted small wrap" Text="{Binding Effect}" />
+                    </StackPanel>
+                  </CheckBox>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
