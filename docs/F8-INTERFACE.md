@@ -1,0 +1,87 @@
+# F8: a interface
+
+A interface faz o mesmo que a linha de comando, numa janela só, com quatro telas: **Mods**, **Arquivos em comum**, **Juntar mods** e **Pacotes**. Ela usa o mesmo workspace, então os pacotes, as regras de merge e as verificações são os mesmos.
+
+Nada vai para a pasta do jogo sem você ver o que muda, marcar que o jogo está fechado e confirmar.
+
+## Como abrir
+
+| Onde | Como |
+|---|---|
+| Windows | `SbModKit.exe`, na pasta gerada por `dotnet publish` (veja abaixo). A pasta `tools` precisa estar ao lado dele. |
+| A partir do código | `dotnet run --project src/SbModKit.App`, no Windows ou num Linux com tela. |
+
+Para gerar a pasta do Windows:
+
+```text
+dotnet publish src/SbModKit.App -c Release -r win-x64 --self-contained -o out/SBModKit-win-x64
+```
+
+Depois copie `tools/` para dentro dela. A pasta pode ficar em qualquer lugar fora da pasta do jogo; o cache e os pacotes vão para as pastas da tabela [Onde ficam as coisas](#onde-ficam-as-coisas).
+
+Ao abrir, o programa procura o jogo como a linha de comando: pela variável `SBMODKIT_GAME`, pelo `settings.json` e, por último, nos lugares de costume. Se não achar, pede a pasta e guarda a escolha no `settings.json`.
+
+A primeira abertura numa versão nova do jogo demora alguns minutos: o programa indexa os pacotes do jogo e monta o mapa de citações entre as tabelas. A janela mostra cada etapa.
+
+## As telas
+
+### Mods
+
+À esquerda, todos os mods instalados, com busca e filtros: os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz e os que têm avisos. **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip ou de um dos arquivos dele.
+
+À direita, o que o mod escolhido muda, nos mesmos grupos do `sbmod diff`:
+
+- Cada grupo tem uma chave. Desligar um grupo mostra na hora, em **Isso também desfaz**, o que precisa sair junto, como a mudança que cita uma linha que deixaria de existir.
+- O botão com o número de mudanças abre a lista delas, 50 por vez. Num valor simples, **Trocar valor** abre um campo para digitar outro.
+- Os avisos sobre os arquivos do mod, como células de JSON malformadas, ficam recolhidos num expansor com a contagem.
+
+Embaixo, o resumo do que vai para o pacote, o nome dele e **Gerar pacote**. O pacote é gerado e conferido como no `sbmod edit`, e em seguida aparece a confirmação de instalação, que pode ser deixada para depois.
+
+Mods de UE4SS, plugins do CPS e DLLs aparecem na lista para constar. O programa não compara nem edita o que eles fazem.
+
+### Arquivos em comum
+
+É a matriz de sobreposição da F1 junto com a tela de conflitos: cada cartão é um conjunto de mods que trazem os mesmos arquivos, com o que um merge faria em cada arquivo. A frase do topo do cartão diz o que isso significa: só um deles tem efeito hoje, e dá para juntar com ou sem conflitos; ou eles trazem exatamente o mesmo conteúdo; ou cada um tem a sua versão de um arquivo inteiro, e só dá para escolher um.
+
+**Juntar estes mods** abre o assistente de merge já com eles escolhidos e comparados.
+
+### Juntar mods
+
+1. **Escolher os mods.** A lista mostra os que mudam tabelas ou shows; uma caixa mostra também os que só trocam arquivos inteiros. **Adicionar arquivo…** inclui um mod que não está instalado.
+2. **Decidir os conflitos.** O topo diz que arquivos o merge junta e quantas mudanças se juntam sozinhas. Cada conflito mostra o valor de cada mod, o do jogo e, num valor simples, um campo para digitar outro. O lado sugerido vem marcado, e há botões para usar um mod em todos os conflitos que faltam ou para aceitar as sugestões. Se um mod tem mudanças com cara de tabela velha, uma caixa permite ignorá-las, e a comparação é refeita sem perder as decisões.
+3. **Gerar o pacote.** O botão só funciona com todos os conflitos decididos. Se alguma mudança tiver de sair por depender do que perdeu um conflito, a confirmação de instalação avisa.
+
+### Pacotes
+
+Os pacotes gerados, juntando a cópia da pasta de saída e a instalada: se estão instalados, se há uma versão mais nova para instalar e se foram feitos para outra versão do jogo. **Refazer** faz o mesmo que o `sbmod rebase`: uma edição é refeita direto; um merge abre a revisão, com as decisões do manifesto já marcadas, porque pode haver conflitos novos.
+
+Embaixo, as instalações feitas pelo programa, com **Desfazer…**.
+
+### A confirmação de instalação
+
+Antes de instalar ou desfazer, uma janela mostra o que muda na pasta do jogo: que mods saem de `~mods` e vão para `~mods_disabled`, e que pacote entra. **Ver cada arquivo** lista cada cópia e cada movimentação, na ordem.
+
+Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma caixa para tirá-los também; marcar uma refaz o plano. O botão de confirmar só funciona depois de marcar **O jogo está fechado**.
+
+## Onde ficam as coisas
+
+| O quê | Onde, no Windows |
+|---|---|
+| Pacotes gerados | `Documentos\SBModKit`; a linha de comando usa `./out`. `SBMODKIT_OUT` ou `output` no `settings.json` trocam as duas. |
+| Cache | `%LOCALAPPDATA%\SbModKit` |
+| Configurações | `%APPDATA%\SbModKit\settings.json` |
+| Erros que o programa não soube explicar | `%LOCALAPPDATA%\SbModKit\erros.log`. A janela mostra a mensagem e o caminho do arquivo, e continua aberta. |
+
+## O que fica só na linha de comando
+
+- Digitar uma lista ou uma estrutura inteira. A interface troca só valores simples: números, textos, nomes, enums e booleanos.
+- Decidir conflitos por arquivo (`--resolutions res.json`) e manter, num rebase, as mudanças que só desfariam a atualização (`--keep-reversions`).
+- `sbmod vanilla build` e `sbmod lab`.
+
+## Como foi testado
+
+- **Modelos das telas:** busca e filtros sem perder o mod aberto, o que sai junto ao desligar um grupo, o pedido de edição que vai para o workspace, as decisões de um merge (inclusive valor digitado e refazer a comparação), a confirmação de instalação e de desfazer, erros e cancelamento. Tudo com um kit falso, sem o jogo.
+- **Telas desenhadas:** o Avalonia.Headless desenha cada tela com Skia, sem abrir janela. Os testes clicam como o mouse, conferem que nenhum binding falha e salvam uma imagem de cada tela, no tema claro e no escuro. Foi assim que apareceram dois defeitos: o estilo que esconde as telas inativas valia também para as listas de dentro delas, e o Avalonia apagava o `_` de nomes como `ESE-Shield_P` em botões e caixas de marcar.
+- **Com o jogo de verdade:** um teste de integração percorre as telas com os mods instalados, desliga a troca de traje do All-in-One, gera o pacote na pasta de saída dos testes e para na confirmação, sem instalar. A confirmação lista o All-in-One saindo e o ESE-Shield e o Modified Execution Damage como mods que continuariam disputando arquivos com o pacote.
+
+**Não testado:** a janela de verdade, no Windows ou num Linux com tela, e o que depende do sistema: escolher arquivos e abrir pastas. O [roteiro de testes no jogo](TESTES-NO-JOGO.md) tem um item para isso.

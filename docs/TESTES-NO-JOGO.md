@@ -4,7 +4,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Antes de começar:** faça uma cópia do seu save. Nada aqui altera saves de propósito, mas vale a precaução.
 
-**Para desfazer:** os testes 2 a 4 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. No teste 1, feche o jogo e apague de `~mods` só as pastas que ele mandou copiar; todas começam com `SBModKit`.
+**Para desfazer:** os testes 2 a 4 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. No teste 1, feche o jogo e apague de `~mods` só as pastas que ele mandou copiar; todas começam com `SBModKit`.
 
 ## 1. Qual mod vence quando dois trazem o mesmo arquivo (F0)
 
@@ -91,4 +91,23 @@ Junta os sete mods do Smooth Combat e o RemoveSlowMotion num pacote só: 60 show
 | Habilidades Beta, incluindo a sequência de estocadas | `____` | `____` |
 | Habilidades Burst | `____` | `____` |
 | Blink e Repulse | `____` | `____` |
+
+## 5. A interface no Windows (F8)
+
+A interface foi testada sem janela, no Linux. Este teste confere a janela de verdade.
+
+1. Gere a pasta do programa: `dotnet publish src/SbModKit.App -c Release -r win-x64 --self-contained -o out/SBModKit-win-x64` e copie `tools/` para dentro dela. Se a pasta já existir em `out/`, use-a.
+2. Copie `SBModKit-win-x64` para uma pasta do Windows **fora da pasta do jogo**, por exemplo `D:\Modding\SBModKit`, e abra `SbModKit.exe`. A primeira abertura demora alguns minutos.
+3. Na tela **Mods**, escolha o All-in-One e confira se os grupos aparecem, se a chave de um grupo liga e desliga e se **Isso também desfaz** aparece quando cabe.
+4. Use **Abrir arquivo…** com um zip da pasta de downloads e veja se o mod aparece na lista.
+5. Na tela **Arquivos em comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy e gere o pacote. Na confirmação, confira a lista do que sai e do que entra, marque **O jogo está fechado** e instale.
+6. Abra o jogo e repita a conferência do teste 3.
+7. Feche o jogo e, na tela **Pacotes**, use **Desfazer…** na instalação. Confira se os dois mods voltaram para `~mods`.
+
+| Conferência | Resultado |
+|---|---|
+| A janela abriu, com o texto legível no tema do Windows | `____` |
+| Escolher arquivo e **Abrir a pasta** funcionaram | `____` |
+| O pacote gerado pela interface funcionou no jogo | `____` |
+| **Desfazer** devolveu os mods | `____` |
 

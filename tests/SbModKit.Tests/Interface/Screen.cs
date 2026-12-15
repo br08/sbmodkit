@@ -1,0 +1,100 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Logging;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
+
+namespace SbModKit.Tests.Interface;
+
+/// <summary>
+/// A janela do programa desenhada sem aparecer na tela. Guarda os erros de binding e salva imagens em
+/// <c>SBMODKIT_TELAS</c>, ou em <c>telas</c> junto dos testes.
+/// </summary>
+internal sealed class Screen : IDisposable
+{
+    private readonly BindingErrors _errors = new();
+
+    public Screen(ShellViewModel shell, int width = 1280, int height = 820)
+    {
+        Logger.Sink = _errors;
+        Window = new MainWindow { DataContext = shell, Width = width, Height = height };
+        Window.Show();
+        Pump();
+    }
+
+    public static string Folder => Environment.GetEnvironmentVariable("SBMODKIT_TELAS") is { Length: > 0 } folder ? folder : Path.Combine(AppContext.BaseDirectory, "telas");
+
+    public MainWindow Window { get; }
+
+    public IReadOnlyList<string> Errors => _errors.Messages;
+
+    /// <summary>Falha listando os erros de binding, um por linha.</summary>
+    public void AssertNoBindingErrors() => Assert.True(_errors.Messages.Count == 0, string.Join('\n', _errors.Messages.Distinct()));
+
+    /// <summary>Executa o que está na fila da interface e desenha um quadro.</summary>
+    public void Pump()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+    }
+
+    public string Save(string name)
+    {
+        Pump();
+        Directory.CreateDirectory(Folder);
+        var file = Path.Combine(Folder, name + ".png");
+        using var frame = Window.CaptureRenderedFrame() ?? throw new InvalidOperationException("Nenhum quadro foi desenhado.");
+        frame.Save(file, new PngBitmapEncoderOptions());
+        return file;
+    }
+
+    public T Find<T>(Func<T, bool>? where = null)
+        where T : Control => All(where).FirstOrDefault() ?? throw new InvalidOperationException($"Nenhum {typeof(T).Name} visível corresponde.");
+
+    public IEnumerable<T> All<T>(Func<T, bool>? where = null)
+        where T : Control => Window.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible && (where?.Invoke(c) ?? true));
+
+    public Button Button(string text) => Find<Button>(b => b.Content is string content && content == text);
+
+    /// <summary>Clica no meio do controle, como o mouse faria: se algo estiver por cima, é esse algo que recebe o clique.</summary>
+    public void Click(Control control)
+    {
+        control.BringIntoView();
+        Pump();
+        var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window) ?? throw new InvalidOperationException("O controle não está na janela.");
+        Window.MouseMove(center);
+        Window.MouseDown(center, MouseButton.Left);
+        Window.MouseUp(center, MouseButton.Left);
+        Pump();
+    }
+
+    public void Dispose()
+    {
+        Window.Close();
+        Logger.Sink = null;
+    }
+
+    private sealed class BindingErrors : ILogSink
+    {
+        public List<string> Messages { get; } = [];
+
+        public bool IsEnabled(LogEventLevel level, string area) => level >= LogEventLevel.Warning && area == LogArea.Binding;
+
+        public void Log(LogEventLevel level, string area, object? source, string messageTemplate) => Messages.Add(messageTemplate);
+
+        public void Log(LogEventLevel level, string area, object? source, string messageTemplate, params object?[] propertyValues)
+        {
+            // O modelo tem marcadores como {Property}; cada um recebe o valor seguinte.
+            var next = 0;
+            Messages.Add(System.Text.RegularExpressions.Regex.Replace(messageTemplate, @"\{[^}]+\}", _ => next < propertyValues.Length ? $"{propertyValues[next++]}" : "?") + $" (em {source?.GetType().Name})");
+        }
+    }
+}

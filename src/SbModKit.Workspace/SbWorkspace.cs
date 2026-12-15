@@ -168,8 +168,11 @@ public sealed class SbWorkspace
     private async Task<LooseMods> LooseModsAsync(CancellationToken cancellation) =>
         new(await ScannerAsync(cancellation), Hasher, Path.Combine(CacheDirectory, "avulsos"));
 
-    /// <summary>O próprio mod, ou uma cópia dele no cache se estiver desativado.</summary>
-    internal async Task<ModPackage> OpenAsync(ModPackage mod, CancellationToken cancellation) =>
+    /// <summary>
+    /// Prepara um mod do inventário para ser comparado. Os ligados já estão prontos; um desativado tem o nome dos
+    /// arquivos alterado, e as ferramentas só o leem por uma cópia no cache.
+    /// </summary>
+    public async Task<ModPackage> OpenAsync(ModPackage mod, CancellationToken cancellation = default) =>
         mod.Files.Any(GameLayout.IsDisabledName) ? await (await LooseModsAsync(cancellation)).OpenDisabledAsync(mod, cancellation) : mod;
 
     /// <summary>O que o mod muda, em grupos explicados (§6).</summary>
@@ -199,13 +202,14 @@ public sealed class SbWorkspace
     public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string? name = null, CancellationToken cancellation = default)
     {
         if (plan.Accepted.Count == 0) throw new EditException("Não sobrou nenhuma mudança: sem este mod, o jogo já fica assim.");
+        var fromMod = plan.Diff.Changes.ToHashSet<Change>(ReferenceEqualityComparer.Instance);
         return WriteAsync(
             new PackagePlan
             {
                 Name = name is null ? PackageName.ForEdit(plan.Mod.Name) : PackageName.Normalize(name),
                 Kind = PackageKind.Edit,
                 Inputs = [plan.Mod],
-                Accepted = [.. plan.Accepted.Select(c => (c, (IReadOnlyList<ModPackage>)(plan.Diff.Changes.Any(m => ReferenceEquals(m, c)) ? [plan.Mod] : [])))],
+                Accepted = [.. plan.Accepted.Select(c => (c, (IReadOnlyList<ModPackage>)(fromMod.Contains(c) ? [plan.Mod] : [])))],
                 Decisions = plan.Decisions,
             },
             cancellation);
@@ -245,6 +249,10 @@ public sealed class SbWorkspace
         }
         return _mergePlanner.Plan(request, diffs);
     }
+
+    /// <summary>Compara de novo os mesmos mods, sem lê-los outra vez, com outra escolha sobre as mudanças suspeitas.</summary>
+    public MergePlan ReplanMerge(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect) =>
+        _mergePlanner.Plan(plan.Request with { IgnoreSuspect = ignoreSuspect }, plan.Diffs);
 
     /// <summary>Aplica as decisões e mostra o que elas obrigam a desfazer. Ainda não gera nada.</summary>
     /// <param name="choices">Uma para cada conflito do plano, pelo código dele.</param>

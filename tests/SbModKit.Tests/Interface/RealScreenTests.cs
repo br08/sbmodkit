@@ -1,0 +1,83 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using SbModKit.App.Services;
+using SbModKit.App.ViewModels;
+using SbModKit.Tests.Support;
+
+namespace SbModKit.Tests.Interface;
+
+/// <summary>
+/// As telas sobre o jogo e os mods instalados, pelo kit de verdade. Só lê a pasta do jogo: nenhuma instalação é
+/// confirmada aqui.
+/// </summary>
+[Collection(GameCollection.Name)]
+[Trait("Categoria", "Integração")]
+public class RealScreenTests(GameFixture fixture)
+{
+    private const string AllInOne = "Eve-All-in-One-Mod_P";
+    private const string ExecutionDamage = "Modified Execution Damage_P";
+
+    [AvaloniaFact]
+    public async Task Telas_com_os_mods_instalados()
+    {
+        fixture.RequireInstalled("Modified Execution Damage/" + AllInOne);
+        fixture.RequireInstalled("Modified Execution Damage/" + ExecutionDamage);
+        using var kit = new WorkspaceModKit(await fixture.OpenWorkspaceAsync());
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var mods = (ModsViewModel)shell.Page!;
+        Assert.True(mods.Items.Count > 10);
+
+        mods.Selected = mods.Items.Single(i => i.Name == AllInOne);
+        var detail = mods.Detail!;
+        await UntilAsync(() => !detail.IsLoading);
+        Assert.Null(detail.Error);
+        Assert.True(detail.Groups.Count > 5);
+        // O grupo do traje quebrado: desligá-lo é o pedido que motivou a F4.
+        var suit = detail.Groups.First(g => g.Explanation.Any(l => l.Text.Contains("BrokenNanoSuit", StringComparison.Ordinal)) || g.Title.Contains("Traje", StringComparison.OrdinalIgnoreCase));
+        suit.IsOn = false;
+        suit.IsOpen = true;
+        screen.Pump();
+        screen.Save("real-1-mods");
+
+        // Gera na pasta de saída dos testes e para na confirmação: nada é instalado.
+        detail.PackageName = "AiO_Tela_P";
+        await detail.GenerateCommand.ExecuteAsync(null);
+        var dialog = Assert.IsType<InstallViewModel>(shell.Dialog, exactMatch: true);
+        Assert.Contains(dialog.Lines, l => l is { Mod: "AiO_Tela_P", IsEntering: true });
+        Assert.Contains(dialog.Lines, l => l is { Mod: AllInOne, IsEntering: false });
+        Assert.True(File.Exists(Path.Combine(kit.OutputFolder, "AiO_Tela_P", "manifest.json")));
+        Assert.False(dialog.ConfirmCommand.CanExecute(null));
+        screen.Save("real-4-instalar");
+        dialog.CancelCommand.Execute(null);
+        Assert.Null(shell.Dialog);
+
+        var shared = shell.Pages.OfType<SharedViewModel>().Single();
+        shell.Page = shared;
+        await shared.ShowAsync();
+        Assert.Contains(shared.Groups, g => g.Title.Contains(AllInOne, StringComparison.Ordinal));
+        screen.Save("real-2-arquivos-em-comum");
+
+        var merge = shell.Pages.OfType<MergeViewModel>().Single();
+        var inventory = await kit.ScanAsync(false, TestContext.Current.CancellationToken);
+        await shell.MergeAsync([.. inventory.Mods.Where(m => m.Enabled && m.Name is AllInOne or ExecutionDamage)]);
+        Assert.True(merge.IsReviewing, shell.Notice?.Text);
+        Assert.NotEmpty(merge.Conflicts);
+        merge.Prefer(merge.Conflicts[0].Conflict.Sides[0].Mods[0]);
+        screen.Save("real-3-juntar-revisao");
+        screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Deixa a interface trabalhar até a condição valer, o que inclui o que roda fora dela.</summary>
+    private static async Task UntilAsync(Func<bool> condition)
+    {
+        var limit = DateTime.UtcNow.AddMinutes(2);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < limit, "Demorou demais.");
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+    }
+}

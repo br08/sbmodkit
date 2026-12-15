@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using SbModKit.Toolchain;
 
 namespace SbModKit.Workspace;
@@ -19,6 +20,10 @@ public sealed record WorkspaceOptions
     /// <summary>Onde os pacotes gerados são gravados.</summary>
     public string? Output { get; init; }
 
+    /// <summary>Pasta de saída se nenhuma foi configurada. Na linha de comando é <c>out</c>, na pasta atual.</summary>
+    [JsonIgnore]
+    public string? DefaultOutput { get; init; }
+
     /// <summary>Pasta dos arquivos baixados, usada para descobrir a data de cada mod.</summary>
     public string? Downloads { get; init; }
 
@@ -33,9 +38,16 @@ public sealed record WorkspaceOptions
             Game = Pick(Game, "SBMODKIT_GAME", file?.Game),
             Tools = Pick(Tools, "SBMODKIT_TOOLS", file?.Tools),
             Cache = Pick(Cache, "SBMODKIT_CACHE", file?.Cache),
-            Output = Pick(Output, "SBMODKIT_OUT", file?.Output),
+            Output = Pick(Output, "SBMODKIT_OUT", file?.Output) ?? DefaultOutput,
             Downloads = Pick(Downloads, "SBMODKIT_DOWNLOADS", file?.Downloads),
         };
+    }
+
+    /// <summary>Guarda a pasta do jogo escolhida pelo usuário, sem mexer nas outras configurações.</summary>
+    public static void SaveGame(string folder)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, JsonSerializer.Serialize((ReadSettings() ?? new WorkspaceOptions()) with { Game = folder }, new JsonSerializerOptions(JsonSerializerOptions.Web) { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
     }
 
     private static string? Pick(string? option, string variable, string? setting)

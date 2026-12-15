@@ -1,0 +1,63 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SbModKit.App.App"
+             Name="SBModKit"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="WindowBrush" Color="#F3F5F6" />
+          <SolidColorBrush x:Key="SideBrush" Color="#E7EBED" />
+          <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="LineBrush" Color="#D8DEE1" />
+          <SolidColorBrush x:Key="TextBrush" Color="#1B2327" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#56646B" />
+          <SolidColorBrush x:Key="TagBrush" Color="#E3EEF0" />
+          <SolidColorBrush x:Key="TagTextBrush" Color="#0A5260" />
+          <SolidColorBrush x:Key="WarnBrush" Color="#FDF1D8" />
+          <SolidColorBrush x:Key="WarnTextBrush" Color="#6E4A00" />
+          <SolidColorBrush x:Key="ErrorBrush" Color="#FBE3E1" />
+          <SolidColorBrush x:Key="ErrorTextBrush" Color="#8C1D18" />
+          <SolidColorBrush x:Key="InfoBrush" Color="#DDEFF2" />
+          <SolidColorBrush x:Key="InfoTextBrush" Color="#0A4753" />
+          <SolidColorBrush x:Key="ScrimBrush" Color="#99101619" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="WindowBrush" Color="#14191C" />
+          <SolidColorBrush x:Key="SideBrush" Color="#0E1214" />
+          <SolidColorBrush x:Key="CardBrush" Color="#1D2428" />
+          <SolidColorBrush x:Key="LineBrush" Color="#313B40" />
+          <SolidColorBrush x:Key="TextBrush" Color="#E8EDEF" />
+          <SolidColorBrush x:Key="MutedBrush" Color="#9DABB1" />
+          <SolidColorBrush x:Key="TagBrush" Color="#1F3A40" />
+          <SolidColorBrush x:Key="TagTextBrush" Color="#9ADBE4" />
+          <SolidColorBrush x:Key="WarnBrush" Color="#3A2E12" />
+          <SolidColorBrush x:Key="WarnTextBrush" Color="#F3CF85" />
+          <SolidColorBrush x:Key="ErrorBrush" Color="#40201E" />
+          <SolidColorBrush x:Key="ErrorTextBrush" Color="#FFB4AB" />
+          <SolidColorBrush x:Key="InfoBrush" Color="#17343A" />
+          <SolidColorBrush x:Key="InfoTextBrush" Color="#A9E2EA" />
+          <SolidColorBrush x:Key="ScrimBrush" Color="#B3000000" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <StreamGeometry x:Key="ModsIcon">M3,4 H21 V8 H3 Z M3,10 H21 V14 H3 Z M3,16 H21 V20 H3 Z</StreamGeometry>
+      <StreamGeometry x:Key="SharedIcon">M3,3 H15 V7 H21 V21 H9 V15 H3 Z M11,15 V19 H19 V9 H15 V15 Z</StreamGeometry>
+      <StreamGeometry x:Key="MergeIcon">M3,4 H8 L13,10.5 H16 V7 L22,12 L16,17 V13.5 H13 L8,20 H3 V17 H6.5 L10.3,12 L6.5,7 H3 Z</StreamGeometry>
+      <StreamGeometry x:Key="PackagesIcon">M3,7 L12,2.5 L21,7 V17 L12,21.5 L3,17 Z M5,9.6 V15.8 L11,18.8 V12.6 Z M19,9.6 L13,12.6 V18.8 L19,15.8 Z</StreamGeometry>
+      <StreamGeometry x:Key="ReloadIcon">M12,4 A8,8 0 1 0 20,12 H17.6 A5.6,5.6 0 1 1 12,6.4 V10 L18,5.2 L12,0.5 Z</StreamGeometry>
+      <StreamGeometry x:Key="CloseIcon">M5,6.4 L6.4,5 L12,10.6 L17.6,5 L19,6.4 L13.4,12 L19,17.6 L17.6,19 L12,13.4 L6.4,19 L5,17.6 L10.6,12 Z</StreamGeometry>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#0B7285" />
+        <ColorPaletteResources x:Key="Dark" Accent="#2B9DAE" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="avares://SbModKit/Styles.axaml" />
+  </Application.Styles>
+</Application>

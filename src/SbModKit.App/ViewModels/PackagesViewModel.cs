@@ -1,0 +1,140 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SbModKit.App.Services;
+using SbModKit.Core.Domain;
+using SbModKit.Install;
+using SbModKit.Merge;
+using SbModKit.Workspace;
+
+namespace SbModKit.App.ViewModels;
+
+/// <summary>Um pacote gerado pelo programa.</summary>
+public sealed partial class PackageItem : ObservableObject
+{
+    private readonly IShell _shell;
+    private readonly IModKit _kit;
+    private readonly GeneratedPackage? _ready;
+    private readonly GeneratedPackage? _installed;
+
+    /// <param name="ready">A cópia na pasta de saída; nula se não há.</param>
+    /// <param name="installed">A cópia em <c>~mods</c>; nula se não há.</param>
+    public PackageItem(IShell shell, IModKit kit, GeneratedPackage? ready, GeneratedPackage? installed)
+    {
+        _shell = shell;
+        _kit = kit;
+        _ready = ready;
+        _installed = installed;
+    }
+
+    private GeneratedPackage Latest => _ready is null || _installed?.Manifest.CreatedAt > _ready.Manifest.CreatedAt ? _installed! : _ready;
+
+    private BuildManifest Manifest => Latest.Manifest;
+
+    public string Name => Manifest.Package;
+
+    public string Contents => (Manifest.Kind == PackageKind.Edit ? "Versão editada de " : "Junta ") + string.Join(", ", Manifest.Inputs.Select(i => ModReference.NameOf(i.Mod)));
+
+    public string Created => $"feito em {Manifest.CreatedAt.ToLocalTime():dd/MM/yyyy HH:mm}";
+
+    public string State => (_ready, _installed) switch
+    {
+        (_, null) => "Não instalado",
+        (null, _) => "Instalado",
+        _ => HasNews ? "Instalado, e há uma versão mais nova para instalar" : "Instalado",
+    };
+
+    public bool IsInstalled => _installed is not null;
+
+    private bool HasNews => _ready is not null && !Outputs(_ready).SetEquals(_installed is null ? [] : Outputs(_installed)) && _ready == Latest;
+
+    /// <summary>Foi feito para outra versão do jogo e precisa ser refeito.</summary>
+    public bool IsOutdated => !Latest.IsCurrent;
+
+    public string? OutdatedText => IsOutdated ? $"Feito para a versão do jogo de {Manifest.Game.CompiledAt:dd/MM/yyyy}. Refaça-o para a atual." : null;
+
+    public bool CanInstall => HasNews && !IsOutdated;
+
+    private static HashSet<string> Outputs(GeneratedPackage package) => [.. package.Manifest.Outputs.Select(o => o.Sha256)];
+
+    [RelayCommand]
+    private Task InstallAsync() => _shell.InstallAsync(_ready!.Directory);
+
+    [RelayCommand]
+    private Task ShowFolderAsync() => _shell.ShowFolderAsync(Latest.Directory);
+
+    /// <summary>Uma edição é refeita direto; um merge passa pela revisão, porque pode ter conflitos novos.</summary>
+    [RelayCommand]
+    private Task RebaseAsync() => _shell.RunAsync("Refazendo o pacote para a versão atual do jogo…", async cancellation =>
+    {
+        var plan = await _kit.PlanRebaseAsync(Latest.Directory, cancellation);
+        var notes = plan.Notes.ToList();
+        if (plan.Reverted.Count > 0) notes.Insert(0, $"{Counted.Of(plan.Reverted.Count, "mudança ficou de fora porque só desfaria", "mudanças ficaram de fora porque só desfariam")} a atualização do jogo.");
+        if (plan.Merge is { } merge)
+        {
+            _shell.ReviewMerge(merge, plan.Choices, Name);
+            _shell.Tell(string.Join(' ', ["Confira o merge refeito e gere o pacote.", .. notes]));
+            return;
+        }
+        var built = await _kit.BuildEditAsync(plan.Edit!, Name, cancellation);
+        _shell.Refresh();
+        await _shell.InstallAsync(built.Directory, notes);
+    });
+}
+
+/// <summary>Uma instalação feita pelo programa.</summary>
+public sealed partial class InstallationItem(IShell shell, string path, InstallRecord record) : ObservableObject
+{
+    public string Package => record.Package;
+
+    public string Text => $"{record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}" + (record.Disabled.Count == 0 ? "" : $" · tirou {string.Join(", ", record.Disabled.Select(ModReference.NameOf))}");
+
+    public string State => record switch
+    {
+        { UndoneAt: not null } => "Desfeita",
+        { FinishedAt: null } => "Interrompida",
+        _ => "Feita",
+    };
+
+    public bool CanUndo => record.UndoneAt is null;
+
+    [RelayCommand]
+    private Task UndoAsync() => shell.RollbackAsync(path);
+}
+
+/// <summary>Pacotes gerados e instalações feitas.</summary>
+public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
+{
+    public override string Title => "Pacotes";
+
+    public ObservableCollection<PackageItem> Packages { get; } = [];
+
+    public ObservableCollection<InstallationItem> Installations { get; } = [];
+
+    public string FolderText => $"Os pacotes gerados ficam em {Kit.OutputFolder}. Nenhum vai para o jogo sem você ver o que muda e confirmar.";
+
+    [ObservableProperty]
+    public partial bool IsEmpty { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasInstallations { get; set; }
+
+    [RelayCommand]
+    private Task ShowFolderAsync()
+    {
+        Directory.CreateDirectory(Kit.OutputFolder);
+        return Shell.ShowFolderAsync(Kit.OutputFolder);
+    }
+
+    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os pacotes…", async cancellation =>
+    {
+        var packages = await Kit.FindPackagesAsync(cancellation);
+        var installations = await Kit.FindInstallationsAsync(cancellation);
+        Packages.Clear();
+        foreach (var same in packages.GroupBy(p => p.Manifest.Package, StringComparer.OrdinalIgnoreCase)) Packages.Add(new PackageItem(Shell, Kit, same.FirstOrDefault(p => !p.IsInstalled), same.FirstOrDefault(p => p.IsInstalled)));
+        Installations.Clear();
+        foreach (var (path, record) in installations) Installations.Add(new InstallationItem(Shell, path, record));
+        IsEmpty = Packages.Count == 0;
+        HasInstallations = Installations.Count > 0;
+    });
+}

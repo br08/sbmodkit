@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
+             x:Class="SbModKit.App.Views.ModsView"
+             x:DataType="vm:ModsViewModel">
+  <Grid ColumnDefinitions="360,*">
+    <DockPanel Margin="20,20,8,12">
+      <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,10">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBlock Classes="title" Text="{Binding Title}" />
+          <Button Grid.Column="1" Classes="quiet" Command="{Binding OpenFileCommand}" ToolTip.Tip="Ver um mod que não está instalado: o zip ou um dos arquivos dele">Abrir arquivo…</Button>
+          <Button Grid.Column="2" Classes="icon" Margin="4,0,0,0" Command="{Binding ReloadCommand}" ToolTip.Tip="Ler a pasta de mods de novo" AutomationProperties.Name="Ler a pasta de mods de novo"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
+        </Grid>
+        <TextBox Name="Search" PlaceholderText="Buscar pelo nome" Text="{Binding Query}" />
+        <ComboBox ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter}" HorizontalAlignment="Stretch" />
+        <TextBlock Classes="muted small wrap" Text="{Binding Summary}" />
+      </StackPanel>
+      <ListBox Name="List" Classes="mods" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ModItem">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Mod.Id}" />
+              <TextBlock Classes="muted small" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
+              <StackPanel Orientation="Horizontal">
+                <Border Classes="tag" IsVisible="{Binding Shared, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,2,6,0"><TextBlock Text="{Binding Shared}" /></Border>
+                <Border Classes="tag attention" IsVisible="{Binding HasWarnings}" Margin="0,2,6,0"><TextBlock Text="com aviso" /></Border>
+              </StackPanel>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <TextBlock Grid.Column="1" Classes="muted" Text="Escolha um mod para ver o que ele muda." HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNull}}" />
+    <ContentControl Grid.Column="1" Content="{Binding Detail}">
+      <ContentControl.DataTemplates>
+        <DataTemplate DataType="vm:ModDetailViewModel"><v:ModDetailView /></DataTemplate>
+      </ContentControl.DataTemplates>
+    </ContentControl>
+  </Grid>
+</UserControl>

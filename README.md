@@ -1,0 +1,103 @@
+# SBModKit
+
+Inspeciona, edita e junta mods do Stellar Blade (PC).
+
+Dois mods que trazem a mesma tabela não funcionam juntos: o jogo usa a tabela de um e ignora a do outro. O SBModKit compara cada mod com o jogo, valor a valor, e gera um pacote novo com o que cada um muda. Um arquivo em comum não é conflito; conflito é quando dois mods deixam o **mesmo valor** de jeitos diferentes, e aí quem decide é você.
+
+## O que ele faz
+
+- **Inventário** dos mods instalados (paks, UE4SS, CPS) e dos arquivos que mais de um traz.
+- **Diff explicado:** o que um mod muda, em grupos com uma explicação do efeito no jogo, como "quando o escudo zera, troca o traje da EVE".
+- **Edição:** uma versão do mod sem alguns grupos, ou com valores trocados. O que depende do que foi desligado sai junto.
+- **Merge** valor a valor de tabelas e shows de skill, com os conflitos para decidir.
+- **Atualização do jogo:** aponta o que num mod é só tabela velha e refaz os pacotes com as mesmas decisões.
+- **Instalação** com plano, confirmação e desfazer.
+
+## Regras que o programa segue
+
+- Só escreve na pasta do jogo depois de você ver o plano e confirmar, e nunca apaga nada: o que sai de `~mods` vai para `~mods_disabled`.
+- Os mods originais não são alterados; edição e merge geram pacotes novos.
+- Todo pacote gerado é conferido antes de ser gravado: relido, comparado com o que foi pedido e verificado com o `retoc`. Se a conferência falha, nada é gravado.
+- Cada pacote tem um `manifest.json` com os hashes dos mods, a versão do jogo e as suas decisões. É com ele que o pacote pode ser refeito.
+- Nada extraído do jogo vai para o git; o cache fica na sua máquina.
+
+## Requisitos
+
+- Windows, ou Linux/WSL com acesso à pasta do jogo.
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) para compilar.
+- As ferramentas em `tools/`, nas versões e com os hashes de [tools/versions.json](tools/versions.json): `retoc.exe` 0.1.5, `repak.exe` 0.2.3, `oo2core_9_win64.dll` e `StellarBlade.usmap`. Todas vêm na pasta `tools` do StellarTool 0.6.10. Os binários não vão para o git.
+
+## Compilar e testar
+
+```text
+git submodule update --init
+dotnet build
+dotnet test --filter "Categoria!=Integração"
+dotnet test
+```
+
+O terceiro comando roda os testes que não precisam do jogo. O último roda todos; os de integração usam o jogo instalado e as ferramentas, com cache próprio em `cache/testes`, e só leem a pasta do jogo.
+
+## Linha de comando
+
+```text
+dotnet run --project src/SbModKit.Cli -- <comando>
+```
+
+| Comando | O que faz |
+|---|---|
+| `scan` | Inventário dos mods e dos arquivos que mais de um traz. |
+| `diff <mod>` | O que um mod muda, em grupos explicados. |
+| `conflicts [mods…]` | O que os mods disputam e o que um merge juntaria sozinho. |
+| `edit <mod> --off <grupo> --set <entrada=valor>` | Gera uma versão do mod sem alguns grupos ou com valores trocados. |
+| `merge <mods…>` | Junta os mods num pacote; os conflitos são decididos num `res.json` ou com `--prefer`. |
+| `rebase [pacote]` | Lista os pacotes que precisam ser refeitos ou refaz um para a versão atual do jogo. |
+| `install <pacote>` | Mostra o plano e, confirmado, instala. |
+| `rollback [registro]` | Lista as instalações feitas ou desfaz uma. |
+| `vanilla build` | Extrai as tabelas do jogo para o cache. |
+| `lab prioridade` | Gera os paks do teste de prioridade. |
+
+`sbmod <comando> --help` mostra as opções. A pasta do jogo é detectada; `--game`, `SBMODKIT_GAME` ou o `settings.json` a informam.
+
+## Interface
+
+```text
+dotnet run --project src/SbModKit.App
+```
+
+Telas de mods, arquivos em comum, merge e pacotes, com a mesma confirmação antes de instalar. Veja [docs/F8-INTERFACE.md](docs/F8-INTERFACE.md).
+
+## Documentação
+
+| Documento | Assunto |
+|---|---|
+| [PLANO.md](docs/PLANO.md) | O plano: objetivo, fundamentos, arquitetura e fases |
+| [DECISOES.md](docs/DECISOES.md) | O que foi decidido durante a implementação e o que mudou em relação ao plano |
+| [F0-FERRAMENTAS.md](docs/F0-FERRAMENTAS.md) | Ferramentas, round-trip e o teste de prioridade |
+| [F1-INVENTARIO.md](docs/F1-INVENTARIO.md) | Inventário e matriz de sobreposição |
+| [F2-DIFF.md](docs/F2-DIFF.md) | Diff valor a valor |
+| [F3-EXPLICACAO.md](docs/F3-EXPLICACAO.md) | Grupos e explicações |
+| [F4-EDICAO.md](docs/F4-EDICAO.md) | Edição de um mod |
+| [F5-MERGE.md](docs/F5-MERGE.md) | Merge e conflitos |
+| [F6-SHOWS.md](docs/F6-SHOWS.md) | Shows de skill |
+| [F7-ATUALIZACAO.md](docs/F7-ATUALIZACAO.md) | O que fazer quando o jogo é atualizado |
+| [F8-INTERFACE.md](docs/F8-INTERFACE.md) | A interface |
+| [TESTES-NO-JOGO.md](docs/TESTES-NO-JOGO.md) | O que só dá para conferir com o jogo aberto |
+
+## Estrutura
+
+| Projeto | Papel |
+|---|---|
+| `SbModKit.Core` | Modelo de domínio: caminhos de valor, mudanças, manifesto |
+| `SbModKit.Toolchain` | `retoc`, `repak` e UAssetAPI; nada de bytes de asset lidos à mão |
+| `SbModKit.Scanner` | Inventário da instalação |
+| `SbModKit.Cache` | Cache local em SQLite |
+| `SbModKit.Diff` | Comparação valor a valor |
+| `SbModKit.Knowledge` | Grupos, explicações e citações entre tabelas, a partir de [knowledge/](knowledge) |
+| `SbModKit.Edit` | Aplicação das mudanças e conferência dos pacotes |
+| `SbModKit.Merge` | Merge e conflitos |
+| `SbModKit.Install` | Instalação e desfazer |
+| `SbModKit.Workspace` | Junta tudo; é o que a CLI e a interface usam |
+| `SbModKit.Cli`, `SbModKit.App` | Linha de comando e interface |
+
+O UAssetAPI fica em `external/UAssetAPI`, como submódulo numa versão fixada.

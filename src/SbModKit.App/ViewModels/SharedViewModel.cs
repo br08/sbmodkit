@@ -1,0 +1,91 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SbModKit.App.Services;
+using SbModKit.Core;
+using SbModKit.Core.Domain;
+using SbModKit.Merge;
+using SbModKit.Workspace;
+
+namespace SbModKit.App.ViewModels;
+
+/// <summary>Um arquivo que mais de um mod traz, e o que acontece se eles forem juntados.</summary>
+public sealed record SharedFile(string Path, string Summary, bool HasConflicts)
+{
+    public SharedFile(string path, MergeOutcome outcome)
+        : this(path, Describe(outcome), outcome.Conflicts.Count > 0)
+    {
+    }
+
+    public string Name => GamePath.ShortName(Path);
+
+    private static string Describe(MergeOutcome outcome)
+    {
+        if (outcome.Conflicts is [{ Path.Export: null }]) return "cada um tem a sua versão do arquivo";
+        var parts = new List<string>();
+        if (outcome.Automatic > 0) parts.Add(Counted.Of(outcome.Automatic, "mudança se junta sozinha", "mudanças se juntam sozinhas"));
+        if (outcome.Identical > 0) parts.Add(Counted.Of(outcome.Identical, "é igual nos mods", "são iguais nos mods"));
+        parts.Add(outcome.Conflicts.Count == 0 ? "nenhum conflito" : Counted.Of(outcome.Conflicts.Count, "conflito", "conflitos"));
+        return string.Join(", ", parts);
+    }
+}
+
+/// <summary>Os mesmos mods costumam ter vários arquivos em comum; eles aparecem juntos.</summary>
+public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> mods, IReadOnlyList<SharedAsset> assets) : ObservableObject
+{
+    private const int Visible = 6;
+
+    public string Title { get; } = string.Join(" × ", mods.Select(m => m.Name));
+
+    public IReadOnlyList<SharedFile> Files { get; } = [.. assets.Take(Visible).Select(a => new SharedFile(a.GamePath, a.Outcome))];
+
+    public string? More { get; } = assets.Count > Visible ? $"e mais {Counted.Of(assets.Count - Visible, "arquivo", "arquivos")}" : null;
+
+    /// <summary>Os mods mudam valores, e não só arquivos inteiros, então um merge aproveita todos.</summary>
+    public bool CanMerge { get; } = assets.Any(a => a.Outcome.Accepted.Any(c => c.Change.Path.Export is not null) || a.Outcome.Conflicts.Any(c => c.Path.Export is not null));
+
+    public string Verdict { get; } = Judge(assets);
+
+    [RelayCommand]
+    private Task MergeAsync() => shell.MergeAsync(mods);
+
+    private static string Judge(IReadOnlyList<SharedAsset> assets)
+    {
+        var conflicts = assets.SelectMany(a => a.Outcome.Conflicts).ToList();
+        if (conflicts.Count == 0)
+        {
+            return assets.Any(a => a.Outcome.Automatic > 0)
+                ? "Hoje só um deles tem efeito nestes arquivos. Dá para juntar sem nenhum conflito."
+                : "Trazem exatamente o mesmo conteúdo: tanto faz qual deles vale.";
+        }
+        return conflicts.All(c => c.Path.Export is null)
+            ? "Só a versão de um deles aparece no jogo. Para escolher qual, desligue o outro."
+            : $"Hoje só um deles tem efeito nestes arquivos. Dá para juntar decidindo {Counted.Of(conflicts.Count, "conflito", "conflitos")}.";
+    }
+}
+
+/// <summary>A matriz de sobreposição: que arquivos mais de um mod ligado traz, e de que mods.</summary>
+public sealed partial class SharedViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
+{
+    public override string Title => "Arquivos em comum";
+
+    public ObservableCollection<SharedGroup> Groups { get; } = [];
+
+    [ObservableProperty]
+    public partial string Summary { get; set; } = "";
+
+    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Comparando os mods que trazem os mesmos arquivos…", async cancellation =>
+    {
+        if (refresh) await Kit.ScanAsync(true, cancellation);
+        var report = await Kit.FindSharedAsync(cancellation);
+        var mods = report.Mods.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
+        var groups = report.Assets.GroupBy(a => string.Join('|', a.Mods.Order(StringComparer.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase)
+            .Select(g => new SharedGroup(Shell, [.. g.First().Mods.Select(m => mods[m])], [.. g]))
+            .OrderByDescending(g => g.CanMerge);
+        Groups.Clear();
+        foreach (var group in groups) Groups.Add(group);
+        Summary = Groups.Count == 0
+            ? "Nenhum arquivo é trazido por mais de um mod ligado."
+            : $"{Counted.Of(report.Assets.Count, "arquivo é trazido", "arquivos são trazidos")} por mais de um mod. Em cada um deles, o jogo usa só a versão de um mod e ignora as outras.";
+    });
+}

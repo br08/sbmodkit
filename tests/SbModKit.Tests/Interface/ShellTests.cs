@@ -1,0 +1,127 @@
+using SbModKit.App.ViewModels;
+using SbModKit.Core.Domain;
+using SbModKit.Workspace;
+
+namespace SbModKit.Tests.Interface;
+
+public class ShellTests
+{
+    [Fact]
+    public async Task Abre_o_jogo_na_tela_de_mods()
+    {
+        var kit = new FakeKit();
+        kit.Mods.Add(Samples.Mod("A/A_P", Samples.Effects));
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+
+        await shell.StartAsync();
+
+        Assert.Null(shell.StartError);
+        Assert.Equal(["Mods", "Arquivos em comum", "Juntar mods", "Pacotes"], shell.Pages.Select(p => p.Title));
+        var mods = Assert.IsType<ModsViewModel>(shell.Page);
+        Assert.True(mods.IsCurrent);
+        Assert.Single(mods.Items);
+        Assert.Equal("Jogo de 12/09/2025", shell.GameText);
+        Assert.True(shell.IsFree);
+    }
+
+    [Fact]
+    public async Task Sem_o_jogo_pede_a_pasta_e_guarda_a_escolhida()
+    {
+        var kit = new FakeKit();
+        var platform = new FakePlatform(folder => folder is null ? throw new WorkspaceException("Não encontrei o Stellar Blade.") : kit) { PickedFolder = "/outro/jogo" };
+        var shell = new ShellViewModel(platform);
+
+        await shell.StartAsync();
+        Assert.Equal("Não encontrei o Stellar Blade.", shell.StartError);
+        Assert.False(shell.IsFree);
+        Assert.Empty(shell.Pages);
+
+        await shell.ChooseGameCommand.ExecuteAsync(null);
+        Assert.Null(shell.StartError);
+        Assert.Equal([null, "/outro/jogo"], platform.Opened);
+        Assert.Equal(["/outro/jogo"], platform.Saved);
+        Assert.Equal(4, shell.Pages.Count);
+    }
+
+    [Fact]
+    public async Task Erro_inesperado_vira_recado_e_vai_para_o_registro()
+    {
+        var platform = new FakePlatform(_ => new FakeKit());
+        var shell = new ShellViewModel(platform);
+        await shell.StartAsync();
+
+        var done = await shell.RunAsync("Fazendo algo…", _ => throw new NullReferenceException("faltou um objeto"));
+
+        Assert.False(done);
+        Assert.True(shell.Notice!.IsError);
+        Assert.Contains("faltou um objeto", shell.Notice.Text);
+        Assert.Contains("/registro/erros.log", shell.Notice.Text);
+        Assert.IsType<NullReferenceException>(Assert.Single(platform.Logged));
+        Assert.False(shell.IsBusy);
+    }
+
+    [Fact]
+    public async Task Erro_explicado_vira_recado_sem_registro()
+    {
+        var platform = new FakePlatform(_ => new FakeKit());
+        var shell = new ShellViewModel(platform);
+        await shell.StartAsync();
+
+        await shell.RunAsync("Fazendo algo…", _ => throw new WorkspaceException("Feche o jogo."));
+
+        Assert.Equal(new Notice("Feche o jogo.", IsError: true), shell.Notice);
+        Assert.Empty(platform.Logged);
+    }
+
+    [Fact]
+    public async Task Operacoes_que_se_cruzam_mostram_a_mais_nova_e_liberam_a_janela_no_fim()
+    {
+        var shell = new ShellViewModel(new FakePlatform(_ => new FakeKit()));
+        await shell.StartAsync();
+        var first = new TaskCompletionSource();
+        var second = new TaskCompletionSource();
+
+        var a = shell.RunAsync("Primeira", _ => first.Task);
+        var b = shell.RunAsync("Segunda", _ => second.Task, canCancel: false);
+        Assert.Equal("Segunda", shell.BusyText);
+        Assert.False(shell.CanCancel);
+
+        // A primeira termina antes: a janela continua ocupada com a segunda.
+        first.SetResult();
+        await a;
+        Assert.Equal("Segunda", shell.BusyText);
+
+        second.SetResult();
+        await b;
+        Assert.False(shell.IsBusy);
+        Assert.True(shell.IsFree);
+    }
+
+    [Fact]
+    public async Task Cancelar_interrompe_e_avisa()
+    {
+        var shell = new ShellViewModel(new FakePlatform(_ => new FakeKit()));
+        await shell.StartAsync();
+
+        var running = shell.RunAsync("Demorando…", cancellation => Task.Delay(Timeout.Infinite, cancellation));
+        Assert.True(shell.CanCancel);
+        shell.CancelRunningCommand.Execute(null);
+
+        Assert.False(await running);
+        Assert.Equal(new Notice("Cancelado.", IsError: false), shell.Notice);
+        Assert.False(shell.IsBusy);
+    }
+
+    [Fact]
+    public async Task Avisa_ao_abrir_que_ha_pacotes_feitos_para_outra_versao_do_jogo()
+    {
+        var kit = new FakeKit();
+        var old = new GameBuild(new string('b', 64), new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero));
+        kit.Packages.Add(new GeneratedPackage("/saida/ZZ_Merged_P", Samples.Manifest("ZZ_Merged_P", PackageKind.Merge, old, "A"), IsCurrent: false, IsInstalled: false));
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+
+        await shell.StartAsync();
+
+        Assert.Contains("1 pacote foi feito para uma versão anterior", shell.Notice!.Text);
+    }
+}
