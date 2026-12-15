@@ -23,6 +23,7 @@
                   <Button Grid.Column="1" Classes="accent" Command="{Binding MergeCommand}" IsVisible="{Binding CanMerge}" Margin="12,0,0,0">Juntar estes mods</Button>
                 </Grid>
                 <TextBlock Classes="wrap" Text="{Binding Verdict}" />
+                <TextBlock Classes="muted small wrap" Text="{Binding Doubt}" IsVisible="{Binding Doubt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <TextBlock Classes="muted small wrap" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <ItemsControl ItemsSource="{Binding Files}">
                   <ItemsControl.ItemTemplate>

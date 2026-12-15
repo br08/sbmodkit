@@ -176,7 +176,7 @@ public class MergeScreenTests
         await shared.ShowAsync();
         var group = Assert.Single(shared.Groups);
         Assert.Equal("Eve-All-in-One-Mod_P × Modified Execution Damage_P", group.Title);
-        Assert.Equal("Hoje só um deles tem efeito nestes arquivos. Dá para juntar decidindo 1 conflito.", group.Verdict);
+        Assert.Equal("Hoje só o Eve-All-in-One-Mod_P tem efeito nestes arquivos. Dá para juntar decidindo 1 conflito.", group.Verdict);
         Assert.True(group.CanMerge);
 
         await group.MergeCommand.ExecuteAsync(null);

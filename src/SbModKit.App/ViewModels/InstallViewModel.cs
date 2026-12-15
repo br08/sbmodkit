@@ -16,11 +16,18 @@ public sealed record InstallLine(string Mod, bool IsEntering, string Text)
 }
 
 /// <summary>Um mod que continuaria ligado e disputaria arquivos com o pacote.</summary>
-public sealed partial class RivalViewModel(ModPackage mod, Func<Task> changed) : ObservableObject
+/// <param name="precedence">Quem valeria nos arquivos em comum se ele ficar.</param>
+public sealed partial class RivalViewModel(ModPackage mod, Precedence precedence, Func<Task> changed) : ObservableObject
 {
     public ModPackage Mod { get; } = mod;
 
     public string Name => Mod.Name;
+
+    public string Effect { get; } = precedence.Winner is null
+        ? $"Não dá para saber qual dos dois valeria: {precedence.Doubt}."
+        : precedence.Winner.Id == mod.Id
+            ? "Se ficar ligado, vale ele nesses arquivos, e não o pacote."
+            : "Se ficar ligado, vale o pacote nesses arquivos.";
 
     [ObservableProperty]
     public partial bool IsLeaving { get; set; }

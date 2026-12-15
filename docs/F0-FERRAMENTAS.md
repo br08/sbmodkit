@@ -54,14 +54,17 @@ Como foi medido:
 
 O que não foi medido:
 
-- A posição dos caracteres que não são letras nem algarismos. O `_`, por exemplo, vem antes das letras se o jogo compara os nomes em minúsculas, e depois delas se compara em maiúsculas. Isso só pesa quando dois nomes diferem nesse ponto, como `MR09G_P` e `MR09GR_P`, que estão na mesma pasta e trazem 6 arquivos em comum.
+- A posição dos caracteres que não são letras sem acento nem algarismos. O `_`, por exemplo, vem antes das letras se o jogo compara os nomes em minúsculas, e depois delas se compara em maiúsculas. Isso só pesa quando dois nomes diferem nesse ponto, como `MR09G_P` e `MR09GR_P`, que estão na mesma pasta e trazem 6 arquivos em comum, idênticos nos dois.
+- Uma pasta cujo nome é o começo do nome de outra, como `Smooth Combat` e `Smooth Combat - No Slow Motion`: a ordem depende de o jogo comparar o caminho inteiro ou uma pasta por vez.
 - Paks com um número antes do `_P`, como `A2_Hair_Red_2_P`. Na UE 4.26, eles têm prioridade maior que a dos outros, seja qual for o nome. Os dois mods instalados com esse formato não trazem arquivos em comum com outros.
-- Um pak de `LogicMods` contra um de `~mods`.
+- Um pak sem o final `_P`, um pak sem container e um pak de `LogicMods` contra um de `~mods`.
+- Arquivos que ficam no `.pak`, fora do container, como um `.ini`. A engine os procura por outro caminho, e pela UE 4.26 a ordem deles pode ser a oposta.
 
-O que isso muda:
+O que o programa faz com isso:
 
-- Um pacote gerado cujo nome começa com `ZZ_` perde para qualquer outro mod ligado que traga o mesmo arquivo. A instalação tira os mods que o pacote junta e avisa quando outro mod ligado traz arquivos dele, mas não diz qual dos dois vence.
-- A tela Arquivos em comum, o `sbmod scan` e o `sbmod conflicts` mostram os mods sobrepostos sem dizer qual deles vence.
+- A tela Arquivos em comum, a lista de mods, o `sbmod scan`, o `sbmod conflicts` e o aviso da instalação dizem qual mod vale em cada arquivo em comum. A lista de mods e o `sbmod scan` apontam os mods que hoje não têm efeito nenhum.
+- A resposta só sai quando o caso foi medido e todas as formas plausíveis de o jogo ordenar os nomes concordam: o caminho inteiro comparado em minúsculas, em maiúsculas, ou uma pasta por vez, como o Windows as lista. Nos casos da lista acima, o programa diz que não dá para saber e por quê. É um problema conhecido, descrito no [README](../README.md#problemas-conhecidos).
+- O pacote de um merge se chama `00_Merged_P` por padrão. Com `ZZ_` no começo, ele perderia para qualquer outro mod ligado que trouxesse os mesmos arquivos.
 
 ## Duas cópias do mesmo asset no mesmo trio: vale a do container
 

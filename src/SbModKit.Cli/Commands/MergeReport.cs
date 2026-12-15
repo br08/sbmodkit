@@ -13,7 +13,8 @@ internal static class MergeReport
     private const int ValueWidth = 110;
 
     /// <summary>Uma linha por asset disputado, com o que se junta sozinho e o que não.</summary>
-    public static void PrintSummary(IEnumerable<SharedAsset> assets)
+    /// <param name="mods">Os mods comparados. Com eles, cada grupo diz qual mod vale hoje.</param>
+    public static void PrintSummary(IEnumerable<SharedAsset> assets, IReadOnlyList<ModPackage>? mods = null)
     {
         // O mesmo par de mods costuma repetir dezenas de texturas; as iguais em tudo viram uma linha só.
         foreach (var group in assets.GroupBy(a => (Mods: string.Join(" × ", a.Mods.Select(ModReference.LabelOf)), a.Content, Text: a.Content is null ? Summary(a.Outcome) : null, Table: a.Outcome.Accepted.Any(c => c.Change.Path.Row is not null) || a.Outcome.Conflicts.Any(c => c.Path.Row is not null))).OrderByDescending(g => g.Key.Table))
@@ -22,7 +23,18 @@ internal static class MergeReport
             var title = string.Join(", ", names.Take(3)) + (names.Count > 3 ? $" e mais {names.Count - 3}" : "");
             AnsiConsole.MarkupLineInterpolated($"  [bold]{title}[/] [grey]({group.Key.Mods})[/]");
             AnsiConsole.MarkupLineInterpolated($"    {(group.Key.Content is { } content ? ContentText(content, names.Count) : group.Key.Text + (names.Count > 1 ? " em cada um" : ""))}");
+            if (mods is not null) PrintPrecedence(mods, group.First().Mods, [.. group.Select(a => a.GamePath)]);
         }
+    }
+
+    /// <summary>Qual dos mods vale hoje nos arquivos dados, pela ordem medida no jogo.</summary>
+    private static void PrintPrecedence(IReadOnlyList<ModPackage> mods, IReadOnlyList<string> ids, IReadOnlyCollection<string> files)
+    {
+        var sharing = ids.Select(id => mods.FirstOrDefault(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))).ToList();
+        if (sharing.Any(m => m is null)) return;
+        var precedence = LoadOrder.Of([.. sharing.OfType<ModPackage>()], files);
+        if (precedence.Winner is { } winner) AnsiConsole.MarkupLineInterpolated($"    [green]hoje vale o {ModReference.LabelOf(winner.Id)}[/]");
+        else AnsiConsole.MarkupLineInterpolated($"    [grey]não dá para saber qual vale hoje: {precedence.Doubt}[/]");
     }
 
     /// <summary>Um arquivo comparado inteiro só diz se é o mesmo nos mods.</summary>

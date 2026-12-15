@@ -8,7 +8,7 @@ Um show de skill (`SBShowData`) é a linha do tempo de um golpe: animação, son
 sbmod diff PerfectDodge
 sbmod edit PerfectDodge --off "câmera nos golpes"
 sbmod edit PerfectParry --set "FX_Parry_Just/SBShowTimeScaleKey_0/TimeScale=0,5"
-sbmod merge BetaBurst PerfectDodge PerfectParry DeadEnemy --out ZZ_SemCameraLenta_P
+sbmod merge BetaBurst PerfectDodge PerfectParry DeadEnemy --out 00_SemCameraLenta_P
 ```
 
 Exemplo:

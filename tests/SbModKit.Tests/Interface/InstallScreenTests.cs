@@ -110,6 +110,15 @@ public class InstallScreenTests
     }
 
     [Fact]
+    public async Task Com_00_no_nome_vale_o_pacote_e_nao_quem_fica()
+    {
+        var (shell, _, _) = await OpenAsync();
+        await shell.InstallAsync("/saida/00_Merged_P");
+
+        Assert.Equal("Se ficar ligado, vale o pacote nesses arquivos.", Assert.Single(shell.Dialog!.Rivals).Effect);
+    }
+
+    [Fact]
     public async Task Marcar_um_mod_que_disputa_arquivos_refaz_o_plano()
     {
         var (shell, kit, _) = await OpenAsync();
@@ -117,6 +126,8 @@ public class InstallScreenTests
         var dialog = shell.Dialog!;
         var rival = Assert.Single(dialog.Rivals);
         Assert.Equal("C_P", rival.Name);
+        // C_P vem antes de ZZ_Merged_P em ordem alfabética.
+        Assert.Equal("Se ficar ligado, vale ele nesses arquivos, e não o pacote.", rival.Effect);
 
         rival.IsLeaving = true;
         await Task.Yield();

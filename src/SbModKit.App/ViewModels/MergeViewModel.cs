@@ -133,7 +133,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     public partial string Progress { get; set; } = "";
 
     [ObservableProperty]
-    public partial string PackageName { get; set; } = "ZZ_Merged_P";
+    public partial string PackageName { get; set; } = Edit.PackageName.DefaultMerge;
 
     /// <summary>Escolhe estes mods e já os compara.</summary>
     public async Task StartAsync(IReadOnlyList<ModPackage> mods)

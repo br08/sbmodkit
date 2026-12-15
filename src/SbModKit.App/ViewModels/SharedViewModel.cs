@@ -57,7 +57,10 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
     public bool CanMerge { get; } = mods.All(m => m.IsMergeable)
         && assets.Any(a => a.Outcome.Accepted.Any(c => c.Change.Path.Export is not null) || a.Outcome.Conflicts.Any(c => c.Path.Export is not null));
 
-    public string Verdict { get; } = Judge(assets);
+    public string Verdict { get; } = Judge(assets, mods, PrecedenceOf(mods, assets));
+
+    /// <summary>Por que a frase não diz qual deles vale; nulo quando diz.</summary>
+    public string? Doubt { get; } = PrecedenceOf(mods, assets).Doubt is { } doubt ? $"Não dá para saber qual deles vale hoje: {doubt}." : null;
 
     /// <summary>Por que não há como juntar: algum dos mods fica em LogicMods. Nulo se nenhum fica.</summary>
     public string? Note { get; } = mods.Any(m => m.Kind == ModKind.LogicMod)
@@ -67,23 +70,36 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
     [RelayCommand]
     private Task MergeAsync() => shell.MergeAsync(mods);
 
-    /// <summary>Ainda não diz qual deles vence, embora o teste 1 do roteiro já tenha medido a regra (docs/F0-FERRAMENTAS.md).</summary>
-    private static string Judge(IReadOnlyList<SharedAsset> assets)
+    private static Precedence PrecedenceOf(IReadOnlyList<ModPackage> mods, IReadOnlyList<SharedAsset> assets) =>
+        LoadOrder.Of(mods, [.. assets.Select(a => a.GamePath)]);
+
+    /// <summary>Diz qual deles vale hoje quando a regra medida no jogo responde (docs/F0-FERRAMENTAS.md).</summary>
+    private static string Judge(IReadOnlyList<SharedAsset> assets, IReadOnlyList<ModPackage> mods, Precedence precedence)
     {
+        var winner = precedence.Winner;
+        var only = winner is null ? "só um deles" : $"só o {winner.Name}";
+        var others = winner is null ? [] : mods.Where(m => m.Id != winner.Id).ToList();
         var conflicts = assets.SelectMany(a => a.Outcome.Conflicts).ToList();
         if (conflicts.Count == 0)
         {
-            return assets.Any(a => a.Outcome.Automatic > 0)
-                ? "Hoje só um deles tem efeito nestes arquivos. Dá para juntar sem nenhum conflito."
-                : "Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar um deles por outra versão, a cópia do outro pode continuar valendo.";
+            if (assets.Any(a => a.Outcome.Automatic > 0)) return $"Hoje {only} tem efeito nestes arquivos. Dá para juntar sem nenhum conflito.";
+            return winner is null
+                ? "Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar um deles por outra versão, a cópia do outro pode continuar valendo."
+                : $"Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar {(others.Count == 1 ? $"o {others[0].Name}" : "outro deles")} por outra versão, a cópia do {winner.Name} continua valendo.";
         }
         if (conflicts.Any(c => c.Path.Export is not null))
         {
-            return $"Hoje só um deles tem efeito nestes arquivos. Dá para juntar decidindo {Counted.Of(conflicts.Count, "conflito", "conflitos")}.";
+            return $"Hoje {only} tem efeito nestes arquivos. Dá para juntar decidindo {Counted.Of(conflicts.Count, "conflito", "conflitos")}.";
         }
-        return assets.Any(a => a.Content == ContentMatch.Unknown)
-            ? "Só a versão de um deles aparece no jogo, e não deu para comparar o conteúdo de todos os arquivos. Para escolher qual vale, desligue o outro."
-            : "Só a versão de um deles aparece no jogo. Para escolher qual, desligue o outro.";
+        var unknown = assets.Any(a => a.Content == ContentMatch.Unknown);
+        if (winner is null)
+        {
+            return unknown
+                ? "Só a versão de um deles aparece no jogo, e não deu para comparar o conteúdo de todos os arquivos. Para escolher qual vale, desligue o outro."
+                : "Só a versão de um deles aparece no jogo. Para escolher qual, desligue o outro.";
+        }
+        return $"Hoje aparece a versão do {winner.Name}{(unknown ? ", e não deu para comparar o conteúdo de todos os arquivos" : "")}. "
+            + (others.Count == 1 ? $"Para usar a do {others[0].Name}, desligue o {winner.Name}." : $"Para usar a de outro, desligue o {winner.Name}.");
     }
 }
 
@@ -109,6 +125,6 @@ public sealed partial class SharedViewModel(IShell shell, IModKit kit) : PageVie
         foreach (var group in groups) Groups.Add(group);
         Summary = Groups.Count == 0
             ? "Nenhum arquivo é trazido por mais de um mod ligado."
-            : $"{Counted.Of(report.Assets.Count, "arquivo é trazido", "arquivos são trazidos")} por mais de um mod. Em cada um deles, o jogo usa só a versão de um mod e ignora as outras.";
+            : $"{Counted.Of(report.Assets.Count, "arquivo é trazido", "arquivos são trazidos")} por mais de um mod. Em cada um deles, o jogo usa só a versão do mod que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo, e ignora as outras.";
     });
 }

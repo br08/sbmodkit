@@ -35,7 +35,16 @@ internal static class InstallCommand
             AnsiConsole.MarkupLineInterpolated($"Instalar [bold]{preview.Plan.Package}[/] em {workspace.Game.Mods}");
             Print(preview.Plan, workspace.Game.Paks);
             foreach (var mod in preview.NotInstalled) AnsiConsole.MarkupLineInterpolated($"  [grey]{mod} faz parte do pacote e não está instalado[/]");
-            foreach (var mod in preview.Overlapping) AnsiConsole.MarkupLineInterpolated($"[red]![/] {mod.Id} continua ligado e traz arquivos que também estão no pacote; em cada um deles, só um dos dois teria efeito. Para tirá-lo: --disable \"{mod.Name}\"");
+            foreach (var mod in preview.Overlapping)
+            {
+                var precedence = preview.Against(mod);
+                var effect = precedence.Winner is null
+                    ? $"em cada um deles só um dos dois teria efeito, e não dá para saber qual: {precedence.Doubt}"
+                    : precedence.Winner.Id == mod.Id
+                        ? "nesses arquivos valeria ele, e não o pacote"
+                        : "nesses arquivos valeria o pacote, e o que ele muda neles deixaria de ter efeito";
+                AnsiConsole.MarkupLineInterpolated($"[red]![/] {mod.Id} continua ligado e traz arquivos que também estão no pacote; {effect}. Para tirá-lo: --disable \"{mod.Name}\"");
+            }
             if (!IsConfirmed(parse, preview.Plan)) return CliContext.NeedsDecision;
 
             var record = workspace.Installer.Execute(preview.Plan, preview.Plan.Code);

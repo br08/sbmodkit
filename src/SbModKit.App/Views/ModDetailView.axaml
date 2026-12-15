@@ -8,6 +8,7 @@
     <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
       <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
       <TextBlock Classes="muted wrap" Text="{Binding Item.Subtitle}" />
+      <TextBlock Classes="wrap" Classes.warn="{Binding Item.HasNoEffect}" Text="{Binding Item.Effect}" IsVisible="{Binding Item.Effect, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Expander IsVisible="{Binding HasWarnings}" HorizontalAlignment="Stretch" Margin="0,6,0,0">
         <Expander.Header>
           <TextBlock Text="{Binding WarningsHeader}" Foreground="{DynamicResource WarnTextBrush}" />

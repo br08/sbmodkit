@@ -1,5 +1,6 @@
 using System.CommandLine;
 using SbModKit.Core.Domain;
+using SbModKit.Edit;
 using SbModKit.Merge;
 using Spectre.Console;
 
@@ -26,7 +27,7 @@ internal static class ConflictsCommand
                 return CliContext.Ok;
             }
             AnsiConsole.MarkupLineInterpolated($"[bold]{MergeReport.Count(report.Assets.Count, "arquivo é trazido", "arquivos são trazidos")} por mais de um mod.[/] Sem merge, só um deles tem efeito em cada arquivo.");
-            MergeReport.PrintSummary(report.Assets);
+            MergeReport.PrintSummary(report.Assets, report.Mods);
 
             var conflicts = report.Assets.SelectMany(a => a.Outcome.Conflicts).Where(c => c.Path.Export is not null).ToList();
             if (conflicts.Count > 0)
@@ -41,7 +42,7 @@ internal static class ConflictsCommand
             {
                 AnsiConsole.MarkupLine("Os mods de LogicMods são carregados pelo UE4SS e não entram em pacotes: só são comparados pelo conteúdo.");
             }
-            AnsiConsole.MarkupLine("Para juntar mods num pacote só: [bold]sbmod merge <mods…> --out ZZ_Merged_P[/]");
+            AnsiConsole.MarkupLineInterpolated($"Para juntar mods num pacote só: [bold]sbmod merge <mods…>[/] (o pacote sai como {PackageName.DefaultMerge}).");
             return CliContext.Ok;
         });
         return command;

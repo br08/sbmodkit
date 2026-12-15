@@ -11,7 +11,12 @@ internal static class MergeCommand
     public static Command Create()
     {
         var mods = new Argument<string[]>("mods") { Description = "Mods a juntar: nomes, ou caminhos de zip ou .utoc que não estão instalados.", Arity = ArgumentArity.OneOrMore };
-        var name = new Option<string>("--out") { Description = "Nome do pacote.", HelpName = "nome", DefaultValueFactory = _ => "ZZ_Merged_P" };
+        var name = new Option<string>("--out")
+        {
+            Description = $"Nome do pacote. O padrão, {PackageName.DefaultMerge}, vem antes dos outros mods em ordem alfabética, e por isso o pacote vale nos arquivos que eles também trazem.",
+            HelpName = "nome",
+            DefaultValueFactory = _ => PackageName.DefaultMerge,
+        };
         var resolutions = new Option<string?>("--resolutions") { Description = "Arquivo com as decisões dos conflitos. O programa gera um modelo quando falta decidir algo.", HelpName = "res.json" };
         var prefer = new Option<string?>("--prefer") { Description = "Nos conflitos ainda sem decisão, vale este mod.", HelpName = "mod" };
         var ignore = new Option<string[]>("--ignore-suspect") { Description = "Ignora as mudanças suspeitas deste mod: as que parecem ser só tabela velha e as que citam shows ou arquivos que não existem. Pode repetir.", HelpName = "mod" };
