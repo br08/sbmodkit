@@ -41,7 +41,7 @@ Mods de UE4SS, plugins do CPS e DLLs aparecem na lista para constar. O programa 
 
 ### Arquivos em comum
 
-É a matriz de sobreposição da F1 junto com a tela de conflitos: cada cartão é um conjunto de mods que trazem os mesmos arquivos, com o que um merge faria em cada arquivo. A frase do topo do cartão diz o que isso significa: só um deles tem efeito hoje, e dá para juntar com ou sem conflitos; ou eles trazem exatamente o mesmo conteúdo; ou cada um tem a sua versão de um arquivo inteiro, e só dá para escolher um. A frase não diz qual deles vence: a ordem em que o jogo carrega os mods é a pergunta do teste 1 do roteiro.
+É a matriz de sobreposição da F1 junto com a tela de conflitos: cada cartão é um conjunto de mods que trazem os mesmos arquivos, com o que um merge faria em cada arquivo. A frase do topo do cartão diz o que isso significa: só um deles tem efeito hoje, e dá para juntar com ou sem conflitos; ou eles trazem exatamente o mesmo conteúdo; ou cada um tem a sua versão de um arquivo inteiro, e só dá para escolher um. A frase ainda não diz qual deles vence. O teste 1 do roteiro mostrou que vence o mod cujo caminho vem primeiro em ordem alfabética ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)), mas a tela ainda não usa essa regra.
 
 Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: é a mesma regra da contagem de arquivos em comum na tela **Mods**. Os de `LogicMods` aparecem com a marca **(LogicMods)** no título do cartão, e uma nota explica que eles são carregados pelo UE4SS e não entram em pacotes. Num arquivo em que entra um deles, não há valores para juntar, e a comparação é só pelo conteúdo:
 

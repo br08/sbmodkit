@@ -67,7 +67,7 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
     [RelayCommand]
     private Task MergeAsync() => shell.MergeAsync(mods);
 
-    /// <summary>Não diz qual deles vence: a ordem em que o jogo carrega os mods ainda não foi conferida.</summary>
+    /// <summary>Ainda não diz qual deles vence, embora o teste 1 do roteiro já tenha medido a regra (docs/F0-FERRAMENTAS.md).</summary>
     private static string Judge(IReadOnlyList<SharedAsset> assets)
     {
         var conflicts = assets.SelectMany(a => a.Outcome.Conflicts).ToList();
