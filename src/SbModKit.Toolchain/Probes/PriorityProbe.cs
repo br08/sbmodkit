@@ -1,8 +1,3 @@
-using SbModKit.Core;
-using UAssetAPI.ExportTypes;
-using UAssetAPI.PropertyTypes.Objects;
-using UAssetAPI.UnrealTypes;
-
 namespace SbModKit.Toolchain.Probes;
 
 /// <summary>Um dos paks do teste de prioridade.</summary>
@@ -20,9 +15,7 @@ public sealed record PriorityCandidate(string Folder, string PackageName, string
 /// </summary>
 public sealed class PriorityProbe(VanillaPaks vanilla, AssetLoader loader, ZenPackager packager, string workDirectory)
 {
-    public const string Table = "/Game/Local/Data/LoadingScreenGameTipTable";
-
-    private const string Column = "Description";
+    public const string Table = LoadingTips.Table;
 
     public static IReadOnlyList<PriorityCandidate> Candidates { get; } =
     [
@@ -53,17 +46,10 @@ public sealed class PriorityProbe(VanillaPaks vanilla, AssetLoader loader, ZenPa
         foreach (var candidate in Candidates)
         {
             using var package = new TempDirectory(workDirectory, "sonda");
-            var asset = loader.Load(source).Asset;
-            var rows = asset.Exports.OfType<DataTableExport>().Single().Table.Data;
-            foreach (var row in rows)
-            {
-                var cell = (StrPropertyData)row.Value.Single(p => p.Name.ToString() == Column);
-                cell.Value = new FString(candidate.TipKey);
-            }
-            loader.Save(asset, package.Combine(GamePath.ToFilePath(Table)));
+            var rows = LoadingTips.WriteWithSingleTip(loader, source, candidate.TipKey, package.Path);
 
             using var staged = await packager.StageAsync(package.Path, candidate.PackageName, cancellation);
-            Check(staged, rows.Count, candidate);
+            Check(staged, rows, candidate);
             published.AddRange(staged.Publish(Path.Combine(outputDirectory, candidate.Folder)));
         }
         return published;
@@ -71,10 +57,8 @@ public sealed class PriorityProbe(VanillaPaks vanilla, AssetLoader loader, ZenPa
 
     private void Check(StagedPackage staged, int expectedRows, PriorityCandidate candidate)
     {
-        var reread = loader.Load(staged.Reread.Assets.Single().UassetPath).Asset;
-        var rows = reread.Exports.OfType<DataTableExport>().Single().Table.Data;
-        var right = rows.Count(r => r.Value.OfType<StrPropertyData>().Single(p => p.Name.ToString() == Column).Value?.Value == candidate.TipKey);
-        if (rows.Count != expectedRows || right != expectedRows)
+        var (rows, right) = LoadingTips.Count(loader, staged.Reread.Assets.Single().UassetPath, candidate.TipKey);
+        if (rows != expectedRows || right != expectedRows)
         {
             throw new ToolchainException($"{candidate.PackageName} saiu com {right} de {expectedRows} dicas trocadas; o pacote foi descartado.");
         }
