@@ -14,7 +14,8 @@ internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, 
     public async Task<EditPlan> PlanAsync(ModPackage mod, ModDiff diff, IReadOnlyList<ChangeGroup> groups, EditRequest request, CancellationToken cancellation)
     {
         var changes = diff.Changes.ToList();
-        var off = request.Off.SelectMany(query => Pick(query, changes, groups)).Distinct().ToList();
+        var byId = changes.ToLookup(c => c.Id, StringComparer.OrdinalIgnoreCase);
+        var off = request.Off.SelectMany(query => byId[query.Trim()] is var single && single.Any() ? single : groups.Pick(query).Changes).Distinct().ToList();
         var ignored = changes.Except(off).Where(c => request.Reversions.Covers(c)).ToList();
         List<Change> rejected = [.. off, .. ignored];
         var dependents = new DependencyResolver(knowledge.References).FindDependents([.. changes.Except(rejected)], rejected, keepListsWhole: true);
@@ -37,12 +38,6 @@ internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, 
             Accepted = accepted,
             Warnings = [.. WarningsOf(diff, groups, accepted)],
         };
-    }
-
-    private static IEnumerable<Change> Pick(string query, List<Change> changes, IReadOnlyList<ChangeGroup> groups)
-    {
-        var single = changes.Where(c => c.Id.Equals(query.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
-        return single.Count > 0 ? single : groups.Pick(query).Changes;
     }
 
     private IEnumerable<string> WarningsOf(ModDiff diff, IReadOnlyList<ChangeGroup> groups, IEnumerable<Change> kept)
