@@ -41,6 +41,27 @@ Nos 60 shows dos mods testados, só um caiu nisso: `P_Eve_Sword_Beta_ChainStabCo
 
 Dos 3 069 shows do jogo, 180 são usados por outros arquivos, às vezes por objetos internos. Ao empacotar, o retoc só registra os objetos públicos, e essas ligações se perderiam. Por isso, nos arquivos que alguém usa, o programa marca todos os objetos como públicos. O conteúdo não muda. Nenhum dos shows em que os mods testados mexem está nesse caso.
 
+## Citações de shows que não existem
+
+Muitas tabelas citam shows e outros assets pelo caminho: a `CharacterDeadTable` diz que show toca em cada tipo de morte, a `SkillResultTable` diz que show toca em quem leva o golpe. Um mod pode apontar uma dessas células para algo que não existe. O programa confere cada citação que um mod põe numa tabela:
+
+- [`knowledge/assets.yaml`](../knowledge/assets.yaml) diz que colunas citam assets e a partir de que pasta. São 185 colunas de 47 tabelas (88 de shows, 97 de outros assets), levantadas dos dados do jogo: em cada uma, quase todos os valores são pacotes que existem. Um teste confere que as colunas existem nas tabelas do jogo.
+- A citação vale se o pacote existe no jogo ou no próprio mod. Se ele só existe em outro mod instalado, é dependência: o diff ganha um aviso dizendo de que mod, e a mudança não fica suspeita.
+- Se não existe em lugar nenhum, a mudança fica suspeita (`MissingAsset`) e vai para um grupo próprio, como "CharacterDeadTable: shows que não existem". Quando o jogo também cita algo que não existe no mesmo lugar, o detalhe diz isso.
+
+Nos 123 mods ligados desta instalação, só o DeadEnemy cita shows que não existem, e são 291 mudanças. Para tirar a câmera lenta, ele acrescenta `NoTimeScale` ao show de morte de cada inimigo, mas o jogo só tem a versão `NoTimeScale` de 10 dos 38 shows de morte:
+
+| Show citado | Mudanças | Por quê |
+|---|---|---|
+| `Dead_Monster_EffectType_ZoneEffectNoTimeScale` | 89 | o jogo não tem versão `NoTimeScale` deste show |
+| `Dead_Monster_SkillType_Range1_NikkeNoTimeScale` | 80 | idem |
+| `Dead_Monster_SkillType_Laser1NoTimeScale` | 69 | idem |
+| `Dead_Monster_SkillType_DeathKeepNoTimeScale` | 13 | idem |
+| `Dead_Monster_StandCommonNoRagdollNoTimeScale` | 1 | idem |
+| nomes com `NoTimeScaleNoTimeScale` | 39 | o jogo já usa a versão `NoTimeScale`, e o mod repete o sufixo |
+
+As outras 865 mudanças do DeadEnemy apontam para shows que existem. No merge, ignorar as suspeitas do DeadEnemy tira as 291 e mantém as 865.
+
 ## Estado
 
 O plano marca esta fase como experimental. O que foi verificado sem o jogo:

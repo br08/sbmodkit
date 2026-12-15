@@ -29,6 +29,14 @@ public sealed partial class GroupViewModel(int number, ChangeGroup group, Action
 
     public bool IsSuspect => Group.IsSuspect;
 
+    /// <summary>Por que o grupo parece não ser intenção do autor; nulo se ele não é suspeito.</summary>
+    public string? SuspectText => !Group.IsSuspect ? null : Group.Changes switch
+    {
+        var all when all.All(c => c.Suspicion!.IsStale) => "Parece ser só tabela velha, e não intenção do autor. Desligue para ficar com o conteúdo atual do jogo.",
+        var all when all.Any(c => c.Suspicion!.IsStale) => "Não parece ser intenção do autor. Desligue para ficar com o conteúdo atual do jogo.",
+        var all => $"Aponta para {(all.All(c => c.Suspicion!.IsMissingShow) ? "shows" : "arquivos")} que não existem no jogo nem no mod: o jogo não os acha. Desligue para ficar com o conteúdo atual do jogo.",
+    };
+
     public string CountText => Counted.Of(Group.Changes.Count, "mudança", "mudanças");
 
     public IReadOnlyList<ExplanationItem> Explanation { get; } = [.. group.Explanation.Select(l => new ExplanationItem(l.Text, new Thickness(l.Depth * 18, 0, 0, 0)))];

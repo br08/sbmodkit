@@ -18,7 +18,10 @@ public enum DecisionKind
     Off,
     /// <summary>Desfeita porque dependia de outra que foi desligada.</summary>
     Dependency,
-    /// <summary>Deixada de lado por parecer tabela velha. Ao refazer o pacote, isto é avaliado de novo.</summary>
+    /// <summary>
+    /// Deixada de lado por ser suspeita: tabela velha ou citação de algo que não existe. Ao refazer o pacote,
+    /// isto é avaliado de novo.
+    /// </summary>
     Stale,
     /// <summary>O usuário digitou o valor.</summary>
     Custom,
@@ -94,7 +97,7 @@ public sealed record BuildManifest
 
     public required IReadOnlyList<Decision> Decisions { get; init; }
 
-    /// <summary>Mods cujas mudanças com cara de tabela velha foram deixadas de lado. Vale também para as que aparecerem ao refazer o pacote.</summary>
+    /// <summary>Mods cujas mudanças suspeitas foram deixadas de lado. Vale também para as que aparecerem ao refazer o pacote.</summary>
     public IReadOnlyList<string> IgnoreSuspect { get; init; } = [];
 
     public required IReadOnlyList<ManifestAsset> Assets { get; init; }

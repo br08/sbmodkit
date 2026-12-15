@@ -1,0 +1,165 @@
+# Que colunas citam assets do jogo pelo caminho: shows de skill, curvas, materiais, sons, imagens.
+#
+# Levantado dos dados do jogo: em cada coluna abaixo, quase todos os valores são caminhos de pacotes que
+# existem. Para cada tabela, o padrão da coluna (aceita * e ?; pontos entram em structs e em JSON) e a
+# pasta que completa um valor relativo. Um valor que começa com /Game/ vale como está; o invólucro de
+# classe (SBShowData'…') e o nome do objeto depois do ponto não contam.
+#
+# As colunas de show usam /Game/Art/Show/; as de caminho completo, /Game/. Ficaram de fora as colunas em
+# que o próprio jogo cita coisas que não existem, como CharacterAppearanceTable.AirborneToDownShowPath,
+# as que guardam pastas (CharacterTable.RelativeShowPath) e as relativas a outra pasta
+# (EquipmentTable.MountingShowPath).
+#
+# Uma mudança de mod que cita um pacote que não existe no jogo nem no mod vira suspeita (§5).
+
+AlbumTable:
+  "Asset2D*": /Game/
+ArtBookTable:
+  ImagePath: /Game/
+BossChallengeTable:
+  "Thumbnail*ImagePath": /Game/
+CanTable:
+  Asset3D: /Game/
+  AssetMaterial: /Game/
+CharacterAppearanceTable:
+  "BattleToPeacefulShowPath*": /Game/Art/Show/
+  "PeacefulToBattleShowPath*": /Game/Art/Show/
+  "Fishing*ShowPath": /Game/Art/Show/
+  StartSlopeShow: /Game/Art/Show/
+  EndSlopeShow: /Game/Art/Show/
+  CharacterAssetPath: /Game/
+CharacterDeadTable:
+  "*DeadShow": /Game/Art/Show/
+  DefaultDeadShowArray: /Game/Art/Show/
+CharacterMoveTable:
+  "*CurveDataPath": /Game/
+  RootMotionDataPath: /Game/
+CharacterStanceTable:
+  "*ShowPathWhen*": /Game/Art/Show/
+CharacterTable:
+  DespawnShow: /Game/Art/Show/
+  MonsterWarpShow: /Game/Art/Show/
+  BehaviorTreeRes: /Game/
+  OverrideCharacterSoundSet: /Game/
+  RewardFormationAssetPath: /Game/
+EffectTable:
+  ActiveShowPath: /Game/Art/Show/
+  ActiveTargetResultShowPath: /Game/Art/Show/
+  DeactiveShowPath: /Game/Art/Show/
+  LoopShowPath: /Game/Art/Show/
+  ActionValue1.AssetPath: /Game/
+  ActionValue1.BindingIdleBlendSpace: /Game/
+EquipmentMaterialTable:
+  IconColorAssetPath: /Game/
+  MaterialAssetPath: /Game/
+EquipmentTable:
+  "*FoldShow": /Game/Art/Show/
+  ChangeEquipmentShow: /Game/Art/Show/
+  StartSlopeShow: /Game/Art/Show/
+  EndSlopeShow: /Game/Art/Show/
+  "*MountingEquipShowPath": /Game/Art/Show/
+  AdditionalComaReviveShowPath: /Game/Art/Show/
+  AnimAssetPath: /Game/
+  "MountingResourcePath*": /Game/
+  UnmountingResourcePath: /Game/
+  "PhotoMode*SnapshotData": /Game/
+  SelfieModePoseSnapshotData: /Game/
+EventLevelSeqTable:
+  RandomLevelSequencePaths: /Game/
+  SequenceTemplatePath: /Game/
+EventNewGamePlusSpawnTable:
+  SpawnShow: /Game/Art/Show/
+EventSpawnTable:
+  SpawnShow: /Game/Art/Show/
+  ObjectMaterial: /Game/
+EventTheaterTable:
+  LevelSeqAssetPath: /Game/
+  TheaterAssetPath: /Game/
+GuideActionTable:
+  ArriveShow: /Game/Art/Show/
+  MovePauseShow: /Game/Art/Show/
+  StartShow: /Game/Art/Show/
+  "LevelSequenceWhen*": /Game/
+  TheaterWhenStart: /Game/
+ItemFishTable:
+  "MovePatternCurveDataPath*": /Game/
+ItemTable:
+  AfterGainShowPath: /Game/Art/Show/
+  GainAllowShowPath: /Game/Art/Show/
+  "*Asset2D": /Game/
+  "*Asset3D": /Game/
+MailBoxGiftTable:
+  MailImagePath: /Game/
+ManualTable:
+  ImagePathArray: /Game/
+MetaAITable:
+  "*ShowPath": /Game/Art/Show/
+NikkeLostArticleTable:
+  ClearSequencePath: /Game/
+  ImageAssetPath: /Game/
+  MusicQNRTAssetPath: /Game/
+NikkeStageTable:
+  EnterStagePlayShow: /Game/Art/Show/
+  "*Theater": /Game/
+PhotoModeFacialAnimationTable:
+  AssetPath: /Game/
+PhotoModeImageFilterTable:
+  AssetPath: /Game/
+PhotoModeImageTable:
+  ImagePath: /Game/
+ProjectileTable:
+  EndLocationDecalShowPath: /Game/Art/Show/
+  "DestTargetRelativeLocation*CurvePath": /Game/
+  ResourcePath: /Game/
+QuestTable:
+  AcquireSound: /Game/
+ResourceCacheSequenceTable:
+  AssetPath: /Game/
+ShopTable:
+  FriendShipLevelUpSound: /Game/
+SkillActiveStepTable:
+  ShowPath: /Game/Art/Show/
+  PeacefulShowPath: /Game/Art/Show/
+  TargetShowPath: /Game/Art/Show/
+SkillResultTable:
+  "Result*ShowPath": /Game/Art/Show/
+SkillTable:
+  WorldObjectHitShow: /Game/Art/Show/
+  AimLockOnTargetVibrationSetPath: /Game/
+SocialAnimTable:
+  AssetPath: /Game/
+SoundEquipmentSetTable:
+  CharacterFootstepSetOverride: /Game/
+SoundEventLevelSequenceTable:
+  SoundMixPath: /Game/
+SoundEventTable:
+  "*BGMPath": /Game/
+  SoundBasePath: /Game/
+TurntableSoundTable:
+  ImagePath: /Game/
+  "*MusicPath": /Game/
+  QNRTAssetPath: /Game/
+UIActionRequestTable:
+  Arg2.DataArray.ImageAssetPath: /Game/
+UIKeyImageAssetTable:
+  AssetPath: /Game/
+WorldMapTable:
+  "AssetImage*": /Game/
+ZoneCampTable:
+  "*CampImage": /Game/
+ZoneEnvSpawnTable:
+  ActiveTemplatePath: /Game/
+  EnvBPPath: /Game/
+  LoopSequenceList: /Game/
+  OutTransitTemplatePath: /Game/
+  RewardSpawnFormationAsset: /Game/
+  ToTargetStateInfoList.TransitActorTemplate: /Game/
+  ToTargetStateInfoList.TransitSequenceList: /Game/
+ZoneEnvTable:
+  EnvObjectMaterial: /Game/
+  Interaction: /Game/
+  RewardSpawnFormationAsset: /Game/
+ZoneEventActorTable:
+  RewardSpawnFormationAsset: /Game/
+ZoneTriggerTable:
+  ConditionObjectMaterial: /Game/

@@ -1,4 +1,5 @@
 using SbModKit.Core;
+using SbModKit.Core.Domain;
 using SbModKit.Diff;
 using SbModKit.Merge;
 using SbModKit.Workspace;
@@ -37,11 +38,13 @@ internal static class MergeReport
         var parts = new List<string>();
         if (outcome.Automatic > 0) parts.Add(Count(outcome.Automatic, "mudança se junta sozinha", "mudanças se juntam sozinhas"));
         if (outcome.Identical > 0) parts.Add(Count(outcome.Identical, "é igual nos mods", "são iguais nos mods"));
-        var suspect = outcome.Conflicts.Count(c => c.IsSuspect);
-        var real = outcome.Conflicts.Count - suspect;
+        var stale = outcome.Conflicts.Count(c => c.IsSuspect && SuspectChanges(c).All(s => s.Suspicion!.IsStale));
+        var suspect = outcome.Conflicts.Count(c => c.IsSuspect) - stale;
+        var real = outcome.Conflicts.Count - stale - suspect;
         if (real > 0) parts.Add(Count(real, "conflito", "conflitos"));
-        if (suspect > 0) parts.Add(Count(suspect, "conflito que parece ser tabela velha", "conflitos que parecem ser tabela velha"));
-        if (real + suspect == 0) parts.Add("nenhum conflito");
+        if (stale > 0) parts.Add(Count(stale, "conflito que parece ser tabela velha", "conflitos que parecem ser tabela velha"));
+        if (suspect > 0) parts.Add(Count(suspect, "conflito em que um lado cita o que não existe", "conflitos em que um lado cita o que não existe"));
+        if (outcome.Conflicts.Count == 0) parts.Add("nenhum conflito");
         return string.Join(", ", parts);
     }
 
@@ -49,7 +52,7 @@ internal static class MergeReport
     {
         foreach (var conflict in conflicts.Take(limit))
         {
-            AnsiConsole.MarkupLineInterpolated($"  [grey]{conflict.Id}[/] [bold]{ChangeText.Address(conflict.Path)}[/]{(conflict.IsSuspect ? " (pode ser só tabela velha)" : "")}");
+            AnsiConsole.MarkupLineInterpolated($"  [grey]{conflict.Id}[/] [bold]{ChangeText.Address(conflict.Path)}[/]{(conflict.IsSuspect ? $" ({ChangeText.Suspicion(SuspectChanges(conflict))})" : "")}");
             if (ConflictText.Vanilla(conflict, ValueWidth) is { } vanilla) AnsiConsole.MarkupLineInterpolated($"      no jogo: {vanilla}");
             foreach (var side in Sides(conflict)) AnsiConsole.MarkupLineInterpolated($"      {side}");
         }
@@ -61,4 +64,7 @@ internal static class MergeReport
         [.. conflict.Sides.Zip(ConflictText.Sides(conflict, ValueWidth), (side, text) => $"{string.Join(" + ", side.Mods.Select(ModReference.NameOf))}: {text}{(side == conflict.Suggestion ? "  ← sugestão" : "")}")];
 
     public static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+
+    /// <summary>As mudanças dos lados suspeitos de um conflito.</summary>
+    private static List<Change> SuspectChanges(Conflict conflict) => [.. conflict.Sides.Where(s => s.IsSuspect).SelectMany(s => s.Changes)];
 }

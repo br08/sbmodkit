@@ -25,7 +25,7 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
             .GroupBy(c => new RowId(c.Path.Scope, c.Path.Container ?? ""))
             .Select(g => new Row(g.Key, [.. g], Links(g.Key.Table, g)))
             .ToList();
-        if (changes.All(c => c.Suspicion is not null)) return Stale(rows);
+        if (changes.All(c => c.Suspicion is not null)) return Suspects(rows);
         var inside = rows.ToDictionary(r => r.Id);
         return rows.Any(r => Next(r, inside).Any()) ? Chain(rows, inside) : Summary(rows);
     }
@@ -262,20 +262,25 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
             (g.Key == ChangeKind.Added ? "Arquivos que o jogo não tem: " : "Substitui ") + List([.. g.Select(c => GamePath.ShortName(c.Path.Asset))]))),
     ];
 
-    private List<ExplanationLine> Stale(List<Row> rows)
+    private List<ExplanationLine> Suspects(List<Row> rows)
     {
         var lines = new List<ExplanationLine>();
         foreach (var reason in rows.SelectMany(r => r.Changes.Select(c => (Row: r.Id, Change: c))).GroupBy(c => c.Change.Suspicion!.Reason).OrderBy(g => g.Key))
         {
             var where = reason.Select(c => c.Row).Distinct().ToList();
             var names = List([.. where.Select(Name)]);
+            var shows = reason.All(c => c.Change.Suspicion!.IsMissingShow);
             lines.Add(new ExplanationLine(0, reason.Key switch
             {
                 SuspicionReason.MissingRow => $"O jogo atual tem {(where.Count == 1 ? "esta linha" : "estas linhas")} e o mod não: {names}",
                 SuspicionReason.OldVersion => $"{Count(reason.Count(), "valor voltaria", "valores voltariam")} ao que o jogo tinha antes, em {names}",
+                SuspicionReason.MissingAsset => $"{Count(reason.Count(), "mudança aponta", "mudanças apontam")} para {(shows ? "shows" : "arquivos")} que não existem no jogo nem no mod, em {names}",
                 _ => $"{Count(where.Count, "linha foge", "linhas fogem")} do que o mod muda no resto da tabela: {names}",
             }));
-            lines.Add(new ExplanationLine(0, reason.First().Change.Suspicion!.Detail));
+            // Cada citação quebrada aponta para um arquivo diferente; o resto tem um motivo só.
+            lines.Add(new ExplanationLine(0, reason.Key == SuspicionReason.MissingAsset
+                ? $"{(shows ? "Shows" : "Arquivos")} que faltam: {List([.. reason.Select(c => AssetReferenceFinder.Display(c.Change.Suspicion!.Target ?? "")).Distinct(StringComparer.OrdinalIgnoreCase)])}"
+                : reason.First().Change.Suspicion!.Detail));
         }
         lines.Add(new ExplanationLine(0, "Desligar o grupo devolve o conteúdo do jogo."));
         return lines;

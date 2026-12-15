@@ -27,6 +27,8 @@ O tema existe quando o mod muda pelo menos 20 linhas de uma tabela e 90% delas t
 
 As suspeitas aparecem no diff como um grupo à parte, que dá para desligar na edição. Num merge, o conflito vem marcado e a sugestão é o outro mod.
 
+Uma mudança também vira suspeita, com a marca **cita um show que não existe** (ou **um arquivo**), quando aponta para um asset que não existe no jogo nem no próprio mod. Não é tabela velha, e sim engano do autor: o jogo não acha o que a célula aponta. O [F6](F6-SHOWS.md#citações-de-shows-que-não-existem) explica como isso é conferido. No `rebase`, essas mudanças não saem sozinhas, porque não desfazem a atualização; como no merge, quem decide é o usuário.
+
 ## Refazer um pacote
 
 `rebase` lê o `manifest.json` do pacote, acha os mods de que ele foi feito e repete as decisões sobre a versão atual do jogo.

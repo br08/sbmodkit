@@ -59,7 +59,9 @@ public sealed class SbWorkspace
         _assetDiffer = new AssetDiffer(knowledge.Arrays);
         var modAssets = new ModAssetStore(Extractor, Repak, Path.Combine(cacheDirectory, "mods"));
         _contents = new ContentComparer(modAssets.GetAsync, hasher);
-        Differ = new ModDiffer(build, Vanilla, modAssets, Loader, _assetDiffer, new DiffStore(database), _modIndex, new StaleMarker(build, Snapshots, Vanilla, Loader, _assetDiffer, new DiffStore(database)));
+        Differ = new ModDiffer(
+            build, Vanilla, modAssets, Loader, _assetDiffer, new DiffStore(database), _modIndex, new StaleMarker(build, Snapshots, Vanilla, Loader, _assetDiffer, new DiffStore(database)),
+            new MissingAssetMarker(knowledge.Assets, Vanilla, () => _inventory?.Mods ?? []));
         var customValues = new CustomValueApplier(Vanilla, Loader, _assetDiffer);
         _editPlanner = new EditPlanner(knowledge, Vanilla, customValues);
         _mergePlanner = new MergePlanner(knowledge, customValues, _assetDiffer);

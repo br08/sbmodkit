@@ -12,12 +12,13 @@ public sealed class KnowledgeBase
     private readonly IReadOnlyList<(string Tag, IReadOnlyList<NamePattern> Patterns)> _tags;
 
     private KnowledgeBase(
-        ArrayRules arrays, Catalog catalog, ReferenceFinder references, IReadOnlyList<KnownGroup> groups,
+        ArrayRules arrays, Catalog catalog, ReferenceFinder references, AssetReferenceFinder assets, IReadOnlyList<KnownGroup> groups,
         IReadOnlyList<(string Tag, IReadOnlyList<NamePattern> Patterns)> tags)
     {
         Arrays = arrays;
         Catalog = catalog;
         References = references;
+        Assets = assets;
         _groups = groups;
         _tags = tags;
     }
@@ -28,6 +29,9 @@ public sealed class KnowledgeBase
 
     public ReferenceFinder References { get; }
 
+    /// <summary>Que colunas citam assets do jogo pelo caminho (<c>knowledge/assets.yaml</c>).</summary>
+    public AssetReferenceFinder Assets { get; }
+
     /// <param name="directory">Pasta dos arquivos; nulo = a que acompanha o programa.</param>
     public static KnowledgeBase Load(string? directory = null)
     {
@@ -35,12 +39,14 @@ public sealed class KnowledgeBase
         var arrays = Read<ArraysFile>(directory, "arrays.yaml");
         var tables = Read<TablesFile>(directory, "tables.yaml");
         var references = Read<Dictionary<string, Dictionary<string, object>>>(directory, "references.yaml");
+        var assets = Read<Dictionary<string, Dictionary<string, string>>>(directory, "assets.yaml");
         var groups = Read<List<GroupEntry>>(directory, "groups.yaml");
         var tags = Read<Dictionary<string, List<string>>>(directory, "tags.yaml");
         return new KnowledgeBase(
             new ArrayRules(arrays.Keys, AsReadOnly(arrays.Sets), AsReadOnly(arrays.Positional)),
             new Catalog(tables.Tables.ToDictionary(t => t.Key, t => t.Value.ToInfo()), tables.Classes.ToDictionary(t => t.Key, t => t.Value.ToInfo()), tables.Values),
             new ReferenceFinder(references.ToDictionary(t => t.Key, IReadOnlyDictionary<string, IReadOnlyList<string>> (t) => t.Value.ToDictionary(c => c.Key, c => OneOrMany(c.Value)))),
+            new AssetReferenceFinder(assets.ToDictionary(t => t.Key, IReadOnlyDictionary<string, string> (t) => t.Value)),
             [.. groups.Select(g => new KnownGroup(g.Title, Patterns(g.Match), g.Tags))],
             [.. tags.Select(t => (t.Key, Patterns(t.Value)))]);
     }

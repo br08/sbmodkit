@@ -19,19 +19,30 @@ public sealed partial class CandidateViewModel(ModItem item, Action changed) : O
     partial void OnIsChosenChanged(bool value) => changed();
 }
 
-/// <summary>Um mod do merge com mudanças que parecem ser só tabela velha.</summary>
+/// <summary>Um mod do merge com mudanças que parecem não ser intenção do autor: tabela velha ou citação de algo que não existe.</summary>
 /// <param name="mod">ID do mod.</param>
-/// <param name="count">Quantas são.</param>
-public sealed partial class SuspectViewModel(string mod, int count, bool isIgnored, Func<Task> changed) : ObservableObject
+/// <param name="suspicions">Uma por mudança suspeita.</param>
+public sealed partial class SuspectViewModel(string mod, IReadOnlyList<Suspicion> suspicions, bool isIgnored, Func<Task> changed) : ObservableObject
 {
     public string Mod { get; } = mod;
 
-    public string Text { get; } = $"Ignorar {Counted.Of(count, "mudança", "mudanças")} de {ModReference.NameOf(mod)} que {(count == 1 ? "parece" : "parecem")} vir só de uma versão anterior do jogo";
+    public string Text { get; } = Describe(ModReference.NameOf(mod), suspicions);
 
     [ObservableProperty]
     public partial bool IsIgnored { get; set; } = isIgnored;
 
     partial void OnIsIgnoredChanged(bool value) => _ = changed();
+
+    private static string Describe(string mod, IReadOnlyList<Suspicion> suspicions)
+    {
+        var stale = suspicions.Count(s => s.IsStale);
+        var missing = suspicions.Count - stale;
+        var shows = suspicions.Where(s => !s.IsStale).All(s => s.IsMissingShow);
+        var cites = missing == 1 ? $"cita {(shows ? "um show" : "um arquivo")} que não existe" : $"citam {(shows ? "shows" : "arquivos")} que não existem";
+        if (missing == 0) return $"Ignorar {Counted.Of(stale, "mudança", "mudanças")} de {mod} que {(stale == 1 ? "parece" : "parecem")} vir só de uma versão anterior do jogo";
+        if (stale == 0) return $"Ignorar {Counted.Of(missing, "mudança", "mudanças")} de {mod} que {cites}";
+        return $"Ignorar {suspicions.Count} mudanças suspeitas de {mod}: {stale} que {(stale == 1 ? "parece" : "parecem")} vir só de uma versão anterior do jogo e {missing} que {cites}";
+    }
 }
 
 /// <summary>Um botão que decide de uma vez os conflitos de que um mod participa.</summary>
@@ -204,8 +215,8 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         Replace(Warnings, plan.Warnings);
         HasWarnings = Warnings.Count > 0;
         WarningsHeader = Counted.Of(Warnings.Count, "aviso sobre os arquivos dos mods", "avisos sobre os arquivos dos mods");
-        Replace(Suspects, plan.Diffs.Select(d => (d.ModId, Count: d.Changes.Count(c => c.Suspicion is not null))).Where(d => d.Count > 0)
-            .Select(d => new SuspectViewModel(d.ModId, d.Count, plan.Request.IgnoreSuspect.Contains(d.ModId, StringComparer.OrdinalIgnoreCase), ReplanAsync)));
+        Replace(Suspects, plan.Diffs.Select(d => (d.ModId, Suspicions: d.Changes.Select(c => c.Suspicion).OfType<Suspicion>().ToList())).Where(d => d.Suspicions.Count > 0)
+            .Select(d => new SuspectViewModel(d.ModId, d.Suspicions, plan.Request.IgnoreSuspect.Contains(d.ModId, StringComparer.OrdinalIgnoreCase), ReplanAsync)));
         Replace(Rivals, outcome.Conflicts.SelectMany(c => c.Sides).SelectMany(s => s.Mods).Distinct(StringComparer.OrdinalIgnoreCase).Select(m => new RivalChoice(m, Prefer)));
         ChangeAll(() => Replace(Conflicts, outcome.Conflicts.Select(c => new ConflictViewModel(c, choices.GetValueOrDefault(c.Id), Recount))));
         HasSuspects = Suspects.Count > 0;

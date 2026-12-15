@@ -48,6 +48,13 @@ internal static class Conhecimento
           Alvo.Alias: EffectTable
         """;
 
+    private const string Assets = """
+        CharacterDeadTable:
+          "*DeadShow": /Game/Art/Show/
+        ItemTable:
+          Asset3D: /Game/
+        """;
+
     private const string Groups = """
         - title: Dano das execuções
           match: ["Dano_Execucao*"]
@@ -64,7 +71,7 @@ internal static class Conhecimento
     private static readonly Lazy<KnowledgeBase> Loaded = new(() =>
     {
         using var directory = new TempDirectory(Path.GetTempPath(), "sbmodkit-conhecimento");
-        foreach (var (name, text) in new[] { ("arrays", Arrays), ("tables", Tables), ("references", References), ("groups", Groups), ("tags", Tags) })
+        foreach (var (name, text) in new[] { ("arrays", Arrays), ("tables", Tables), ("references", References), ("assets", Assets), ("groups", Groups), ("tags", Tags) })
         {
             File.WriteAllText(directory.Combine(name + ".yaml"), text);
         }

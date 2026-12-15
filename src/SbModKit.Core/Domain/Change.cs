@@ -18,10 +18,25 @@ public enum SuspicionReason
     OldVersion,
     /// <summary>O mod é mais antigo que o jogo, e a linha foge do resto do que ele muda. É só um palpite.</summary>
     OffTheme,
+    /// <summary>O mod cita um asset, como um show de skill, que não existe no jogo nem no próprio mod.</summary>
+    MissingAsset,
 }
 
-/// <summary>Motivo para desconfiar que a mudança não é intenção do autor do mod, e sim tabela velha (§5).</summary>
-public sealed record Suspicion(SuspicionReason Reason, string Detail);
+/// <summary>
+/// Motivo para desconfiar que a mudança não é intenção do autor do mod: tabela velha (§5) ou citação de
+/// um asset que não existe.
+/// </summary>
+/// <param name="Target">Na citação quebrada, o caminho de jogo do asset que falta.</param>
+public sealed record Suspicion(SuspicionReason Reason, string Detail, string? Target = null)
+{
+    /// <summary>A mudança parece só levar o jogo de volta a uma versão anterior: tabela velha.</summary>
+    [JsonIgnore]
+    public bool IsStale => Reason is not SuspicionReason.MissingAsset;
+
+    /// <summary>A citação quebrada é de um show de skill.</summary>
+    [JsonIgnore]
+    public bool IsMissingShow => Reason == SuspicionReason.MissingAsset && Target?.Contains("/Show/", StringComparison.OrdinalIgnoreCase) == true;
+}
 
 /// <summary>Onde uma entrada nova fica em relação às vizinhas, na versão do mod.</summary>
 /// <param name="Siblings">Todas as entradas da mesma lista, mapa ou tabela, na ordem do arquivo do mod.</param>

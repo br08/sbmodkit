@@ -195,6 +195,8 @@ internal static class DiffCommand
     {
         null => "",
         { Reason: SuspicionReason.OffTheme } => " [yellow](talvez tabela velha)[/]",
+        { Reason: SuspicionReason.MissingAsset, IsMissingShow: true } => " [yellow](cita um show que não existe)[/]",
+        { Reason: SuspicionReason.MissingAsset } => " [yellow](cita um arquivo que não existe)[/]",
         _ => " [yellow](suspeita: tabela velha)[/]",
     };
 
