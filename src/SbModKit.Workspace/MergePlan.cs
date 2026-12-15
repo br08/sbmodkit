@@ -11,7 +11,7 @@ public sealed record MergeRequest
     /// <summary>A ordem decide só onde ficam as entradas novas.</summary>
     public required IReadOnlyList<ModPackage> Mods { get; init; }
 
-    /// <summary>IDs dos mods cujas mudanças com cara de tabela velha devem ser deixadas de lado (§5.1).</summary>
+    /// <summary>IDs dos mods cujas mudanças suspeitas (tabela velha ou citação de algo que não existe) devem ser deixadas de lado (§5.1).</summary>
     public IReadOnlyCollection<string> IgnoreSuspect { get; init; } = [];
 
     /// <summary>Deixa de lado, em todos os mods, as mudanças que só desfariam a atualização do jogo.</summary>
@@ -39,7 +39,7 @@ public sealed record MergePlan
 
     public required MergeOutcome Outcome { get; init; }
 
-    /// <summary>Mudanças deixadas de lado por parecerem tabela velha.</summary>
+    /// <summary>Mudanças deixadas de lado por serem suspeitas.</summary>
     public required IReadOnlyList<MergedChange> Ignored { get; init; }
 
     public required IReadOnlyList<string> Warnings { get; init; }

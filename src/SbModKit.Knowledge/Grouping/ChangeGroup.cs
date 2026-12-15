@@ -20,6 +20,6 @@ public sealed record ChangeGroup
 
     public IReadOnlyList<ExplanationLine> Explanation { get; init; } = [];
 
-    /// <summary>Verdadeiro se tudo no grupo parece ser só tabela velha, e não intenção do autor.</summary>
+    /// <summary>Verdadeiro se tudo no grupo parece não ser intenção do autor: tabela velha ou citação de algo que não existe.</summary>
     public bool IsSuspect => Changes.All(c => c.Suspicion is not null);
 }

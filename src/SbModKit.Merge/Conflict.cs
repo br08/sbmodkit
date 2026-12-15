@@ -18,7 +18,7 @@ public sealed record ConflictSide
     /// <summary>Este lado não troca a entrada inteira: mexe em partes dela.</summary>
     public bool IsPartial { get; init; }
 
-    /// <summary>Verdadeiro se tudo aqui parece ser só tabela velha, e não intenção do mod.</summary>
+    /// <summary>Verdadeiro se tudo aqui parece não ser intenção do mod: tabela velha ou citação de algo que não existe.</summary>
     public bool IsSuspect => Changes.Count > 0 && Changes.All(c => c.Suspicion is not null);
 }
 
@@ -33,7 +33,7 @@ public sealed record Conflict(EntryPath Path, ValueNode? Vanilla, IReadOnlyList<
     /// </summary>
     public required bool CanKeepVanilla { get; init; }
 
-    /// <summary>Algum dos lados pode ser só tabela velha.</summary>
+    /// <summary>Algum dos lados é suspeito.</summary>
     public bool IsSuspect => Sides.Any(s => s.IsSuspect);
 
     /// <summary>

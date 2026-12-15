@@ -51,7 +51,13 @@ internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, 
         {
             if (groups[i].IsSuspect && groups[i].Changes.Any(accepted.Contains))
             {
-                yield return $"O grupo {i + 1} ({groups[i].Title}) continua ligado e {(groups[i].Changes.All(c => c.Suspicion!.Reason == SuspicionReason.OffTheme) ? "pode" : "parece")} ser só tabela velha, não intenção do mod. Para ficar com o conteúdo atual do jogo, desligue-o também.";
+                var changes = groups[i].Changes;
+                var why = changes.All(c => c.Suspicion!.IsStale)
+                    ? $"{(changes.All(c => c.Suspicion!.Reason == SuspicionReason.OffTheme) ? "pode" : "parece")} ser só tabela velha, não intenção do mod"
+                    : changes.All(c => !c.Suspicion!.IsStale)
+                        ? $"cita {(changes.All(c => c.Suspicion!.IsMissingShow) ? "shows" : "arquivos")} que não existem no jogo nem no mod"
+                        : "não parece ser intenção do mod";
+                yield return $"O grupo {i + 1} ({groups[i].Title}) continua ligado e {why}. Para ficar com o conteúdo atual do jogo, desligue-o também.";
             }
         }
         foreach (var table in accepted.Where(c => c is { Kind: ChangeKind.Added, Path: { Row: not null, Field.IsEmpty: true } }).Select(c => GamePath.ShortName(c.Path.Asset)).Distinct().Where(t => !knowledge.Catalog.AcceptsNewRows(t)))

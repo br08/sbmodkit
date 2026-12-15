@@ -5,7 +5,10 @@ namespace SbModKit.Workspace;
 
 public static class ReversionsExtensions
 {
-    /// <summary>Verdadeiro se a mudança deve ser deixada de lado.</summary>
+    /// <summary>
+    /// Verdadeiro se a mudança deve ser deixada de lado. Só a tabela velha conta: a citação de um asset que
+    /// não existe não desfaz a atualização, e fica, como as outras suspeitas, a critério do usuário.
+    /// </summary>
     public static bool Covers(this Reversions reversions, Change change) => change.Suspicion?.Reason switch
     {
         SuspicionReason.OldVersion => reversions != Reversions.Keep,
