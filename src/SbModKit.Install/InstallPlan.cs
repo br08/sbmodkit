@@ -8,13 +8,39 @@ public enum StepKind
 {
     /// <summary>Copia um arquivo do pacote para a pasta do jogo.</summary>
     Copy,
-    /// <summary>Muda um arquivo de lugar dentro da pasta do jogo.</summary>
+    /// <summary>Muda um arquivo de lugar, ou de nome, dentro da pasta do jogo.</summary>
     Move,
+    /// <summary>
+    /// Põe um arquivo num zip, na pasta do jogo. Os passos de um mesmo zip andam juntos: o zip é relido, o hash de
+    /// cada arquivo é conferido, e só então os originais saem.
+    /// </summary>
+    Compress,
+    /// <summary>
+    /// Tira um arquivo de um zip e o põe de volta onde estava. Os passos de um mesmo zip andam juntos, e o zip só sai
+    /// depois que todos os arquivos dele estão de volta, com o hash conferido.
+    /// </summary>
+    Extract,
 }
 
-/// <summary>Uma operação com um arquivo. Não existe operação de apagar (§4.2).</summary>
+/// <summary>Como os mods que saem de <c>~mods</c> deixam de valer no jogo.</summary>
+public enum DisableMethod
+{
+    /// <summary>Vão para <c>~mods_disabled</c>, com <c>.disabled</c> no fim do nome de cada arquivo. É o padrão.</summary>
+    Move,
+    /// <summary>Ficam onde estão, com <c>.disabled</c> no fim do nome de cada arquivo.</summary>
+    Rename,
+    /// <summary>Viram um zip na mesma pasta. Os originais só saem depois que o zip é relido e conferido.</summary>
+    Zip,
+}
+
+/// <summary>
+/// Uma operação com um arquivo. Não existe operação de apagar (§4.2), com uma exceção, pedida pelo usuário, no método
+/// <see cref="DisableMethod.Zip"/>: um arquivo só sai quando os mesmos bytes estão num zip conferido, e um zip só sai
+/// quando cada arquivo dele está de volta, conferido.
+/// </summary>
 /// <param name="Mod">A quem o arquivo pertence.</param>
-public sealed record InstallStep(StepKind Kind, string Mod, string Source, string Target);
+/// <param name="Sha256">Hash do arquivo, com que o zip é conferido. Só nos passos de zip e nas cópias.</param>
+public sealed record InstallStep(StepKind Kind, string Mod, string Source, string Target, string? Sha256 = null);
 
 /// <summary>Tudo o que uma instalação faria, para mostrar antes de pedir a confirmação.</summary>
 public sealed record InstallPlan
@@ -28,11 +54,14 @@ public sealed record InstallPlan
     /// <summary>IDs dos mods que saem de <c>~mods</c>.</summary>
     public required IReadOnlyList<string> Disabled { get; init; }
 
+    /// <summary>Como o que sai deixa de valer. Ao desfazer, é o mesmo da instalação.</summary>
+    public DisableMethod Method { get; init; } = DisableMethod.Move;
+
     /// <summary>
-    /// Código que confirma exatamente este plano. Se qualquer arquivo ou destino mudar, o código muda, e
+    /// Código que confirma exatamente este plano. Se o método, qualquer arquivo ou destino mudar, o código muda, e
     /// uma confirmação antiga deixa de valer.
     /// </summary>
-    public string Code => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Package + "\n" + string.Join('\n', Steps.Select(s => $"{s.Kind}|{s.Source}|{s.Target}")))).AsSpan(0, 4));
+    public string Code => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Package + "\n" + Method + "\n" + string.Join('\n', Steps.Select(s => $"{s.Kind}|{s.Source}|{s.Target}")))).AsSpan(0, 4));
 }
 
 /// <summary>Problema com uma instalação; a mensagem vai direto para a tela.</summary>

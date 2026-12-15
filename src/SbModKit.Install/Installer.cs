@@ -1,28 +1,40 @@
 using System.Globalization;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 
 namespace SbModKit.Install;
 
 /// <summary>
-/// Põe um pacote em <c>~mods</c> e tira os mods que ele substitui. É a única classe que escreve na pasta do
-/// jogo. Regras da §4.2: só age com a confirmação do plano, e nunca apaga; o que sai de <c>~mods</c> vai para
-/// <c>~mods_disabled</c>.
+/// Põe um pacote em <c>~mods</c> e tira os mods que ele substitui. É a única classe que escreve na pasta do jogo.
+/// Regras da §4.2: só age com a confirmação do plano, e nunca apaga. O que sai de <c>~mods</c> vai para
+/// <c>~mods_disabled</c>, ganha <c>.disabled</c> no nome ou vira um zip, conforme o <see cref="DisableMethod"/>. A única
+/// exceção ao "nunca apagar" é a do zip, pedida pelo usuário, e ela não perde um byte: um arquivo só sai depois que
+/// está num zip relido e conferido, e um zip só sai depois que todos os arquivos dele estão de volta, conferidos.
 /// </summary>
 public sealed class Installer(GameLayout game, IFileHasher hasher)
 {
+    /// <summary>Final de um arquivo que ainda está sendo escrito. Ele some antes de o passo terminar.</summary>
+    private const string TempSuffix = ".sbmodkit-tmp";
+
     /// <summary>Monta o plano sem tocar em nada.</summary>
     /// <param name="packageDirectory">Pasta do pacote gerado, com o manifesto.</param>
     /// <param name="disable">Mods instalados que devem sair.</param>
-    public async Task<InstallPlan> PlanAsync(string packageDirectory, BuildManifest manifest, IReadOnlyList<ModPackage> disable, CancellationToken cancellation = default)
+    /// <param name="method">Como eles deixam de valer.</param>
+    public async Task<InstallPlan> PlanAsync(
+        string packageDirectory, BuildManifest manifest, IReadOnlyList<ModPackage> disable, DisableMethod method = DisableMethod.Move, CancellationToken cancellation = default)
     {
         game.EnsureOutside(packageDirectory);
+        var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var output in manifest.Outputs)
         {
             var file = Path.Combine(packageDirectory, output.Name);
             if (!File.Exists(file)) throw new InstallException($"Falta {file}. Gere o pacote de novo.");
             if (await hasher.Sha256Async(file, cancellation) != output.Sha256) throw new InstallException($"{file} não é o arquivo que o manifesto descreve. Gere o pacote de novo.");
+            hashes[output.Name] = output.Sha256;
         }
+        hashes[BuildManifest.FileName] = await FileHasher.Instance.Sha256Async(Path.Combine(packageDirectory, BuildManifest.FileName), cancellation);
 
         var steps = new List<InstallStep>();
         // Os nomes já usados por este plano também contam como ocupados.
@@ -30,18 +42,18 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
         foreach (var mod in disable)
         {
             if (mod.Files.Any(f => !GameLayout.IsIn(game.Mods, f))) throw new InstallException($"{mod.Id} não está em {game.Mods}; não há o que tirar.");
-            steps.AddRange(Disable(mod.Id, mod.Files, taken));
+            steps.AddRange(Disable(mod.Id, mod.Files, method, taken, await HashesAsync(mod.Files, method, cancellation)));
         }
 
         var folder = Path.Combine(game.Mods, manifest.Package);
         var files = manifest.Outputs.Select(o => o.Name).Append(BuildManifest.FileName).ToList();
-        // Uma versão anterior do mesmo pacote sai como qualquer outro mod.
+        // Uma versão anterior do mesmo pacote sai como qualquer outro mod. O que já foi desativado ali fica como está.
         var leaving = steps.Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var previous = Directory.Exists(folder) ? Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Where(f => !leaving.Contains(f)).ToList() : [];
-        if (previous.Count > 0) steps.AddRange(Disable(manifest.Package, previous, taken));
+        var previous = Directory.Exists(folder) ? Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Where(f => !leaving.Contains(f) && IsActive(f)).ToList() : [];
+        if (previous.Count > 0) steps.AddRange(Disable(manifest.Package, previous, method, taken, await HashesAsync(previous, method, cancellation)));
         // O .utoc por último: sem ele, o jogo não carrega um pacote pela metade.
-        steps.AddRange(files.OrderBy(f => f.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)).Select(f => new InstallStep(StepKind.Copy, manifest.Package, Path.Combine(packageDirectory, f), Path.Combine(folder, f))));
-        return new InstallPlan { Package = manifest.Package, Steps = steps, Disabled = [.. disable.Select(m => m.Id)] };
+        steps.AddRange(files.OrderBy(f => f.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)).Select(f => new InstallStep(StepKind.Copy, manifest.Package, Path.Combine(packageDirectory, f), Path.Combine(folder, f), hashes[f])));
+        return new InstallPlan { Package = manifest.Package, Steps = steps, Disabled = [.. disable.Select(m => m.Id)], Method = method };
     }
 
     /// <summary>Executa o plano. Se algo falhar no meio, devolve tudo ao lugar.</summary>
@@ -53,20 +65,22 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
         var started = DateTimeOffset.Now;
         Directory.CreateDirectory(game.DisabledMods);
         var path = Free(Path.Combine(game.DisabledMods, $"{started.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)} {plan.Package}{InstallRecord.FileSuffix}"), []);
-        var record = new InstallRecord { Package = plan.Package, StartedAt = started, Disabled = plan.Disabled, Steps = plan.Steps };
+        var record = new InstallRecord { Package = plan.Package, StartedAt = started, Disabled = plan.Disabled, Steps = plan.Steps, Method = plan.Method };
         // Antes do primeiro passo: se a energia cair no meio, o registro diz o que desfazer.
         record.Save(path);
         try
         {
-            foreach (var step in plan.Steps) Run(step);
+            foreach (var unit in Units(plan.Steps)) Run(unit);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (IsFileProblem(e))
         {
             try
             {
-                foreach (var step in StepsToUndo(record)) Run(step);
+                // O que foi copiado pela metade vai para ~mods_disabled, qualquer que seja o método: o pacote continua
+                // inteiro na pasta de saída, e assim ~mods fica exatamente como era.
+                foreach (var unit in Units(StepsToUndo(record, DisableMethod.Move))) Run(unit);
             }
-            catch (Exception undo) when (undo is IOException or UnauthorizedAccessException)
+            catch (Exception undo) when (IsFileProblem(undo))
             {
                 throw new InstallException($"A instalação falhou ({e.Message}) e não consegui devolver tudo ao lugar ({undo.Message}). Feche o jogo e desfaça com: sbmod rollback \"{path}\"", e);
             }
@@ -77,16 +91,18 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
         return path;
     }
 
-    /// <summary>O que desfazer uma instalação faria. O pacote instalado vai para <c>~mods_disabled</c>, e os mods voltam.</summary>
+    /// <summary>
+    /// O que desfazer uma instalação faria. O pacote instalado sai do mesmo jeito que os mods saíram, e os mods voltam:
+    /// de <c>~mods_disabled</c>, do nome com <c>.disabled</c> ou do zip.
+    /// </summary>
     public InstallPlan PlanRollback(string recordPath)
     {
         var record = InstallRecord.Load(recordPath);
         if (record.UndoneAt is not null) throw new InstallException($"Esta instalação já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
-        var steps = StepsToUndo(record);
+        var steps = StepsToUndo(record, record.Method);
         if (steps.Count == 0) throw new InstallException("Não há nada a desfazer: nenhum dos arquivos desta instalação está onde ela os deixou.");
-        var blocked = steps.Where(s => File.Exists(s.Target)).ToList();
-        if (blocked.Count > 0) throw new InstallException($"Não dá para desfazer: já existe outro arquivo em {blocked[0].Target}. Tire-o de lá antes.");
-        return new InstallPlan { Package = record.Package, Steps = steps, Disabled = [record.Package] };
+        if (steps.FirstOrDefault(IsBlocked) is { } blocked) throw new InstallException($"Não dá para desfazer: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
+        return new InstallPlan { Package = record.Package, Steps = steps, Disabled = [record.Package], Method = record.Method };
     }
 
     /// <param name="confirmation">O código do plano de <see cref="PlanRollback"/>.</param>
@@ -94,62 +110,326 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
     {
         var plan = PlanRollback(recordPath);
         if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
-        var done = new Stack<InstallStep>();
+        var done = new Stack<Action>();
         try
         {
-            foreach (var step in plan.Steps)
-            {
-                Run(step);
-                done.Push(step);
-            }
+            foreach (var unit in Units(plan.Steps)) done.Push(Run(unit));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (IsFileProblem(e))
         {
-            foreach (var step in done) Run(step with { Source = step.Target, Target = step.Source });
+            try
+            {
+                foreach (var undo in done) undo();
+            }
+            catch (Exception again) when (IsFileProblem(again))
+            {
+                throw new InstallException($"Não consegui desfazer a instalação ({e.Message}) nem voltar ao que era antes ({again.Message}). Feche o jogo e tente desfazer de novo.", e);
+            }
             throw new InstallException($"Não consegui desfazer a instalação, e nada mudou: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
         }
         (InstallRecord.Load(recordPath) with { UndoneAt = DateTimeOffset.Now }).Save(recordPath);
     }
 
-    /// <summary>Registros das instalações feitas, da mais nova para a mais antiga.</summary>
+    /// <summary>Registros das instalações feitas, da mais nova para a mais antiga. Ficam em <c>~mods_disabled</c> em todos os métodos.</summary>
     public IReadOnlyList<(string Path, InstallRecord Record)> Records() => !Directory.Exists(game.DisabledMods)
         ? []
         : [.. Directory.GetFiles(game.DisabledMods, "*" + InstallRecord.FileSuffix).Select(f => (f, InstallRecord.Load(f))).OrderByDescending(r => r.Item2.StartedAt)];
 
-    private List<InstallStep> Disable(string mod, IReadOnlyList<string> files, HashSet<string> taken)
+    /// <summary>
+    /// Os passos que tiram um mod. Os arquivos de um mod ficam juntos: se um dos nomes está ocupado, todos mudam de
+    /// pasta, ou o zip muda de nome.
+    /// </summary>
+    /// <param name="hashes">O hash de cada arquivo; só o zip precisa.</param>
+    private List<InstallStep> Disable(string mod, IReadOnlyList<string> files, DisableMethod method, HashSet<string> taken, IReadOnlyDictionary<string, string>? hashes)
     {
-        // Os arquivos de um mod ficam juntos: se um dos nomes está ocupado, muda a pasta de todos.
+        var ordered = files.Order(StringComparer.Ordinal).ToList();
         for (var n = 1; ; n++)
         {
-            var root = n == 1 ? game.DisabledMods : Path.Combine(game.DisabledMods, $"outra cópia {n}");
-            var steps = files.Order(StringComparer.Ordinal).Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(root, Path.GetRelativePath(game.Mods, f)) + GameLayout.DisabledSuffix)).ToList();
+            List<InstallStep> steps = method switch
+            {
+                DisableMethod.Move => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(game.DisabledMods, n), Path.GetRelativePath(game.Mods, f)) + GameLayout.DisabledSuffix))],
+                DisableMethod.Rename => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(Path.GetDirectoryName(f)!, n), Path.GetFileName(f)) + GameLayout.DisabledSuffix))],
+                _ => Zip(mod, ordered, n, hashes ?? throw new InvalidOperationException("O zip precisa do hash de cada arquivo.")),
+            };
             if (steps.Any(s => File.Exists(s.Target) || taken.Contains(s.Target))) continue;
             taken.UnionWith(steps.Select(s => s.Target));
             return steps;
         }
     }
 
-    private static void Run(InstallStep step)
+    /// <summary>A pasta da n-ésima cópia de um mod desativado: a própria pasta na primeira, e uma subpasta nas outras.</summary>
+    private static string Another(string folder, int n) => n == 1 ? folder : Path.Combine(folder, $"outra cópia {n}");
+
+    /// <summary>Um zip com o nome do mod, na pasta dos arquivos dele. Os arquivos ficam na raiz do zip.</summary>
+    private static List<InstallStep> Zip(string mod, IReadOnlyList<string> files, int n, IReadOnlyDictionary<string, string> hashes)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(step.Target)!);
-        // Nenhum dos dois passa por cima de um arquivo que já exista.
-        if (step.Kind == StepKind.Copy) File.Copy(step.Source, step.Target, overwrite: false);
-        else File.Move(step.Source, step.Target, overwrite: false);
+        var name = mod[(mod.LastIndexOfAny(['/', '\\']) + 1)..];
+        var zip = Path.Combine(CommonFolder(files), (n == 1 ? name : $"{name} ({n})") + ".zip");
+        return [.. files.Select(f => new InstallStep(StepKind.Compress, mod, f, zip, hashes[f]))];
+    }
+
+    /// <summary>O hash de cada arquivo, que só o zip usa. Vem do disco, e não do cache: é com ele que o zip é conferido.</summary>
+    private static async Task<IReadOnlyDictionary<string, string>?> HashesAsync(IReadOnlyList<string> files, DisableMethod method, CancellationToken cancellation)
+    {
+        if (method != DisableMethod.Zip) return null;
+        var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var file in files) hashes[file] = await FileHasher.Instance.Sha256Async(file, cancellation);
+        return hashes;
     }
 
     /// <summary>Os passos contrários, de trás para a frente, só para o que de fato foi feito.</summary>
-    private List<InstallStep> StepsToUndo(InstallRecord record)
+    /// <param name="method">Como sai o que a instalação copiou.</param>
+    private List<InstallStep> StepsToUndo(InstallRecord record, DisableMethod method)
     {
         var steps = new List<InstallStep>();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var copies = record.Steps.Where(s => s.Kind == StepKind.Copy && File.Exists(s.Target)).Select(s => s.Target).ToList();
-        if (copies.Count > 0) steps.AddRange(Disable(record.Package, copies, taken));
-        foreach (var step in record.Steps.Where(s => s.Kind == StepKind.Move).Reverse())
+        var copies = record.Steps.Where(s => s.Kind == StepKind.Copy && File.Exists(s.Target)).ToList();
+        if (copies.Count > 0)
         {
-            if (File.Exists(step.Target)) steps.Add(new InstallStep(StepKind.Move, step.Mod, step.Target, step.Source));
+            var hashes = method == DisableMethod.Zip
+                ? copies.ToDictionary(s => s.Target, s => s.Sha256 ?? throw new InstallException("O registro desta instalação não tem o hash dos arquivos copiados, e sem ele o zip não pode ser conferido."))
+                : null;
+            steps.AddRange(Disable(record.Package, [.. copies.Select(s => s.Target)], method, taken, hashes));
+        }
+        foreach (var unit in Units(record.Steps).Reverse())
+        {
+            switch (unit[0].Kind)
+            {
+                case StepKind.Move when File.Exists(unit[0].Target):
+                    steps.Add(Reversed(unit[0]));
+                    break;
+                case StepKind.Compress when IsOurZip(unit):
+                    steps.AddRange(unit.Select(Reversed));
+                    break;
+            }
         }
         return steps;
     }
+
+    /// <summary>
+    /// O zip de um passo existe e guarda exatamente os arquivos que a instalação pôs nele, com o mesmo hash. Um zip que
+    /// o usuário pôs com o mesmo nome depois do plano não é dela, e nada é feito com ele.
+    /// </summary>
+    private static bool IsOurZip(IReadOnlyList<InstallStep> unit)
+    {
+        var zip = unit[0].Target;
+        if (!File.Exists(zip)) return false;
+        try
+        {
+            Check(zip, zip, unit);
+            return true;
+        }
+        catch (Exception e) when (IsFileProblem(e))
+        {
+            return false;
+        }
+    }
+
+    /// <summary>O destino já tem outra coisa. Um arquivo que já voltou do zip, igual ao que saiu, não atrapalha.</summary>
+    private static bool IsBlocked(InstallStep step) => step.Kind == StepKind.Extract
+        ? File.Exists(step.Target) && Sha256(step.Target) != step.Sha256
+        : File.Exists(step.Target);
+
+    /// <summary>Faz um passo, ou todos os passos de um mesmo zip, e devolve o que o desfaz.</summary>
+    private static Action Run(IReadOnlyList<InstallStep> unit)
+    {
+        var step = unit[0];
+        switch (step.Kind)
+        {
+            case StepKind.Copy:
+                Directory.CreateDirectory(Path.GetDirectoryName(step.Target)!);
+                File.Copy(step.Source, step.Target, overwrite: false);
+                // Uma cópia não é desfeita apagando (§4.2). Numa instalação que falha, quem a tira é StepsToUndo.
+                return () => { };
+            case StepKind.Move:
+                Move(step.Source, step.Target);
+                return () => Move(step.Target, step.Source);
+            case StepKind.Compress:
+                Compress(unit);
+                return () => Extract([.. unit.Select(Reversed)]);
+            default:
+                var created = Extract(unit).ToHashSet(StringComparer.Ordinal);
+                return () => Compress([.. unit.Select(Reversed)], created);
+        }
+    }
+
+    private static void Move(string source, string target)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        // Nunca passa por cima de um arquivo que já exista.
+        File.Move(source, target, overwrite: false);
+    }
+
+    /// <summary>
+    /// Põe os arquivos num zip novo, relê o zip e confere o hash de cada um; só então os originais saem. Se algo falhar,
+    /// os originais ficam, ou voltam do zip, e o zip não fica.
+    /// </summary>
+    /// <param name="remove">Os arquivos que saem depois da conferência; nulo = todos.</param>
+    private static void Compress(IReadOnlyList<InstallStep> unit, IReadOnlySet<string>? remove = null)
+    {
+        var zip = unit[0].Target;
+        if (File.Exists(zip)) throw new IOException($"Já existe {zip}.");
+        var temp = zip + TempSuffix;
+        try
+        {
+            // Um zip pela metade, de uma tentativa interrompida: os arquivos dele continuam no lugar.
+            File.Delete(temp);
+            using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
+            {
+                foreach (var step in unit) archive.CreateEntryFromFile(step.Source, EntryName(zip, step.Source), CompressionLevel.Fastest);
+            }
+            Check(temp, zip, unit);
+            File.Move(temp, zip, overwrite: false);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+
+        try
+        {
+            // O .pak primeiro: sem ele, o jogo já não monta o resto do mod.
+            foreach (var step in unit.Where(s => remove?.Contains(s.Source) ?? true).OrderBy(s => !s.Source.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)))
+            {
+                File.Delete(step.Source);
+            }
+        }
+        catch (Exception e) when (IsFileProblem(e))
+        {
+            // O que já saiu volta do zip, conferido, e o zip sai: tudo fica como estava.
+            Extract([.. unit.Select(Reversed)]);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Põe de volta cada arquivo do zip que falta, com o hash conferido; só então o zip sai. Um arquivo que já está no
+    /// lugar, igual ao que saiu, fica como está. Se algo falhar, o zip fica, e o que foi tirado dele agora sai de novo.
+    /// </summary>
+    /// <returns>Os arquivos postos de volta.</returns>
+    private static List<string> Extract(IReadOnlyList<InstallStep> unit)
+    {
+        var zip = unit[0].Source;
+        var created = new List<string>();
+        try
+        {
+            using (var archive = ZipFile.OpenRead(zip))
+            {
+                // O zip tem de ser exatamente o que a instalação fez: os mesmos arquivos, e nada mais.
+                var names = unit.Select(s => EntryName(zip, s.Target)).ToHashSet(StringComparer.Ordinal);
+                if (archive.Entries.Count != names.Count || archive.Entries.Any(e => !names.Contains(e.FullName))) throw new IOException($"{zip} não é o zip que a instalação fez; ele fica onde está.");
+                foreach (var step in unit)
+                {
+                    var name = EntryName(zip, step.Target);
+                    var entry = archive.GetEntry(name)!;
+                    if (File.Exists(step.Target))
+                    {
+                        if (Sha256(step.Target) != step.Sha256) throw new IOException($"Já existe outro arquivo em {step.Target}.");
+                        // Já está no lugar. Antes de o zip sair, falta conferir que ele guarda o mesmo arquivo.
+                        if (Sha256(entry) != step.Sha256) throw new IOException($"{name}, em {zip}, não é o arquivo que saiu; o zip fica onde está.");
+                        continue;
+                    }
+                    Directory.CreateDirectory(Path.GetDirectoryName(step.Target)!);
+                    var temp = step.Target + TempSuffix;
+                    try
+                    {
+                        entry.ExtractToFile(temp, overwrite: true);
+                        if (Sha256(temp) != step.Sha256) throw new IOException($"{name}, em {zip}, não é o arquivo que saiu.");
+                        File.Move(temp, step.Target, overwrite: false);
+                    }
+                    finally
+                    {
+                        File.Delete(temp);
+                    }
+                    created.Add(step.Target);
+                }
+            }
+            File.Delete(zip);
+        }
+        catch (Exception e) when (IsFileProblem(e))
+        {
+            // Os mesmos bytes continuam no zip, que fica.
+            foreach (var file in created) File.Delete(file);
+            throw;
+        }
+        return created;
+    }
+
+    /// <summary>Relê o zip e confere que cada arquivo está lá, com o hash do plano, e que não há mais nada.</summary>
+    private static void Check(string path, string zip, IReadOnlyList<InstallStep> unit)
+    {
+        var expected = unit.ToDictionary(s => EntryName(zip, s.Source), s => s.Sha256 ?? throw new InvalidOperationException($"Falta o hash de {s.Source}."), StringComparer.Ordinal);
+        using var archive = ZipFile.OpenRead(path);
+        if (archive.Entries.Count != expected.Count) throw new IOException($"O zip {zip} não saiu com os {expected.Count} arquivos do mod; nada foi apagado.");
+        foreach (var entry in archive.Entries)
+        {
+            if (!expected.TryGetValue(entry.FullName, out var hash) || Sha256(entry) != hash)
+            {
+                throw new IOException($"{entry.FullName}, no zip {zip}, não confere com o arquivo do plano; nada foi apagado.");
+            }
+        }
+    }
+
+    /// <summary>Cada passo sozinho, menos os de um mesmo zip, que andam juntos.</summary>
+    private static IEnumerable<IReadOnlyList<InstallStep>> Units(IReadOnlyList<InstallStep> steps)
+    {
+        for (var i = 0; i < steps.Count;)
+        {
+            var zip = ZipOf(steps[i]);
+            var end = i + 1;
+            while (zip is not null && end < steps.Count && steps[end].Kind == steps[i].Kind && string.Equals(ZipOf(steps[end]), zip, StringComparison.OrdinalIgnoreCase)) end++;
+            yield return [.. steps.Skip(i).Take(end - i)];
+            i = end;
+        }
+    }
+
+    private static string? ZipOf(InstallStep step) => step.Kind switch
+    {
+        StepKind.Compress => step.Target,
+        StepKind.Extract => step.Source,
+        _ => null,
+    };
+
+    /// <summary>O passo que desfaz este: o mesmo arquivo, no sentido contrário.</summary>
+    private static InstallStep Reversed(InstallStep step) => step with
+    {
+        Kind = step.Kind switch
+        {
+            StepKind.Compress => StepKind.Extract,
+            StepKind.Extract => StepKind.Compress,
+            var kind => kind,
+        },
+        Source = step.Target,
+        Target = step.Source,
+    };
+
+    /// <summary>O nome de um arquivo dentro do zip: o caminho a partir da pasta do zip.</summary>
+    private static string EntryName(string zip, string file) => Path.GetRelativePath(Path.GetDirectoryName(zip)!, file).Replace('\\', '/');
+
+    private static string CommonFolder(IReadOnlyList<string> files)
+    {
+        var folder = Path.GetDirectoryName(files[0])!;
+        while (!files.All(f => GameLayout.IsIn(folder, f))) folder = Path.GetDirectoryName(folder)!;
+        return folder;
+    }
+
+    /// <summary>O arquivo ainda vale no jogo: não ganhou <c>.disabled</c> no nome nem é um zip.</summary>
+    private static bool IsActive(string file) =>
+        !GameLayout.IsDisabledName(file) && !GameLayout.IsArchive(file) && !file.EndsWith(TempSuffix, StringComparison.OrdinalIgnoreCase);
+
+    private static string Sha256(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexStringLower(SHA256.HashData(stream));
+    }
+
+    private static string Sha256(ZipArchiveEntry entry)
+    {
+        using var stream = entry.Open();
+        return Convert.ToHexStringLower(SHA256.HashData(stream));
+    }
+
+    private static bool IsFileProblem(Exception e) => e is IOException or UnauthorizedAccessException or InvalidDataException;
 
     private static string Free(string path, HashSet<string> taken)
     {
