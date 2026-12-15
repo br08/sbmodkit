@@ -49,7 +49,8 @@ Quando dois mods trazem o mesmo arquivo, vale o do mod cujo caminho, a partir de
 Como foi medido:
 
 - **Teste 1 do [roteiro](TESTES-NO-JOGO.md).** Dos quatro paks, apareceu a dica do que está na primeira pasta, `SBModKit_A`. Os nomes dos arquivos estavam em outra ordem, então quem decidiu foi a pasta.
-- **Confirmação com os mods instalados.** A varredura do drone durou 3,5 s, e o Bloqueio Perfeito tirou 2 pontos de Equilíbrio. Na `EffectTable`, o ESE-Shield, na pasta `ESE-Shield`, vence o All-in-One, na pasta `Modified Execution Damage`. Na `SkillResultTable`, os dois mods estão na mesma pasta, e o `Eve-All-in-One-Mod_P` vence o `Modified Execution Damage_P` pelo nome do arquivo.
+- **Confirmação com os mods instalados, na mesma pasta.** O Bloqueio Perfeito tirou 2 pontos de Equilíbrio, o valor do All-in-One. Na `SkillResultTable`, ele e o Modified Execution Damage estão na mesma pasta, e o `Eve-All-in-One-Mod_P` vence o `Modified Execution Damage_P` pelo nome do arquivo.
+- **A outra metade da confirmação ainda está pendente.** Na `EffectTable`, a regra diz que o ESE-Shield, na pasta `ESE-Shield`, vence o All-in-One, na pasta `Modified Execution Damage`. O tempo anotado para a varredura do drone, 3,5 s, não decide: o roteiro não dizia o que cronometrar, e a onda da varredura leva esse tempo com ou sem o All-in-One. O que muda com a tabela é o tempo em que os inimigos ficam marcados, como mostrou o teste 2.
 - O resultado concorda com um conjunto de mods instalado que numera a variante com `0_` e a versão base com `9_`. Também concorda com o funcionamento conhecido da UE 4.26 para containers IoStore: os paks são montados em ordem decrescente de caminho e, com prioridade igual, vale o último montado. O modelo do `retoc`, em que vence o último nome, não vale para este jogo.
 
 O que não foi medido:

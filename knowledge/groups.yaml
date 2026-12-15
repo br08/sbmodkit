@@ -9,7 +9,7 @@
 - title: Dano das execuções
   match: ["SkillDamage_EveLink*"]
   tags: [Combate]
-- title: Asas do modo Tachy
+- title: Asa do modo Tachy
   match: ["*Tachy*Wing*"]
   tags: [Traje]
 - title: Energia Explosiva (Burst) ganha por golpe

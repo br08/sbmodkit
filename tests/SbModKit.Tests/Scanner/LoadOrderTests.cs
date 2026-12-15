@@ -23,7 +23,8 @@ public class LoadOrderTests
     [Fact]
     public void Primeiro_decide_a_pasta_e_na_mesma_pasta_o_nome_do_arquivo()
     {
-        // A confirmação com os mods instalados: 3,5 s de varredura e 2 pontos de Equilíbrio por bloqueio.
+        // Pasta: o ESE-Shield vence pela regra do teste 1, que ainda não foi conferida com estes mods no jogo.
+        // Nome do arquivo: no jogo, o Bloqueio Perfeito tirou 2 pontos de Equilíbrio, o valor do All-in-One.
         var shield = Mod("ESE-Shield/ESE-Shield_P");
         var aio = Mod("Modified Execution Damage/Eve-All-in-One-Mod_P");
         var med = Mod("Modified Execution Damage/Modified Execution Damage_P");

@@ -4,7 +4,7 @@
 
 ```text
 sbmod edit all-in-one --off 1                      desliga o grupo 1 do diff
-sbmod edit all-in-one --off traje --off "asas do"  ou por um trecho do título
+sbmod edit all-in-one --off traje --off "asa do"   ou por um trecho do título
 sbmod edit all-in-one --off c115b463f2             ou só uma mudança, pelo código que aparece em diff --raw
 sbmod edit all-in-one --off 1 --dry-run            mostra o que seria feito, sem gerar nada
 sbmod edit all-in-one --set "EffectTable/SkillDamage_EveLink/CalculationValue=-1,5"
