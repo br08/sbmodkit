@@ -30,23 +30,27 @@ Resultado: `Peixe`
 
 ### Confirmação com os seus mods, sem instalar nada
 
-Vale enquanto `Eve-All-in-One-Mod_P`, `ESE-Shield_P` e `Modified Execution Damage_P` estiverem os três em `~mods`, como estão hoje. Eles disputam duas tabelas, e em cada uma só um deles tem efeito:
+Vale com `Eve-All-in-One-Mod_P`, `ESE-Shield_P` e `Modified Execution Damage_P` os três em `~mods`, como estavam antes do teste 2. Eles disputam duas tabelas, e em cada uma só um deles tem efeito:
 
-- **EffectTable**, entre o ESE-Shield e o All-in-One. O All-in-One muda a varredura do drone de 3,5 s para 30 s; o ESE-Shield mantém os 3,5 s.
+- **EffectTable**, entre o ESE-Shield e o All-in-One. Com o All-in-One, a varredura do drone deixa os inimigos marcados por 30 s; com o ESE-Shield, por 3,5 s, como no jogo original.
 - **SkillResultTable**, entre o All-in-One e o Modified Execution Damage, que estão na mesma pasta. O Bloqueio Perfeito com a espada, fora do Modo Tachy, tira do inimigo 1 ponto de Equilíbrio no jogo original, 2 com o All-in-One e 6 com o Modified Execution Damage.
 
-1. Use a varredura do drone e conte o tempo.
+1. Use a varredura do drone e conte quanto tempo os inimigos ficam marcados. Não conte a onda que se espalha: ela leva 3,5 s com ou sem o All-in-One.
 2. Faça bloqueios perfeitos com a espada num inimigo comum e veja quanto o Equilíbrio dele cai em cada um. Se for difícil contar os pontos, conte quantos bloqueios são precisos para quebrá-lo: com 6 por bloqueio, bem menos que com 2.
 
-| Varredura        | Equilíbrio por bloqueio | Quer dizer                                                                                           |
-| ---------------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
-| 3,5 s            | 2                       | vence o primeiro em ordem alfabética: o ESE-Shield na EffectTable e o All-in-One na SkillResultTable |
-| 30 s             | 6                       | vence o último: o All-in-One na EffectTable e o Modified Execution Damage na SkillResultTable        |
-| outra combinação |                         | a ordem não é a alfabética; anote o que viu                                                          |
+| Inimigos marcados | Equilíbrio por bloqueio | Quer dizer                                                                                           |
+| ----------------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| poucos segundos   | 2                       | vence o primeiro em ordem alfabética: o ESE-Shield na EffectTable e o All-in-One na SkillResultTable |
+| cerca de 30 s     | 6                       | vence o último: o All-in-One na EffectTable e o Modified Execution Damage na SkillResultTable        |
+| outra combinação  |                         | a ordem não é a alfabética; anote o que viu                                                          |
 
 O resultado deve concordar com o da dica da tela de carregamento. Ele também mostra o que está valendo hoje: em cada tabela, o que o mod perdedor muda não tem efeito, inclusive a troca de traje do mod que perde a EffectTable. Para ter os três, junte-os na tela **Juntar mods** da interface ou com `sbmod merge`.
 
 Varredura: `3,5 s` Equilíbrio por bloqueio: `2`
+
+O Equilíbrio confirma a regra na `SkillResultTable`. A varredura ainda não decide nada: quando ela foi anotada, o roteiro não dizia o que cronometrar, e a onda leva 3,5 s com qualquer um dos dois mods. Para fechar a metade da `EffectTable`, desfaça o teste 2, que devolve os três mods a `~mods`, e conte os inimigos marcados.
+
+Inimigos marcados: `________`
 
 ## 2. All-in-One sem a troca de traje e com o dano de execução (F4)
 
@@ -57,14 +61,16 @@ Varredura: `3,5 s` Equilíbrio por bloqueio: `2`
    Se algum deles não estiver instalado, tire-o do comando. O próprio programa avisa se sobrar um mod que atrapalhe o teste.
 3. No jogo, confira:
 
-| O que fazer                          | O que deve acontecer                         | Resultado                          |
-| ------------------------------------ | -------------------------------------------- | ---------------------------------- |
-| Deixar o escudo da EVE chegar a zero | A roupa não muda                             | `A roupa não muda`                 |
-| Executar um inimigo comum atordoado  | Tira bem mais vida que sem o mod             | `Tira bem mais vida que sem o mod` |
-| Executar um chefe atordoado          | Tira bem mais vida que sem o mod             | `Tira bem mais vida que sem o mod` |
-| Usar a varredura do drone            | Dura cerca de 30 s (no jogo original, 3,5 s) | `3,5 s`                            |
+| O que fazer                          | O que deve acontecer                                                   | Resultado                          |
+| ------------------------------------ | ---------------------------------------------------------------------- | ---------------------------------- |
+| Deixar o escudo da EVE chegar a zero | A roupa não muda                                                       | `A roupa não muda`                 |
+| Executar um inimigo comum atordoado  | Tira bem mais vida que sem o mod                                       | `Tira bem mais vida que sem o mod` |
+| Executar um chefe atordoado          | Tira bem mais vida que sem o mod                                       | `Tira bem mais vida que sem o mod` |
+| Usar a varredura do drone            | Os inimigos ficam marcados por cerca de 30 s (no jogo original, 3,5 s) | `~30 s`                            |
 
-A varredura do drone serve para saber se o pacote foi carregado: se ela durar 3,5 s, o problema é de instalação, e não da edição.
+A varredura do drone e a execução do chefe mostram se a `EffectTable` do pacote foi carregada, porque neste pacote elas só mudam nessa tabela; a execução do inimigo comum muda também na `SkillResultTable`. Se os inimigos ficarem marcados só por 3,5 s, o problema é de instalação, e não da edição. Não conte a onda que se espalha: ela leva 3,5 s com ou sem o mod. Na primeira tentativa, foi a onda que se cronometrou.
+
+**Resultado:** o pacote funcionou. As duas tabelas dele carregaram e, como a roupa não mudou, a troca de traje saiu de fato.
 
 ## 3. Dois mods da mesma tabela funcionando juntos (F5)
 
