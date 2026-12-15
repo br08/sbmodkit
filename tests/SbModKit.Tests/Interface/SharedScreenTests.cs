@@ -57,6 +57,7 @@ public class SharedScreenTests
         Assert.False(same.CanMerge);
         Assert.Equal("Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar um deles por outra versão, a cópia do outro pode continuar valendo.", same.Verdict);
         Assert.NotNull(same.Note);
+        Assert.Equal("Não dá para saber qual deles vale hoje: o QuickSprintAnywhere fica em LogicMods, e o teste no jogo só mediu mods de ~mods.", same.Doubt);
         Assert.All(same.Files, f => Assert.Equal("idêntico nos mods", f.Summary));
 
         var different = shared.Groups.Single(g => g.Title == "Stuck_Hair_Fixer_Old_P × Stuck_Hair_Fixer_P (LogicMods)");
@@ -67,10 +68,45 @@ public class SharedScreenTests
         // Só o cartão dos mods que dá para juntar tem o botão, e só ele não tem a nota.
         var tables = shared.Groups.Single(g => g.CanMerge);
         Assert.Null(tables.Note);
+        Assert.Equal("Hoje só o Eve-All-in-One-Mod_P tem efeito nestes arquivos. Dá para juntar decidindo 1 conflito.", tables.Verdict);
+        Assert.Null(tables.Doubt);
         var visible = screen.All<Button>(b => b.Content is "Juntar estes mods").Where(b => b.IsEffectivelyVisible).ToList();
         Assert.Same(tables, Assert.Single(visible).DataContext);
         screen.Save("2-arquivos-em-comum-logicmods");
         screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task Diz_qual_mod_vale_hoje_pela_ordem_alfabetica()
+    {
+        const string mesh = "/Game/Art/Character/PC/CH_P_EVE_25/CH_P_EVE_25";
+        const string sound = "/Game/Sound/Eve/Voice";
+        var kit = new FakeKit();
+        var first = Blueprints(Samples.Mod("1_SBPRX/Suit_P"), [mesh]);
+        var cape = Blueprints(Samples.Mod("Suit Cape Removal/Suit(Type2)_P"), [mesh]);
+        var voiceA = Blueprints(Samples.Mod("Voice/VoiceA_P"), [sound]);
+        var voiceB = Blueprints(Samples.Mod("Voice/VoiceB_P"), [sound]);
+        var g = Blueprints(Samples.Mod("MR09/MR09G_P"), ["/Game/Art/X"]);
+        var gr = Blueprints(Samples.Mod("MR09/MR09GR_P"), ["/Game/Art/X"]);
+        kit.Mods.AddRange([first, cape, voiceA, voiceB, g, gr]);
+        kit.Shared = new ConflictReport(
+            [.. kit.Mods],
+            [
+                new SharedAsset(mesh, [first.Id, cape.Id], ContentComparer.OutcomeOf(mesh, inGame: true, [(first.Id, "a"), (cape.Id, "b")])),
+                new SharedAsset(sound, [voiceA.Id, voiceB.Id], ContentComparer.OutcomeOf(sound, inGame: true, [(voiceA.Id, "igual"), (voiceB.Id, "igual")])),
+                new SharedAsset("/Game/Art/X", [g.Id, gr.Id], ContentComparer.OutcomeOf("/Game/Art/X", inGame: true, [(g.Id, "a"), (gr.Id, "b")])),
+            ]);
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        await shell.StartAsync();
+        var shared = shell.Pages.OfType<SharedViewModel>().Single();
+        shell.Page = shared;
+        await shared.ShowAsync();
+
+        Assert.Equal("Hoje aparece a versão do Suit_P. Para usar a do Suit(Type2)_P, desligue o Suit_P.", shared.Groups.Single(x => x.Title.StartsWith("Suit_P")).Verdict);
+        Assert.Equal("Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar o VoiceB_P por outra versão, a cópia do VoiceA_P continua valendo.", shared.Groups.Single(x => x.Title.StartsWith("VoiceA_P")).Verdict);
+        var unsure = shared.Groups.Single(x => x.Title.StartsWith("MR09G_P"));
+        Assert.Equal("Só a versão de um deles aparece no jogo. Para escolher qual, desligue o outro.", unsure.Verdict);
+        Assert.StartsWith("Não dá para saber qual deles vale hoje: os nomes diferem num caractere", unsure.Doubt);
     }
 
     private static ModPackage Blueprints(ModPackage mod, IEnumerable<string> paths) =>

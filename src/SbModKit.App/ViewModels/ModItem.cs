@@ -4,7 +4,8 @@ namespace SbModKit.App.ViewModels;
 
 /// <summary>Um mod numa lista.</summary>
 /// <param name="SharedFiles">Quantos arquivos dele outro mod ligado também traz.</param>
-public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<string> Warnings)
+/// <param name="Losses">Em quais desses arquivos vale outro mod; nulo se nenhum outro mod ligado traz os mesmos.</param>
+public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<string> Warnings, ModLosses? Losses = null)
 {
     public ModItem(ModPackage mod)
         : this(mod, 0, [])
@@ -21,6 +22,18 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     public bool HasWarnings => Warnings.Count > 0;
 
     public string? Shared => SharedFiles == 0 ? null : Counted.Of(SharedFiles, "arquivo em comum", "arquivos em comum");
+
+    /// <summary>Em todos os arquivos dele vale outro mod ligado: hoje ele não muda nada no jogo.</summary>
+    public bool HasNoEffect => Losses is { Lost: > 0 } losses && losses.Lost == Mod.Assets.Count;
+
+    /// <summary>Em que arquivos dele vale outro mod, pela ordem medida no jogo; nulo se não há o que dizer.</summary>
+    public string? Effect => Losses switch
+    {
+        null => null,
+        { Lost: 0 } l => $"Em {Counted.Of(l.Unsure, "arquivo que outro mod também traz", "arquivos que outro mod também traz")}, não dá para saber qual mod vale.",
+        var l when HasNoEffect => $"Hoje não tem efeito: {(l.Lost == 1 ? "no único arquivo dele" : $"em todos os {l.Lost} arquivos dele")}, vale {Winners(l)}.",
+        var l => $"Em {l.Lost} dos {Mod.Assets.Count} arquivos dele, vale {Winners(l)}." + (l.Unsure > 0 ? $" Em mais {l.Unsure}, não dá para saber qual vale." : ""),
+    };
 
     public string Subtitle => string.Join(" · ", new[]
     {
@@ -46,6 +59,8 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// <c>~mods_disabled</c> e outra com <c>.disabled</c> no nome, dentro de <c>~mods</c>.
     /// </summary>
     internal static string KeyOf(ModPackage mod) => $"{mod.Id}|{mod.Enabled}|{mod.Folder}".ToUpperInvariant();
+
+    private static string Winners(ModLosses losses) => losses.Winners.Count == 1 ? $"o {losses.Winners[0].Name}" : LoadOrder.NamesOf(losses.Winners);
 
     private static bool IsTable(ProvidedAsset asset) => asset.AssetClass == "DataTable";
 

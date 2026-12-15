@@ -32,6 +32,24 @@ public class ModsScreenTests
     }
 
     [Fact]
+    public async Task Marca_os_mods_em_que_vale_outro_mod_pela_ordem_alfabetica()
+    {
+        var (_, mods, _) = await OpenAsync(kit => kit.Mods.Add(Samples.Mod("Zeta/Zeta_P", Samples.Effects, Samples.Skills, "/Game/Local/Data/ItemTable")));
+
+        Assert.EndsWith("; 1 não tem efeito hoje", mods.Summary);
+        var combat = mods.Items.Single(i => i.Name == "CombatOverhaul_P");
+        Assert.True(combat.HasNoEffect);
+        Assert.Equal("Hoje não tem efeito: no único arquivo dele, vale o Eve-All-in-One-Mod_P.", combat.Effect);
+        var zeta = mods.Items.Single(i => i.Name == "Zeta_P");
+        Assert.False(zeta.HasNoEffect);
+        Assert.Equal("Em 2 dos 3 arquivos dele, vale o Eve-All-in-One-Mod_P.", zeta.Effect);
+        Assert.Null(mods.Items.Single(i => i.Name == "Eve-All-in-One-Mod_P").Effect);
+
+        mods.Filter = 3;
+        Assert.Equal(["CombatOverhaul_P"], mods.Items.Select(i => i.Name));
+    }
+
+    [Fact]
     public async Task Busca_e_filtro_nao_perdem_o_mod_aberto()
     {
         var (_, mods, _) = await OpenAsync();

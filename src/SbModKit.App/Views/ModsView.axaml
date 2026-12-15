@@ -24,6 +24,7 @@
               <TextBlock Classes="muted small" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
               <StackPanel Orientation="Horizontal">
                 <Border Classes="tag" IsVisible="{Binding Shared, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,2,6,0"><TextBlock Text="{Binding Shared}" /></Border>
+                <Border Classes="tag attention" IsVisible="{Binding HasNoEffect}" Margin="0,2,6,0"><TextBlock Text="sem efeito hoje" /></Border>
                 <Border Classes="tag attention" IsVisible="{Binding HasWarnings}" Margin="0,2,6,0"><TextBlock Text="com aviso" /></Border>
               </StackPanel>
             </StackPanel>
