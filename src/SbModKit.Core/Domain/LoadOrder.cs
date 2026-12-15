@@ -14,7 +14,12 @@ public sealed record Precedence(ModPackage? Winner, string? Doubt)
 /// <param name="Lost">Em quantos deles vale, com certeza, outro mod.</param>
 /// <param name="Winners">Os mods que valem nesses arquivos.</param>
 /// <param name="Unsure">Em quantos não dá para saber qual vale.</param>
-public sealed record ModLosses(int Lost, IReadOnlyList<ModPackage> Winners, int Unsure);
+/// <param name="Files">Quantos arquivos o mod traz, ao todo.</param>
+public sealed record ModLosses(int Lost, IReadOnlyList<ModPackage> Winners, int Unsure, int Files)
+{
+    /// <summary>Em todos os arquivos dele vale outro mod: hoje ele não muda nada no jogo.</summary>
+    public bool HasNoEffect => Lost > 0 && Lost == Files;
+}
 
 /// <summary>
 /// Qual mod vale quando vários trazem o mesmo arquivo. O teste 1 do roteiro mostrou que vale o pak cujo caminho, a
@@ -79,11 +84,13 @@ public static partial class LoadOrder
         var lost = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var unsure = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var winners = new Dictionary<string, List<ModPackage>>(StringComparer.OrdinalIgnoreCase);
+        var files = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in overlaps)
         {
             var winner = Of(entry).Winner;
             foreach (var mod in entry.ProvidedBy)
             {
+                files.TryAdd(mod.Id, mod.Assets.Select(a => a.GamePath).Distinct(StringComparer.OrdinalIgnoreCase).Count());
                 if (winner is null)
                 {
                     unsure[mod.Id] = unsure.GetValueOrDefault(mod.Id) + 1;
@@ -98,7 +105,7 @@ public static partial class LoadOrder
         }
         return lost.Keys.Union(unsure.Keys, StringComparer.OrdinalIgnoreCase).ToDictionary(
             id => id,
-            id => new ModLosses(lost.GetValueOrDefault(id), (IReadOnlyList<ModPackage>?)winners.GetValueOrDefault(id) ?? [], unsure.GetValueOrDefault(id)),
+            id => new ModLosses(lost.GetValueOrDefault(id), (IReadOnlyList<ModPackage>?)winners.GetValueOrDefault(id) ?? [], unsure.GetValueOrDefault(id), files[id]),
             StringComparer.OrdinalIgnoreCase);
     }
 

@@ -42,7 +42,15 @@ internal static class ScanCommand
         game = inventory.Game.Root,
         build = new { inventory.Build.Id, inventory.Build.CompiledAt },
         mods = inventory.Mods,
-        overlaps = inventory.Overlaps().Select(o => new { o.GamePath, o.AssetClass, o.ClassIsGuess, providedBy = o.ProvidedBy.Select(m => m.Id) }),
+        overlaps = inventory.Overlaps().Select(o => (Entry: o, Precedence: LoadOrder.Of(o))).Select(x => new
+        {
+            x.Entry.GamePath,
+            x.Entry.AssetClass,
+            x.Entry.ClassIsGuess,
+            providedBy = x.Entry.ProvidedBy.Select(m => m.Id),
+            winner = x.Precedence.Winner?.Id,
+            doubt = x.Precedence.Doubt,
+        }),
         warnings = inventory.Warnings,
     };
 
@@ -86,7 +94,7 @@ internal static class ScanCommand
             AnsiConsole.MarkupLine("[green]Nenhum asset é fornecido por mais de um mod ligado.[/]");
             return;
         }
-        AnsiConsole.MarkupLineInterpolated($"[bold]{overlaps.Count} assets fornecidos por mais de um mod[/] (sem merge, só um deles tem efeito):");
+        AnsiConsole.MarkupLineInterpolated($"[bold]{overlaps.Count} assets fornecidos por mais de um mod[/] (sem merge, só um deles tem efeito: o que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo):");
         // O mesmo par de mods costuma repetir várias texturas; junta tudo numa entrada só.
         foreach (var group in overlaps.GroupBy(o => string.Join('\n', o.ProvidedBy.Select(m => m.Id))).OrderByDescending(g => g.Any(o => o.AssetClass == "DataTable")))
         {
@@ -96,8 +104,20 @@ internal static class ScanCommand
                 AnsiConsole.MarkupLine($"  [yellow]{Markup.Escape(asset.GamePath)}[/] [grey]{Markup.Escape(asset.AssetClass)}{(asset.ClassIsGuess ? " (pelo nome)" : "")}[/]");
             }
             if (group.Count() > 6) AnsiConsole.MarkupLineInterpolated($"  [grey]… e mais {group.Count() - 6}[/]");
-            foreach (var mod in group.First().ProvidedBy) AnsiConsole.MarkupLineInterpolated($"    ← {mod.Id}");
+            var precedence = LoadOrder.Of(group.First().ProvidedBy, [.. group.Select(o => o.GamePath)]);
+            foreach (var mod in group.First().ProvidedBy)
+            {
+                AnsiConsole.MarkupLine($"    ← {Markup.Escape(mod.Id)}{(precedence.Winner?.Id == mod.Id ? " [green](vale hoje)[/]" : "")}");
+            }
+            if (precedence.Doubt is { } doubt) AnsiConsole.MarkupLineInterpolated($"    [grey]Não dá para saber qual vale: {doubt}.[/]");
         }
+
+        var losses = LoadOrder.LossesOf(overlaps);
+        var idle = inventory.Mods.Where(m => m.Enabled && losses.TryGetValue(m.Id, out var l) && l.HasNoEffect).ToList();
+        if (idle.Count == 0) return;
+        AnsiConsole.WriteLine();
+        AnsiConsole.MarkupLineInterpolated($"[bold]{MergeReport.Count(idle.Count, "mod não tem efeito hoje", "mods não têm efeito hoje")}[/]: em todos os arquivos deles, vale outro mod.");
+        foreach (var mod in idle) AnsiConsole.MarkupLineInterpolated($"  {mod.Id} [grey]← vale {LoadOrder.NamesOf(losses[mod.Id].Winners)}[/]");
     }
 
     private static void PrintWarnings(Inventory inventory)

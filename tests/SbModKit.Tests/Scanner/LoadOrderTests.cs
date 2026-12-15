@@ -94,9 +94,9 @@ public class LoadOrderTests
 
         var losses = LoadOrder.LossesOf(Inventory.OverlapsOf([aio, med, shield, g, gr]));
 
-        Assert.Equal((1, 0), (losses[aio.Id].Lost, losses[aio.Id].Unsure));
+        Assert.Equal((1, 0, 2, false), (losses[aio.Id].Lost, losses[aio.Id].Unsure, losses[aio.Id].Files, losses[aio.Id].HasNoEffect));
         Assert.Same(shield, Assert.Single(losses[aio.Id].Winners));
-        Assert.Equal(1, losses[med.Id].Lost);
+        Assert.True(losses[med.Id].HasNoEffect);
         Assert.Same(aio, Assert.Single(losses[med.Id].Winners));
         Assert.False(losses.ContainsKey(shield.Id));
         Assert.Equal((0, 1), (losses[g.Id].Lost, losses[g.Id].Unsure));

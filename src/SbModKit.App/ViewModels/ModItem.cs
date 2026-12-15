@@ -24,7 +24,7 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     public string? Shared => SharedFiles == 0 ? null : Counted.Of(SharedFiles, "arquivo em comum", "arquivos em comum");
 
     /// <summary>Em todos os arquivos dele vale outro mod ligado: hoje ele não muda nada no jogo.</summary>
-    public bool HasNoEffect => Losses is { Lost: > 0 } losses && losses.Lost == Mod.Assets.Count;
+    public bool HasNoEffect => Losses?.HasNoEffect == true;
 
     /// <summary>Em que arquivos dele vale outro mod, pela ordem medida no jogo; nulo se não há o que dizer.</summary>
     public string? Effect => Losses switch
@@ -32,7 +32,7 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
         null => null,
         { Lost: 0 } l => $"Em {Counted.Of(l.Unsure, "arquivo que outro mod também traz", "arquivos que outro mod também traz")}, não dá para saber qual mod vale.",
         var l when HasNoEffect => $"Hoje não tem efeito: {(l.Lost == 1 ? "no único arquivo dele" : $"em todos os {l.Lost} arquivos dele")}, vale {Winners(l)}.",
-        var l => $"Em {l.Lost} dos {Mod.Assets.Count} arquivos dele, vale {Winners(l)}." + (l.Unsure > 0 ? $" Em mais {l.Unsure}, não dá para saber qual vale." : ""),
+        var l => $"Em {l.Lost} dos {l.Files} arquivos dele, vale {Winners(l)}." + (l.Unsure > 0 ? $" Em mais {l.Unsure}, não dá para saber qual vale." : ""),
     };
 
     public string Subtitle => string.Join(" · ", new[]
