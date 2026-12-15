@@ -15,14 +15,22 @@ internal static class MergeReport
     public static void PrintSummary(IEnumerable<SharedAsset> assets)
     {
         // O mesmo par de mods costuma repetir dezenas de texturas; as iguais em tudo viram uma linha só.
-        foreach (var group in assets.GroupBy(a => (Mods: string.Join(" × ", a.Mods.Select(ModReference.NameOf)), Text: Summary(a.Outcome), Table: a.Outcome.Accepted.Any(c => c.Change.Path.Row is not null) || a.Outcome.Conflicts.Any(c => c.Path.Row is not null))).OrderByDescending(g => g.Key.Table))
+        foreach (var group in assets.GroupBy(a => (Mods: string.Join(" × ", a.Mods.Select(ModReference.LabelOf)), a.Content, Text: a.Content is null ? Summary(a.Outcome) : null, Table: a.Outcome.Accepted.Any(c => c.Change.Path.Row is not null) || a.Outcome.Conflicts.Any(c => c.Path.Row is not null))).OrderByDescending(g => g.Key.Table))
         {
             var names = group.Select(a => GamePath.ShortName(a.GamePath)).ToList();
             var title = string.Join(", ", names.Take(3)) + (names.Count > 3 ? $" e mais {names.Count - 3}" : "");
             AnsiConsole.MarkupLineInterpolated($"  [bold]{title}[/] [grey]({group.Key.Mods})[/]");
-            AnsiConsole.MarkupLineInterpolated($"    {group.Key.Text}{(names.Count > 1 ? " em cada um" : "")}");
+            AnsiConsole.MarkupLineInterpolated($"    {(group.Key.Content is { } content ? ContentText(content, names.Count) : group.Key.Text + (names.Count > 1 ? " em cada um" : ""))}");
         }
     }
+
+    /// <summary>Um arquivo comparado inteiro só diz se é o mesmo nos mods.</summary>
+    private static string ContentText(ContentMatch content, int files) => content switch
+    {
+        ContentMatch.Identical => files == 1 ? "arquivo idêntico nos mods" : "arquivos idênticos nos mods",
+        ContentMatch.Different => files == 1 ? "cada um tem a sua versão do arquivo" : "cada um tem a sua versão de cada arquivo",
+        _ => "não deu para comparar o conteúdo",
+    };
 
     public static string Summary(MergeOutcome outcome)
     {
