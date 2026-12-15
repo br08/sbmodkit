@@ -1,4 +1,5 @@
 using SbModKit.Core.Domain;
+using SbModKit.Edit;
 using SbModKit.Toolchain.Probes;
 
 namespace SbModKit.Tests.Scanner;
@@ -37,7 +38,7 @@ public class LoadOrderTests
         var sbprx = Mod("1_SBPRX/PlanetDivingSuit6thV3_P");
         var cape = Mod("Planet Diving Suit (6th) V3 Cape Removal/PlanetDivingSuit6thV3(Type2)_P");
         var alt = Mod("0_Stellar Blade Panties Remover Alt/AquaPearl_NoStockings_P");
-        var merged = Mod("00_Merged_P/00_Merged_P");
+        var merged = Mod($"{PackageName.DefaultMerge}/{PackageName.DefaultMerge}");
 
         Assert.Same(sbprx, LoadOrder.Of([cape, sbprx], [Effect]).Winner);
         Assert.Same(merged, LoadOrder.Of([alt, sbprx, cape, merged], [Effect]).Winner);

@@ -5,6 +5,13 @@ public static class PackageName
     /// <summary>O jogo só dá prioridade sobre os próprios arquivos a pacotes com este final (§2.1).</summary>
     public const string Suffix = "_P";
 
+    /// <summary>
+    /// Nome padrão do pacote de um merge. De cada arquivo, o jogo usa a versão do mod que vem primeiro em ordem alfabética
+    /// (teste 1 do roteiro). Com algarismos no começo, o pacote vem antes dos outros mods e vale nos arquivos que eles
+    /// também trazem.
+    /// </summary>
+    public const string DefaultMerge = "00_Merged_P";
+
     /// <summary><c>Mod_P</c> → <c>Mod_edited_P</c>.</summary>
     public static string ForEdit(string mod) => (mod.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase) ? mod[..^Suffix.Length] : mod) + "_edited" + Suffix;
 
