@@ -1,0 +1,120 @@
+using System.Globalization;
+using SbModKit.Core;
+using SbModKit.Core.Domain;
+using SbModKit.Core.Values;
+using SbModKit.Install;
+using SbModKit.Knowledge.Grouping;
+using SbModKit.Merge;
+using SbModKit.Workspace;
+
+namespace SbModKit.Tests.Interface;
+
+/// <summary>Mods, mudanças e conflitos inventados, com nomes parecidos com os de verdade.</summary>
+internal static class Samples
+{
+    public const string Effects = "/Game/Local/Data/EffectTable";
+    public const string Skills = "/Game/Local/Data/SkillResultTable";
+
+    public static readonly GameBuild Build = new(new string('a', 64), new DateTimeOffset(2025, 9, 12, 0, 0, 0, TimeSpan.Zero));
+
+    public static ModPackage Mod(string id, params string[] tables) => new()
+    {
+        Id = id,
+        Name = id[(id.LastIndexOf('/') + 1)..],
+        Folder = "/jogo/SB/Content/Paks/~mods/" + id,
+        Kind = ModKind.Zen,
+        Fingerprint = "f-" + id,
+        Files = [.. new[] { ".pak", ".ucas", ".utoc" }.Select(e => $"/jogo/SB/Content/Paks/~mods/{id}{e}")],
+        Assets = [.. tables.Select(t => new ProvidedAsset(t, t, 1, "DataTable", false, 1000, false))],
+        Archive = new SourceArchive(id + ".zip", new DateTimeOffset(2025, 7, 1, 0, 0, 0, TimeSpan.Zero), null),
+    };
+
+    public static ModPackage Costume(string id) => Mod(id) with
+    {
+        Assets = [new ProvidedAsset("/Game/Art/Character/PC/CH_P_EVE_25/CH_P_EVE_25", "x", 2, "SkeletalMesh", false, 1000, true)],
+    };
+
+    public static ModPackage Script(string id) => Mod(id) with { Kind = ModKind.Ue4ssLua, Files = [], Assets = [] };
+
+    public static Change Set(string table, string row, string field, object vanilla, object value) => new()
+    {
+        Path = new EntryPath(table, EntryPath.TableExport, row, ValuePath.Parse(field)),
+        Kind = ChangeKind.Modified,
+        Vanilla = Node(vanilla),
+        Value = Node(value),
+    };
+
+    public static Change AddRow(string table, string row) => new()
+    {
+        Path = new EntryPath(table, EntryPath.TableExport, row),
+        Kind = ChangeKind.Added,
+        Value = new StructNode("Linha", [new Member("Valor", Node(1))]),
+    };
+
+    public static ScalarNode Node(object value) => value switch
+    {
+        int i => new ScalarNode(ScalarType.Int, i.ToString(CultureInfo.InvariantCulture)),
+        double d => new ScalarNode(ScalarType.Float, d.ToString("R", CultureInfo.InvariantCulture)),
+        string s => new ScalarNode(ScalarType.Name, s),
+        _ => throw new ArgumentException(value.ToString()),
+    };
+
+    public static ChangeGroup Group(string title, params Change[] changes) => new()
+    {
+        Title = title,
+        Changes = changes,
+        Tags = ["Combate"],
+        Explanation = [new ExplanationLine(0, $"{title}: o que o mod muda."), new ExplanationLine(1, "E o que isso causa no jogo.")],
+    };
+
+    public static GroupedDiff Diff(ModPackage mod, params ChangeGroup[] groups) => new(
+        new ModDiff
+        {
+            ModId = mod.Id,
+            Fingerprint = mod.Fingerprint,
+            BuildId = Build.Id,
+            Assets = [.. groups.SelectMany(g => g.Changes).GroupBy(c => c.Path.Asset).Select(a => new AssetDiff { GamePath = a.Key, ClassName = "DataTable", Kind = AssetDiffKind.Values, Changes = [.. a] })],
+        },
+        groups);
+
+    public static Inventory Inventory(params ModPackage[] mods) => new(new GameLayout("/jogo"), Build, mods, []);
+
+    public static Conflict Conflict(Change first, string firstMod, Change second, string secondMod) => new(first.Path, first.Vanilla, [Side(first, firstMod), Side(second, secondMod)]) { CanKeepVanilla = true };
+
+    public static ConflictSide Side(Change change, string mod) => new() { Mods = [mod], Changes = [change], Value = change.Value };
+
+    public static MergePlan Plan(MergeRequest request, IReadOnlyList<MergedChange> accepted, params Conflict[] conflicts) => new()
+    {
+        Request = request,
+        Diffs = [.. request.Mods.Select(m => new ModDiff { ModId = m.Id, Fingerprint = m.Fingerprint, BuildId = Build.Id, Assets = [] })],
+        Outcome = new MergeOutcome(accepted, conflicts),
+        Ignored = [],
+        Warnings = [],
+    };
+
+    public static BuildManifest Manifest(string package, PackageKind kind, GameBuild build, params string[] mods) => new()
+    {
+        Package = package,
+        Kind = kind,
+        CreatedAt = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
+        Game = build,
+        Rules = "5",
+        Tools = new Dictionary<string, string>(),
+        Inputs = [.. mods.Select(m => new ManifestInput(m, "f-" + m, null, []))],
+        Decisions = [],
+        Assets = [],
+        Outputs = [new FileRecord(package + ".utoc", 10, "h-" + package)],
+    };
+
+    /// <summary>O plano que o instalador faria: tira os mods e copia o pacote.</summary>
+    public static InstallPlan InstallPlan(string package, params ModPackage[] disable) => new()
+    {
+        Package = package,
+        Steps =
+        [
+            .. disable.SelectMany(m => m.Files.Select(f => new InstallStep(StepKind.Move, m.Id, f, f.Replace("~mods", "~mods_disabled", StringComparison.Ordinal) + GameLayout.DisabledSuffix))),
+            new InstallStep(StepKind.Copy, package, $"/saida/{package}/{package}.utoc", $"/jogo/SB/Content/Paks/~mods/{package}/{package}.utoc"),
+        ],
+        Disabled = [.. disable.Select(m => m.Id)],
+    };
+}

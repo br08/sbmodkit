@@ -1,0 +1,179 @@
+using SbModKit.App.Services;
+using SbModKit.Core;
+using SbModKit.Core.Domain;
+using SbModKit.Install;
+using SbModKit.Knowledge;
+using SbModKit.Merge;
+using SbModKit.Workspace;
+
+namespace SbModKit.Tests.Interface;
+
+/// <summary>O kit das telas sem o jogo: devolve o que o teste preparou e anota o que foi pedido.</summary>
+internal sealed class FakeKit : IModKit
+{
+    public string GameFolder => "/jogo";
+
+    public DateTimeOffset GameDate => Samples.Build.CompiledAt;
+
+    public string OutputFolder => "/saida";
+
+    public List<ModPackage> Mods { get; } = [];
+
+    public Dictionary<string, GroupedDiff> Diffs { get; } = [];
+
+    public ConflictReport? Shared { get; set; }
+
+    /// <summary>O que cada pedido de merge devolve.</summary>
+    public Func<MergeRequest, MergePlan>? Plan { get; set; }
+
+    public List<GeneratedPackage> Packages { get; } = [];
+
+    public List<(string Path, InstallRecord Record)> Installations { get; } = [];
+
+    /// <summary>Decide o que sai junto; por padrão, nada.</summary>
+    public Func<IReadOnlyCollection<Change>, IReadOnlyCollection<Change>, IReadOnlyList<Dependent>> Dependents { get; set; } = (_, _) => [];
+
+    public List<(ModPackage Mod, EditRequest Request, string Name)> Edits { get; } = [];
+
+    public List<(MergePlan Plan, IReadOnlyDictionary<string, Choice> Choices, string Name)> Merges { get; } = [];
+
+    public List<IReadOnlyList<ModPackage>> InstallPlans { get; } = [];
+
+    public List<InstallPlan> Installed { get; } = [];
+
+    public List<string> RolledBack { get; } = [];
+
+    public int Scans { get; private set; }
+
+    public RebasePlan? Rebase { get; set; }
+
+    public ModPackage? Loose { get; set; }
+
+    /// <summary>Faz uma operação demorar até o teste deixar.</summary>
+    public TaskCompletionSource? Gate { get; set; }
+
+    public async Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation)
+    {
+        Scans++;
+        if (Gate is not null) await Gate.Task.WaitAsync(cancellation);
+        return new Inventory(new GameLayout("/jogo"), Samples.Build, [.. Mods], []);
+    }
+
+    public Task<ModPackage> OpenAsync(string path, CancellationToken cancellation) =>
+        Loose is null ? throw new WorkspaceException($"Não achei nenhum mod em \"{path}\".") : Task.FromResult(Loose);
+
+    public Task<GroupedDiff> DiffAsync(ModPackage mod, CancellationToken cancellation) => Task.FromResult(Diffs.TryGetValue(mod.Id, out var diff) ? diff : Samples.Diff(mod));
+
+    public IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected) => Dependents(accepted, rejected);
+
+    public Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, CancellationToken cancellation)
+    {
+        Edits.Add((mod, request, name));
+        return Task.FromResult(Built(name, PackageKind.Edit, mod.Id));
+    }
+
+    public Task<ConflictReport> FindSharedAsync(CancellationToken cancellation) => Task.FromResult(Shared ?? new ConflictReport([], []));
+
+    public Task<MergePlan> PlanMergeAsync(MergeRequest request, CancellationToken cancellation) => Task.FromResult(Plan!(request));
+
+    public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, CancellationToken cancellation) =>
+        Task.FromResult(Plan!(plan.Request with { IgnoreSuspect = ignoreSuspect }));
+
+    public Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, CancellationToken cancellation)
+    {
+        Merges.Add((plan, choices, name));
+        var finished = new FinishedMerge { Plan = plan, Accepted = plan.Outcome.Accepted, Dependents = [], Decisions = [] };
+        return Task.FromResult((finished, Built(name, PackageKind.Merge, [.. plan.Request.Mods.Select(m => m.Id)])));
+    }
+
+    public Task<IReadOnlyList<GeneratedPackage>> FindPackagesAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<GeneratedPackage>>([.. Packages]);
+
+    public Task<RebasePlan> PlanRebaseAsync(string package, CancellationToken cancellation) => Task.FromResult(Rebase!);
+
+    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, CancellationToken cancellation) => Task.FromResult(Built(name, PackageKind.Edit, plan.Mod.Id));
+
+    public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, CancellationToken cancellation)
+    {
+        InstallPlans.Add(alsoDisable);
+        var name = Path.GetFileName(package);
+        var manifest = Samples.Manifest(name, PackageKind.Merge, Samples.Build);
+        return Task.FromResult(new InstallPreview
+        {
+            Plan = Samples.InstallPlan(name, [.. Leaving, .. alsoDisable]),
+            Manifest = manifest,
+            Overlapping = [.. Overlapping.Where(m => !alsoDisable.Contains(m))],
+            NotInstalled = [],
+        });
+    }
+
+    /// <summary>Mods que a instalação tira por serem as entradas do pacote.</summary>
+    public List<ModPackage> Leaving { get; } = [];
+
+    /// <summary>Mods que disputariam arquivos com o pacote.</summary>
+    public List<ModPackage> Overlapping { get; } = [];
+
+    public Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) =>
+        Task.FromResult<IReadOnlyList<(string Path, InstallRecord Record)>>([.. Installations]);
+
+    public Task<InstallPlan> PlanRollbackAsync(string record, CancellationToken cancellation)
+    {
+        var installation = Installations.Single(i => i.Path == record).Record;
+        return Task.FromResult(new InstallPlan { Package = installation.Package, Steps = [.. installation.Steps.Select(s => s with { Source = s.Target, Target = s.Source })], Disabled = [installation.Package] });
+    }
+
+    public Task InstallAsync(InstallPlan confirmed)
+    {
+        Installed.Add(confirmed);
+        return Task.CompletedTask;
+    }
+
+    public Task RollbackAsync(string record, InstallPlan confirmed)
+    {
+        RolledBack.Add(record);
+        return Task.CompletedTask;
+    }
+
+    private static BuiltPackage Built(string name, PackageKind kind, params string[] mods) =>
+        new($"/saida/{name}", [$"/saida/{name}/{name}.utoc"], Samples.Manifest(name, kind, Samples.Build, mods));
+}
+
+/// <summary>O sistema sem janelas: as escolhas de arquivo vêm do teste.</summary>
+internal sealed class FakePlatform(Func<string?, IModKit> open) : IPlatform
+{
+    public List<string?> Opened { get; } = [];
+
+    public List<string> Saved { get; } = [];
+
+    public List<Exception> Logged { get; } = [];
+
+    public List<string> Shown { get; } = [];
+
+    public string? PickedFolder { get; set; }
+
+    public string? PickedMod { get; set; }
+
+    public Task<IModKit> OpenGameAsync(string? folder, IProgress<string> progress, CancellationToken cancellation)
+    {
+        Opened.Add(folder);
+        progress.Report("Lendo o jogo…");
+        return Task.FromResult(open(folder));
+    }
+
+    public void SaveGameFolder(string folder) => Saved.Add(folder);
+
+    public Task<string?> PickFolderAsync(string title) => Task.FromResult(PickedFolder);
+
+    public Task<string?> PickModAsync() => Task.FromResult(PickedMod);
+
+    public Task ShowFolderAsync(string folder)
+    {
+        Shown.Add(folder);
+        return Task.CompletedTask;
+    }
+
+    public string Log(Exception error)
+    {
+        Logged.Add(error);
+        return "/registro/erros.log";
+    }
+}

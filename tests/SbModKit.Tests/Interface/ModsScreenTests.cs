@@ -1,0 +1,187 @@
+using SbModKit.App.ViewModels;
+using SbModKit.Core.Domain;
+using SbModKit.Knowledge;
+
+namespace SbModKit.Tests.Interface;
+
+public class ModsScreenTests
+{
+    private static readonly Change Damage = Samples.Set(Samples.Skills, "P_Eve_Execution", "Damage", 100, 150);
+    private static readonly Change NewRow = Samples.AddRow(Samples.Effects, "Mod_NewEffect");
+    private static readonly Change UsesNewRow = Samples.Set(Samples.Skills, "P_Eve_Dodge", "Effect", "None", "Mod_NewEffect");
+
+    private static async Task<(ShellViewModel Shell, ModsViewModel Mods, FakeKit Kit)> OpenAsync(Action<FakeKit>? setup = null)
+    {
+        var kit = new FakeKit();
+        var aio = Samples.Mod("AiO/Eve-All-in-One-Mod_P", Samples.Effects, Samples.Skills);
+        kit.Mods.AddRange([aio, Samples.Mod("CombatOverhaul_P", Samples.Effects), Samples.Costume("Outfit_P"), Samples.Script("UE4SS/Teleport")]);
+        kit.Diffs[aio.Id] = Samples.Diff(aio, Samples.Group("Dano das execuções", Damage), Samples.Group("Efeito novo", NewRow), Samples.Group("Esquiva com o efeito novo", UsesNewRow));
+        // Quem cita a linha nova sai junto com ela.
+        kit.Dependents = (accepted, rejected) => rejected.Contains(NewRow) && accepted.Contains(UsesNewRow) ? [new Dependent(UsesNewRow, "cita Mod_NewEffect, que deixaria de existir")] : [];
+        setup?.Invoke(kit);
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        await shell.StartAsync();
+        return (shell, (ModsViewModel)shell.Page!, kit);
+    }
+
+    private static async Task<ModDetailViewModel> SelectAsync(ModsViewModel mods, string name)
+    {
+        mods.Selected = mods.Items.Single(i => i.Name == name);
+        await Task.Yield();
+        return mods.Detail!;
+    }
+
+    [Fact]
+    public async Task Busca_e_filtro_nao_perdem_o_mod_aberto()
+    {
+        var (_, mods, _) = await OpenAsync();
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        detail.Groups[0].IsOn = false;
+
+        mods.Query = "combat";
+        Assert.Equal(["CombatOverhaul_P"], mods.Items.Select(i => i.Name));
+        Assert.Same(detail, mods.Detail);
+
+        mods.Query = "";
+        mods.Filter = 1;
+        Assert.Equal(["CombatOverhaul_P", "Eve-All-in-One-Mod_P"], mods.Items.Select(i => i.Name));
+        Assert.Same(detail.Item, mods.Selected);
+        Assert.False(mods.Detail!.Groups[0].IsOn);
+    }
+
+    [Fact]
+    public async Task Desligar_um_grupo_mostra_o_que_sai_junto()
+    {
+        var (_, mods, _) = await OpenAsync();
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        Assert.Equal("3 mudanças ligadas", detail.Summary);
+        Assert.False(detail.HasEdits);
+
+        detail.Groups[1].IsOn = false;
+
+        Assert.True(detail.HasDependents);
+        Assert.Equal(["SkillResultTable / P_Eve_Dodge / Effect: cita Mod_NewEffect, que deixaria de existir"], detail.Dependents);
+        Assert.Equal(1, detail.Groups[2].Undone);
+        Assert.Equal("1 de 1 sai junto com o que foi desligado", detail.Groups[2].UndoneText);
+        Assert.Equal("1 mudança ligada, 1 desligada, 1 sai junto", detail.Summary);
+
+        detail.UndoAllCommand.Execute(null);
+        Assert.False(detail.HasDependents);
+        Assert.Equal(0, detail.Groups[2].Undone);
+        Assert.False(detail.HasEdits);
+    }
+
+    [Fact]
+    public async Task Gerar_pacote_manda_os_grupos_desligados_e_os_valores_trocados_e_abre_a_instalacao()
+    {
+        var (shell, mods, kit) = await OpenAsync();
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        detail.Groups[1].IsOn = false;
+        detail.Groups[0].IsOpen = true;
+        var change = Assert.Single(detail.Groups[0].Changes);
+        Assert.True(change.ShowEditButton);
+        change.EditCommand.Execute(null);
+        change.Text = "120";
+        Assert.Equal("1 mudança ligada, 1 desligada, 1 sai junto, 1 valor trocado", detail.Summary);
+
+        await detail.GenerateCommand.ExecuteAsync(null);
+
+        var (mod, request, name) = Assert.Single(kit.Edits);
+        Assert.Equal("AiO/Eve-All-in-One-Mod_P", mod.Id);
+        Assert.Equal([NewRow.Id], request.Off);
+        Assert.Equal([$"{Damage.Id}=120"], request.Set);
+        Assert.Equal("Eve-All-in-One-Mod_edited_P", name);
+        Assert.NotNull(shell.Dialog);
+        Assert.Equal("Instalar no jogo", shell.Dialog.Title);
+    }
+
+    [Fact]
+    public async Task Valor_trocado_volta_ao_do_mod()
+    {
+        var (_, mods, _) = await OpenAsync();
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        detail.Groups[0].IsOpen = true;
+        var change = detail.Groups[0].Changes[0];
+        change.EditCommand.Execute(null);
+        change.Text = "1";
+        Assert.True(detail.HasEdits);
+
+        change.ResetCommand.Execute(null);
+
+        Assert.Equal("150", change.Text);
+        Assert.False(change.IsEditing);
+        Assert.False(detail.HasEdits);
+    }
+
+    [Fact]
+    public async Task Linhas_inteiras_nao_tem_valor_para_trocar()
+    {
+        var (_, mods, _) = await OpenAsync();
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        detail.Groups[1].IsOpen = true;
+
+        Assert.False(detail.Groups[1].Changes[0].CanEdit);
+        Assert.False(detail.Groups[1].Changes[0].ShowEditButton);
+    }
+
+    [Fact]
+    public async Task Grupo_grande_mostra_as_mudancas_aos_poucos()
+    {
+        var many = Enumerable.Range(0, 120).Select(i => Samples.Set(Samples.Effects, $"Row{i:000}", "Value", 1, 2)).ToArray();
+        var (_, mods, _) = await OpenAsync(kit => kit.Diffs["CombatOverhaul_P"] = Samples.Diff(kit.Mods[1], Samples.Group("Muitas", many)));
+        var detail = await SelectAsync(mods, "CombatOverhaul_P");
+        var group = detail.Groups[0];
+
+        group.IsOpen = true;
+        Assert.Equal(50, group.Changes.Count);
+        Assert.Equal("Mostrar mais 50 de 70", group.MoreText);
+        group.ShowMoreCommand.Execute(null);
+        group.ShowMoreCommand.Execute(null);
+        Assert.Equal(120, group.Changes.Count);
+        Assert.Null(group.MoreText);
+    }
+
+    [Fact]
+    public async Task Mod_que_nao_e_pak_aparece_so_para_constar()
+    {
+        var (_, mods, _) = await OpenAsync();
+        var detail = await SelectAsync(mods, "Teleport");
+
+        Assert.False(detail.CanEdit);
+        Assert.Empty(detail.Groups);
+        Assert.Contains("não compara nem edita", detail.Summary);
+    }
+
+    [Fact]
+    public async Task Depois_de_instalar_o_mod_aberto_continua_pelo_conteudo()
+    {
+        var (shell, mods, kit) = await OpenAsync();
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        detail.Groups[0].IsOn = false;
+
+        // A instalação tirou o mod de ~mods: mesmo conteúdo, outro lugar.
+        var moved = kit.Mods[0] with { Enabled = false, EnabledSource = "~mods_disabled" };
+        kit.Mods[0] = moved;
+        shell.Refresh();
+        await mods.ShowAsync();
+
+        Assert.Same(detail, mods.Detail);
+        Assert.Same(moved, detail.Item.Mod);
+        Assert.False(detail.Groups[0].IsOn);
+        Assert.Same(detail.Item, mods.Selected);
+    }
+
+    [Fact]
+    public async Task Abrir_um_zip_mostra_o_mod_que_nao_esta_instalado()
+    {
+        var loose = Samples.Mod("Avulso_P", Samples.Effects) with { Enabled = false, EnabledSource = "fora da instalação" };
+        var (shell, mods, kit) = await OpenAsync(kit => kit.Loose = loose);
+        ((FakePlatform)typeof(ShellViewModel).GetField("_platform", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(shell)!).PickedMod = "/baixados/Avulso.zip";
+
+        await mods.OpenFileCommand.ExecuteAsync(null);
+
+        Assert.Equal("Avulso_P", mods.Selected!.Name);
+        Assert.Equal("Avulso_P", mods.Detail!.Item.Name);
+        Assert.Contains(loose, shell.LooseMods);
+    }
+}

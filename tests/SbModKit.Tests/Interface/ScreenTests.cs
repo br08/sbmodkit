@@ -1,0 +1,213 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Styling;
+using SbModKit.App.ViewModels;
+using SbModKit.Core.Domain;
+using SbModKit.Install;
+using SbModKit.Knowledge;
+using SbModKit.Knowledge.Grouping;
+using SbModKit.Merge;
+using SbModKit.Workspace;
+
+namespace SbModKit.Tests.Interface;
+
+/// <summary>As telas desenhadas com dados inventados: os bindings funcionam, o mouse chega onde deve, e as imagens ficam para conferir.</summary>
+public class ScreenTests
+{
+    private const string Aio = "Eve-All-in-One-Mod/Eve-All-in-One-Mod_P";
+    private const string Med = "Modified Execution Damage/Modified Execution Damage_P";
+
+    private static readonly Change Execution = Samples.Set(Samples.Skills, "P_Eve_Sword_Execution1_Hit1", "ResultTargetCommonEffect[Alias=SkillDamage_Eve].CalculationValue", 100, 150);
+    private static readonly Change Parry = Samples.Set(Samples.Skills, "P_Eve_Sword_Normal_Guard2_1_JustParry1", "ResultTargetCommonEffect[Alias=P_Eve_SkillTree_JustParry_StaminaDamage].CalculationValue", -1, -2);
+    private static readonly Change Suit = Samples.AddRow(Samples.Effects, "BlockShieldRegenWhenShieldZero_PC");
+    private static readonly Change UsesSuit = Samples.Set("/Game/Local/Data/CharacterTable", "Player", "PassiveEffect", "None", "BlockShieldRegenWhenShieldZero_PC");
+
+    private static FakeKit Kit()
+    {
+        var kit = new FakeKit();
+        var aio = Samples.Mod(Aio, Samples.Effects, Samples.Skills) with { Name = "Eve-All-in-One-Mod_P" };
+        var med = Samples.Mod(Med, Samples.Skills) with { Name = "Modified Execution Damage_P" };
+        kit.Mods.AddRange(
+        [
+            aio, med, Samples.Mod("CombatOverhaul_v1.3_P", Samples.Effects), Samples.Mod("ESE-Shield/ESE-Shield_P", Samples.Effects),
+            Samples.Costume("Outfits/CrimsonWings_P"), Samples.Costume("Outfits/CrimsonWings_NoJacket_P"), Samples.Script("UE4SS/ActorDumperMod") with { Enabled = false, EnabledSource = "mods.txt" },
+        ]);
+        kit.Diffs[aio.Id] = Samples.Diff(
+            aio,
+            Samples.Group("Dano das execuções", Execution),
+            Samples.Group("Estamina tirada pelo parry perfeito", Parry),
+            Samples.Group("Traje quebrado quando o escudo zera", Suit) with { Tags = ["Traje"], Explanation = [new ExplanationLine(0, "Cria o efeito BlockShieldRegenWhenShieldZero_PC."), new ExplanationLine(1, "Que troca o traje da Eve por P_Eve_BrokenNanoSuit (Traje de Pele).")] },
+            Samples.Group("Personagem usa o efeito novo", UsesSuit));
+        kit.Dependents = (accepted, rejected) => rejected.Contains(Suit) && accepted.Contains(UsesSuit) ? [new Dependent(UsesSuit, "cita BlockShieldRegenWhenShieldZero_PC, que deixaria de existir")] : [];
+        kit.Shared = new ConflictReport(
+            [kit.Mods[0], kit.Mods[1], kit.Mods[4], kit.Mods[5]],
+            [
+                new SharedAsset(Samples.Skills, [Aio, Med], new MergeOutcome([.. Enumerable.Range(0, 10).Select(i => new MergedChange(Execution, [Aio]))], [Samples.Conflict(Parry, Aio, Parry with { Value = Samples.Node(-6) }, Med)])),
+                new SharedAsset("/Game/Art/Character/PC/CH_P_EVE_OneMillion_01/CH_P_EVE_OneMillion_01", ["Outfits/CrimsonWings_P", "Outfits/CrimsonWings_NoJacket_P"], new MergeOutcome([], [new Conflict(new EntryPath("/Game/Art/Character/PC/CH_P_EVE_OneMillion_01/CH_P_EVE_OneMillion_01"), null, [new ConflictSide { Mods = ["Outfits/CrimsonWings_P"], Changes = [] }, new ConflictSide { Mods = ["Outfits/CrimsonWings_NoJacket_P"], Changes = [] }]) { CanKeepVanilla = true }])),
+            ]);
+        kit.Plan = request => Samples.Plan(
+            request,
+            [.. Enumerable.Range(0, 3).Select(i => new MergedChange(Execution, [Aio]))],
+            Samples.Conflict(Parry, Aio, Parry with { Value = Samples.Node(-6) }, Med),
+            Samples.Conflict(Execution, Aio, Execution with { Value = Samples.Node(300) }, Med)) with { Warnings = ["Modified Execution Damage_P, SkillResultTable: 4 células de JSON malformadas foram copiadas como estão."] };
+        kit.Leaving.AddRange([aio, med]);
+        kit.Overlapping.Add(kit.Mods[3]);
+        var old = new GameBuild(new string('b', 64), new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero));
+        kit.Packages.AddRange(
+        [
+            new GeneratedPackage("/saida/ZZ_Merged_P", Samples.Manifest("ZZ_Merged_P", PackageKind.Merge, Samples.Build, Aio, Med), true, true),
+            new GeneratedPackage("/saida/Eve-All-in-One-Mod_edited_P", Samples.Manifest("Eve-All-in-One-Mod_edited_P", PackageKind.Edit, Samples.Build, Aio), true, false),
+            new GeneratedPackage("/saida/ZZ_SemCameraLenta_P", Samples.Manifest("ZZ_SemCameraLenta_P", PackageKind.Merge, old, "RemoveSlowMotion_P", "DeadEnemy_NoSlowMo_P"), false, false),
+        ]);
+        kit.Installations.Add(("/r1.sbmodkit.json", new InstallRecord { Package = "ZZ_Merged_P", StartedAt = new DateTimeOffset(2026, 12, 14, 18, 52, 0, TimeSpan.FromHours(-3)), FinishedAt = DateTimeOffset.Now, Disabled = [Aio, Med], Steps = [] }));
+        return kit;
+    }
+
+    private static async Task<(Screen Screen, ShellViewModel Shell, FakeKit Kit)> OpenAsync()
+    {
+        var kit = Kit();
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        var screen = new Screen(shell);
+        await shell.StartAsync();
+        screen.Pump();
+        return (screen, shell, kit);
+    }
+
+    [AvaloniaFact]
+    public async Task Mods_com_grupos_desligados_e_valor_trocado()
+    {
+        var (screen, shell, kit) = await OpenAsync();
+        using var _ = screen;
+        var mods = (ModsViewModel)shell.Page!;
+        mods.Selected = mods.Items.Single(i => i.Mod.Id == Aio);
+        screen.Pump();
+        var detail = mods.Detail!;
+
+        // O clique no interruptor do terceiro grupo chega até ele.
+        screen.Click(screen.All<ToggleSwitch>().ElementAt(2));
+        Assert.False(detail.Groups[2].IsOn);
+        Assert.True(detail.HasDependents);
+        detail.Groups[0].IsOpen = true;
+        screen.Pump();
+        screen.Click(screen.Button("Trocar valor"));
+        Assert.True(detail.Groups[0].Changes[0].IsEditing);
+        detail.Groups[0].Changes[0].Text = "175";
+        screen.Save("1-mods");
+
+        screen.Click(screen.Button("Gerar pacote"));
+        Assert.Single(kit.Edits);
+        Assert.NotNull(shell.Dialog);
+        screen.Save("6-instalar");
+
+        // Com a confirmação aberta, o menu atrás não responde.
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        Assert.IsType<ModsViewModel>(shell.Page);
+        screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task Arquivos_em_comum()
+    {
+        var (screen, shell, _) = await OpenAsync();
+        using var _ = screen;
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is SharedViewModel));
+        Assert.IsType<SharedViewModel>(shell.Page);
+        screen.Save("2-arquivos-em-comum");
+
+        screen.Click(screen.Button("Juntar estes mods"));
+        var merge = Assert.IsType<MergeViewModel>(shell.Page);
+        Assert.True(merge.IsReviewing);
+        screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task Juntar_mods_do_comeco_ao_fim()
+    {
+        var (screen, shell, kit) = await OpenAsync();
+        using var _ = screen;
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
+        var merge = Assert.IsType<MergeViewModel>(shell.Page);
+        foreach (var candidate in merge.Candidates.Where(c => c.Item.Mod.Id is Aio or Med)) screen.Click(screen.Find<CheckBox>(b => b.DataContext == candidate));
+        Assert.Equal(2, merge.Chosen);
+        screen.Save("3-juntar-escolha");
+
+        screen.Click(screen.Button("Comparar"));
+        Assert.True(merge.IsReviewing);
+        screen.Click(screen.Find<RadioButton>(r => r.DataContext == merge.Conflicts[0].Options[1]));
+        Assert.Equal(Choice.Of(Med), merge.Conflicts[0].Choice);
+        merge.Conflicts[1].Options[3].Typed = "200";
+        screen.Save("4-juntar-revisao");
+
+        screen.Click(screen.Button("Gerar pacote"));
+        Assert.Equal(Choice.Typed("200"), Assert.Single(kit.Merges).Choices[Execution.Id]);
+        screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task Pacotes_e_instalacoes()
+    {
+        var (screen, shell, kit) = await OpenAsync();
+        using var _ = screen;
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        screen.Save("5-pacotes");
+
+        screen.Click(screen.Button("Desfazer…"));
+        var dialog = shell.Dialog!;
+        Assert.Equal("Desfazer a instalação", dialog.Title);
+        Assert.False(screen.Find<Button>(b => b.Content is string text && text == "Desfazer").IsEffectivelyEnabled);
+        screen.Click(screen.Find<CheckBox>(c => c.DataContext == dialog));
+        screen.Click(screen.Find<Button>(b => b.Content is string text && text == "Desfazer"));
+        Assert.Equal(["/r1.sbmodkit.json"], kit.RolledBack);
+        screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task Sem_o_jogo_e_ocupado()
+    {
+        var platform = new FakePlatform(_ => throw new WorkspaceException("Não encontrei o Stellar Blade. Informe a pasta com --game ou na variável SBMODKIT_GAME."));
+        var shell = new ShellViewModel(platform);
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        screen.Save("7-sem-jogo");
+        Assert.NotNull(screen.Button("Escolher a pasta do jogo…"));
+
+        var kit = Kit();
+        var opened = new ShellViewModel(new FakePlatform(_ => kit));
+        screen.Window.DataContext = opened;
+        await opened.StartAsync();
+        var gate = new TaskCompletionSource();
+        var running = opened.RunAsync("Comparando os mods com o jogo e entre si…", cancellation => gate.Task.WaitAsync(cancellation));
+        screen.Save("8-ocupado");
+        screen.Click(screen.Button("Cancelar"));
+        gate.SetResult();
+        await running;
+        Assert.Equal("Cancelado.", opened.Notice!.Text);
+        screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task Tema_escuro()
+    {
+        Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
+        try
+        {
+            var (screen, shell, _) = await OpenAsync();
+            using var _ = screen;
+            var mods = (ModsViewModel)shell.Page!;
+            mods.Selected = mods.Items.Single(i => i.Mod.Id == Aio);
+            screen.Pump();
+            mods.Detail!.Groups[2].IsOn = false;
+            shell.Tell("ZZ_Merged_P foi instalado. Para voltar atrás, use Desfazer na tela Pacotes.");
+            screen.Save("9-escuro-mods");
+            screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
+            await shell.MergeAsync([mods.Items[0].Mod, mods.Items[1].Mod]);
+            screen.Save("9-escuro-juntar");
+            screen.AssertNoBindingErrors();
+        }
+        finally
+        {
+            Application.Current.RequestedThemeVariant = ThemeVariant.Default;
+        }
+    }
+}
