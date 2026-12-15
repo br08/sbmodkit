@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
+             x:Class="SbModKit.App.Views.InstallView"
+             x:DataType="vm:InstallViewModel">
+  <Border Classes="card" Width="680" Margin="24" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Classes="title" Text="{Binding Title}" Margin="0,0,0,14" />
+      <StackPanel DockPanel.Dock="Bottom" Spacing="14" Margin="0,16,0,0">
+        <CheckBox IsChecked="{Binding IsGameClosed}">O jogo está fechado</CheckBox>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button Command="{Binding CancelCommand}" IsCancel="True">Agora não</Button>
+          <Button Classes="accent" Command="{Binding ConfirmCommand}" Content="{Binding Action}" />
+        </StackPanel>
+      </StackPanel>
+      <ScrollViewer MaxHeight="460">
+        <StackPanel Spacing="10" Margin="0,0,12,0">
+          <ItemsControl ItemsSource="{Binding Notes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Border Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="wrap" Text="O que muda na pasta do jogo:" />
+          <ItemsControl ItemsSource="{Binding Lines}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:InstallLine">
+                <Grid ColumnDefinitions="24,*" Margin="0,3">
+                  <TextBlock Text="{Binding Sign}" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" />
+                  <TextBlock Grid.Column="1" Classes="wrap"><Run Text="{Binding Mod}" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding Text}" /></TextBlock>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Expander Header="{Binding FilesHeader}" HorizontalAlignment="Stretch">
+            <SelectableTextBlock Text="{Binding FilesText}" FontSize="12" TextWrapping="Wrap" />
+          </Expander>
+          <StackPanel Spacing="6" IsVisible="{Binding HasRivals}">
+            <TextBlock Classes="wrap" Text="Estes mods continuariam ligados e trazem arquivos do pacote. Em cada arquivo desses, só um dos dois vale. Marque os que devem sair também:" />
+            <ItemsControl ItemsSource="{Binding Rivals}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RivalViewModel">
+                  <CheckBox IsChecked="{Binding IsLeaving}" Margin="0,2"><TextBlock Text="{Binding Name}" /></CheckBox>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+          <TextBlock Classes="muted small wrap" Text="Nada é apagado: o que sai de ~mods vai para ~mods_disabled, e a tela Pacotes desfaz a instalação." />
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

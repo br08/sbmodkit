@@ -1,0 +1,94 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SbModKit.App.Services;
+
+namespace SbModKit.App.ViewModels;
+
+/// <summary>Inventário da instalação, com o que cada mod muda ao lado.</summary>
+public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
+{
+    private List<ModItem> _all = [];
+
+    public override string Title => "Mods";
+
+    public IReadOnlyList<string> Filters { get; } = ["Todos", "Que mudam tabelas ou shows", "Com arquivos em comum", "Com avisos"];
+
+    [ObservableProperty]
+    public partial int Filter { get; set; }
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = "";
+
+    public ObservableCollection<ModItem> Items { get; } = [];
+
+    [ObservableProperty]
+    public partial ModItem? Selected { get; set; }
+
+    /// <summary>O mod aberto. Continua na tela quando um filtro o tira da lista, para não perder o que foi desligado nele.</summary>
+    [ObservableProperty]
+    public partial ModDetailViewModel? Detail { get; set; }
+
+    [ObservableProperty]
+    public partial string Summary { get; set; } = "";
+
+    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os mods instalados…", async cancellation =>
+    {
+        var inventory = await Kit.ScanAsync(refresh, cancellation);
+        var shared = inventory.Overlaps().SelectMany(o => o.ProvidedBy).CountBy(m => m.Id).ToDictionary();
+        var warnings = inventory.Warnings.ToLookup(w => Path.ChangeExtension(w.Subject, null), w => w.Message, StringComparer.OrdinalIgnoreCase);
+        _all =
+        [
+            .. Shell.LooseMods.Select(m => new ModItem(m)),
+            .. inventory.Mods.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).Select(m => new ModItem(m, m.Enabled ? shared.GetValueOrDefault(m.Id) : 0, [.. warnings[m.Id]])),
+        ];
+        var sharing = _all.Count(m => m.SharedFiles > 0);
+        Summary = Counted.Of(inventory.Mods.Count, "mod", "mods") + (sharing == 0 ? "" : $"; {sharing} trazem arquivos que outro também traz");
+        if (Detail is { } open)
+        {
+            // Uma instalação pode ter mudado o mod de pasta, sem mudar o que há nele.
+            var now = _all.Where(i => i.Mod.Fingerprint == open.Item.Mod.Fingerprint).OrderByDescending(i => i.Mod.Id == open.Item.Mod.Id).FirstOrDefault();
+            if (now is null) Open(null);
+            else open.Item = now;
+        }
+        Apply();
+    });
+
+    partial void OnQueryChanged(string value) => Apply();
+
+    partial void OnFilterChanged(int value) => Apply();
+
+    private void Apply()
+    {
+        Items.Clear();
+        foreach (var item in _all.Where(Matches)) Items.Add(item);
+        Selected = Items.FirstOrDefault(i => i == Detail?.Item);
+    }
+
+    private bool Matches(ModItem item) =>
+        item.Mod.Id.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase)
+        && Filter switch { 1 => item.HasValues, 2 => item.SharedFiles > 0, 3 => item.HasWarnings, _ => true };
+
+    partial void OnSelectedChanged(ModItem? value)
+    {
+        if (value is not null && value != Detail?.Item) Open(value);
+    }
+
+    private void Open(ModItem? item)
+    {
+        Detail?.Stop();
+        Detail = item is null ? null : new ModDetailViewModel(Shell, Kit, item);
+        _ = Detail?.LoadAsync();
+    }
+
+    /// <summary>Abre um mod que não está instalado.</summary>
+    [RelayCommand]
+    private async Task OpenFileAsync()
+    {
+        if (await Shell.OpenModAsync() is not { } mod) return;
+        Query = "";
+        Filter = 0;
+        await ShowAsync();
+        Selected = Items.FirstOrDefault(i => ReferenceEquals(i.Mod, mod));
+    }
+}

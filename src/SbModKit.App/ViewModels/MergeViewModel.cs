@@ -1,0 +1,269 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SbModKit.App.Services;
+using SbModKit.Core.Domain;
+using SbModKit.Merge;
+using SbModKit.Workspace;
+
+namespace SbModKit.App.ViewModels;
+
+/// <summary>Um mod que pode entrar no merge.</summary>
+public sealed partial class CandidateViewModel(ModItem item, Action changed) : ObservableObject
+{
+    public ModItem Item { get; } = item;
+
+    [ObservableProperty]
+    public partial bool IsChosen { get; set; }
+
+    partial void OnIsChosenChanged(bool value) => changed();
+}
+
+/// <summary>Um mod do merge com mudanças que parecem ser só tabela velha.</summary>
+/// <param name="mod">ID do mod.</param>
+/// <param name="count">Quantas são.</param>
+public sealed partial class SuspectViewModel(string mod, int count, bool isIgnored, Func<Task> changed) : ObservableObject
+{
+    public string Mod { get; } = mod;
+
+    public string Text { get; } = $"Ignorar {Counted.Of(count, "mudança", "mudanças")} de {ModReference.NameOf(mod)} que {(count == 1 ? "parece" : "parecem")} vir só de uma versão anterior do jogo";
+
+    [ObservableProperty]
+    public partial bool IsIgnored { get; set; } = isIgnored;
+
+    partial void OnIsIgnoredChanged(bool value) => _ = changed();
+}
+
+/// <summary>Um botão que decide de uma vez os conflitos de que um mod participa.</summary>
+public sealed partial class RivalChoice(string mod, Action<string> prefer)
+{
+    public string Text { get; } = $"Usar {ModReference.NameOf(mod)} nos que faltam";
+
+    [RelayCommand]
+    private void Prefer() => prefer(mod);
+}
+
+/// <summary>Assistente de merge: escolher os mods, decidir os conflitos e gerar o pacote.</summary>
+public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
+{
+    private List<CandidateViewModel> _all = [];
+    private MergePlan? _plan;
+
+    /// <summary>Várias decisões estão mudando de uma vez; a conta é feita só no fim.</summary>
+    private bool _isChangingAll;
+
+    public override string Title => "Juntar mods";
+
+    /// <summary>Verdadeiro no segundo passo, em que os mods já foram comparados.</summary>
+    [ObservableProperty]
+    public partial bool IsReviewing { get; set; }
+
+    // Passo 1: escolher os mods
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = "";
+
+    /// <summary>Mostra também os mods que só trocam arquivos inteiros, que raramente vale juntar.</summary>
+    [ObservableProperty]
+    public partial bool ShowAll { get; set; }
+
+    public ObservableCollection<CandidateViewModel> Candidates { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CompareCommand))]
+    [NotifyPropertyChangedFor(nameof(ChosenText))]
+    public partial int Chosen { get; set; }
+
+    public string ChosenText => Chosen switch
+    {
+        0 => "Escolha pelo menos dois mods",
+        1 => "1 mod escolhido; falta pelo menos mais um",
+        _ => $"{Chosen} mods escolhidos",
+    };
+
+    // Passo 2: decidir os conflitos
+
+    [ObservableProperty]
+    public partial string Heading { get; set; } = "";
+
+    public ObservableCollection<SharedFile> Files { get; } = [];
+
+    public ObservableCollection<ConflictViewModel> Conflicts { get; } = [];
+
+    public ObservableCollection<SuspectViewModel> Suspects { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasSuspects { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasConflicts { get; set; }
+
+    /// <summary>Algum conflito tem um lado que faz mais sentido que os outros.</summary>
+    [ObservableProperty]
+    public partial bool HasSuggestions { get; set; }
+
+    /// <summary>Mods que participam de algum conflito, para decidir todos de uma vez.</summary>
+    public ObservableCollection<RivalChoice> Rivals { get; } = [];
+
+    public ObservableCollection<string> Warnings { get; } = [];
+
+    /// <summary>Conflitos ainda sem decisão.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(AcceptSuggestionsCommand))]
+    public partial int Remaining { get; set; }
+
+    [ObservableProperty]
+    public partial string Progress { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string PackageName { get; set; } = "ZZ_Merged_P";
+
+    /// <summary>Escolhe estes mods e já os compara.</summary>
+    public async Task StartAsync(IReadOnlyList<ModPackage> mods)
+    {
+        await ShowAsync();
+        var wanted = mods.Select(ModItem.KeyOf).ToHashSet();
+        foreach (var candidate in _all) candidate.IsChosen = wanted.Contains(ModItem.KeyOf(candidate.Item.Mod));
+        Filter();
+        // As decisões de um merge anterior não valem para este.
+        Conflicts.Clear();
+        await CompareAsync();
+    }
+
+    /// <summary>Abre a revisão de um merge já comparado.</summary>
+    public void Review(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name)
+    {
+        PackageName = name;
+        Show(plan, choices);
+        IsReviewing = true;
+    }
+
+    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os mods instalados…", async cancellation =>
+    {
+        var chosen = _all.Where(c => c.IsChosen).Select(c => ModItem.KeyOf(c.Item.Mod)).ToHashSet();
+        var inventory = await Kit.ScanAsync(refresh, cancellation);
+        _all =
+        [
+            .. Shell.LooseMods.Concat(inventory.Mods.Where(m => m.IsMergeable && m.Assets.Count > 0).OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase))
+                .Select(m => new CandidateViewModel(new ModItem(m), Count) { IsChosen = chosen.Contains(ModItem.KeyOf(m)) }),
+        ];
+        Filter();
+    });
+
+    private void Count() => Chosen = _all.Count(c => c.IsChosen);
+
+    partial void OnQueryChanged(string value) => Filter();
+
+    partial void OnShowAllChanged(bool value) => Filter();
+
+    private void Filter()
+    {
+        Candidates.Clear();
+        foreach (var candidate in _all.Where(c => c.IsChosen || ((ShowAll || c.Item.HasValues) && c.Item.Mod.Id.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase)))) Candidates.Add(candidate);
+        Count();
+    }
+
+    /// <summary>Acrescenta um mod que não está instalado.</summary>
+    [RelayCommand]
+    private async Task AddFileAsync()
+    {
+        if (await Shell.OpenModAsync() is not { } mod) return;
+        await ShowAsync();
+        foreach (var candidate in _all.Where(c => ReferenceEquals(c.Item.Mod, mod))) candidate.IsChosen = true;
+        Filter();
+    }
+
+    private bool CanCompare => Chosen >= 2;
+
+    [RelayCommand(CanExecute = nameof(CanCompare))]
+    private Task CompareAsync() => Shell.RunAsync("Comparando os mods com o jogo e entre si…", async cancellation =>
+    {
+        var plan = await Kit.PlanMergeAsync(new MergeRequest { Mods = [.. _all.Where(c => c.IsChosen).Select(c => c.Item.Mod)] }, cancellation);
+        Show(plan, Choices);
+        IsReviewing = true;
+    });
+
+    [RelayCommand]
+    private void Back() => IsReviewing = false;
+
+    private void Show(MergePlan plan, IReadOnlyDictionary<string, Choice> choices)
+    {
+        _plan = plan;
+        var outcome = plan.Outcome;
+        Heading = string.Join(" + ", plan.Request.Mods.Select(m => m.Name));
+
+        var accepted = outcome.Accepted.ToLookup(a => a.Change.Path.Asset, StringComparer.OrdinalIgnoreCase);
+        var conflicts = outcome.Conflicts.ToLookup(c => c.Path.Asset, StringComparer.OrdinalIgnoreCase);
+        Replace(Files, accepted.Select(g => g.Key).Union(conflicts.Select(g => g.Key), StringComparer.OrdinalIgnoreCase).Select(path => new SharedFile(path, new MergeOutcome([.. accepted[path]], [.. conflicts[path]]))).OrderByDescending(f => f.HasConflicts));
+        Replace(Warnings, plan.Warnings);
+        Replace(Suspects, plan.Diffs.Select(d => (d.ModId, Count: d.Changes.Count(c => c.Suspicion is not null))).Where(d => d.Count > 0)
+            .Select(d => new SuspectViewModel(d.ModId, d.Count, plan.Request.IgnoreSuspect.Contains(d.ModId, StringComparer.OrdinalIgnoreCase), ReplanAsync)));
+        Replace(Rivals, outcome.Conflicts.SelectMany(c => c.Sides).SelectMany(s => s.Mods).Distinct(StringComparer.OrdinalIgnoreCase).Select(m => new RivalChoice(m, Prefer)));
+        ChangeAll(() => Replace(Conflicts, outcome.Conflicts.Select(c => new ConflictViewModel(c, choices.GetValueOrDefault(c.Id), Recount))));
+        HasSuspects = Suspects.Count > 0;
+        HasConflicts = Conflicts.Count > 0;
+        HasSuggestions = Conflicts.Any(c => c.Conflict.Suggestion is not null);
+    }
+
+    private static void Replace<T>(ObservableCollection<T> collection, IEnumerable<T> items)
+    {
+        var now = items.ToList();
+        collection.Clear();
+        foreach (var item in now) collection.Add(item);
+    }
+
+    private void ChangeAll(Action change)
+    {
+        _isChangingAll = true;
+        change();
+        _isChangingAll = false;
+        Recount();
+    }
+
+    private void Recount()
+    {
+        if (_isChangingAll) return;
+        Remaining = Conflicts.Count(c => !c.IsDecided);
+        Progress = Conflicts.Count == 0 ? "Nenhum conflito: tudo se junta sozinho." : Remaining == 0 ? "Todos os conflitos estão decididos." : $"{(Remaining == 1 ? "Falta" : "Faltam")} {Remaining} de {Counted.Of(Conflicts.Count, "conflito", "conflitos")}.";
+        GenerateCommand.NotifyCanExecuteChanged();
+        AcceptSuggestionsCommand.NotifyCanExecuteChanged();
+    }
+
+    private IReadOnlyDictionary<string, Choice> Choices => Conflicts.Where(c => c.IsDecided).ToDictionary(c => c.Conflict.Id, c => c.Choice!);
+
+    /// <summary>As mudanças suspeitas de um mod foram ignoradas ou voltaram a valer.</summary>
+    private async Task ReplanAsync()
+    {
+        var ignored = Suspects.Where(s => s.IsIgnored).Select(s => s.Mod).ToList();
+        var done = await Shell.RunAsync("Comparando de novo…", async cancellation => Show(await Kit.ReplanMergeAsync(_plan!, ignored, cancellation), Choices));
+        // Sem um plano novo, as chaves voltam a mostrar o que o atual faz.
+        if (!done) Show(_plan!, Choices);
+    }
+
+    /// <summary>Nos conflitos sem decisão de que o mod participa, vale a versão dele.</summary>
+    /// <param name="mod">ID do mod.</param>
+    public void Prefer(string mod) => ChangeAll(() =>
+    {
+        foreach (var conflict in Conflicts.Where(c => !c.IsDecided)) conflict.Choose(mod);
+    });
+
+    private bool HasPendingSuggestions => Conflicts.Any(c => !c.IsDecided && c.Conflict.Suggestion is not null);
+
+    [RelayCommand(CanExecute = nameof(HasPendingSuggestions))]
+    private void AcceptSuggestions() => ChangeAll(() =>
+    {
+        foreach (var conflict in Conflicts.Where(c => !c.IsDecided && c.Conflict.Suggestion is not null)) conflict.Choose(conflict.Conflict.Suggestion!.Mods[0]);
+    });
+
+    private bool CanGenerate => _plan is not null && Remaining == 0;
+
+    [RelayCommand(CanExecute = nameof(CanGenerate))]
+    private Task GenerateAsync() => Shell.RunAsync("Gerando o pacote e conferindo o resultado…", async cancellation =>
+    {
+        var (merge, package) = await Kit.MergeAsync(_plan!, Choices, PackageName, cancellation);
+        Shell.Refresh();
+        await Shell.InstallAsync(package.Directory, merge.Dependents.Count == 0
+            ? []
+            : [$"{Counted.Of(merge.Dependents.Count, "mudança ficou", "mudanças ficaram")} de fora por depender do que perdeu um conflito. O manifest.json do pacote diz quais."]);
+    });
+}

@@ -1,0 +1,285 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SbModKit.App.Services;
+using SbModKit.Core.Domain;
+using SbModKit.Install;
+using SbModKit.Merge;
+using SbModKit.Workspace;
+
+namespace SbModKit.App.ViewModels;
+
+/// <summary>Um recado para o usuário no alto da janela.</summary>
+public sealed record Notice(string Text, bool IsError);
+
+/// <summary>A janela: abre o jogo, guarda as telas e executa o que é demorado.</summary>
+public sealed partial class ShellViewModel : ObservableObject, IShell
+{
+    private readonly IPlatform _platform;
+    private readonly Progress<string> _progress;
+    private readonly List<ModPackage> _looseMods = [];
+
+    /// <summary>O que está em andamento; a mais nova é a que aparece na tela.</summary>
+    private readonly List<Operation> _operations = [];
+
+    private IModKit? _kit;
+    private CancellationTokenSource? _running;
+
+    public ShellViewModel(IPlatform platform)
+    {
+        _platform = platform;
+        // Criado na thread da interface, é nela que ele entrega os textos.
+        _progress = new Progress<string>(text =>
+        {
+            if (IsBusy) BusyDetail = text;
+        });
+    }
+
+    public ObservableCollection<PageViewModel> Pages { get; } = [];
+
+    [ObservableProperty]
+    public partial PageViewModel? Page { get; set; }
+
+    /// <summary>Por que o jogo não pôde ser aberto; nulo se está tudo certo.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFree))]
+    public partial string? StartError { get; set; }
+
+    /// <summary>Nada cobre as telas: dá para usá-las.</summary>
+    public bool IsFree => !IsBusy && Dialog is null && StartError is null;
+
+    [ObservableProperty]
+    public partial string GameText { get; set; } = "";
+
+    /// <summary>O que está sendo feito; nulo quando a janela está livre.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusy), nameof(IsFree))]
+    public partial string? BusyText { get; set; }
+
+    public bool IsBusy => BusyText is not null;
+
+    /// <summary>A etapa da operação, quando ela avisa.</summary>
+    [ObservableProperty]
+    public partial string? BusyDetail { get; set; }
+
+    [ObservableProperty]
+    public partial bool CanCancel { get; set; }
+
+    private void ShowBusy()
+    {
+        BusyText = _operations.LastOrDefault()?.Text;
+        CanCancel = _operations.LastOrDefault()?.CanCancel ?? false;
+        BusyDetail = null;
+    }
+
+    [ObservableProperty]
+    public partial Notice? Notice { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFree))]
+    public partial InstallViewModel? Dialog { get; set; }
+
+    public IReadOnlyList<ModPackage> LooseMods => _looseMods;
+
+    private T PageOf<T>()
+        where T : PageViewModel => Pages.OfType<T>().Single();
+
+    /// <summary>Abre o jogo e mostra a primeira tela.</summary>
+    /// <param name="folder">Pasta escolhida pelo usuário; nula para detectar.</param>
+    public async Task StartAsync(string? folder = null)
+    {
+        StartError = null;
+        var opening = Begin("Procurando o jogo…", canCancel: false);
+        try
+        {
+            _kit = await _platform.OpenGameAsync(folder, _progress, CancellationToken.None);
+            if (folder is not null) _platform.SaveGameFolder(folder);
+        }
+        catch (Exception e)
+        {
+            StartError = e.IsForUser() ? e.Message : Describe(e);
+            return;
+        }
+        finally
+        {
+            End(opening);
+        }
+        GameText = $"Jogo de {_kit.GameDate:dd/MM/yyyy}";
+        Pages.Add(new ModsViewModel(this, _kit));
+        Pages.Add(new SharedViewModel(this, _kit));
+        Pages.Add(new MergeViewModel(this, _kit));
+        Pages.Add(new PackagesViewModel(this, _kit));
+        Page = Pages[0];
+        await Pages[0].ShowAsync();
+        await RunAsync("Lendo os pacotes…", async cancellation =>
+        {
+            var outdated = (await _kit.FindPackagesAsync(cancellation)).Where(p => !p.IsCurrent).Select(p => p.Manifest.Package).Distinct().Count();
+            if (outdated > 0) Tell($"O jogo foi atualizado, e {Counted.Of(outdated, "pacote foi feito", "pacotes foram feitos")} para uma versão anterior. Refaça {(outdated == 1 ? "esse pacote" : "esses pacotes")} na tela Pacotes.");
+        });
+    }
+
+    [RelayCommand]
+    private async Task ChooseGameAsync()
+    {
+        if (await _platform.PickFolderAsync("Escolha a pasta do Stellar Blade") is { } folder) await StartAsync(folder);
+    }
+
+    partial void OnPageChanged(PageViewModel? oldValue, PageViewModel? newValue)
+    {
+        oldValue?.IsCurrent = false;
+        if (newValue is null) return;
+        newValue.IsCurrent = true;
+        _ = newValue.ShowAsync();
+    }
+
+    public async Task<bool> RunAsync(string text, Func<CancellationToken, Task> action, bool canCancel = true)
+    {
+        // Uma operação pode chamar outra, como gerar o pacote e depois planejar a instalação dele; cancelar vale para todas.
+        var running = _running ??= new CancellationTokenSource();
+        var operation = Begin(text, canCancel);
+        try
+        {
+            await action(running.Token);
+            return true;
+        }
+        catch (Exception) when (running.IsCancellationRequested)
+        {
+            Tell("Cancelado.");
+        }
+        catch (Exception e) when (e.IsForUser())
+        {
+            Notice = new Notice(e.Message, IsError: true);
+        }
+        catch (Exception e)
+        {
+            Fail(e);
+        }
+        finally
+        {
+            End(operation);
+            if (_operations.Count == 0)
+            {
+                _running = null;
+                running.Dispose();
+            }
+        }
+        return false;
+    }
+
+    private Operation Begin(string text, bool canCancel)
+    {
+        var operation = new Operation(text, canCancel);
+        _operations.Add(operation);
+        ShowBusy();
+        return operation;
+    }
+
+    private void End(Operation operation)
+    {
+        _operations.Remove(operation);
+        ShowBusy();
+    }
+
+    [RelayCommand]
+    private void CancelRunning() => _running?.Cancel();
+
+    [RelayCommand]
+    private void CloseNotice() => Notice = null;
+
+    public void Tell(string text) => Notice = new Notice(text, IsError: false);
+
+    public void Fail(Exception error) => Notice = new Notice(Describe(error), IsError: true);
+
+    private string Describe(Exception error) => $"Algo deu errado e eu não sei explicar: {error.Message} Os detalhes estão em {_platform.Log(error)}.";
+
+    public Task ShowFolderAsync(string folder) => _platform.ShowFolderAsync(folder);
+
+    public void Refresh()
+    {
+        foreach (var page in Pages) page.Invalidate();
+    }
+
+    public async Task<ModPackage?> OpenModAsync()
+    {
+        if (await _platform.PickModAsync() is not { } path) return null;
+        ModPackage? mod = null;
+        await RunAsync("Abrindo o arquivo…", async cancellation =>
+        {
+            mod = await _kit!.OpenAsync(path, cancellation);
+            // Escolher um arquivo que já está instalado só mostra o mod que está lá.
+            if (mod.Enabled) return;
+            _looseMods.RemoveAll(m => m.Id == mod.Id);
+            _looseMods.Insert(0, mod);
+            Refresh();
+        });
+        return mod;
+    }
+
+    public async Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null)
+    {
+        var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null);
+        foreach (var note in notes ?? []) dialog.Notes.Add(note);
+        InstallPreview? preview = null;
+        if (!await PlanAsync()) return;
+        foreach (var mod in preview!.NotInstalled) dialog.Notes.Add($"{ModReference.NameOf(mod)} não está em ~mods, então não há o que tirar.");
+        foreach (var mod in preview.Overlapping) dialog.Rivals.Add(new RivalViewModel(mod, ReplanAsync));
+        Dialog = dialog;
+
+        Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
+        {
+            preview = await _kit!.PlanInstallAsync(packageDirectory, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], cancellation);
+            dialog.Show(preview.Plan);
+        });
+
+        async Task ReplanAsync()
+        {
+            // Sem um plano novo, a janela mostraria um plano diferente do que o usuário marcou.
+            if (!await PlanAsync()) Dialog = null;
+        }
+
+        async Task ConfirmAsync(InstallPlan plan)
+        {
+            if (!await RunAsync("Instalando…", _ => _kit!.InstallAsync(plan), canCancel: false)) return;
+            await FinishAsync($"{plan.Package} foi instalado. Para voltar atrás, use Desfazer na tela Pacotes.");
+        }
+    }
+
+    public Task RollbackAsync(string record) => RunAsync("Vendo o que há para desfazer…", async cancellation =>
+    {
+        var dialog = new InstallViewModel("Desfazer a instalação", "Desfazer", _kit!.GameFolder, ConfirmAsync, () => Dialog = null);
+        dialog.Show(await _kit.PlanRollbackAsync(record, cancellation));
+        Dialog = dialog;
+
+        async Task ConfirmAsync(InstallPlan plan)
+        {
+            if (!await RunAsync("Desfazendo a instalação…", _ => _kit!.RollbackAsync(record, plan), canCancel: false)) return;
+            await FinishAsync($"A instalação de {plan.Package} foi desfeita.");
+        }
+    });
+
+    /// <summary>A pasta de mods mudou: fecha a janela de confirmação e lê tudo de novo.</summary>
+    private async Task FinishAsync(string text)
+    {
+        Dialog = null;
+        Refresh();
+        await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
+        if (Page is not null) await Page.ShowAsync();
+        Tell(text);
+    }
+
+    public Task MergeAsync(IReadOnlyList<ModPackage> mods)
+    {
+        var merge = PageOf<MergeViewModel>();
+        Page = merge;
+        return merge.StartAsync(mods);
+    }
+
+    public void ReviewMerge(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name)
+    {
+        var merge = PageOf<MergeViewModel>();
+        merge.Review(plan, choices, name);
+        Page = merge;
+    }
+
+    private sealed record Operation(string Text, bool CanCancel);
+}

@@ -1,0 +1,95 @@
+using SbModKit.Core.Domain;
+using SbModKit.Install;
+using SbModKit.Knowledge;
+using SbModKit.Merge;
+using SbModKit.Workspace;
+
+namespace SbModKit.App.Services;
+
+/// <summary>As operações de verdade, sobre o jogo instalado.</summary>
+public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposable
+{
+    private readonly DependencyResolver _dependencies = new(workspace.Knowledge.References);
+
+    /// <summary>Uma operação por vez: duas comparações juntas abririam o dobro de tabelas, e cada uma pode ter centenas de MB.</summary>
+    private readonly SemaphoreSlim _turn = new(1);
+
+    public string GameFolder => workspace.Game.Root;
+
+    public DateTimeOffset GameDate => workspace.Build.CompiledAt;
+
+    public string OutputFolder => workspace.OutputDirectory;
+
+    public Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation) => RunAsync(() => workspace.ScanAsync(refresh, cancellation), cancellation);
+
+    public Task<ModPackage> OpenAsync(string path, CancellationToken cancellation) => RunAsync(() => workspace.FindModAsync(path, cancellation), cancellation);
+
+    public Task<GroupedDiff> DiffAsync(ModPackage mod, CancellationToken cancellation) =>
+        RunAsync(async () => await workspace.GroupAsync(await workspace.OpenAsync(mod, cancellation), cancellation: cancellation), cancellation);
+
+    public IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected) =>
+        _dependencies.FindDependents(accepted, rejected, keepListsWhole: true);
+
+    public Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, CancellationToken cancellation) => RunAsync(
+        async () => await workspace.BuildEditAsync(await workspace.PlanEditAsync(await workspace.OpenAsync(mod, cancellation), request, cancellation), name, cancellation), cancellation);
+
+    public Task<ConflictReport> FindSharedAsync(CancellationToken cancellation) => RunAsync(() => workspace.FindConflictsAsync(cancellation: cancellation), cancellation);
+
+    public Task<MergePlan> PlanMergeAsync(MergeRequest request, CancellationToken cancellation) => RunAsync(
+        async () =>
+        {
+            var mods = new List<ModPackage>();
+            foreach (var mod in request.Mods) mods.Add(await workspace.OpenAsync(mod, cancellation));
+            return await workspace.PlanMergeAsync(request with { Mods = mods }, cancellation);
+        },
+        cancellation);
+
+    public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, CancellationToken cancellation) =>
+        RunAsync(() => Task.FromResult(workspace.ReplanMerge(plan, ignoreSuspect)), cancellation);
+
+    public Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, CancellationToken cancellation) => RunAsync(
+        async () =>
+        {
+            var merge = await workspace.FinishMergeAsync(plan, choices, cancellation);
+            return (merge, await workspace.BuildMergeAsync(merge, name, cancellation));
+        },
+        cancellation);
+
+    public Task<IReadOnlyList<GeneratedPackage>> FindPackagesAsync(CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.FindPackages()), cancellation);
+
+    public Task<RebasePlan> PlanRebaseAsync(string package, CancellationToken cancellation) => RunAsync(() => workspace.PlanRebaseAsync(package, cancellation: cancellation), cancellation);
+
+    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, CancellationToken cancellation) => RunAsync(() => workspace.BuildEditAsync(plan, name, cancellation), cancellation);
+
+    public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, CancellationToken cancellation) =>
+        RunAsync(() => workspace.PlanInstallAsync(package, alsoDisable, cancellation), cancellation);
+
+    public Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Installer.Records()), cancellation);
+
+    public Task<InstallPlan> PlanRollbackAsync(string record, CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Installer.PlanRollback(record)), cancellation);
+
+    public Task InstallAsync(InstallPlan confirmed) => RunAsync(() => Task.FromResult(workspace.Installer.Execute(confirmed, confirmed.Code)), CancellationToken.None);
+
+    public Task RollbackAsync(string record, InstallPlan confirmed) => RunAsync(
+        () =>
+        {
+            workspace.Installer.Rollback(record, confirmed.Code);
+            return Task.FromResult(true);
+        },
+        CancellationToken.None);
+
+    public void Dispose() => _turn.Dispose();
+
+    private async Task<T> RunAsync<T>(Func<Task<T>> action, CancellationToken cancellation)
+    {
+        await _turn.WaitAsync(cancellation);
+        try
+        {
+            return await Task.Run(action, cancellation);
+        }
+        finally
+        {
+            _turn.Release();
+        }
+    }
+}

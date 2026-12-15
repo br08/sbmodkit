@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
+             x:Class="SbModKit.App.Views.SharedView"
+             x:DataType="vm:SharedViewModel">
+  <DockPanel Margin="20,20,20,12">
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,14">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="title" Text="{Binding Title}" />
+        <Button Grid.Column="1" Classes="icon" Command="{Binding ReloadCommand}" ToolTip.Tip="Ler a pasta de mods de novo" AutomationProperties.Name="Ler a pasta de mods de novo"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
+      </Grid>
+      <TextBlock Classes="muted wrap" Text="{Binding Summary}" />
+    </StackPanel>
+    <ScrollViewer Classes="page">
+      <ItemsControl ItemsSource="{Binding Groups}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SharedGroup">
+            <Border Classes="card" Margin="0,0,0,10">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="subtitle" Text="{Binding Title}" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="accent" Command="{Binding MergeCommand}" IsVisible="{Binding CanMerge}" Margin="12,0,0,0">Juntar estes mods</Button>
+                </Grid>
+                <TextBlock Classes="wrap" Text="{Binding Verdict}" />
+                <ItemsControl ItemsSource="{Binding Files}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SharedFile">
+                      <Grid ColumnDefinitions="260,*" Margin="0,2">
+                        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                        <TextBlock Grid.Column="1" Classes="muted wrap" Text="{Binding Summary}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted small" Text="{Binding More}" IsVisible="{Binding More, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

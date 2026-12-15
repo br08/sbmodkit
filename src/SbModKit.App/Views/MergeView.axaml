@@ -1,0 +1,143 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
+             x:Class="SbModKit.App.Views.MergeView"
+             x:DataType="vm:MergeViewModel">
+  <Panel>
+    <DockPanel Margin="20,20,20,14" IsVisible="{Binding !IsReviewing}">
+      <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBlock Classes="title" Text="{Binding Title}" />
+          <Button Grid.Column="1" Classes="quiet" Command="{Binding AddFileCommand}" ToolTip.Tip="Juntar um mod que não está instalado: o zip ou um dos arquivos dele">Adicionar arquivo…</Button>
+          <Button Grid.Column="2" Classes="icon" Margin="4,0,0,0" Command="{Binding ReloadCommand}" ToolTip.Tip="Ler a pasta de mods de novo" AutomationProperties.Name="Ler a pasta de mods de novo"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
+        </Grid>
+        <TextBlock Classes="muted wrap" Text="Escolha os mods que mexem nos mesmos arquivos. O resultado é um pacote novo, com o que cada um muda; os mods originais continuam como estão." />
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox PlaceholderText="Buscar pelo nome" Text="{Binding Query}" />
+          <CheckBox Grid.Column="1" IsChecked="{Binding ShowAll}" Margin="16,0,0,0">Mostrar também os que só trocam arquivos inteiros</CheckBox>
+        </Grid>
+      </StackPanel>
+      <Border DockPanel.Dock="Bottom" Classes="footer">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding ChosenText}" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="accent" Command="{Binding CompareCommand}">Comparar</Button>
+        </Grid>
+      </Border>
+      <ScrollViewer Classes="page">
+        <ItemsControl ItemsSource="{Binding Candidates}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CandidateViewModel">
+              <CheckBox IsChecked="{Binding IsChosen}" Margin="0,2">
+                <StackPanel Spacing="1">
+                  <TextBlock Text="{Binding Item.Name}" />
+                  <TextBlock Classes="muted small" Text="{Binding Item.Subtitle}" />
+                </StackPanel>
+              </CheckBox>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
+
+    <DockPanel Margin="20,20,20,14" IsVisible="{Binding IsReviewing}">
+      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
+        <Button Classes="quiet" Command="{Binding BackCommand}">← Escolher outros mods</Button>
+        <TextBlock Classes="title" Text="{Binding Heading}" />
+      </StackPanel>
+      <Border DockPanel.Dock="Bottom" Classes="footer">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Classes="wrap" Text="{Binding Progress}" VerticalAlignment="Center" Margin="0,0,16,0" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <TextBox Text="{Binding PackageName}" Width="250" ToolTip.Tip="Nome do pacote que será gerado" AutomationProperties.Name="Nome do pacote" />
+            <Button Classes="accent" Command="{Binding GenerateCommand}">Gerar pacote</Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <ScrollViewer Classes="page">
+        <StackPanel Spacing="12">
+          <ItemsControl ItemsSource="{Binding Warnings}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <Border Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Border Classes="card">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="subtitle" Text="Arquivos" />
+              <ItemsControl ItemsSource="{Binding Files}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SharedFile">
+                    <Grid ColumnDefinitions="260,*" Margin="0,2">
+                      <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                      <TextBlock Grid.Column="1" Classes="muted wrap" Text="{Binding Summary}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card" IsVisible="{Binding HasSuspects}">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="subtitle" Text="Mudanças que podem ser tabela velha" />
+              <TextBlock Classes="muted wrap" Text="Um mod feito para uma versão anterior do jogo pode trazer de volta valores que a atualização mudou. Ignorá-las deixa esses valores como estão no jogo." />
+              <ItemsControl ItemsSource="{Binding Suspects}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SuspectViewModel">
+                    <CheckBox IsChecked="{Binding IsIgnored}" Margin="0,2"><TextBlock Classes="wrap" Text="{Binding Text}" /></CheckBox>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <StackPanel Spacing="8" IsVisible="{Binding HasConflicts}">
+            <TextBlock Classes="subtitle" Text="Conflitos" />
+            <TextBlock Classes="muted wrap" Text="Os mods deixam estes valores de jeitos diferentes. Escolha qual vale em cada um, ou decida vários de uma vez:" />
+            <ItemsControl ItemsSource="{Binding Rivals}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:RivalChoice">
+                  <Button Classes="quiet" Margin="0,0,8,6" Command="{Binding PreferCommand}"><TextBlock Text="{Binding Text}" /></Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="quiet" Command="{Binding AcceptSuggestionsCommand}" IsVisible="{Binding HasSuggestions}">Aceitar as sugestões nos que faltam</Button>
+            <ItemsControl ItemsSource="{Binding Conflicts}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ConflictViewModel">
+                  <Border Classes="card" Margin="0,0,0,8">
+                    <StackPanel Spacing="6">
+                      <SelectableTextBlock Text="{Binding Address}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <ItemsControl ItemsSource="{Binding Options}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:OptionViewModel">
+                            <RadioButton IsChecked="{Binding IsChosen}" GroupName="{Binding Group}" Margin="0,2">
+                              <StackPanel Spacing="2">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                  <TextBlock Text="{Binding Who}" FontWeight="SemiBold" />
+                                  <Border Classes="tag" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0"><TextBlock Text="{Binding Note}" /></Border>
+                                </StackPanel>
+                                <TextBlock Classes="wrap" Text="{Binding Text}" IsVisible="{Binding !IsTyped}" />
+                                <TextBox Text="{Binding Typed}" IsVisible="{Binding IsTyped}" PlaceholderText="Digite o valor" MinWidth="240" HorizontalAlignment="Left" />
+                              </StackPanel>
+                            </RadioButton>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Panel>
+</UserControl>

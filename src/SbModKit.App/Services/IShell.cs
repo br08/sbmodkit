@@ -1,0 +1,44 @@
+using SbModKit.Core.Domain;
+using SbModKit.Merge;
+using SbModKit.Workspace;
+
+namespace SbModKit.App.Services;
+
+/// <summary>O que uma tela pode pedir à janela.</summary>
+public interface IShell
+{
+    /// <summary>Executa algo demorado com a janela ocupada. Um erro vira mensagem.</summary>
+    /// <param name="canCancel">Mostra um botão para cancelar.</param>
+    /// <returns>Verdadeiro se terminou sem erro.</returns>
+    Task<bool> RunAsync(string text, Func<CancellationToken, Task> action, bool canCancel = true);
+
+    void Tell(string text);
+
+    /// <summary>Mostra um erro que não deveria acontecer e guarda os detalhes dele.</summary>
+    void Fail(Exception error);
+
+    Task ShowFolderAsync(string folder);
+
+    /// <summary>Mods que o usuário abriu de um zip ou de uma pasta, sem estarem instalados.</summary>
+    IReadOnlyList<ModPackage> LooseMods { get; }
+
+    /// <summary>Pede um arquivo ao usuário e o acrescenta a <see cref="LooseMods"/>.</summary>
+    /// <returns>Nulo se ele desistiu ou se o arquivo não é um mod.</returns>
+    Task<ModPackage?> OpenModAsync();
+
+    /// <summary>Mostra o plano de instalação de um pacote e, se o usuário confirmar, o executa.</summary>
+    /// <param name="notes">O que o usuário deve saber sobre o pacote antes de instalar.</param>
+    Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null);
+
+    /// <summary>Mostra o que desfazer uma instalação faria e, se o usuário confirmar, a desfaz.</summary>
+    Task RollbackAsync(string record);
+
+    /// <summary>Abre a tela de merge com estes mods já escolhidos e os compara.</summary>
+    Task MergeAsync(IReadOnlyList<ModPackage> mods);
+
+    /// <summary>Abre a tela de merge já na revisão, com decisões tomadas antes.</summary>
+    void ReviewMerge(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name);
+
+    /// <summary>Os arquivos da pasta de saída ou da pasta do jogo mudaram.</summary>
+    void Refresh();
+}
