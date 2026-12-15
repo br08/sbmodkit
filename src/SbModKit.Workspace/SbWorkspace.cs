@@ -385,6 +385,13 @@ public sealed class SbWorkspace
         Game.EnsureOutside(outputDirectory);
         return new PriorityProbe(Vanilla, Loader, Packager, TempRoot).BuildAsync(outputDirectory, cancellation);
     }
+
+    /// <summary>Gera o pak do teste de qual cópia o jogo lê, a do .ucas ou a do .pak. Não instala nada.</summary>
+    public Task<IReadOnlyList<string>> BuildCopyProbeAsync(string outputDirectory, CancellationToken cancellation = default)
+    {
+        Game.EnsureOutside(outputDirectory);
+        return new CopyProbe(Vanilla, Loader, Packager, Repak, TempRoot).BuildAsync(outputDirectory, cancellation);
+    }
 }
 
 /// <summary>As mudanças de um mod e os grupos em que elas foram reunidas.</summary>

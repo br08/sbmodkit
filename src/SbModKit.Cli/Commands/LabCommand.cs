@@ -30,6 +30,27 @@ internal static class LabCommand
             return CliContext.Ok;
         });
         lab.Subcommands.Add(priority);
+
+        var copies = new Command("copias", "Um pak com duas cópias da tabela de dicas, uma no .ucas e outra no .pak, que mostra qual delas o jogo lê.");
+        copies.SetWorkspaceAction(async (workspace, _, cancellation) =>
+        {
+            var directory = Path.Combine(workspace.OutputDirectory, "testes-no-jogo", "copias");
+            await AnsiConsole.Status().StartAsync("Gerando e conferindo o pak…", _ => workspace.BuildCopyProbeAsync(directory, cancellation));
+
+            var table = new Table().Border(TableBorder.Rounded).AddColumns("Se a dica falar de…", "Quer dizer");
+            foreach (var candidate in (CopyCandidate[])[CopyProbe.Container, CopyProbe.Legacy])
+            {
+                table.AddRow(
+                    new Markup($"[bold]{candidate.Keyword}[/]\n[grey]{Markup.Escape(candidate.Portuguese)}\n{Markup.Escape(candidate.English)}[/]"),
+                    new Text(candidate.Meaning));
+            }
+            table.AddRow(new Markup("[bold]Dicas variadas[/]\n[grey]as de sempre[/]"), new Text("o jogo não carregou o pak"));
+            AnsiConsole.Write(table);
+            AnsiConsole.MarkupLineInterpolated($"Pak gerado em [bold]{directory}[/]. Nada foi instalado.");
+            AnsiConsole.MarkupLine("Para testar, siga [bold]docs/TESTES-NO-JOGO.md[/].");
+            return CliContext.Ok;
+        });
+        lab.Subcommands.Add(copies);
         return lab;
     }
 }
