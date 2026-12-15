@@ -1,6 +1,6 @@
 # F0: o que aprendemos sobre as ferramentas
 
-Tudo aqui foi medido com `retoc` 0.1.5, `repak` 0.2.3 e o build `cd3d0b17e6ee` do jogo. O que ainda depende do jogo aberto está marcado como **pendente**.
+Tudo aqui foi medido com `retoc` 0.1.5, `repak` 0.2.3 e o build `cd3d0b17e6ee` do jogo. As duas perguntas que só o jogo aberto respondia, qual pak vence e qual cópia vale, foram respondidas pelos testes 1 e 8 do [roteiro](TESTES-NO-JOGO.md).
 
 ## Listar um `.utoc` sem extrair
 
@@ -42,19 +42,31 @@ O que ainda sobra sem nome são subobjetos privados de sons (`SoundNodeWavePlaye
 - Ao ler um Blueprint, o UAssetAPI registra o schema dele no usmap que recebeu. Com um usmap compartilhado, a versão do mod mudaria o jeito de gravar a versão vanilla. Cada asset usa uma cópia isolada.
 - A `EffectTable` tem cerca de 680 KB e carrega em 3 a 4 s. Os 262 MB citados no plano são do JSON do UAssetGUI, que não é usado aqui.
 
-## Prioridade entre dois paks de `~mods`: **pendente**
+## Prioridade entre dois paks de `~mods`: vence o primeiro caminho em ordem alfabética
 
-O jogo não registra a ordem de montagem em nenhum log que tenhamos encontrado. O que se sabe:
+Quando dois mods trazem o mesmo arquivo, vale o do mod cujo caminho, a partir de `Paks`, vem primeiro em ordem alfabética. Primeiro decide a pasta; na mesma pasta, o nome do arquivo.
 
-- O `retoc` assume que vence o último nome de arquivo em ordem alfabética. É o modelo dele, não uma prova sobre o jogo.
-- Pelo funcionamento conhecido da UE 4.26, o resultado pode ser o oposto para containers IoStore: os paks seriam montados em ordem decrescente de caminho e, com prioridade igual, valeria o último montado. Isso não foi conferido no código-fonte da engine, e o jogo usa uma versão modificada dela.
+Como foi medido:
 
-- Há um indício a favor da segunda hipótese: um conjunto de mods instalado numera a variante com `0_` e a versão base com `9_`. Isso só faz sentido se vencer a primeira pasta em ordem alfabética.
+- **Teste 1 do [roteiro](TESTES-NO-JOGO.md).** Dos quatro paks, apareceu a dica do que está na primeira pasta, `SBModKit_A`. Os nomes dos arquivos estavam em outra ordem, então quem decidiu foi a pasta.
+- **Confirmação com os mods instalados.** A varredura do drone durou 3,5 s, e o Bloqueio Perfeito tirou 2 pontos de Equilíbrio. Na `EffectTable`, o ESE-Shield, na pasta `ESE-Shield`, vence o All-in-One, na pasta `Modified Execution Damage`. Na `SkillResultTable`, os dois mods estão na mesma pasta, e o `Eve-All-in-One-Mod_P` vence o `Modified Execution Damage_P` pelo nome do arquivo.
+- O resultado concorda com um conjunto de mods instalado que numera a variante com `0_` e a versão base com `9_`. Também concorda com o funcionamento conhecido da UE 4.26 para containers IoStore: os paks são montados em ordem decrescente de caminho e, com prioridade igual, vale o último montado. O modelo do `retoc`, em que vence o último nome, não vale para este jogo.
 
-As duas hipóteses se contradizem, então a resposta tem de vir do jogo. O teste está pronto em [TESTES-NO-JOGO.md](TESTES-NO-JOGO.md). Até lá, o programa mostra os dois mods sobrepostos e não afirma qual vence.
+O que não foi medido:
 
-## Duas cópias do mesmo asset no mesmo trio: **pendente**
+- A posição dos caracteres que não são letras nem algarismos. O `_`, por exemplo, vem antes das letras se o jogo compara os nomes em minúsculas, e depois delas se compara em maiúsculas. Isso só pesa quando dois nomes diferem nesse ponto, como `MR09G_P` e `MR09GR_P`, que estão na mesma pasta e trazem 6 arquivos em comum.
+- Paks com um número antes do `_P`, como `A2_Hair_Red_2_P`. Na UE 4.26, eles têm prioridade maior que a dos outros, seja qual for o nome. Os dois mods instalados com esse formato não trazem arquivos em comum com outros.
+- Um pak de `LogicMods` contra um de `~mods`.
 
-Alguns mods, como os do Smooth Combat, trazem cada arquivo duas vezes: no container (`.ucas`) e, em formato legacy, no `.pak`. Com o IoStore ligado, a Unreal carregaria os pacotes só pelo container, e a cópia do `.pak` ficaria sem uso. Isso é conhecimento da engine, não foi conferido no jogo. O SBModKit lê a cópia do container e ignora a outra quando as duas existem.
+O que isso muda:
 
-`sbmod lab copias` gera um trio em que cada cópia da tabela de dicas da tela de carregamento traz uma dica diferente (teste 8 do [roteiro](TESTES-NO-JOGO.md)). O `.pak` dele tem o mesmo formato do pak do BetaBurst: versão V8B, montagem em `../../../`, sem compressão nem criptografia.
+- Um pacote gerado cujo nome começa com `ZZ_` perde para qualquer outro mod ligado que traga o mesmo arquivo. A instalação tira os mods que o pacote junta e avisa quando outro mod ligado traz arquivos dele, mas não diz qual dos dois vence.
+- A tela Arquivos em comum, o `sbmod scan` e o `sbmod conflicts` mostram os mods sobrepostos sem dizer qual deles vence.
+
+## Duas cópias do mesmo asset no mesmo trio: vale a do container
+
+Alguns mods, como os do Smooth Combat, trazem cada arquivo duas vezes: no container (`.ucas`) e, em formato legacy, no `.pak`. No teste 8 do [roteiro](TESTES-NO-JOGO.md), cada cópia da tabela de dicas da tela de carregamento trazia uma dica diferente, e apareceu a do container, a do Modo de Fotografia. É a cópia que o SBModKit lê; a do `.pak` ele ignora quando as duas existem. O trio também carregou com arquivos dentro do `.pak`, que nos paks do teste 1 ia vazio.
+
+O pak do teste, gerado por `sbmod lab copias`, tem o mesmo formato do pak do BetaBurst: versão V8B, montagem em `../../../`, sem compressão nem criptografia. No BetaBurst, em que as duas cópias do show da sequência de estocadas aprimorada são diferentes, vale então a do container.
+
+Nenhum mod instalado traz um pacote só no `.pak`. O único arquivo que existe só no `.pak` é o `DefaultGame.ini` do Fast-Intro, que não é um pacote, então a pergunta não se aplica a ele.
