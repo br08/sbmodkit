@@ -1,3 +1,4 @@
+using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Edit;
 using SbModKit.Merge;
@@ -92,11 +93,40 @@ internal sealed class Rebaser(SbWorkspace workspace, string? downloads)
             var downloaded = await workspace.FindModAsync(zip, cancellation);
             if (downloaded.Fingerprint == input.Fingerprint) return downloaded;
         }
+        // Desativado num zip, pela instalação ou pelo próprio usuário.
+        foreach (var copy in ZippedCopies(workspace.Game, ModReference.NameOf(input.Mod)))
+        {
+            try
+            {
+                var zipped = await workspace.FindModAsync(copy, cancellation);
+                if (zipped.Fingerprint == input.Fingerprint) return zipped;
+            }
+            catch (Exception e) when (e is WorkspaceException or IOException or InvalidDataException)
+            {
+                // Um zip com outro mod, com mais de um ou estragado: não é este.
+            }
+        }
         if (installed.FirstOrDefault(m => m.Id.Equals(input.Mod, StringComparison.OrdinalIgnoreCase)) is { } updated)
         {
             notes.Add($"{input.Mod} não é mais o mesmo arquivo: foi atualizado ou trocado. Confira o resultado.");
             return await workspace.OpenAsync(updated, cancellation);
         }
-        throw new WorkspaceException($"Não achei {input.Mod}, que faz parte de {input.Archive ?? "um mod instalado"}. Ponha-o de volta em ~mods, em ~mods_disabled ou na pasta de downloads.");
+        throw new WorkspaceException($"Não achei {input.Mod}, que faz parte de {input.Archive ?? "um mod instalado"}. Ponha-o de volta em ~mods ou em ~mods_disabled, solto ou num zip com o nome dele, ou na pasta de downloads.");
     }
+
+    /// <summary>
+    /// Zips em <c>~mods</c> e <c>~mods_disabled</c> com o nome do mod, como os que a instalação faz ao compactar um
+    /// mod: <c>Nome_P.zip</c>, ou <c>Nome_P (2).zip</c> se o nome estava ocupado. Os de nome exato vêm primeiro.
+    /// </summary>
+    internal static IEnumerable<string> ZippedCopies(GameLayout game, string name) =>
+        new[] { game.Mods, game.DisabledMods }
+            .Where(Directory.Exists)
+            .SelectMany(folder => Directory.EnumerateFiles(folder, "*.zip", new EnumerationOptions { RecurseSubdirectories = true, MatchCasing = MatchCasing.CaseInsensitive }))
+            .Where(zip => IsCopyOf(Path.GetFileNameWithoutExtension(zip), name))
+            .OrderBy(zip => !Path.GetFileNameWithoutExtension(zip).Equals(name, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(zip => zip, StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsCopyOf(string file, string name) =>
+        file.Equals(name, StringComparison.OrdinalIgnoreCase)
+        || (file.StartsWith(name + " (", StringComparison.OrdinalIgnoreCase) && file.EndsWith(')') && int.TryParse(file[(name.Length + 2)..^1], out _));
 }
