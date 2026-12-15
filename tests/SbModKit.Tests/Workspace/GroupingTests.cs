@@ -34,7 +34,7 @@ public class GroupingTests(GameFixture fixture)
     }
 
     [Theory]
-    [InlineData("Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P", "Mortes sem câmera lenta", "SlowMo", 1156)]
+    [InlineData("Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P", "Mortes sem câmera lenta", "SlowMo", 865)]
     [InlineData("Better Gunplay - Remove only the slow motion effect/RemoveSlowMotion_P", "Mortes sem câmera lenta", "SlowMo", 69)]
     [InlineData("NierNanoSuitMusicDisabler/NierNanoSuitMusicDisabler_P", "Música dos trajes de NieR", "Áudio", 5)]
     [InlineData("Uncapped Weapon Scaling/uncapped_weapon_scaling_P", "Evolução das armas", "Progressão", 50)]
@@ -61,7 +61,7 @@ public class GroupingTests(GameFixture fixture)
         var index = await workspace.Vanilla.GetIndexAsync(cancellation);
         var tables = index.FindUnder(GamePath.TablesFolder).ToDictionary(GamePath.ShortName, StringComparer.OrdinalIgnoreCase);
         var wrong = new List<string>();
-        foreach (var table in knowledge.Catalog.Tables.Union(knowledge.References.Tables, StringComparer.OrdinalIgnoreCase))
+        foreach (var table in knowledge.Catalog.Tables.Union(knowledge.References.Tables, StringComparer.OrdinalIgnoreCase).Union(knowledge.Assets.Tables, StringComparer.OrdinalIgnoreCase))
         {
             if (!tables.TryGetValue(table, out var path))
             {
@@ -70,7 +70,7 @@ public class GroupingTests(GameFixture fixture)
             }
             var rows = AssetTreeReader.Read(workspace.Loader.Load((await workspace.Vanilla.GetAsync(path, cancellation))!)).Table!;
             var columns = rows[rows.RowNames[0]]!.Members.Select(m => m.Name).ToList();
-            var cited = knowledge.References.ColumnsOf(table).Concat(knowledge.Catalog.Table(table)?.Columns.Keys ?? []);
+            var cited = knowledge.References.ColumnsOf(table).Concat(knowledge.Catalog.Table(table)?.Columns.Keys ?? []).Concat(knowledge.Assets.ColumnsOf(table));
             wrong.AddRange(cited.Where(c => !columns.Any(name => FileSystemName.MatchesSimpleExpression(c.Split('.')[0], name))).Select(c => $"{table}.{c}"));
         }
         Assert.Empty(wrong);
