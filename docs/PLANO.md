@@ -11,13 +11,13 @@ Um programa que:
 
 1. **Lê** todos os mods instalados (paks em `~mods` e `LogicMods`, scripts UE4SS, plugins CPS).
 2. **Compara cada mod com o vanilla** e mostra *exatamente* o que mudou (tabela → linha → campo, valor vanilla → valor do mod).
-3. **Explica** cada mudança em linguagem humana (ex.: "adiciona o efeito `BrokenNanoSuit`, disparado na quebra de escudo, que chama `TR_Player_EquipDefaultNanoSuit` = troca para a Skin Suit").
+3. **Explica** cada mudança em linguagem humana (ex.: "adiciona o efeito `P_Eve_BrokenNanoSuit`, disparado quando o escudo da EVE chega a zero, que equipa `BS_102` = troca para o Traje de Pele").
 4. Permite **editar** um mod: desligar mudanças específicas ou alterar valores, gerando um pak novo (sem tocar no original).
 5. Permite **mesclar** vários mods num único pak, **por valor e não por arquivo**: dois mods que mexem no mesmo arquivo em entradas diferentes são mesclados automaticamente. Só há conflito quando os dois mudam **a mesma entrada** para valores diferentes (regras na §5.1).
 
 ### Caso que motivou o projeto (vira teste de aceitação)
 
-O `Eve-All-in-One-Mod_P` substitui `EffectTable` e `SkillResultTable` inteiras. No meio disso vem a mecânica "quebrou o escudo → Skin Suit" (`BrokenShield`, `P_Eve_BrokenNanoSuit`, `RestoreNanoSuit*`), que **não existe** na `EffectTable` vanilla. O programa deve permitir **manter o dano de execução e desligar só a troca de traje**.
+O `Eve-All-in-One-Mod_P` substitui `EffectTable` e `SkillResultTable` inteiras. No meio disso vem a mecânica "o escudo zerou → Traje de Pele" (`BrokenShield`, `P_Eve_BrokenNanoSuit`, `RestoreNanoSuit*`), que **não existe** na `EffectTable` vanilla. O programa deve permitir **manter o dano de execução e desligar só a troca de traje**.
 
 ---
 
@@ -203,7 +203,7 @@ Regras de serialização para não corromper:
 ## 6. Camada de explicação ("o que essa mudança faz")
 
 1. **Catálogo de tabelas e colunas** (`knowledge/tables.yaml`): significado de cada tabela e das colunas mais usadas. Exemplos: `CharacterDeadTable` = comportamento ao morrer, `SBShowTimeScaleKey` = slow motion, `CharacterLevelTable` = escalonamento. É preenchido aos poucos, sempre a partir de diffs reais.
-2. **Grafo de referências**: aliases citados dentro das colunas (`{"Alias":"..."}`, `TargetFilterAlias`, `chainEffectAlias`, `Condition/Result_*`) viram arestas. A explicação segue a cadeia. Exemplo: `Condition/Result_ShieldBreak` → `BrokenShield` → `P_Eve_BrokenNanoSuit` → `TR_Player_EquipDefaultNanoSuit`.
+2. **Grafo de referências**: aliases citados dentro das colunas (`{"Alias":"..."}`, `TargetFilterAlias`, `chainEffectAlias`, `Condition/Result_*`) viram arestas. A explicação segue a cadeia. Exemplo: `CharacterTable/Player` (escudo zerado) → `BlockShieldRegenWhenShieldZero_PC` → `P_Eve_BrokenNanoSuit` → `EffectAction_AttachEquipment` com `BS_102` (Traje de Pele).
 3. **Regras de tag** (`knowledge/tags.yaml`): padrões de nome que viram categorias, por exemplo `*NanoSuit*|*Suit*|Costume` → **Traje**, `*TimeScale*|*NoSlowMo*` → **SlowMo**, `*Damage*|*Stamina*|*Shield*` → **Combate**.
 4. **Agrupamento**: mudanças ligadas pelo grafo formam um `ChangeGroup`, e é o grupo que o usuário liga ou desliga, não o campo solto.
 5. **Opcional (fase tardia)**: enviar um grupo, com o contexto do grafo, a um LLM para gerar a descrição. As descrições geradas ficam em cache e são editáveis.
@@ -278,12 +278,12 @@ Cada fase só termina quando os critérios de aceite passam.
 - Implementar o diff de linhas e campos, incluindo JSON embutido e arrays com chave.
 - **Aceite**:
   - `diff uncapped_weapon_scaling` lista só as linhas alteradas da `CharacterLevelTable`;
-  - `diff Eve-All-in-One` lista as linhas novas `BrokenNanoSuit`/`RestoreNanoSuit*` como **Added**;
+  - `diff Eve-All-in-One` lista as linhas novas `P_Eve_BrokenNanoSuit`/`RestoreNanoSuit*` como **Added**;
   - o diff da `EffectTable` roda em tempo aceitável (meta: menos de 30 s a frio, menos de 2 s com cache).
 
 ### F3 — Explicação e agrupamento
 - Grafo de referências, tags e catálogo inicial (as tabelas da §2.4).
-- **Aceite**: o grupo da quebra de traje do AiO aparece como um item único, com tag **Traje** e a cadeia ShieldBreak → … → `EquipDefaultNanoSuit`.
+- **Aceite**: o grupo da quebra de traje do AiO aparece como um item único, com tag **Traje** e a cadeia `CharacterTable/Player` → `BlockShieldRegenWhenShieldZero_PC` → … → `P_Eve_BrokenNanoSuit` (equipa `BS_102`).
 
 ### F4 — Edição de um mod
 - Desligar grupos e editar valores; resolver o fecho de dependências; atualizar o NameMap; gerar `<Mod>_edited_P` e verificar.
