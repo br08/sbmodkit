@@ -87,7 +87,7 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <TextBlock Classes="warn small" IsVisible="{Binding IsSuspect}" Text="Parece ser só tabela velha, e não intenção do autor. Desligue para ficar com o conteúdo atual do jogo." />
+                      <TextBlock Classes="warn small wrap" IsVisible="{Binding IsSuspect}" Text="{Binding SuspectText}" />
                       <TextBlock Classes="warn small" Text="{Binding UndoneText}" IsVisible="{Binding UndoneText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
                     <ToggleButton Grid.Column="2" Classes="quiet" IsChecked="{Binding IsOpen}" VerticalAlignment="Top" Margin="12,0,0,0" ToolTip.Tip="Ver as mudanças deste grupo"><TextBlock Text="{Binding OpenText}" /></ToggleButton>

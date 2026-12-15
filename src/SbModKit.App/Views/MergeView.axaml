@@ -87,8 +87,8 @@
 
           <Border Classes="card" IsVisible="{Binding HasSuspects}">
             <StackPanel Spacing="6">
-              <TextBlock Classes="subtitle" Text="Mudanças que podem ser tabela velha" />
-              <TextBlock Classes="muted wrap" Text="Um mod feito para uma versão anterior do jogo pode trazer de volta valores que a atualização mudou. Ignorá-las deixa esses valores como estão no jogo." />
+              <TextBlock Classes="subtitle" Text="Mudanças suspeitas" />
+              <TextBlock Classes="muted wrap" Text="Mudanças que não parecem ser intenção do autor: um mod feito para uma versão anterior do jogo pode trazer de volta valores que a atualização mudou, e um mod pode citar shows ou arquivos que não existem. Ignorá-las deixa esses valores como estão no jogo." />
               <ItemsControl ItemsSource="{Binding Suspects}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SuspectViewModel">
