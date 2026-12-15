@@ -4,6 +4,8 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Antes de começar:** faça uma cópia do seu save. Nada aqui altera saves de propósito, mas vale a precaução.
 
+**Nomes dos pacotes:** os dos testes 3, 4 e 7 começam com `ZZ_`, porque foram gerados antes do resultado do teste 1. Hoje o pacote de um merge começa com `00_`, já que vale o mod que vem primeiro em ordem alfabética. Nestes testes, o nome não muda nada: depois da instalação, nenhum mod ligado traz os mesmos arquivos que eles.
+
 **Para desfazer:** os testes 2 a 4 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. Nos testes 1 e 8, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
 
 ## 1. Qual mod vence quando dois trazem o mesmo arquivo (F0)

@@ -27,9 +27,9 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 
 ### Mods
 
-À esquerda, todos os mods instalados, com busca e filtros: os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz e os que têm avisos. **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip ou de um dos arquivos dele.
+À esquerda, todos os mods instalados, com busca e filtros: os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz, os que hoje não têm efeito nenhum e os que têm avisos. Um mod em que todos os arquivos perdem para outros mods ligados leva a marca **sem efeito hoje**. **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip ou de um dos arquivos dele.
 
-À direita, o que o mod escolhido muda, nos mesmos grupos do `sbmod diff`:
+À direita, o que o mod escolhido muda. Abaixo do nome, uma linha diz em quantos arquivos dele vale outro mod, e qual. As mudanças aparecem nos mesmos grupos do `sbmod diff`:
 
 - Cada grupo tem uma chave. Desligar um grupo mostra na hora, em **Isso também desfaz**, o que precisa sair junto, como a mudança que cita uma linha que deixaria de existir.
 - O botão com o número de mudanças abre a lista delas, 50 por vez. Num valor simples, **Trocar valor** abre um campo para digitar outro.
@@ -41,7 +41,7 @@ Mods de UE4SS, plugins do CPS e DLLs aparecem na lista para constar. O programa 
 
 ### Arquivos em comum
 
-É a matriz de sobreposição da F1 junto com a tela de conflitos: cada cartão é um conjunto de mods que trazem os mesmos arquivos, com o que um merge faria em cada arquivo. A frase do topo do cartão diz o que isso significa: só um deles tem efeito hoje, e dá para juntar com ou sem conflitos; ou eles trazem exatamente o mesmo conteúdo; ou cada um tem a sua versão de um arquivo inteiro, e só dá para escolher um. A frase ainda não diz qual deles vence. O teste 1 do roteiro mostrou que vence o mod cujo caminho vem primeiro em ordem alfabética ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)), mas a tela ainda não usa essa regra.
+É a matriz de sobreposição da F1 junto com a tela de conflitos: cada cartão é um conjunto de mods que trazem os mesmos arquivos, com o que um merge faria em cada arquivo. A frase do topo do cartão diz o que isso significa: só um deles tem efeito hoje, e dá para juntar com ou sem conflitos; ou eles trazem exatamente o mesmo conteúdo; ou cada um tem a sua versão de um arquivo inteiro, e só dá para escolher um. A frase diz qual deles vale hoje: o que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo, como mostrou o teste 1 do roteiro ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)). Quando a regra medida não responde, por exemplo com um mod de `LogicMods` ou com nomes que diferem num `_`, uma linha embaixo diz por que não dá para saber.
 
 Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: é a mesma regra da contagem de arquivos em comum na tela **Mods**. Os de `LogicMods` aparecem com a marca **(LogicMods)** no título do cartão, e uma nota explica que eles são carregados pelo UE4SS e não entram em pacotes. Num arquivo em que entra um deles, não há valores para juntar, e a comparação é só pelo conteúdo:
 
@@ -71,7 +71,7 @@ Antes de instalar ou desfazer, uma janela mostra o que muda na pasta do jogo: qu
 
 Na instalação, a janela pergunta como os mods que saem deixam de valer: **Mover para ~mods_disabled** (o padrão), **Renomear no lugar**, com `.disabled` no nome, ou **Compactar em zip**, na pasta de cada mod. Trocar refaz o plano, e a escolha fica guardada no `settings.json` para a próxima instalação. Ao desfazer, não há escolha: o pacote sai do mesmo jeito que os mods saíram, e os mods voltam de onde estão. O rodapé da janela diz o que acontece com o que sai; com zip, que os originais só saem depois que o zip é relido e conferido.
 
-Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma caixa para tirá-los também; marcar uma refaz o plano. O botão de confirmar só funciona depois de marcar **O jogo está fechado**.
+Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma caixa para tirá-los também; marcar uma refaz o plano. Embaixo de cada um, uma linha diz quem valeria nesses arquivos se ele ficar: ele ou o pacote. O botão de confirmar só funciona depois de marcar **O jogo está fechado**.
 
 ## Onde ficam as coisas
 

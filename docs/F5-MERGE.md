@@ -1,20 +1,20 @@
 # F5: juntar mods e instalar
 
-`sbmod conflicts` mostra o que os mods ligados disputam. `sbmod merge` junta vários num pacote só, valor a valor. `sbmod install` põe o pacote no jogo e tira os mods que ele substitui.
+`sbmod conflicts` mostra o que os mods ligados disputam e qual deles vale hoje em cada arquivo. `sbmod merge` junta vários num pacote só, valor a valor. `sbmod install` põe o pacote no jogo e tira os mods que ele substitui.
 
 ```text
 sbmod conflicts                                      todos os mods ligados
 sbmod conflicts RemoveSlowMotion DeadEnemy           só entre estes
-sbmod merge RemoveSlowMotion DeadEnemy --out ZZ_Merged_P
+sbmod merge RemoveSlowMotion DeadEnemy               o pacote sai como 00_Merged_P
 sbmod merge A B C --dry-run                          só o relatório
 sbmod merge A B C --resolutions res.json             com as decisões num arquivo
 sbmod merge A B C --prefer B                         nos conflitos, vale o B
 sbmod merge A B C --ignore-suspect A                 ignora o que em A parece ser só tabela velha
-sbmod install ZZ_Merged_P                            mostra o plano e pede confirmação
-sbmod install ZZ_Merged_P --disable OutroMod
-sbmod install ZZ_Merged_P --disable-method zip       os mods que saem viram zips
+sbmod install 00_Merged_P                            mostra o plano e pede confirmação
+sbmod install 00_Merged_P --disable OutroMod
+sbmod install 00_Merged_P --disable-method zip       os mods que saem viram zips
 sbmod rollback                                       lista as instalações feitas
-sbmod rollback "…/~mods_disabled/2026-12-14 20-15-03 ZZ_Merged_P.sbmodkit.json"
+sbmod rollback "…/~mods_disabled/2026-12-14 20-15-03 00_Merged_P.sbmodkit.json"
 ```
 
 ## O que é conflito
@@ -69,13 +69,15 @@ Um mod que traz arquivos dependentes de outro mod, como quase todo traje, não p
 
 **Nada é sobrescrito, e nada se perde.** Com `move` e `rename`, nada é apagado. Com `zip`, os originais só saem depois que o zip é relido e o SHA-256 de cada arquivo bate com o do plano; ao desfazer, cada arquivo volta do zip, é conferido, e só então o zip sai. Um zip que não seja exatamente o que a instalação fez, como um do usuário com o mesmo nome, nunca é tocado. Se algum passo falhar, por exemplo porque o jogo está aberto, o que já foi feito é desfeito na hora.
 
+Se outro mod que traz arquivos do pacote continuar ligado, o plano avisa e diz quem valeria nesses arquivos, o pacote ou ele, e `--disable` o tira também. De cada arquivo, o jogo usa a versão do mod que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)). Por isso o pacote do merge se chama `00_Merged_P` por padrão: com algarismos no começo, ele vem antes dos outros mods. Com `ZZ_`, perderia para todos eles.
+
 O `.disabled` no nome é o que tira o mod do jogo. A Unreal procura arquivos `.pak` em todas as subpastas de `Paks`, e é por isso que os mods funcionam em qualquer pasta dentro de `~mods`. Um mod só mudado de pasta provavelmente continuaria sendo carregado.
 
 Cada instalação deixa um registro em `~mods_disabled`, qualquer que seja o método. Com ele, `rollback` devolve a pasta de mods ao que era, e o pacote desinstalado sai do mesmo jeito que os mods saíram. Se uma instalação falha no meio, o que já tinha sido copiado vai para `~mods_disabled`: o pacote continua inteiro na pasta de saída. O código de confirmação muda com o método, então uma confirmação dada para um método não vale para outro.
 
 ## O par do plano
 
-`RemoveSlowMotion_P` e `DeadEnemy_NoSlowMo_P` trazem a mesma `CharacterDeadTable`, e sem merge só um deles funciona. Juntos, são 1 157 mudanças: 1 088 que só um faz, 69 que os dois fazem igual e **nenhum conflito**. O merge leva menos de 4 s.
+`RemoveSlowMotion_P` e `DeadEnemy_NoSlowMo_P` trazem a mesma `CharacterDeadTable`, e sem merge só um deles funciona: o RemoveSlowMotion, cuja pasta vem antes em ordem alfabética. Juntos, são 1 157 mudanças: 1 088 que só um faz, 69 que os dois fazem igual e **nenhum conflito**. O merge leva menos de 4 s.
 
 ## Limites
 

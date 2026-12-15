@@ -6,7 +6,7 @@ Dois mods que trazem a mesma tabela não funcionam juntos: o jogo usa a tabela d
 
 ## O que ele faz
 
-- **Inventário** dos mods instalados (paks, LogicMods, UE4SS, CPS) e dos arquivos que mais de um traz, inclusive os de LogicMods.
+- **Inventário** dos mods instalados (paks, LogicMods, UE4SS, CPS) e dos arquivos que mais de um traz, inclusive os de LogicMods, com qual deles vale hoje em cada arquivo e quais mods não têm efeito nenhum.
 - **Diff explicado:** o que um mod muda, em grupos com uma explicação do efeito no jogo, como "quando o escudo zera, troca o traje da EVE".
 - **Citações quebradas:** aponta as mudanças que citam shows ou outros arquivos que não existem no jogo nem no mod. No merge, `--ignore-suspect` ou a caixa Ignorar as deixa de fora.
 - **Edição:** uma versão do mod sem alguns grupos, ou com valores trocados. O que depende do que foi desligado sai junto.
@@ -21,6 +21,10 @@ Dois mods que trazem a mesma tabela não funcionam juntos: o jogo usa a tabela d
 - Todo pacote gerado é conferido antes de ser gravado: relido, comparado com o que foi pedido e verificado com o `retoc`. Se a conferência falha, nada é gravado.
 - Cada pacote tem um `manifest.json` com os hashes dos mods, a versão do jogo e as suas decisões. É com ele que o pacote pode ser refeito.
 - Nada extraído do jogo vai para o git; o cache fica na sua máquina.
+
+## Problemas conhecidos
+
+- **Nem sempre o programa sabe qual mod vale.** Quando dois mods trazem o mesmo arquivo, o jogo usa o do mod que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo. O teste no jogo que mostrou isso usou só letras e algarismos, em mods de `~mods` com o final `_P`. Nos outros casos, o programa diz que não dá para saber qual vale, e por quê: nomes que diferem num `_`, num acento ou em outro caractere especial; uma pasta cujo nome é o começo do de outra; paks com número antes do `_P`, sem o `_P` ou sem container; mods de `LogicMods`; e arquivos que ficam no `.pak`, fora do container. Para resolver, falta um teste no jogo como o 1 do [roteiro](docs/TESTES-NO-JOGO.md), com nomes que diferem nesses pontos. Os detalhes estão em [F0-FERRAMENTAS.md](docs/F0-FERRAMENTAS.md).
 
 ## Requisitos
 
@@ -47,11 +51,11 @@ dotnet run --project src/SbModKit.Cli -- <comando>
 
 | Comando | O que faz |
 |---|---|
-| `scan` | Inventário dos mods e dos arquivos que mais de um traz. |
+| `scan` | Inventário dos mods, dos arquivos que mais de um traz e de qual deles vale hoje; aponta os mods sem efeito nenhum. |
 | `diff <mod>` | O que um mod muda, em grupos explicados. |
-| `conflicts [mods…]` | O que os mods disputam e o que um merge juntaria sozinho. Inclui os de LogicMods, que só são comparados pelo conteúdo. |
+| `conflicts [mods…]` | O que os mods disputam, qual vale hoje e o que um merge juntaria sozinho. Inclui os de LogicMods, que só são comparados pelo conteúdo. |
 | `edit <mod> --off <grupo> --set <entrada=valor>` | Gera uma versão do mod sem alguns grupos ou com valores trocados. |
-| `merge <mods…>` | Junta os mods num pacote; os conflitos são decididos num `res.json` ou com `--prefer`; `--ignore-suspect <mod>` deixa de fora as mudanças suspeitas de um mod. |
+| `merge <mods…>` | Junta os mods num pacote, `00_Merged_P` se `--out` não der outro nome; os conflitos são decididos num `res.json` ou com `--prefer`; `--ignore-suspect <mod>` deixa de fora as mudanças suspeitas de um mod. |
 | `rebase [pacote]` | Lista os pacotes que precisam ser refeitos ou refaz um para a versão atual do jogo. |
 | `install <pacote>` | Mostra o plano e, confirmado, instala. `--disable-method move\|rename\|zip` diz como os mods que saem deixam de valer (padrão: `move`). |
 | `rollback [registro]` | Lista as instalações feitas ou desfaz uma. |

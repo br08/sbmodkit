@@ -4,9 +4,9 @@ Um mod de tabela traz a tabela inteira. Se ele foi feito antes de uma atualizaç
 
 ```text
 sbmod rebase                            lista os pacotes e diz quais precisam ser refeitos
-sbmod rebase ZZ_Merged_P --dry-run      mostra o que mudaria
-sbmod rebase ZZ_Merged_P                refaz com as mesmas decisões
-sbmod install ZZ_Merged_P               troca a versão instalada
+sbmod rebase 00_Merged_P --dry-run      mostra o que mudaria
+sbmod rebase 00_Merged_P                refaz com as mesmas decisões
+sbmod install 00_Merged_P               troca a versão instalada
 ```
 
 ## O que acontece quando o jogo muda
