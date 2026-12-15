@@ -52,3 +52,9 @@ O jogo não registra a ordem de montagem em nenhum log que tenhamos encontrado. 
 - Há um indício a favor da segunda hipótese: um conjunto de mods instalado numera a variante com `0_` e a versão base com `9_`. Isso só faz sentido se vencer a primeira pasta em ordem alfabética.
 
 As duas hipóteses se contradizem, então a resposta tem de vir do jogo. O teste está pronto em [TESTES-NO-JOGO.md](TESTES-NO-JOGO.md). Até lá, o programa mostra os dois mods sobrepostos e não afirma qual vence.
+
+## Duas cópias do mesmo asset no mesmo trio: **pendente**
+
+Alguns mods, como os do Smooth Combat, trazem cada arquivo duas vezes: no container (`.ucas`) e, em formato legacy, no `.pak`. Com o IoStore ligado, a Unreal carregaria os pacotes só pelo container, e a cópia do `.pak` ficaria sem uso. Isso é conhecimento da engine, não foi conferido no jogo. O SBModKit lê a cópia do container e ignora a outra quando as duas existem.
+
+`sbmod lab copias` gera um trio em que cada cópia da tabela de dicas da tela de carregamento traz uma dica diferente (teste 8 do [roteiro](TESTES-NO-JOGO.md)). O `.pak` dele tem o mesmo formato do pak do BetaBurst: versão V8B, montagem em `../../../`, sem compressão nem criptografia.

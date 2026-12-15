@@ -4,7 +4,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Antes de começar:** faça uma cópia do seu save. Nada aqui altera saves de propósito, mas vale a precaução.
 
-**Para desfazer:** os testes 2 a 4 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. No teste 1, feche o jogo e apague de `~mods` só as pastas que ele mandou copiar; todas começam com `SBModKit`.
+**Para desfazer:** os testes 2 a 4 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. Nos testes 1 e 8, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
 
 ## 1. Qual mod vence quando dois trazem o mesmo arquivo (F0)
 
@@ -173,3 +173,25 @@ Esses inimigos já morrem sem câmera lenta no jogo original. Com o DeadEnemy, a
 
 Se a morte deles sair errada, a solução é tirar essas 39 mudanças do DeadEnemy, e o SBModKit pode passar a apontar referências a shows que não existem.
 
+
+## 8. Qual cópia o jogo lê: a do .ucas ou a do .pak (F0)
+
+Os mods do Smooth Combat trazem cada arquivo duas vezes: uma no container (`.ucas`) e outra, em formato antigo, no `.pak`. O SBModKit lê só a do `.ucas`, supondo que é a que o jogo usa. Este teste confere essa suposição. Com os seus mods, ela só pesa num caso: no BetaBurst, as duas cópias do show da sequência de estocadas aprimorada são diferentes (veja o teste 4).
+
+O pak do teste traz a tabela de dicas da tela de carregamento duas vezes, uma em cada lugar, e cada cópia troca todas as dicas por uma só, diferente. Nenhum mod instalado mexe nessa tabela, e nada da jogabilidade muda. Não faça este teste junto com o 1: os dois mexem nas dicas, e só um deles apareceria.
+
+1. Gere o pak: `sbmod lab copias`. Ele sai em `out/testes-no-jogo/copias/`.
+2. Copie a pasta `SBModKit_Copias` para `D:\Games\Stellar Blade\SB\Content\Paks\~mods\`.
+3. Abra o jogo, carregue um save e leia a dica na tela de carregamento. Use uma viagem rápida para ver a tela de novo.
+
+| A dica fala de… | Texto | Quer dizer |
+|---|---|---|
+| **Modo de Fotografia** | Encontre suas melhores fotos e edite-as como você quiser no Modo de Fotografia. | o jogo lê a cópia do `.ucas`, como o SBModKit supõe |
+| **Clyde** | Se você perdeu itens no Elevador Orbital, fale com o Clyde. | o jogo lê a cópia do `.pak`: nos mods que trazem as duas, o SBModKit está olhando a cópia errada |
+| Dicas variadas | as de sempre | o jogo não carregou o pak |
+
+Se aparecerem as dicas de sempre e o teste 1 tiver funcionado, o problema está no `.pak` com arquivos dentro, já que no teste 1 ele vai vazio. Vale anotar: os pacotes gerados pelo SBModKit também levam arquivos no `.pak` quando um mod traz algum que não é asset.
+
+4. Feche o jogo e apague a pasta `SBModKit_Copias` de `~mods`.
+
+Resultado: `____________________`
