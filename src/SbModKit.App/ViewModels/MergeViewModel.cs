@@ -37,10 +37,11 @@ public sealed partial class SuspectViewModel(string mod, IReadOnlyList<Suspicion
     {
         var stale = suspicions.Count(s => s.IsStale);
         var missing = suspicions.Count - stale;
-        var what = suspicions.Where(s => !s.IsStale).All(s => s.IsMissingShow) ? "shows" : "arquivos";
+        var shows = suspicions.Where(s => !s.IsStale).All(s => s.IsMissingShow);
+        var cites = missing == 1 ? $"cita {(shows ? "um show" : "um arquivo")} que não existe" : $"citam {(shows ? "shows" : "arquivos")} que não existem";
         if (missing == 0) return $"Ignorar {Counted.Of(stale, "mudança", "mudanças")} de {mod} que {(stale == 1 ? "parece" : "parecem")} vir só de uma versão anterior do jogo";
-        if (stale == 0) return $"Ignorar {Counted.Of(missing, "mudança", "mudanças")} de {mod} que {(missing == 1 ? "cita" : "citam")} {what} que não existem";
-        return $"Ignorar {suspicions.Count} mudanças suspeitas de {mod}: {stale} que {(stale == 1 ? "parece" : "parecem")} vir só de uma versão anterior do jogo e {missing} que {(missing == 1 ? "cita" : "citam")} {what} que não existem";
+        if (stale == 0) return $"Ignorar {Counted.Of(missing, "mudança", "mudanças")} de {mod} que {cites}";
+        return $"Ignorar {suspicions.Count} mudanças suspeitas de {mod}: {stale} que {(stale == 1 ? "parece" : "parecem")} vir só de uma versão anterior do jogo e {missing} que {cites}";
     }
 }
 
