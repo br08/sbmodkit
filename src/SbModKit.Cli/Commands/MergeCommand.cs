@@ -14,7 +14,7 @@ internal static class MergeCommand
         var name = new Option<string>("--out") { Description = "Nome do pacote.", HelpName = "nome", DefaultValueFactory = _ => "ZZ_Merged_P" };
         var resolutions = new Option<string?>("--resolutions") { Description = "Arquivo com as decisões dos conflitos. O programa gera um modelo quando falta decidir algo.", HelpName = "res.json" };
         var prefer = new Option<string?>("--prefer") { Description = "Nos conflitos ainda sem decisão, vale este mod.", HelpName = "mod" };
-        var ignore = new Option<string[]>("--ignore-suspect") { Description = "Ignora as mudanças deste mod que parecem ser só tabela velha. Pode repetir.", HelpName = "mod" };
+        var ignore = new Option<string[]>("--ignore-suspect") { Description = "Ignora as mudanças suspeitas deste mod: as que parecem ser só tabela velha e as que citam shows ou arquivos que não existem. Pode repetir.", HelpName = "mod" };
         var all = new Option<bool>("--all") { Description = "Mostra todos os conflitos." };
         var dryRun = new Option<bool>("--dry-run") { Description = "Só mostra o que seria feito." };
         var command = new Command("merge", "Junta vários mods num pacote só, valor a valor. Os mods originais não são tocados.") { mods, name, resolutions, prefer, ignore, all, dryRun };

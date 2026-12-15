@@ -57,12 +57,23 @@ internal static class MergeFlow
             path,
             [.. plan.Request.Mods.Where(m => m.Assets.Any(a => a.GamePath.Equals(path, StringComparison.OrdinalIgnoreCase))).Select(m => m.Id)],
             new MergeOutcome([.. outcome.Accepted.Where(a => a.Change.Path.Asset.Equals(path, StringComparison.OrdinalIgnoreCase))], [.. outcome.Conflicts.Where(c => c.Path.Asset.Equals(path, StringComparison.OrdinalIgnoreCase))]))));
-        if (plan.Ignored.Count > 0) AnsiConsole.MarkupLineInterpolated($"  [grey]{MergeReport.Count(plan.Ignored.Count, "mudança ignorada", "mudanças ignoradas")} por parecer só tabela velha[/]");
+        if (plan.Ignored.Count > 0) AnsiConsole.MarkupLineInterpolated($"  [grey]{MergeReport.Count(plan.Ignored.Count, "mudança ignorada", "mudanças ignoradas")}: {Ignored(plan.Ignored)}[/]");
         foreach (var warning in plan.Warnings) AnsiConsole.MarkupLineInterpolated($"[red]![/] {warning}");
         if (outcome.Conflicts.Count == 0) return;
         AnsiConsole.WriteLine();
         AnsiConsole.MarkupLine("[bold]Conflitos[/]");
         MergeReport.Print(outcome.Conflicts, all ? int.MaxValue : Limit);
+    }
+
+    /// <summary>Por que as mudanças ficaram de fora, com quantas são de cada motivo.</summary>
+    private static string Ignored(IReadOnlyList<MergedChange> ignored)
+    {
+        var missing = ignored.Where(i => i.Change.Suspicion is { IsStale: false }).ToList();
+        var stale = ignored.Count - missing.Count;
+        var parts = new List<string>();
+        if (stale > 0) parts.Add($"{(missing.Count > 0 ? $"{stale} " : "")}por {(stale == 1 ? "parecer" : "parecerem")} só tabela velha");
+        if (missing.Count > 0) parts.Add($"{(stale > 0 ? $"{missing.Count} " : "")}por {(missing.Count == 1 ? "citar" : "citarem")} {(missing.All(i => i.Change.Suspicion!.IsMissingShow) ? "shows" : "arquivos")} que não existem");
+        return string.Join(", ", parts);
     }
 
     private static void Prefer(string mod, IEnumerable<Conflict> conflicts, Dictionary<string, Choice> choices)
