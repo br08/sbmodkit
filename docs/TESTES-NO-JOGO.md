@@ -57,12 +57,12 @@ Varredura: `3,5 s` Equilíbrio por bloqueio: `2`
    Se algum deles não estiver instalado, tire-o do comando. O próprio programa avisa se sobrar um mod que atrapalhe o teste.
 3. No jogo, confira:
 
-| O que fazer                          | O que deve acontecer                         | Resultado  |
-| ------------------------------------ | -------------------------------------------- | ---------- |
-| Deixar o escudo da EVE chegar a zero | A roupa não muda                             | `________` |
-| Executar um inimigo comum atordoado  | Tira bem mais vida que sem o mod             | `________` |
-| Executar um chefe atordoado          | Tira bem mais vida que sem o mod             | `________` |
-| Usar a varredura do drone            | Dura cerca de 30 s (no jogo original, 3,5 s) | `________` |
+| O que fazer                          | O que deve acontecer                         | Resultado                          |
+| ------------------------------------ | -------------------------------------------- | ---------------------------------- |
+| Deixar o escudo da EVE chegar a zero | A roupa não muda                             | `A roupa não muda`                 |
+| Executar um inimigo comum atordoado  | Tira bem mais vida que sem o mod             | `Tira bem mais vida que sem o mod` |
+| Executar um chefe atordoado          | Tira bem mais vida que sem o mod             | `Tira bem mais vida que sem o mod` |
+| Usar a varredura do drone            | Dura cerca de 30 s (no jogo original, 3,5 s) | `3,5 s`                            |
 
 A varredura do drone serve para saber se o pacote foi carregado: se ela durar 3,5 s, o problema é de instalação, e não da edição.
 
