@@ -21,6 +21,8 @@ public class ScreenTests
     private static readonly Change Execution = Samples.Set(Samples.Skills, "P_Eve_Sword_Execution1_Hit1", "ResultTargetCommonEffect[Alias=SkillDamage_Eve].CalculationValue", 100, 150);
     private static readonly Change Parry = Samples.Set(Samples.Skills, "P_Eve_Sword_Normal_Guard2_1_JustParry1", "ResultTargetCommonEffect[Alias=P_Eve_SkillTree_JustParry_StaminaDamage].CalculationValue", -1, -2);
     private static readonly Change Suit = Samples.AddRow(Samples.Effects, "BlockShieldRegenWhenShieldZero_PC");
+    private const string Costume = "/Game/Art/Character/PC/CH_P_EVE_OneMillion_01/CH_P_EVE_OneMillion_01";
+
     private static readonly Change UsesSuit = Samples.Set("/Game/Local/Data/CharacterTable", "Player", "PassiveEffect", "None", "BlockShieldRegenWhenShieldZero_PC");
 
     private static FakeKit Kit()
@@ -44,7 +46,7 @@ public class ScreenTests
             [kit.Mods[0], kit.Mods[1], kit.Mods[4], kit.Mods[5]],
             [
                 new SharedAsset(Samples.Skills, [Aio, Med], new MergeOutcome([.. Enumerable.Range(0, 10).Select(i => new MergedChange(Execution, [Aio]))], [Samples.Conflict(Parry, Aio, Parry with { Value = Samples.Node(-6) }, Med)])),
-                new SharedAsset("/Game/Art/Character/PC/CH_P_EVE_OneMillion_01/CH_P_EVE_OneMillion_01", ["Outfits/CrimsonWings_P", "Outfits/CrimsonWings_NoJacket_P"], new MergeOutcome([], [new Conflict(new EntryPath("/Game/Art/Character/PC/CH_P_EVE_OneMillion_01/CH_P_EVE_OneMillion_01"), null, [new ConflictSide { Mods = ["Outfits/CrimsonWings_P"], Changes = [] }, new ConflictSide { Mods = ["Outfits/CrimsonWings_NoJacket_P"], Changes = [] }]) { CanKeepVanilla = true }])),
+                new SharedAsset(Costume, ["Outfits/CrimsonWings_P", "Outfits/CrimsonWings_NoJacket_P"], ContentComparer.OutcomeOf(Costume, inGame: true, [("Outfits/CrimsonWings_P", "com-jaqueta"), ("Outfits/CrimsonWings_NoJacket_P", "sem-jaqueta")])),
             ]);
         kit.Plan = request => Samples.Plan(
             request,

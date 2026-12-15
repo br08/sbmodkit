@@ -13,15 +13,26 @@ namespace SbModKit.App.ViewModels;
 public sealed record SharedFile(string Path, string Summary, bool HasConflicts)
 {
     public SharedFile(string path, MergeOutcome outcome)
-        : this(path, Describe(outcome), outcome.Conflicts.Count > 0)
+        : this(new SharedAsset(path, [], outcome))
+    {
+    }
+
+    public SharedFile(SharedAsset asset)
+        : this(asset.GamePath, Describe(asset), asset.Outcome.Conflicts.Count > 0)
     {
     }
 
     public string Name => GamePath.ShortName(Path);
 
-    private static string Describe(MergeOutcome outcome)
+    private static string Describe(SharedAsset asset)
     {
-        if (outcome.Conflicts is [{ Path.Export: null }]) return "cada um tem a sua versão do arquivo";
+        switch (asset.Content)
+        {
+            case ContentMatch.Identical: return "idêntico nos mods";
+            case ContentMatch.Different: return "cada um tem a sua versão do arquivo";
+            case ContentMatch.Unknown: return "não deu para comparar o conteúdo";
+        }
+        var outcome = asset.Outcome;
         var parts = new List<string>();
         if (outcome.Automatic > 0) parts.Add(Counted.Of(outcome.Automatic, "mudança se junta sozinha", "mudanças se juntam sozinhas"));
         if (outcome.Identical > 0) parts.Add(Counted.Of(outcome.Identical, "é igual nos mods", "são iguais nos mods"));
@@ -35,20 +46,28 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
 {
     private const int Visible = 6;
 
-    public string Title { get; } = string.Join(" × ", mods.Select(m => m.Name));
+    /// <summary>Os de LogicMods levam a marca: eles só podem ser comparados, nunca juntados.</summary>
+    public string Title { get; } = string.Join(" × ", mods.Select(m => m.Kind == ModKind.LogicMod ? $"{m.Name} (LogicMods)" : m.Name));
 
-    public IReadOnlyList<SharedFile> Files { get; } = [.. assets.Take(Visible).Select(a => new SharedFile(a.GamePath, a.Outcome))];
+    public IReadOnlyList<SharedFile> Files { get; } = [.. assets.Take(Visible).Select(a => new SharedFile(a))];
 
     public string? More { get; } = assets.Count > Visible ? $"e mais {Counted.Of(assets.Count - Visible, "arquivo", "arquivos")}" : null;
 
-    /// <summary>Os mods mudam valores, e não só arquivos inteiros, então um merge aproveita todos.</summary>
-    public bool CanMerge { get; } = assets.Any(a => a.Outcome.Accepted.Any(c => c.Change.Path.Export is not null) || a.Outcome.Conflicts.Any(c => c.Path.Export is not null));
+    /// <summary>Todos os mods podem ir para um pacote e mudam valores, e não só arquivos inteiros, então um merge aproveita todos.</summary>
+    public bool CanMerge { get; } = mods.All(m => m.IsMergeable)
+        && assets.Any(a => a.Outcome.Accepted.Any(c => c.Change.Path.Export is not null) || a.Outcome.Conflicts.Any(c => c.Path.Export is not null));
 
     public string Verdict { get; } = Judge(assets);
+
+    /// <summary>Por que não há como juntar: algum dos mods fica em LogicMods. Nulo se nenhum fica.</summary>
+    public string? Note { get; } = mods.Any(m => m.Kind == ModKind.LogicMod)
+        ? "Os mods de LogicMods são carregados pelo UE4SS e não entram em pacotes: aqui eles só são comparados pelo conteúdo."
+        : null;
 
     [RelayCommand]
     private Task MergeAsync() => shell.MergeAsync(mods);
 
+    /// <summary>Não diz qual deles vence: a ordem em que o jogo carrega os mods ainda não foi conferida.</summary>
     private static string Judge(IReadOnlyList<SharedAsset> assets)
     {
         var conflicts = assets.SelectMany(a => a.Outcome.Conflicts).ToList();
@@ -56,11 +75,15 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
         {
             return assets.Any(a => a.Outcome.Automatic > 0)
                 ? "Hoje só um deles tem efeito nestes arquivos. Dá para juntar sem nenhum conflito."
-                : "Trazem exatamente o mesmo conteúdo: tanto faz qual deles vale.";
+                : "Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar um deles por outra versão, a cópia do outro pode continuar valendo.";
         }
-        return conflicts.All(c => c.Path.Export is null)
-            ? "Só a versão de um deles aparece no jogo. Para escolher qual, desligue o outro."
-            : $"Hoje só um deles tem efeito nestes arquivos. Dá para juntar decidindo {Counted.Of(conflicts.Count, "conflito", "conflitos")}.";
+        if (conflicts.Any(c => c.Path.Export is not null))
+        {
+            return $"Hoje só um deles tem efeito nestes arquivos. Dá para juntar decidindo {Counted.Of(conflicts.Count, "conflito", "conflitos")}.";
+        }
+        return assets.Any(a => a.Content == ContentMatch.Unknown)
+            ? "Só a versão de um deles aparece no jogo, e não deu para comparar o conteúdo de todos os arquivos. Para escolher qual vale, desligue o outro."
+            : "Só a versão de um deles aparece no jogo. Para escolher qual, desligue o outro.";
     }
 }
 
