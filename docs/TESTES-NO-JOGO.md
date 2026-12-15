@@ -4,7 +4,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Antes de começar:** faça uma cópia do seu save. Nada aqui altera saves de propósito, mas vale a precaução.
 
-**Para desfazer:** os testes 2 a 4 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. Nos testes 1 e 8, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
+**Para desfazer:** os testes 2 a 4 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. Nos testes 1 e 8, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
 
 ## 1. Qual mod vence quando dois trazem o mesmo arquivo (F0)
 
@@ -67,7 +67,7 @@ A varredura do drone serve para saber se o pacote foi carregado: se ela durar 3,
 ## 3. Dois mods da mesma tabela funcionando juntos (F5)
 
 1. Gere o pacote, se ele ainda não estiver em `out/ZZ_Merged_P/`:
-   `sbmod merge RemoveSlowMotion DeadEnemy --out ZZ_Merged_P`
+   `sbmod merge RemoveSlowMotion DeadEnemy --ignore-suspect DeadEnemy --out ZZ_Merged_P`
 2. Instale: `sbmod install ZZ_Merged_P`
 3. No jogo, confira:
 
@@ -77,7 +77,7 @@ A varredura do drone serve para saber se o pacote foi carregado: se ela durar 3,
 | Matar inimigos com a espada, em pé, caídos e no ar | Nenhuma câmera lenta na morte (só o Smooth Combat faz isto) | `________` |
 | Jogar alguns minutos, com viagem rápida e troca de área | Nenhum travamento | `________` |
 
-Os inimigos do teste 7 podem morrer de um jeito estranho com este pacote. Se acontecer, a causa é o DeadEnemy, e não o merge.
+O pacote deixa de fora as 291 mudanças do DeadEnemy que citam shows de morte que não existem (veja o teste 7). Nessas mortes vale o show do jogo, que pode ter câmera lenta; se uma morte ainda tiver câmera lenta, anote o inimigo e a arma.
 
 O único efeito que só o RemoveSlowMotion traz é difícil de achar: o inimigo que o jogo chama de `M_VipGuard`, morto com a arma de fogo, passa a soltar a recompensa 5 s depois. Se você o encontrar, anote: `________`
 
@@ -90,7 +90,7 @@ Resultado do `rollback`: `____________________`
 Junta os sete mods do Smooth Combat e o RemoveSlowMotion num pacote só: 60 shows de skill e uma tabela.
 
 1. Gere o pacote, se ele ainda não estiver em `out/ZZ_SemCameraLenta_P/`:
-   `sbmod merge BetaBurst BlinkRepulse CounterAttacks PerfectDodge PerfectParry Retributions DeadEnemy RemoveSlowMotion --out ZZ_SemCameraLenta`
+   `sbmod merge BetaBurst BlinkRepulse CounterAttacks PerfectDodge PerfectParry Retributions DeadEnemy RemoveSlowMotion --ignore-suspect DeadEnemy --out ZZ_SemCameraLenta`
 2. Se o pacote do teste 3 estiver instalado, desfaça-o antes. Instale: `sbmod install ZZ_SemCameraLenta_P`
 3. No jogo, confira cada golpe. O que pode dar errado aqui é a linha do tempo quebrar: animação que não toca, som ou efeito que some, golpe que trava a personagem.
 
@@ -106,7 +106,7 @@ Junta os sete mods do Smooth Combat e o RemoveSlowMotion num pacote só: 60 show
 | Habilidades Burst | `____` | `____` |
 | Blink e Repulse | `____` | `____` |
 
-A sequência de estocadas aprimorada merece atenção: o show dela no BetaBurst tem um byte a mais num trecho que o jogo já desativa, e o pacote o leva exatamente como veio no mod. Os inimigos do teste 7 também podem morrer de um jeito estranho com este pacote, por causa do DeadEnemy.
+A sequência de estocadas aprimorada merece atenção: o show dela no BetaBurst tem um byte a mais num trecho que o jogo já desativa, e o pacote o leva exatamente como veio no mod. Como no teste 3, o pacote deixa de fora as 291 citações quebradas do DeadEnemy.
 
 ## 5. A interface no Windows (F8)
 
@@ -116,9 +116,9 @@ A interface foi testada sem janela, no Linux. Este teste confere a janela de ver
 2. Copie `SBModKit-win-x64` para uma pasta do Windows **fora da pasta do jogo**, por exemplo `D:\Modding\SBModKit`, e abra `SbModKit.exe`. A primeira abertura demora alguns minutos.
 3. Na tela **Mods**, escolha o All-in-One e confira se os grupos aparecem, se a chave de um grupo liga e desliga e se **Isso também desfaz** aparece quando cabe.
 4. Use **Abrir arquivo…** com um zip da pasta de downloads e veja se o mod aparece na lista.
-5. Na tela **Arquivos em comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy e gere o pacote. Na confirmação, confira a lista do que sai e do que entra, marque **O jogo está fechado** e instale.
+5. Na tela **Arquivos em comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy, marque **Ignorar** nas mudanças do DeadEnemy que citam shows que não existem, como no teste 3, e gere o pacote. Na confirmação, confira a lista do que sai e do que entra, escolha **Compactar em zip**, marque **O jogo está fechado** e instale. Confira que os dois mods viraram zips nas pastas deles, em `~mods`.
 6. Abra o jogo e repita a conferência do teste 3.
-7. Feche o jogo e, na tela **Pacotes**, use **Desfazer…** na instalação. Confira se os dois mods voltaram para `~mods`.
+7. Feche o jogo e, na tela **Pacotes**, use **Desfazer…** na instalação. Confira se os dois mods voltaram para `~mods` e se os zips sumiram.
 
 | Conferência | Resultado |
 |---|---|
@@ -126,6 +126,7 @@ A interface foi testada sem janela, no Linux. Este teste confere a janela de ver
 | Escolher arquivo e **Abrir a pasta** funcionaram | `____` |
 | O pacote gerado pela interface funcionou no jogo | `____` |
 | **Desfazer** devolveu os mods | `____` |
+| **Compactar em zip** deixou só os zips, e **Desfazer** devolveu os arquivos como eram | `____` |
 
 ## 6. Contra-ataques com JSON malformado (All-in-One e Modified Execution Damage)
 
@@ -151,28 +152,36 @@ Hoje o SBModKit copia essas células como estão. Com o resultado, dá para deci
 
 ## 7. Mortes que o DeadEnemy aponta para shows que não existem
 
-O DeadEnemy acrescenta `NoTimeScale` ao nome do show de morte de cada inimigo, para tirar a câmera lenta. Em 39 casos, o jogo atual já usa a versão `NoTimeScale`, e o mod a repete: `Dead_Monster_AnimalRankNoTimeScale` vira `Dead_Monster_AnimalRankNoTimeScaleNoTimeScale`, que não existe no jogo. Isso atinge quatro inimigos:
+Para tirar a câmera lenta, o DeadEnemy acrescenta `NoTimeScale` ao nome do show de morte de cada inimigo. O jogo só tem essa versão para 10 dos 38 shows de morte, então 291 das 1156 mudanças do mod citam um show que não existe:
 
-| Inimigo | No jogo | Casos |
+| Show citado | Mudanças | O que aconteceu |
 |---|---|---|
-| `M_DollHead` | Kokeshi | 14 |
-| `M_Beholder_Beach` | Observador, versão da praia | 13 |
-| `M_ThornHead_Beach` | Espinhudo, versão da praia | 11 |
-| `M_ClriketA` | Grilo Vomitador | 1 |
+| `…NoTimeScaleNoTimeScale` | 39 | o jogo já usava a versão `NoTimeScale`, e o mod repetiu o sufixo |
+| `Dead_Monster_EffectType_ZoneEffectNoTimeScale` | 89 | o show só existe sem o sufixo |
+| `Dead_Monster_SkillType_Range1_NikkeNoTimeScale` | 80 | o show só existe sem o sufixo |
+| `Dead_Monster_SkillType_Laser1NoTimeScale` | 69 | o show só existe sem o sufixo |
+| `Dead_Monster_SkillType_DeathKeepNoTimeScale` | 13 | o show só existe sem o sufixo |
+| `Dead_Monster_StandCommonNoRagdollNoTimeScale` | 1 | o show só existe sem o sufixo |
 
-Esses inimigos já morrem sem câmera lenta no jogo original. Com o DeadEnemy, a morte deles cita um show que não existe.
+As 39 de sufixo repetido atingem o Kokeshi (`M_DollHead`, 14), o Observador da praia (13), o Espinhudo da praia (11) e o Grilo Vomitador (1). O Kokeshi é o mais afetado: tem 16 citações quebradas, inclusive na morte comum.
 
-1. Com o DeadEnemy instalado, ou um dos pacotes dos testes 3 e 4, mate alguns desses inimigos, de preferência Kokeshis e Grilos Vomitadores, que explodem ao morrer.
-2. Confira a animação, a explosão e o som da morte, e se o jogo trava ou fecha.
+O SBModKit aponta essas mudanças num grupo próprio do DeadEnemy, e o merge pode deixá-las de fora; os pacotes dos testes 3 e 4 já fazem isso. Falta saber o que o jogo faz com elas. Há um indício de que ele tolera a falta: o próprio jogo cita um show que não existe numa das mortes do Kokeshi.
 
-| Inimigo | A morte foi normal? |
-|---|---|
-| Kokeshi | `____` |
-| Grilo Vomitador | `____` |
-| Observador ou Espinhudo da praia | `____` |
+1. Gere o pacote, se ele ainda não estiver em `out/ZZ_ShowsInexistentes_P/`. Ele junta o RemoveSlowMotion e o DeadEnemy como vêm, com as 291:
+   `sbmod merge RemoveSlowMotion DeadEnemy --out ZZ_ShowsInexistentes_P`
+2. Se o pacote do teste 3 ou do 4 estiver instalado, desfaça-o antes. Instale: `sbmod install ZZ_ShowsInexistentes_P`
+3. Mate alguns Kokeshis e Grilos Vomitadores, que explodem ao morrer, e, se encontrar, um Observador ou um Espinhudo da praia. Confira a animação, a explosão e o som da morte, e se o jogo trava ou fecha.
+4. Desfaça com o `sbmod rollback` que a instalação mostrou, instale o pacote do teste 3 e repita. Nele, essas mortes usam o show do jogo.
 
-Se a morte deles sair errada, a solução é tirar essas 39 mudanças do DeadEnemy, e o SBModKit pode passar a apontar referências a shows que não existem.
+| Inimigo | Com as 291 (este pacote) | Sem elas (pacote do teste 3) |
+|---|---|---|
+| Kokeshi | `____` | `____` |
+| Grilo Vomitador | `____` | `____` |
+| Observador ou Espinhudo da praia | `____` | `____` |
 
+As mortes das colunas Custom1, Custom7 e Custom8 são as que mais aparecem na tabela, mas não se sabe que golpe as aciona, então são difíceis de provocar de propósito.
+
+Se as mortes saírem normais com as 291, o jogo trata bem a falta do show, e deixá-las de fora só traz de volta a câmera lenta nessas mortes. Se saírem estranhas, o melhor é deixá-las sempre de fora, como fazem os pacotes dos testes 3 e 4.
 
 ## 8. Qual cópia o jogo lê: a do .ucas ou a do .pak (F0)
 

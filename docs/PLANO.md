@@ -112,7 +112,7 @@ Layout de staging para empacotar: `package\SB\Content\Local\Data\<Tabela>.uasset
 Alternativa: Python + PySide6 chamando UAssetGUI, como faz o StellarTool. Funciona, mas herda o JSON gigante e as falhas silenciosas. Só vale a pena se você quiser reaproveitar o código Python dele.
 
 ### 4.2 Regras invioláveis
-1. **Nunca escrever na pasta do jogo sem confirmação explícita** do usuário, e **nunca apagar**. Desativar um mod = mover para `Paks\~mods_disabled\` (pasta fora do `~mods`).
+1. **Nunca escrever na pasta do jogo sem confirmação explícita** do usuário, e **nunca apagar**. Desativar um mod = mover para `Paks\~mods_disabled\` com `.disabled` no nome (o padrão), renomear no lugar com `.disabled` ou compactar num zip na pasta do mod. O zip é a única exceção ao "nunca apagar", pedida pelo usuário: os originais só saem depois que o zip é relido e o SHA-256 de cada arquivo confere, e, ao desfazer, o zip só sai depois que cada arquivo volta, conferido.
 2. **Nunca parsear binário de uasset à mão**: tudo passa por UAssetAPI, retoc ou repak.
 3. **Round-trip fiel**: carregar e salvar sem mudanças tem de produzir bytes idênticos. Há um teste automatizado para isso.
 4. **O original do mod é imutável**: edição e merge sempre geram pacotes novos.
@@ -317,6 +317,7 @@ Cada fase só termina quando os critérios de aceite passam.
 - Perfis de mods (conjuntos ativáveis).
 - Descrições por LLM (§6.5).
 - Leitura de configs Lua do UE4SS para o inventário.
+- Editar e juntar os mods cujos arquivos que não são tabela hoje não podem ser reempacotados (51 com import de um pacote de outro mod, 27 com extração que falha): copiar o chunk Zen cru, sem conversão.
 
 ---
 
@@ -344,7 +345,7 @@ Cada fase só termina quando os critérios de aceite passam.
 | Escrita silenciosa vazia (NameMap) | Toda escrita é seguida de verificação de existência + reload + `retoc verify` |
 | Linhas novas que o jogo não registra | Lista de tabelas "sem linhas novas" no catálogo (começa com `ItemTable`) |
 | Merge de `SBShowData` quebrar timeline | F6 marcado como experimental; testar no jogo por skill |
-| Estragar a instalação do usuário | Regra 4.2: nada é apagado, tudo é movido, manifesto + `rollback` |
+| Estragar a instalação do usuário | Regra 4.2: nada se perde (só saem originais já conferidos dentro de um zip), manifesto + `rollback` |
 | Pak mesclado corrompido (o problema do StellarTool) | Invariante anti-corrupção da §5.1: o pak só é instalado se `diff(resultado, vanilla)` bater exatamente com as mudanças aceitas |
 | Conflitos falsos por tabela velha | Marca de suspeita + sugestão padrão para a mudança não suspeita (§5.1) |
 
