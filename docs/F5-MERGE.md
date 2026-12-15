@@ -12,6 +12,7 @@ sbmod merge A B C --prefer B                         nos conflitos, vale o B
 sbmod merge A B C --ignore-suspect A                 ignora o que em A parece ser só tabela velha
 sbmod install ZZ_Merged_P                            mostra o plano e pede confirmação
 sbmod install ZZ_Merged_P --disable OutroMod
+sbmod install ZZ_Merged_P --disable-method zip       os mods que saem viram zips
 sbmod rollback                                       lista as instalações feitas
 sbmod rollback "…/~mods_disabled/2026-12-14 20-15-03 ZZ_Merged_P.sbmodkit.json"
 ```
@@ -58,13 +59,19 @@ Um mod que traz arquivos dependentes de outro mod, como quase todo traje, não p
 
 1. O programa mostra o plano: que arquivos se movem, de onde e para onde.
 2. Você digita `sim`. Sem terminal, é preciso repetir o comando com `--confirm` e o código do plano; se algo mudar no meio, o código deixa de valer.
-3. O pacote é copiado para `~mods/<nome>/`. Os mods que ele junta, e os de `--disable`, vão para `Paks/~mods_disabled/`.
+3. O pacote é copiado para `~mods/<nome>/`. Os mods que ele junta, os de `--disable` e uma versão anterior do mesmo pacote saem de um destes jeitos, escolhido com `--disable-method`:
 
-**Nada é apagado nem sobrescrito.** Se algum passo falhar, por exemplo porque o jogo está aberto, o que já foi feito é desfeito na hora.
+| Método | O que acontece com cada mod que sai |
+|---|---|
+| `move` (o padrão) | vai para `Paks/~mods_disabled/`, com `.disabled` no fim do nome de cada arquivo |
+| `rename` | fica onde está, com `.disabled` no fim do nome de cada arquivo |
+| `zip` | vira `<nome do mod>.zip`, na pasta dele, com os arquivos na raiz do zip; se o nome estiver ocupado, `<nome> (2).zip` |
 
-Os arquivos desativados ganham `.disabled` no nome. A Unreal procura arquivos `.pak` em todas as subpastas de `Paks`, e é por isso que os mods funcionam em qualquer pasta dentro de `~mods`. Um mod só mudado de pasta provavelmente continuaria sendo carregado.
+**Nada é sobrescrito, e nada se perde.** Com `move` e `rename`, nada é apagado. Com `zip`, os originais só saem depois que o zip é relido e o SHA-256 de cada arquivo bate com o do plano; ao desfazer, cada arquivo volta do zip, é conferido, e só então o zip sai. Um zip que não seja exatamente o que a instalação fez, como um do usuário com o mesmo nome, nunca é tocado. Se algum passo falhar, por exemplo porque o jogo está aberto, o que já foi feito é desfeito na hora.
 
-Cada instalação deixa um registro em `~mods_disabled`. Com ele, `rollback` devolve a pasta de mods ao que era; o pacote desinstalado também vai para `~mods_disabled`.
+O `.disabled` no nome é o que tira o mod do jogo. A Unreal procura arquivos `.pak` em todas as subpastas de `Paks`, e é por isso que os mods funcionam em qualquer pasta dentro de `~mods`. Um mod só mudado de pasta provavelmente continuaria sendo carregado.
+
+Cada instalação deixa um registro em `~mods_disabled`, qualquer que seja o método. Com ele, `rollback` devolve a pasta de mods ao que era, e o pacote desinstalado sai do mesmo jeito que os mods saíram. Se uma instalação falha no meio, o que já tinha sido copiado vai para `~mods_disabled`: o pacote continua inteiro na pasta de saída. O código de confirmação muda com o método, então uma confirmação dada para um método não vale para outro.
 
 ## O par do plano
 

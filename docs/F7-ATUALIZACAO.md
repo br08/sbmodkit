@@ -31,7 +31,7 @@ As suspeitas aparecem no diff como um grupo à parte, que dá para desligar na e
 
 `rebase` lê o `manifest.json` do pacote, acha os mods de que ele foi feito e repete as decisões sobre a versão atual do jogo.
 
-- **Os mods** são procurados em `~mods`, em `~mods_disabled`, na pasta de saída e na de downloads, pelo conteúdo. Se um deles foi atualizado, o programa usa o novo e avisa.
+- **Os mods** são procurados em `~mods`, em `~mods_disabled`, na pasta de saída e na de downloads, pelo conteúdo. Um mod que a instalação compactou, ou que você desativou compactando, também é achado: o programa abre os zips de `~mods` e `~mods_disabled` com o nome dele (`Nome_P.zip` ou `Nome_P (2).zip`). Se um deles foi atualizado, o programa usa o novo e avisa.
 - **As decisões** são reaproveitadas pelo endereço do valor. As que não têm mais a que se aplicar são listadas. Um conflito novo, que o manifesto não responde, é perguntado como num merge.
 - **O que só desfaria a atualização fica de fora**, com a lista do que saiu. Para manter, use `--keep-reversions`.
 
