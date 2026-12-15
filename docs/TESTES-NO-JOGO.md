@@ -137,7 +137,7 @@ Os dois mods trazem as mesmas 4 células malformadas na `SkillResultTable`. Em t
 
 O começo é igual ao do jogo; o resto, que tiraria Equilíbrio do inimigo, fica fora da lista. Só o jogo diz o que ele faz com isso. Os golpes afetados são os dois ataques depois da Esquiva Perfeita (segurando o ataque fraco ou o forte), um projétil da aura de espada Beta e o quinto golpe de um ataque Burst.
 
-Com o All-in-One ou o Modified Execution Damage valendo na `SkillResultTable` (veja o teste 1), faça uma Esquiva Perfeita e segure o ataque fraco; noutra vez, segure o forte:
+Com o All-in-One ou o Modified Execution Damage valendo na `SkillResultTable` (veja o teste 1), faça uma Esquiva Perfeita e segure o ataque fraco; depois, repita segurando o forte:
 
 | O inimigo… | Quer dizer |
 |---|---|
