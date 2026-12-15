@@ -56,13 +56,18 @@
       </Border>
       <ScrollViewer Classes="page">
         <StackPanel Spacing="12">
-          <ItemsControl ItemsSource="{Binding Warnings}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <Border Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <Expander IsVisible="{Binding HasWarnings}" HorizontalAlignment="Stretch" Margin="0">
+        <Expander.Header>
+          <TextBlock Text="{Binding WarningsHeader}" Foreground="{DynamicResource WarnTextBrush}" />
+        </Expander.Header>
+        <ItemsControl ItemsSource="{Binding Warnings}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <SelectableTextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Expander>
 
           <Border Classes="card">
             <StackPanel Spacing="6">

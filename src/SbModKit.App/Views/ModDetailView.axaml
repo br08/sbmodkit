@@ -8,13 +8,18 @@
     <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
       <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
       <TextBlock Classes="muted wrap" Text="{Binding Item.Subtitle}" />
-      <ItemsControl ItemsSource="{Binding Warnings}" Margin="0,6,0,0">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="x:String">
-            <Border Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
+      <Expander IsVisible="{Binding HasWarnings}" HorizontalAlignment="Stretch" Margin="0,6,0,0">
+        <Expander.Header>
+          <TextBlock Text="{Binding WarningsHeader}" Foreground="{DynamicResource WarnTextBrush}" />
+        </Expander.Header>
+        <ItemsControl ItemsSource="{Binding Warnings}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <SelectableTextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Expander>
     </StackPanel>
 
     <Border DockPanel.Dock="Bottom" Classes="footer" IsVisible="{Binding CanEdit}">

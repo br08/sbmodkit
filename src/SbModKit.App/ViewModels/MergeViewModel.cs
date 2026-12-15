@@ -107,6 +107,12 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
 
     public ObservableCollection<string> Warnings { get; } = [];
 
+    [ObservableProperty]
+    public partial bool HasWarnings { get; set; }
+
+    [ObservableProperty]
+    public partial string WarningsHeader { get; set; } = "";
+
     /// <summary>Conflitos ainda sem decisão.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(AcceptSuggestionsCommand))]
@@ -196,6 +202,8 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         var conflicts = outcome.Conflicts.ToLookup(c => c.Path.Asset, StringComparer.OrdinalIgnoreCase);
         Replace(Files, accepted.Select(g => g.Key).Union(conflicts.Select(g => g.Key), StringComparer.OrdinalIgnoreCase).Select(path => new SharedFile(path, new MergeOutcome([.. accepted[path]], [.. conflicts[path]]))).OrderByDescending(f => f.HasConflicts));
         Replace(Warnings, plan.Warnings);
+        HasWarnings = Warnings.Count > 0;
+        WarningsHeader = Counted.Of(Warnings.Count, "aviso sobre os arquivos dos mods", "avisos sobre os arquivos dos mods");
         Replace(Suspects, plan.Diffs.Select(d => (d.ModId, Count: d.Changes.Count(c => c.Suspicion is not null))).Where(d => d.Count > 0)
             .Select(d => new SuspectViewModel(d.ModId, d.Count, plan.Request.IgnoreSuspect.Contains(d.ModId, StringComparer.OrdinalIgnoreCase), ReplanAsync)));
         Replace(Rivals, outcome.Conflicts.SelectMany(c => c.Sides).SelectMany(s => s.Mods).Distinct(StringComparer.OrdinalIgnoreCase).Select(m => new RivalChoice(m, Prefer)));

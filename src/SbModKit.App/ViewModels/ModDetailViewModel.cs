@@ -26,6 +26,11 @@ public sealed partial class ModDetailViewModel : ObservableObject
         _kit = kit;
         Item = item;
         PackageName = Edit.PackageName.ForEdit(item.Mod.Name);
+        Warnings.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasWarnings));
+            OnPropertyChanged(nameof(WarningsHeader));
+        };
         foreach (var warning in item.Warnings) Warnings.Add(warning);
     }
 
@@ -40,7 +45,12 @@ public sealed partial class ModDetailViewModel : ObservableObject
 
     public ObservableCollection<GroupViewModel> Groups { get; } = [];
 
+    /// <summary>Ficam recolhidos: num mod com muitas células malformadas, eles tomariam a tela.</summary>
     public ObservableCollection<string> Warnings { get; } = [];
+
+    public bool HasWarnings => Warnings.Count > 0;
+
+    public string WarningsHeader => Counted.Of(Warnings.Count, "aviso sobre os arquivos do mod", "avisos sobre os arquivos do mod");
 
     /// <summary>O que sai junto com o que foi desligado, com o motivo.</summary>
     public ObservableCollection<string> Dependents { get; } = [];
