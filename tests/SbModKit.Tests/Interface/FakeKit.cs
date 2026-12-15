@@ -121,10 +121,10 @@ internal sealed class FakeKit : IModKit
         return Task.FromResult(new InstallPlan { Package = installation.Package, Steps = [.. installation.Steps.Select(s => s with { Source = s.Target, Target = s.Source })], Disabled = [installation.Package] });
     }
 
-    public Task InstallAsync(InstallPlan confirmed)
+    public async Task InstallAsync(InstallPlan confirmed)
     {
+        if (Gate is not null) await Gate.Task;
         Installed.Add(confirmed);
-        return Task.CompletedTask;
     }
 
     public Task RollbackAsync(string record, InstallPlan confirmed)

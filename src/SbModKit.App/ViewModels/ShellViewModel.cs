@@ -65,6 +65,29 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     [ObservableProperty]
     public partial bool CanCancel { get; set; }
 
+    /// <summary>Arquivos estão sendo movidos na pasta do jogo; fechar agora a deixaria pela metade.</summary>
+    public bool IsWritingGame { get; private set; }
+
+    /// <summary>A janela vai fechar. Falso se ela deve continuar aberta.</summary>
+    public bool CanClose()
+    {
+        if (IsWritingGame) Tell("Espere terminar: fechar agora deixaria a pasta de mods pela metade.");
+        return !IsWritingGame;
+    }
+
+    private async Task<bool> WriteGameAsync(string text, Func<Task> action)
+    {
+        IsWritingGame = true;
+        try
+        {
+            return await RunAsync(text, _ => action(), canCancel: false);
+        }
+        finally
+        {
+            IsWritingGame = false;
+        }
+    }
+
     private void ShowBusy()
     {
         BusyText = _operations.LastOrDefault()?.Text;
@@ -239,7 +262,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
         async Task ConfirmAsync(InstallPlan plan)
         {
-            if (!await RunAsync("Instalando…", _ => _kit!.InstallAsync(plan), canCancel: false)) return;
+            if (!await WriteGameAsync("Instalando…", () => _kit!.InstallAsync(plan))) return;
             await FinishAsync($"{plan.Package} foi instalado. Para voltar atrás, use Desfazer na tela Pacotes.");
         }
     }
@@ -252,7 +275,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
         async Task ConfirmAsync(InstallPlan plan)
         {
-            if (!await RunAsync("Desfazendo a instalação…", _ => _kit!.RollbackAsync(record, plan), canCancel: false)) return;
+            if (!await WriteGameAsync("Desfazendo a instalação…", () => _kit!.RollbackAsync(record, plan))) return;
             await FinishAsync($"A instalação de {plan.Package} foi desfeita.");
         }
     });

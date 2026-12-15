@@ -187,6 +187,26 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    public async Task Nao_fecha_enquanto_a_pasta_do_jogo_esta_sendo_mudada()
+    {
+        var (screen, shell, kit) = await OpenAsync();
+        using var _ = screen;
+        await shell.InstallAsync("/saida/ZZ_Merged_P");
+        shell.Dialog!.IsGameClosed = true;
+        kit.Gate = new TaskCompletionSource();
+        var installing = shell.Dialog.ConfirmCommand.ExecuteAsync(null);
+
+        screen.Window.Close();
+        Assert.True(screen.Window.IsVisible);
+        Assert.StartsWith("Espere terminar", shell.Notice!.Text);
+
+        kit.Gate.SetResult();
+        await installing;
+        Assert.Single(kit.Installed);
+        Assert.True(shell.CanClose());
+    }
+
+    [AvaloniaFact]
     public async Task Tema_escuro()
     {
         Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
