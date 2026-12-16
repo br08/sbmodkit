@@ -107,7 +107,7 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
         if (record.UndoneAt is not null) throw new InstallException($"Esta instalação já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
         var steps = StepsToUndo(record, record.Method);
         if (steps.Count == 0) throw new InstallException("Não há nada a desfazer: nenhum dos arquivos desta instalação está onde ela os deixou.");
-        if (steps.FirstOrDefault(IsBlocked) is { } blocked) throw new InstallException($"Não dá para desfazer: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
+        if (FirstBlocked(steps) is { } blocked) throw new InstallException($"Não dá para desfazer: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
         return new InstallPlan { Package = record.Package, Steps = steps, Disabled = [record.Package], Method = record.Method, EmptyFolders = WillBeEmpty(record.CreatedFolders, steps) };
     }
 
@@ -304,6 +304,22 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
     /// <summary>Dentro de <c>~mods</c> ou de <c>~mods_disabled</c>, e não uma delas.</summary>
     private bool IsBelowModFolders(string folder) =>
         (GameLayout.IsIn(game.Mods, folder) && !GameLayout.IsIn(folder, game.Mods)) || (GameLayout.IsIn(game.DisabledMods, folder) && !GameLayout.IsIn(folder, game.DisabledMods));
+
+    /// <summary>
+    /// O primeiro passo cujo destino já tem outra coisa. Um destino que um passo anterior do plano esvazia não conta: ao
+    /// desfazer uma reinstalação, a cópia nova do pacote sai antes de a anterior voltar para o mesmo lugar.
+    /// </summary>
+    private static InstallStep? FirstBlocked(IReadOnlyList<InstallStep> steps)
+    {
+        var vacated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var step in steps)
+        {
+            if (!vacated.Contains(step.Target) && IsBlocked(step)) return step;
+            // Uma cópia deixa o original onde está; os outros passos tiram o arquivo de origem do lugar.
+            if (step.Kind != StepKind.Copy) vacated.Add(step.Source);
+        }
+        return null;
+    }
 
     /// <summary>O destino já tem outra coisa. Um arquivo que já voltou do zip, igual ao que saiu, não atrapalha.</summary>
     private static bool IsBlocked(InstallStep step) => step.Kind == StepKind.Extract

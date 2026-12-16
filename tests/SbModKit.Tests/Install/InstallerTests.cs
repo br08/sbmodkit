@@ -283,6 +283,28 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Theory]
+    [InlineData(DisableMethod.Move)]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task Desfazer_a_reinstalacao_devolve_a_versao_anterior_do_pacote(DisableMethod method)
+    {
+        var before = Snapshot();
+        var plan = await PlanAsync(CreatePackage("v1"), method, _first);
+        var first = _installer.Execute(plan, plan.Code);
+        var installed = Snapshot();
+        plan = await PlanAsync(CreatePackage("v2"), method);
+        var second = _installer.Execute(plan, plan.Code);
+
+        _installer.Rollback(second, _installer.PlanRollback(second).Code);
+        Assert.Equal(Active(Mods(installed)), Active(Mods(Snapshot())));
+        _installer.Rollback(first, _installer.PlanRollback(first).Code);
+
+        var after = Snapshot();
+        Assert.Equal(before, Active(Mods(after)));
+        AssertNothingLost(installed, after);
+    }
+
+    [Theory]
     [InlineData(DisableMethod.Move, $"~mods_disabled/{Package}/{Package}.pak.disabled", $"~mods_disabled/outra cópia 2/{Package}/{Package}.pak.disabled")]
     [InlineData(DisableMethod.Rename, $"~mods/{Package}/{Package}.pak.disabled", $"~mods/{Package}/outra cópia 2/{Package}.pak.disabled")]
     [InlineData(DisableMethod.Zip, $"~mods/{Package}/{Package}.zip!{Package}.pak", $"~mods/{Package}/{Package} (2).zip!{Package}.pak")]
