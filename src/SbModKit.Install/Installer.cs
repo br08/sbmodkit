@@ -86,7 +86,7 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
             }
             catch (Exception undo) when (IsFileProblem(undo))
             {
-                throw new InstallException($"A instalação falhou ({e.Message}) e não consegui devolver tudo ao lugar ({undo.Message}). Feche o jogo e desfaça com: sbmod rollback \"{path}\"", e);
+                throw new InstallException($"A instalação falhou ({e.Message}) e não consegui devolver tudo ao lugar ({undo.Message}). Feche o jogo e desfaça com: {RollbackCommand(plan.Package)}", e);
             }
             (record with { UndoneAt = DateTimeOffset.Now }).Save(path);
             RemoveEmptyFolders(record.CreatedFolders);
@@ -143,6 +143,27 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
     public IReadOnlyList<(string Path, InstallRecord Record)> Records() => !Directory.Exists(game.DisabledMods)
         ? []
         : [.. Directory.GetFiles(game.DisabledMods, "*" + InstallRecord.FileSuffix).Select(f => (f, InstallRecord.Load(f))).OrderByDescending(r => r.Item2.StartedAt)];
+
+    /// <summary>
+    /// O registro que o usuário indicou: o caminho de um registro, ou o nome de um pacote. Pelo nome, vale a instalação
+    /// mais recente do pacote que ainda não foi desfeita, inclusive uma interrompida.
+    /// </summary>
+    /// <exception cref="InstallException">Não há instalação desse pacote por desfazer.</exception>
+    public string FindRecord(string packageOrPath)
+    {
+        // Num terminal estreito, um caminho longo sai quebrado em linhas; copiado assim, a quebra entra no argumento.
+        if (packageOrPath.AsSpan().IndexOfAny('\r', '\n') >= 0)
+        {
+            throw new InstallException("O caminho tem uma quebra de linha, que entra quando o comando é copiado em mais de uma linha. Indique a instalação pelo nome do pacote, ou rode sbmod rollback sem nada para ver as instalações feitas.");
+        }
+        if (packageOrPath.EndsWith(InstallRecord.FileSuffix, StringComparison.OrdinalIgnoreCase)) return Path.GetFullPath(packageOrPath);
+        return Records().Where(r => r.Record.UndoneAt is null && string.Equals(r.Record.Package, packageOrPath, StringComparison.OrdinalIgnoreCase)).Select(r => r.Path).FirstOrDefault()
+            ?? throw new InstallException($"Não há instalação de {packageOrPath} por desfazer. Rode sbmod rollback sem nada para ver as instalações feitas.");
+    }
+
+    /// <summary>O comando que desfaz a instalação mais recente do pacote. É curto para não ser quebrado em linhas.</summary>
+    public static string RollbackCommand(string package) =>
+        "sbmod rollback " + (package.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.') ? package : $"\"{package}\"");
 
     /// <summary>
     /// Os passos que tiram um mod. Os arquivos de um mod ficam juntos: se um dos nomes está ocupado, todos mudam de

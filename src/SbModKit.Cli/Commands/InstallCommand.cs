@@ -47,9 +47,9 @@ internal static class InstallCommand
             }
             if (!IsConfirmed(parse, preview.Plan)) return CliContext.NeedsDecision;
 
-            var record = workspace.Installer.Execute(preview.Plan, preview.Plan.Code);
+            workspace.Installer.Execute(preview.Plan, preview.Plan.Code);
             AnsiConsole.MarkupLine("[green]Instalado.[/] Para desfazer:");
-            AnsiConsole.MarkupLineInterpolated($"  sbmod rollback \"{record}\"");
+            WriteUnwrapped("  " + Installer.RollbackCommand(preview.Plan.Package));
             return CliContext.Ok;
         });
         return command;
@@ -57,18 +57,22 @@ internal static class InstallCommand
 
     public static Command CreateRollback()
     {
-        var record = new Argument<string?>("manifesto") { Description = "Registro da instalação, em ~mods_disabled. Sem isto, lista as instalações feitas.", Arity = ArgumentArity.ZeroOrOne };
+        var record = new Argument<string?>("pacote")
+        {
+            Description = "Nome do pacote: desfaz a instalação mais recente dele. Também aceita o caminho do registro da instalação, em ~mods_disabled. Sem isto, lista as instalações feitas.",
+            Arity = ArgumentArity.ZeroOrOne,
+        };
         var command = new Command("rollback", "Desfaz uma instalação: o pacote sai de ~mods, os mods que estavam lá voltam, e saem as pastas que ela criou e que ficaram vazias.") { record, Confirm };
         command.SetWorkspaceAction((workspace, parse, _) =>
         {
-            if (parse.GetValue(record) is not { } path)
+            if (parse.GetValue(record) is not { } argument)
             {
                 List(workspace.Installer);
                 return Task.FromResult(CliContext.Ok);
             }
-            path = Path.GetFullPath(Toolchain.HostPath.FromUser(path));
+            var path = workspace.Installer.FindRecord(Toolchain.HostPath.FromUser(argument));
             var plan = workspace.Installer.PlanRollback(path);
-            AnsiConsole.MarkupLineInterpolated($"Desfazer a instalação de [bold]{plan.Package}[/]");
+            AnsiConsole.MarkupLineInterpolated($"Desfazer a instalação de [bold]{plan.Package}[/] feita em {InstallRecord.Load(path).StartedAt:yyyy-MM-dd HH:mm}");
             Print(plan, workspace.Game.Paks);
             if (!IsConfirmed(parse, plan)) return Task.FromResult(CliContext.NeedsDecision);
             var removed = workspace.Installer.Rollback(path, plan.Code);
@@ -93,9 +97,16 @@ internal static class InstallCommand
                 _ => "em uso",
             };
             AnsiConsole.MarkupLineInterpolated($"[bold]{record.Package}[/], {record.StartedAt:yyyy-MM-dd HH:mm} ({state}); tirou {(record.Disabled.Count == 0 ? "nenhum mod" : string.Join(", ", record.Disabled))}");
-            AnsiConsole.MarkupLineInterpolated($"  [grey]{path}[/]");
+            WriteUnwrapped("  " + path);
         }
+        if (records.Any(r => r.Record.UndoneAt is null)) AnsiConsole.WriteLine("Para desfazer a mais recente de um pacote: sbmod rollback <pacote>");
     }
+
+    /// <summary>
+    /// Escreve sem passar pela quebra de linhas do Spectre, que põe quebras de verdade no texto. Num caminho ou comando
+    /// para copiar, elas entrariam no que é colado; o terminal só dobra a linha na tela, e a cópia sai inteira.
+    /// </summary>
+    private static void WriteUnwrapped(string text) => AnsiConsole.Profile.Out.Writer.WriteLine(text);
 
     /// <summary>Um bloco por mod, com o que acontece com os arquivos dele: de onde saem e para onde vão.</summary>
     private static void Print(InstallPlan plan, string paks)
