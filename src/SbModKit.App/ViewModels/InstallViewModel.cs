@@ -147,8 +147,8 @@ public sealed partial class InstallViewModel : ObservableObject
             var text = group.Key.IsEntering ? Entering(first) : (entering.Contains(group.Key.Mod) ? "a cópia atual " : "") + Leaving(first);
             Lines.Add(new InstallLine(ModReference.NameOf(group.Key.Mod), group.Key.IsEntering, text));
         }
-        FilesHeader = $"Ver cada arquivo ({plan.Steps.Count})";
-        FilesText = string.Join('\n', plan.Steps.Select(s => $"{Verb(s)} {Shorten(s.Source)}  →  {Shorten(s.Target)}"));
+        FilesHeader = plan.EmptyFolders.Count == 0 ? $"Ver cada arquivo ({plan.Steps.Count})" : $"Ver cada arquivo ({plan.Steps.Count}) e cada pasta ({plan.EmptyFolders.Count})";
+        FilesText = string.Join('\n', plan.Steps.Select(s => $"{Verb(s)} {Shorten(s.Source)}  →  {Shorten(s.Target)}").Concat(plan.EmptyFolders.Select(f => $"tira a pasta vazia {Shorten(f)}")));
         ShowsMethods = CanChooseMethod && plan.Steps.Any(s => !IsEntering(s));
         Promise = PromiseOf(plan);
         ConfirmCommand.NotifyCanExecuteChanged();
@@ -185,11 +185,17 @@ public sealed partial class InstallViewModel : ObservableObject
         _ => "move",
     };
 
-    private static string PromiseOf(InstallPlan plan) => plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
-        ? "Nada se perde: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que tudo o que está nele volta para o lugar, conferido. A tela Pacotes desfaz a instalação."
-        : plan.Method == DisableMethod.Rename
-            ? $"Nada é apagado: o que sai fica em ~mods, com {GameLayout.DisabledSuffix} no nome, e a tela Pacotes desfaz a instalação."
-            : "Nada é apagado: o que sai de ~mods vai para ~mods_disabled, e a tela Pacotes desfaz a instalação.";
+    private static string PromiseOf(InstallPlan plan)
+    {
+        // Com pastas saindo, "nada é apagado" deixaria de ser verdade; nenhum arquivo é, e as pastas estão vazias.
+        var nothing = plan.EmptyFolders.Count == 0 ? "Nada é apagado" : "Nenhum arquivo é apagado";
+        var promise = plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
+            ? "Nada se perde: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que tudo o que está nele volta para o lugar, conferido. A tela Pacotes desfaz a instalação."
+            : plan.Method == DisableMethod.Rename
+                ? $"{nothing}: o que sai fica em ~mods, com {GameLayout.DisabledSuffix} no nome, e a tela Pacotes desfaz a instalação."
+                : $"{nothing}: o que sai de ~mods vai para ~mods_disabled, e a tela Pacotes desfaz a instalação.";
+        return plan.EmptyFolders.Count == 0 ? promise : $"{promise} Saem também as pastas vazias que a instalação criou.";
+    }
 
     private string Shorten(string path) => path.StartsWith(_root, StringComparison.OrdinalIgnoreCase) ? path[_root.Length..].TrimStart('/', '\\') : path;
 

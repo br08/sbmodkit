@@ -164,6 +164,29 @@ public class InstallScreenTests
     }
 
     [Fact]
+    public async Task Desfazer_mostra_as_pastas_vazias_que_saem()
+    {
+        var (shell, kit, _) = await OpenAsync();
+        var plan = Samples.InstallPlan("ZZ_Merged_P", kit.Mods[0]);
+        kit.Installations.Add(("/registro.sbmodkit.json", new InstallRecord
+        {
+            Package = "ZZ_Merged_P", StartedAt = DateTimeOffset.Now, FinishedAt = DateTimeOffset.Now, Disabled = ["A_P"], Steps = plan.Steps,
+            CreatedFolders = ["/jogo/SB/Content/Paks/~mods/ZZ_Merged_P"],
+        }));
+        var packages = shell.Pages.OfType<PackagesViewModel>().Single();
+        shell.Page = packages;
+        await packages.ShowAsync();
+
+        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+        var dialog = shell.Dialog!;
+
+        Assert.Equal($"Ver cada arquivo ({plan.Steps.Count}) e cada pasta (1)", dialog.FilesHeader);
+        Assert.Equal("tira a pasta vazia SB/Content/Paks/~mods/ZZ_Merged_P", dialog.FilesText.Split('\n')[^1]);
+        Assert.StartsWith("Nenhum arquivo é apagado", dialog.Promise);
+        Assert.EndsWith("Saem também as pastas vazias que a instalação criou.", dialog.Promise);
+    }
+
+    [Fact]
     public async Task Desfazer_uma_instalacao_com_zip_mostra_os_mods_saindo_do_zip_sem_escolha_de_metodo()
     {
         var (shell, kit, _) = await OpenAsync();
