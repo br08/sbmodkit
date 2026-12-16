@@ -122,19 +122,21 @@ Junta os sete mods do Smooth Combat e o RemoveSlowMotion num pacote só: 60 show
 
 | O que fazer                                                      | Sem câmera lenta? | Animação, som e efeitos normais? |
 | ---------------------------------------------------------------- | ----------------- | -------------------------------- |
-| Bloqueio Perfeito                                                | `____`            | `____`                           |
-| Esquiva Perfeita                                                 | `____`            | `____`                           |
-| Contra-ataque depois do Bloqueio Perfeito ou da Esquiva Perfeita | `____`            | `____`                           |
-| Execução de um inimigo comum                                     | `____`            | `____`                           |
-| Execução de um chefe                                             | `____`            | `____`                           |
-| Ataque pelas costas                                              | `____`            | `____`                           |
-| Habilidades Beta, incluindo a sequência de estocadas             | `____`            | `____`                           |
-| Habilidades Burst                                                | `____`            | `____`                           |
-| Blink e Repulse                                                  | `____`            | `____`                           |
+| Bloqueio Perfeito                                                | `sim`             | `sim`                            |
+| Esquiva Perfeita                                                 | `sim`             | `sim`                            |
+| Contra-ataque depois do Bloqueio Perfeito ou da Esquiva Perfeita | `sim`             | `sim`                            |
+| Execução de um inimigo comum                                     | `sim`             | `sim`                            |
+| Execução de um chefe                                             | `sim`             | `sim`                            |
+| Ataque pelas costas                                              | `sim`             | `sim`                            |
+| Habilidades Beta, incluindo a sequência de estocadas             | `sim`             | `sim`                            |
+| Habilidades Burst                                                | `sim`             | `sim`                            |
+| Blink e Repulse                                                  | `sim`             | `sim`                            |
 
 A Investida, em que a EVE salta sobre o inimigo, continua com câmera lenta: nenhum dos mods mexe no show dela (veja o teste 3).
 
 A sequência de estocadas aprimorada merece atenção: o show dela no BetaBurst tem um byte a mais num trecho que o jogo já desativa, e o pacote o leva exatamente como veio no mod. Como no teste 3, o pacote deixa de fora as 291 citações quebradas do DeadEnemy.
+
+Observações: `No Blink tem um leve corte da animação na hora do teleporte, coisa de menos de 0,5 segundo, e a animação segue. O mesmo aconteceu depois que eu matei o Corruptor no Boss Challenge: na animação que se segue, entre uma transição e outra, especificamente quando a Eve vai fazer o "corte final", dá uma leve travada, mas a animação segue normal em seguida. A Investida ainda tem a câmera lenta, sem travamentos.`
 
 ## 5. A interface no Windows (F8)
 
