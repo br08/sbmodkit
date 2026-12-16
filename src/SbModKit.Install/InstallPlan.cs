@@ -36,7 +36,8 @@ public enum DisableMethod
 /// <summary>
 /// Uma operação com um arquivo. Não existe operação de apagar (§4.2), com uma exceção, pedida pelo usuário, no método
 /// <see cref="DisableMethod.Zip"/>: um arquivo só sai quando os mesmos bytes estão num zip conferido, e um zip só sai
-/// quando cada arquivo dele está de volta, conferido.
+/// quando cada arquivo dele está de volta, conferido. As pastas vazias que saem ao desfazer não são passos: veja
+/// <see cref="InstallPlan.EmptyFolders"/>.
 /// </summary>
 /// <param name="Mod">A quem o arquivo pertence.</param>
 /// <param name="Sha256">Hash do arquivo, com que o zip é conferido. Só nos passos de zip e nas cópias.</param>
@@ -56,6 +57,12 @@ public sealed record InstallPlan
 
     /// <summary>Como o que sai deixa de valer. Ao desfazer, é o mesmo da instalação.</summary>
     public DisableMethod Method { get; init; } = DisableMethod.Move;
+
+    /// <summary>
+    /// Ao desfazer: as pastas que a instalação criou e que vão ficar vazias depois dos passos. Elas saem no fim. Não
+    /// entram no <see cref="Code"/>: uma pasta só sai se estiver vazia, então nada do que está nela se perde.
+    /// </summary>
+    public IReadOnlyList<string> EmptyFolders { get; init; } = [];
 
     /// <summary>
     /// Código que confirma exatamente este plano. Se o método, qualquer arquivo ou destino mudar, o código muda, e
