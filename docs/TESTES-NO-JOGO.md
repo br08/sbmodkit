@@ -99,11 +99,24 @@ A câmera lenta da investida não vem do pacote. A Investida, em que a EVE salta
 
 O `M_VipGuard` ficou sem resposta. Ele não tem nome no jogo e só aparece no Ninho. Das mortes dele que o DeadEnemy muda, só três ficaram como no jogo: as das colunas Custom1, Custom7 e Custom8, que estão entre as 291, e não se sabe que golpe aciona cada uma. Se ele morreu pela investida, a câmera lenta é a do golpe. Morto com a arma de fogo, ou com a espada em pé, caído ou no ar, ele não deveria ter câmera lenta, e então há o que investigar. A falta da recompensa pode ser do próprio inimigo: se ele não solta nada visível, a espera de 5 s não aparece.
 
-Como você reconheceu o `M_VipGuard`, e com que arma ele morreu: `________`
+Como você reconheceu o `M_VipGuard`, e com que arma ele morreu: `Pesquisei e descobri que são as guerreiras que a Eve enfrenta após a cena pós créditos do final secreto, quando se escolhe se unir ao Adam. São várias que aparecem pra você enfrentar. Usei a espada mesmo, em pé. Não sei se dá pra usar a arma de fogo, e agora não dá mais pra testar isso porque eu voltei o save para um bem distante dessa luta. Deixe como problema conhecido, e quando eu voltar pra essa parte aviso pra refazer o teste.`
 
 O `rollback` falhou por um defeito do SBModKit, já corrigido, e não mexeu em nada. O registro estava em `~mods_disabled`. A instalação mostrava o comando com o caminho do registro, que tem espaços, e o programa o quebrou em duas linhas para caber no terminal; colado, o comando levou a quebra de linha para dentro do caminho. Agora a instalação mostra `sbmod rollback ZZ_Merged_P`, que também desfaz esta instalação.
 
-Resultado do `rollback`, refeito: `________`
+Resultado do `rollback`, refeito: `❯ sbmod rollback ZZ_Merged_P
+Desfazer a instalação de ZZ_Merged_P feita em 2026-12-16 09:31
+  move     ZZ_Merged_P (4 arquivos): ~mods/ZZ_Merged_P → ~mods_disabled/outra cópia 2/ZZ_Merged_P
+  move     Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P (3 arquivos): ~mods_disabled/Smooth 
+Combat - No Slow Motion → ~mods/Smooth Combat - No Slow Motion
+  move     Better Gunplay - Remove only the slow motion effect/RemoveSlowMotion_P (3 arquivos): 
+~mods_disabled/Better Gunplay - Remove only the slow motion effect → ~mods/Better Gunplay - Remove 
+only the slow motion effect
+  tira     as 3 pastas vazias que a instalação criou: ~mods/ZZ_Merged_P, ~mods_disabled/Better 
+Gunplay - Remove only the slow motion effect, ~mods_disabled/Smooth Combat - No Slow Motion
+Feche o jogo antes de continuar. Nenhum arquivo é apagado: o que sai vai para ~mods_disabled. Saem 
+também as pastas vazias que a instalação criou.
+Digite sim para confirmar: sim
+Desfeito.`
 
 ## 4. Golpes sem câmera lenta, refeitos a partir do jogo (F6)
 
