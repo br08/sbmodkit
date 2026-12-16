@@ -138,6 +138,14 @@ A sequência de estocadas aprimorada merece atenção: o show dela no BetaBurst 
 
 Observações: `No Blink tem um leve corte da animação na hora do teleporte, coisa de menos de 0,5 segundo, e a animação segue. O mesmo aconteceu depois que eu matei o Corruptor no Boss Challenge: na animação que se segue, entre uma transição e outra, especificamente quando a Eve vai fazer o "corte final", dá uma leve travada, mas a animação segue normal em seguida. A Investida ainda tem a câmera lenta, sem travamentos.`
 
+**Resultado:** o pacote funcionou. Os golpes saíram sem câmera lenta, e nenhum perdeu animação, som ou efeito, nem a sequência de estocadas aprimorada, que o pacote copia como veio no BetaBurst. Os shows do pacote são os dos mods: 57 dos 60 são idênticos byte a byte aos originais. Nos outros 3, do Retributions, há uma chave de câmera lenta que o próprio jogo já deixa desligada; o mod grava esse `False` por extenso, e o jogo só o marca como zero. O pacote segue o jogo, e o valor é o mesmo.
+
+O corte no teleporte do Blink é o efeito do mod. No jogo, os dois shows do Blink põem câmera lenta justamente no teleporte: num deles, o tempo cai para 10% por um instante, quando a EVE some; no outro, cai para a metade por meio segundo, enquanto ela some e reaparece. O BlinkRepulse desliga essas duas chaves, e só elas. Sem a câmera lenta, a EVE some e reaparece atrás do inimigo de uma vez, com a câmera junto, e isso parece um corte. Com o BlinkRepulse sozinho, seria igual: os dois shows do Blink no pacote são idênticos byte a byte aos dele.
+
+A travada no fim do Corruptor vem da cena do jogo. O golpe final dele não é um show de skill, e sim uma cena, `MV_DED02_Elite_GrubShooterFinish_Master_BossChallenge`, em duas partes. A primeira tem câmera lenta própria e um QTE que pede o botão de bloqueio: o tempo cai para 30%, sobe para 70% e, quando o QTE começa, logo antes do corte final, cai para 7%, quase parado. Acertado o QTE, a cena pula para a segunda parte, a do corte final. Nenhum mod instalado traz arquivos dessa cena, e ela não usa nenhum arquivo do pacote.
+
+A Investida segue com câmera lenta, como esperado.
+
 ## 5. A interface no Windows (F8)
 
 A interface foi testada sem janela, no Linux. Este teste confere a janela de verdade.

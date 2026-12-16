@@ -67,6 +67,6 @@ As outras 865 mudanças do DeadEnemy apontam para shows que existem. No merge, i
 O plano marca esta fase como experimental. O que foi verificado sem o jogo:
 
 - Refazer o show de um mod real a partir do original dá o mesmo arquivo, byte a byte.
-- Um pacote com 60 shows e uma tabela, vindos de 8 mods, passa na conferência final.
+- Um pacote com 60 shows e uma tabela, vindos de 8 mods, passa na conferência final. Dos 60 shows, 57 saem idênticos byte a byte aos dos mods. Nos outros 3, do Retributions, o mod grava por extenso o `False` de uma chave que o jogo já deixa desligada, e o jogo só o marca como zero; o pacote segue o jogo, e o valor é o mesmo.
 
-Falta conferir no jogo, golpe a golpe; o [roteiro](TESTES-NO-JOGO.md) diz como.
+No jogo, o teste 4 do [roteiro](TESTES-NO-JOGO.md) conferiu esse pacote golpe a golpe: nenhum golpe teve câmera lenta, e nenhum perdeu animação, som ou efeito.
