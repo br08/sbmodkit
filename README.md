@@ -25,6 +25,7 @@ Dois mods que trazem a mesma tabela não funcionam juntos: o jogo usa a tabela d
 ## Problemas conhecidos
 
 - **Nem sempre o programa sabe qual mod vale.** Quando dois mods trazem o mesmo arquivo, o jogo usa o do mod que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo. O teste no jogo que mostrou isso usou só letras e algarismos, em mods de `~mods` com o final `_P`. Nos outros casos, o programa diz que não dá para saber qual vale, e por quê: nomes que diferem num `_`, num acento ou em outro caractere especial; uma pasta cujo nome é o começo do de outra; paks com número antes do `_P`, sem o `_P` ou sem container; mods de `LogicMods`; e arquivos que ficam no `.pak`, fora do container. Para resolver, falta um teste no jogo como o 1 do [roteiro](docs/TESTES-NO-JOGO.md), com nomes que diferem nesses pontos. Os detalhes estão em [F0-FERRAMENTAS.md](docs/F0-FERRAMENTAS.md).
+- **Câmera lenta na morte das VIP Guard.** No teste 3 do [roteiro](docs/TESTES-NO-JOGO.md), com o RemoveSlowMotion e o DeadEnemy juntos num pacote, as guerreiras que a EVE enfrenta depois dos créditos do final em que se une ao Adam morreram com câmera lenta pela espada, em pé, embora o pacote dê a essa morte o mesmo show sem câmera lenta que dá à dos outros inimigos. A causa ainda não se sabe; o teste será refeito quando o save chegar de novo a essa luta.
 
 ## Requisitos
 

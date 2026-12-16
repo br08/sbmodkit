@@ -87,7 +87,7 @@ A varredura do drone e a execução do chefe mostram se a `EffectTable` do pacot
 
 O pacote deixa de fora as 291 mudanças do DeadEnemy que citam shows de morte que não existem (veja o teste 7). Nessas mortes vale o show do jogo, que pode ter câmera lenta; se uma morte ainda tiver câmera lenta, anote o inimigo e a arma.
 
-O único efeito que só o RemoveSlowMotion traz é difícil de achar: o inimigo que o jogo chama de `M_VipGuard`, morto com a arma de fogo, passa a soltar a recompensa 5 s depois. Se você o encontrar, anote: `Ao matar as VIP Guard houve câmera lenta, mas nenhuma soltou qualquer recompensa visível, nem depois de 5s.`
+O único efeito que só o RemoveSlowMotion traz é difícil de achar: o inimigo que o jogo chama de `M_VipGuard`, morto com a arma de fogo, passa a soltar a recompensa 5 s depois. Ele só aparece na luta depois dos créditos do final em que a EVE se une ao Adam: são as guerreiras que ela enfrenta ali. Se você o encontrar, anote: `Ao matar as VIP Guard houve câmera lenta, mas nenhuma soltou qualquer recompensa visível, nem depois de 5s.`
 
 4. Desfaça com `sbmod rollback ZZ_Merged_P`, o comando que a instalação mostra no fim, e confira que os dois mods voltaram a aparecer em `sbmod scan --all`.
 
@@ -97,13 +97,19 @@ Resultado do `rollback`: `Erro: Não consegui ler o registro de instalação …
 
 A câmera lenta da investida não vem do pacote. A Investida, em que a EVE salta sobre o inimigo, usa os shows `P_Eve_Sword_Air_DropAttack…`, e eles já têm câmera lenta no jogo. Nenhum mod instalado mexe neles: o Smooth Combat tira a câmera lenta da Emboscada, o ataque pelas costas, mas não a da Investida.
 
-O `M_VipGuard` ficou sem resposta. Ele não tem nome no jogo e só aparece no Ninho. Das mortes dele que o DeadEnemy muda, só três ficaram como no jogo: as das colunas Custom1, Custom7 e Custom8, que estão entre as 291, e não se sabe que golpe aciona cada uma. Se ele morreu pela investida, a câmera lenta é a do golpe. Morto com a arma de fogo, ou com a espada em pé, caído ou no ar, ele não deveria ter câmera lenta, e então há o que investigar. A falta da recompensa pode ser do próprio inimigo: se ele não solta nada visível, a espera de 5 s não aparece.
+Como você reconheceu o `M_VipGuard`, e com que arma ele morreu: `Pesquisei e descobri que são as guerreiras que a Eve enfrenta após a cena pós créditos do final secreto, quando se escolhe se unir ao Adam. São várias que aparecem pra você enfrentar. Usei a espada mesmo, em pé. Não sei se dá pra usar a arma de fogo, e agora não dá mais pra testar isso porque eu voltei o save para um bem distante dessa luta. Deixe como problema conhecido, e quando eu voltar pra essa parte aviso pra refazer o teste.`
 
-Como você reconheceu o `M_VipGuard`, e com que arma ele morreu: `________`
+**Problema conhecido:** as VIP Guard morreram com câmera lenta pela espada, em pé, ao contrário dos outros inimigos. Elas são mesmo o `M_VipGuard`: ele só aparece em `Nest_EndingVipGuard`, um grupo de inimigos do final, no Ninho. No pacote, a morte em pé dele usa o mesmo show sem câmera lenta que a de dezenas de outros inimigos, e esses morreram pela espada sem câmera lenta. A câmera lenta deve vir de outro lugar: da própria luta, do golpe que as matou, como na investida, ou de uma das três mortes dele que ficaram como no jogo, as das colunas Custom1, Custom7 e Custom8, que estão entre as 291 e que não se sabe que golpe aciona. A falta da recompensa não diz nada: a espera de 5 s só vale para a morte pela arma de fogo.
+
+Quando o save chegar de novo a essa luta, refaça esta parte: anote o golpe de cada morte e se a câmera lenta aparece em todas ou só na última da luta, e mate uma VIP Guard com a arma de fogo, se der.
+
+Resultado das VIP Guard, refeito: `________`
 
 O `rollback` falhou por um defeito do SBModKit, já corrigido, e não mexeu em nada. O registro estava em `~mods_disabled`. A instalação mostrava o comando com o caminho do registro, que tem espaços, e o programa o quebrou em duas linhas para caber no terminal; colado, o comando levou a quebra de linha para dentro do caminho. Agora a instalação mostra `sbmod rollback ZZ_Merged_P`, que também desfaz esta instalação.
 
-Resultado do `rollback`, refeito: `________`
+Resultado do `rollback`, refeito: `Desfeito.`
+
+O `rollback` refeito funcionou: o pacote foi para `~mods_disabled/outra cópia 2/ZZ_Merged_P`, o RemoveSlowMotion e o DeadEnemy voltaram para `~mods`, e saíram as 3 pastas vazias que a instalação criou. O `sbmod scan --all` mostra os mods como estavam antes do teste: na `CharacterDeadTable` vale de novo o RemoveSlowMotion, e o DeadEnemy volta a não ter efeito.
 
 ## 4. Golpes sem câmera lenta, refeitos a partir do jogo (F6)
 
