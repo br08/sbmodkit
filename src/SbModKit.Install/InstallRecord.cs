@@ -42,6 +42,12 @@ public sealed record InstallRecord
     /// <summary>Como os mods saíram. Os registros de formato 1 não dizem, e neles tudo foi para <c>~mods_disabled</c>.</summary>
     public DisableMethod Method { get; init; } = DisableMethod.Move;
 
+    /// <summary>
+    /// As pastas que não existiam quando a instalação começou e que os passos dela criam. Ao desfazer, saem as que
+    /// ficarem vazias. Os registros feitos antes desta lista não a têm, e com eles nenhuma pasta sai.
+    /// </summary>
+    public IReadOnlyList<string>? CreatedFolders { get; init; }
+
     public void Save(string path) => File.WriteAllText(path, JsonSerializer.Serialize(this, Options));
 
     /// <exception cref="InstallException">O arquivo não é um registro de instalação.</exception>

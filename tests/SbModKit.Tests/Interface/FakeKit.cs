@@ -128,6 +128,7 @@ internal sealed class FakeKit : IModKit
             Steps = [.. installation.Steps.Select(s => s with { Kind = s.Kind == StepKind.Compress ? StepKind.Extract : s.Kind, Source = s.Target, Target = s.Source })],
             Disabled = [installation.Package],
             Method = installation.Method,
+            EmptyFolders = installation.CreatedFolders ?? [],
         });
     }
 

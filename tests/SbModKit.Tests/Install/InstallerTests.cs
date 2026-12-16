@@ -168,7 +168,80 @@ public sealed class InstallerTests : IDisposable
         Assert.Equal(before, Active(Mods(after)));
         // O pacote sai do mesmo jeito que os mods saíram.
         Assert.Equal("v1.pak", after[package]);
+        Assert.Empty(EmptyFolders());
         Assert.Contains("já foi desfeita", Assert.Throws<InstallException>(() => { _installer.PlanRollback(record); }).Message);
+    }
+
+    [Fact]
+    public async Task Desfazer_tira_so_as_pastas_vazias_que_a_instalacao_criou()
+    {
+        var before = Folders();
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, _first, _second);
+        var record = _installer.Execute(plan, plan.Code);
+        Assert.Equal(new[] { "~mods/" + Package, "~mods_disabled/Pasta A" }, Relative(InstallRecord.Load(record).CreatedFolders!));
+
+        var undo = _installer.PlanRollback(record);
+        Assert.Equal(new[] { "~mods/" + Package, "~mods_disabled/Pasta A" }, Relative(undo.EmptyFolders));
+        var removed = _installer.Rollback(record, undo.Code);
+
+        Assert.Equal(undo.EmptyFolders, removed);
+        // Ficam as que já existiam e as que guardam alguma coisa: ~mods_disabled, com o registro, e o pacote desativado.
+        Assert.Equal(before.Append("~mods_disabled").Append("~mods_disabled/" + Package).Order(StringComparer.Ordinal), Folders());
+        Assert.Empty(EmptyFolders());
+    }
+
+    [Fact]
+    public async Task Pasta_que_ja_existia_ou_que_recebeu_outro_arquivo_fica()
+    {
+        // Já existia, vazia, antes da instalação.
+        var existing = Path.Combine(_game.Mods, Package);
+        Directory.CreateDirectory(existing);
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, _first);
+        var record = _installer.Execute(plan, plan.Code);
+        // Foi criada pela instalação, mas o usuário pôs um arquivo nela.
+        var note = Path.Combine(_game.DisabledMods, "Pasta A", "nota.txt");
+        File.WriteAllText(note, "do usuário");
+
+        var undo = _installer.PlanRollback(record);
+        Assert.Empty(undo.EmptyFolders);
+        Assert.Empty(_installer.Rollback(record, undo.Code));
+
+        Assert.True(Directory.Exists(existing));
+        Assert.Equal("do usuário", File.ReadAllText(note));
+    }
+
+    [Fact]
+    public async Task Registro_sem_a_lista_de_pastas_nao_tira_nenhuma()
+    {
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, _first);
+        var record = _installer.Execute(plan, plan.Code);
+        // Como as versões anteriores gravavam.
+        var json = JsonNode.Parse(File.ReadAllText(record))!.AsObject();
+        Assert.True(json.Remove("createdFolders"));
+        File.WriteAllText(record, json.ToJsonString());
+
+        var undo = _installer.PlanRollback(record);
+        Assert.Empty(undo.EmptyFolders);
+        Assert.Empty(_installer.Rollback(record, undo.Code));
+
+        Assert.True(Directory.Exists(Path.Combine(_game.Mods, Package)));
+        Assert.True(Directory.Exists(Path.Combine(_game.DisabledMods, "Pasta A")));
+    }
+
+    [Fact]
+    public async Task Registro_editado_nao_consegue_tirar_pasta_fora_de_mods()
+    {
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, _first);
+        var record = _installer.Execute(plan, plan.Code);
+        string[] outside = [_root.Combine("fora do jogo"), Path.Combine(_game.Paks, "fora de mods"), _game.Mods + " parecida"];
+        foreach (var folder in outside) Directory.CreateDirectory(folder);
+        (InstallRecord.Load(record) with { CreatedFolders = outside }).Save(record);
+
+        var undo = _installer.PlanRollback(record);
+        Assert.Empty(undo.EmptyFolders);
+        Assert.Empty(_installer.Rollback(record, undo.Code));
+
+        Assert.All(outside, folder => Assert.True(Directory.Exists(folder), folder));
     }
 
     [Theory]
@@ -187,6 +260,7 @@ public sealed class InstallerTests : IDisposable
 
         Assert.Equal(before, Mods(Snapshot()));
         Assert.NotNull(Assert.Single(_installer.Records()).Record.UndoneAt);
+        Assert.Empty(EmptyFolders());
     }
 
     [Theory]
@@ -205,6 +279,7 @@ public sealed class InstallerTests : IDisposable
         _installer.Rollback(record, _installer.PlanRollback(record).Code);
 
         Assert.Equal(before, Active(Mods(Snapshot())));
+        Assert.Empty(EmptyFolders());
     }
 
     [Theory]
@@ -441,6 +516,14 @@ public sealed class InstallerTests : IDisposable
         }
         return files;
     }
+
+    /// <summary>As pastas debaixo de Paks, a partir de Paks.</summary>
+    private List<string> Folders() => Relative(Directory.GetDirectories(_game.Paks, "*", SearchOption.AllDirectories));
+
+    /// <summary>As pastas vazias debaixo de Paks, a partir de Paks.</summary>
+    private List<string> EmptyFolders() => Relative(Directory.GetDirectories(_game.Paks, "*", SearchOption.AllDirectories).Where(d => !Directory.EnumerateFileSystemEntries(d).Any()));
+
+    private List<string> Relative(IEnumerable<string> folders) => [.. folders.Select(f => Path.GetRelativePath(_game.Paks, f).Replace('\\', '/')).Order(StringComparer.Ordinal)];
 
     private static bool IsZip(string file)
     {
