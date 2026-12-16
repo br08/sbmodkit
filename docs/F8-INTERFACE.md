@@ -67,7 +67,7 @@ Embaixo, as instalações feitas pelo programa, com **Desfazer…**.
 
 ### A confirmação de instalação
 
-Antes de instalar ou desfazer, uma janela mostra o que muda na pasta do jogo: que mods saem e como, e que pacote entra. **Ver cada arquivo** lista cada cópia, movimentação, renomeação e compactação, na ordem.
+Antes de instalar ou desfazer, uma janela mostra o que muda na pasta do jogo: que mods saem e como, e que pacote entra. **Ver cada arquivo** lista cada cópia, movimentação, renomeação e compactação, na ordem. Ao desfazer, a lista termina com as pastas que a instalação criou e que vão ficar vazias, e o rodapé avisa que elas saem.
 
 Na instalação, a janela pergunta como os mods que saem deixam de valer: **Mover para ~mods_disabled** (o padrão), **Renomear no lugar**, com `.disabled` no nome, ou **Compactar em zip**, na pasta de cada mod. Trocar refaz o plano, e a escolha fica guardada no `settings.json` para a próxima instalação. Ao desfazer, não há escolha: o pacote sai do mesmo jeito que os mods saíram, e os mods voltam de onde estão. O rodapé da janela diz o que acontece com o que sai; com zip, que os originais só saem depois que o zip é relido e conferido.
 

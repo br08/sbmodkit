@@ -112,7 +112,7 @@ Layout de staging para empacotar: `package\SB\Content\Local\Data\<Tabela>.uasset
 Alternativa: Python + PySide6 chamando UAssetGUI, como faz o StellarTool. Funciona, mas herda o JSON gigante e as falhas silenciosas. Só vale a pena se você quiser reaproveitar o código Python dele.
 
 ### 4.2 Regras invioláveis
-1. **Nunca escrever na pasta do jogo sem confirmação explícita** do usuário, e **nunca apagar**. Desativar um mod = mover para `Paks\~mods_disabled\` com `.disabled` no nome (o padrão), renomear no lugar com `.disabled` ou compactar num zip na pasta do mod. O zip é a única exceção ao "nunca apagar", pedida pelo usuário: os originais só saem depois que o zip é relido e o SHA-256 de cada arquivo confere, e, ao desfazer, o zip só sai depois que cada arquivo volta, conferido.
+1. **Nunca escrever na pasta do jogo sem confirmação explícita** do usuário, e **nunca apagar**. Desativar um mod = mover para `Paks\~mods_disabled\` com `.disabled` no nome (o padrão), renomear no lugar com `.disabled` ou compactar num zip na pasta do mod. Há duas exceções ao "nunca apagar", as duas pedidas pelo usuário. A do zip: os originais só saem depois que o zip é relido e o SHA-256 de cada arquivo confere, e, ao desfazer, o zip só sai depois que cada arquivo volta, conferido. A das pastas: ao desfazer uma instalação, saem as pastas que ela mesma criou e que ficaram vazias; uma pasta que já existia, ou que tem qualquer coisa dentro, fica.
 2. **Nunca parsear binário de uasset à mão**: tudo passa por UAssetAPI, retoc ou repak.
 3. **Round-trip fiel**: carregar e salvar sem mudanças tem de produzir bytes idênticos. Há um teste automatizado para isso.
 4. **O original do mod é imutável**: edição e merge sempre geram pacotes novos.
@@ -346,7 +346,7 @@ Cada fase só termina quando os critérios de aceite passam.
 | Escrita silenciosa vazia (NameMap) | Toda escrita é seguida de verificação de existência + reload + `retoc verify` |
 | Linhas novas que o jogo não registra | Lista de tabelas "sem linhas novas" no catálogo (começa com `ItemTable`) |
 | Merge de `SBShowData` quebrar timeline | F6 marcado como experimental; testar no jogo por skill |
-| Estragar a instalação do usuário | Regra 4.2: nada se perde (só saem originais já conferidos dentro de um zip), manifesto + `rollback` |
+| Estragar a instalação do usuário | Regra 4.2: nada se perde (só saem originais já conferidos dentro de um zip e, ao desfazer, pastas vazias que a própria instalação criou), manifesto + `rollback` |
 | Pak mesclado corrompido (o problema do StellarTool) | Invariante anti-corrupção da §5.1: o pak só é instalado se `diff(resultado, vanilla)` bater exatamente com as mudanças aceitas |
 | Conflitos falsos por tabela velha | Marca de suspeita + sugestão padrão para a mudança não suspeita (§5.1) |
 
