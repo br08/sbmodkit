@@ -46,7 +46,7 @@ Vale com `Eve-All-in-One-Mod_P`, `ESE-Shield_P` e `Modified Execution Damage_P` 
 
 O resultado deve concordar com o da dica da tela de carregamento. Ele também mostra o que está valendo hoje: em cada tabela, o que o mod perdedor muda não tem efeito, inclusive a troca de traje do mod que perde a EffectTable. Para ter os três, junte-os na tela **Juntar mods** da interface ou com `sbmod merge`.
 
-Varredura: `3,5 s` Equilíbrio por bloqueio: `2`
+Varredura: `~8s` Equilíbrio por bloqueio: `2`
 
 O Equilíbrio confirma a regra na `SkillResultTable`. A varredura ainda não decide nada: quando ela foi anotada, o roteiro não dizia o que cronometrar, e a onda leva 3,5 s com qualquer um dos dois mods. Para fechar a metade da `EffectTable`, desfaça o teste 2, que devolve os três mods a `~mods`, e conte os inimigos marcados.
 
