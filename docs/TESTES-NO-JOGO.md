@@ -79,19 +79,31 @@ A varredura do drone e a execução do chefe mostram se a `EffectTable` do pacot
 2. Instale: `sbmod install ZZ_Merged_P`
 3. No jogo, confira:
 
-| O que fazer                                             | O que deve acontecer                                        | Resultado  |
-| ------------------------------------------------------- | ----------------------------------------------------------- | ---------- |
-| Matar inimigos com a arma de fogo                       | Nenhuma câmera lenta na morte (os dois mods fazem isto)     | `________` |
-| Matar inimigos com a espada, em pé, caídos e no ar      | Nenhuma câmera lenta na morte (só o Smooth Combat faz isto) | `________` |
-| Jogar alguns minutos, com viagem rápida e troca de área | Nenhum travamento                                           | `________` |
+| O que fazer                                             | O que deve acontecer                                        | Resultado                                                                                                                              |
+| ------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Matar inimigos com a arma de fogo                       | Nenhuma câmera lenta na morte (os dois mods fazem isto)     | `Nenhuma câmera lenta ao matar com arma de fogo.`                                                                                      |
+| Matar inimigos com a espada, em pé, caídos e no ar      | Nenhuma câmera lenta na morte (só o Smooth Combat faz isto) | `Não houve camera lenta ao matar com espada de pé, caídos ou no ar. Mas ao executar saltando (investida), teve camera lenta na morte.` |
+| Jogar alguns minutos, com viagem rápida e troca de área | Nenhum travamento                                           | `Sem travamentos.`                                                                                                                     |
 
 O pacote deixa de fora as 291 mudanças do DeadEnemy que citam shows de morte que não existem (veja o teste 7). Nessas mortes vale o show do jogo, que pode ter câmera lenta; se uma morte ainda tiver câmera lenta, anote o inimigo e a arma.
 
-O único efeito que só o RemoveSlowMotion traz é difícil de achar: o inimigo que o jogo chama de `M_VipGuard`, morto com a arma de fogo, passa a soltar a recompensa 5 s depois. Se você o encontrar, anote: `________`
+O único efeito que só o RemoveSlowMotion traz é difícil de achar: o inimigo que o jogo chama de `M_VipGuard`, morto com a arma de fogo, passa a soltar a recompensa 5 s depois. Se você o encontrar, anote: `Ao matar as VIP Guard houve câmera lenta, mas nenhuma soltou qualquer recompensa visível, nem depois de 5s.`
 
-4. Desfaça com o `sbmod rollback` que a instalação mostrou e confira que os dois mods voltaram a aparecer em `sbmod scan --all`.
+4. Desfaça com `sbmod rollback ZZ_Merged_P`, o comando que a instalação mostra no fim, e confira que os dois mods voltaram a aparecer em `sbmod scan --all`.
 
-Resultado do `rollback`: `____________________`
+Resultado do `rollback`: `Erro: Não consegui ler o registro de instalação …/~mods_disabled/2026-12-16 09-31-45 ZZ_Merged_P.sbmodkit.json: Could not find file …`
+
+**Resultado:** o merge funcionou. As mortes pela espada saíram sem câmera lenta, e isso só o DeadEnemy faz. Antes do merge, ele não tinha efeito, porque na `CharacterDeadTable` valia o RemoveSlowMotion (veja o teste 1); então o jogo carregou a tabela do pacote. Uma tabela é carregada inteira, e por isso valem também as mudanças do RemoveSlowMotion. O `sbmod diff` do pacote instalado mostra 866 mudanças, as 1 157 dos dois mods menos as 291 deixadas de fora, e entre elas está a espera de 5 s do `M_VipGuard`.
+
+A câmera lenta da investida não vem do pacote. A Investida, em que a EVE salta sobre o inimigo, usa os shows `P_Eve_Sword_Air_DropAttack…`, e eles já têm câmera lenta no jogo. Nenhum mod instalado mexe neles: o Smooth Combat tira a câmera lenta da Emboscada, o ataque pelas costas, mas não a da Investida.
+
+O `M_VipGuard` ficou sem resposta. Ele não tem nome no jogo e só aparece no Ninho. Das mortes dele que o DeadEnemy muda, só três ficaram como no jogo: as das colunas Custom1, Custom7 e Custom8, que estão entre as 291, e não se sabe que golpe aciona cada uma. Se ele morreu pela investida, a câmera lenta é a do golpe. Morto com a arma de fogo, ou com a espada em pé, caído ou no ar, ele não deveria ter câmera lenta, e então há o que investigar. A falta da recompensa pode ser do próprio inimigo: se ele não solta nada visível, a espera de 5 s não aparece.
+
+Como você reconheceu o `M_VipGuard`, e com que arma ele morreu: `________`
+
+O `rollback` falhou por um defeito do SBModKit, já corrigido, e não mexeu em nada. O registro estava em `~mods_disabled`. A instalação mostrava o comando com o caminho do registro, que tem espaços, e o programa o quebrou em duas linhas para caber no terminal; colado, o comando levou a quebra de linha para dentro do caminho. Agora a instalação mostra `sbmod rollback ZZ_Merged_P`, que também desfaz esta instalação.
+
+Resultado do `rollback`, refeito: `________`
 
 ## 4. Golpes sem câmera lenta, refeitos a partir do jogo (F6)
 
@@ -113,6 +125,8 @@ Junta os sete mods do Smooth Combat e o RemoveSlowMotion num pacote só: 60 show
 | Habilidades Beta, incluindo a sequência de estocadas             | `____`            | `____`                           |
 | Habilidades Burst                                                | `____`            | `____`                           |
 | Blink e Repulse                                                  | `____`            | `____`                           |
+
+A Investida, em que a EVE salta sobre o inimigo, continua com câmera lenta: nenhum dos mods mexe no show dela (veja o teste 3).
 
 A sequência de estocadas aprimorada merece atenção: o show dela no BetaBurst tem um byte a mais num trecho que o jogo já desativa, e o pacote o leva exatamente como veio no mod. Como no teste 3, o pacote deixa de fora as 291 citações quebradas do DeadEnemy.
 
