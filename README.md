@@ -58,7 +58,7 @@ dotnet run --project src/SbModKit.Cli -- <comando>
 | `merge <mods…>` | Junta os mods num pacote, `00_Merged_P` se `--out` não der outro nome; os conflitos são decididos num `res.json` ou com `--prefer`; `--ignore-suspect <mod>` deixa de fora as mudanças suspeitas de um mod. |
 | `rebase [pacote]` | Lista os pacotes que precisam ser refeitos ou refaz um para a versão atual do jogo. |
 | `install <pacote>` | Mostra o plano e, confirmado, instala. `--disable-method move\|rename\|zip` diz como os mods que saem deixam de valer (padrão: `move`). |
-| `rollback [registro]` | Lista as instalações feitas ou desfaz uma. |
+| `rollback [pacote]` | Lista as instalações feitas ou desfaz a mais recente de um pacote; também aceita o caminho do registro. |
 | `vanilla build` | Extrai as tabelas do jogo para o cache. |
 | `lab prioridade` | Gera os paks do teste de prioridade. |
 | `lab copias` | Gera o pak do teste de qual cópia o jogo lê, a do `.ucas` ou a do `.pak`. |

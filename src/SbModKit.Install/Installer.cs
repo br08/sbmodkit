@@ -86,7 +86,7 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
             }
             catch (Exception undo) when (IsFileProblem(undo))
             {
-                throw new InstallException($"A instalação falhou ({e.Message}) e não consegui devolver tudo ao lugar ({undo.Message}). Feche o jogo e desfaça com: sbmod rollback \"{path}\"", e);
+                throw new InstallException($"A instalação falhou ({e.Message}) e não consegui devolver tudo ao lugar ({undo.Message}). Feche o jogo e desfaça com: {RollbackCommand(plan.Package)}", e);
             }
             (record with { UndoneAt = DateTimeOffset.Now }).Save(path);
             RemoveEmptyFolders(record.CreatedFolders);
@@ -107,7 +107,7 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
         if (record.UndoneAt is not null) throw new InstallException($"Esta instalação já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
         var steps = StepsToUndo(record, record.Method);
         if (steps.Count == 0) throw new InstallException("Não há nada a desfazer: nenhum dos arquivos desta instalação está onde ela os deixou.");
-        if (steps.FirstOrDefault(IsBlocked) is { } blocked) throw new InstallException($"Não dá para desfazer: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
+        if (FirstBlocked(steps) is { } blocked) throw new InstallException($"Não dá para desfazer: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
         return new InstallPlan { Package = record.Package, Steps = steps, Disabled = [record.Package], Method = record.Method, EmptyFolders = WillBeEmpty(record.CreatedFolders, steps) };
     }
 
@@ -143,6 +143,27 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
     public IReadOnlyList<(string Path, InstallRecord Record)> Records() => !Directory.Exists(game.DisabledMods)
         ? []
         : [.. Directory.GetFiles(game.DisabledMods, "*" + InstallRecord.FileSuffix).Select(f => (f, InstallRecord.Load(f))).OrderByDescending(r => r.Item2.StartedAt)];
+
+    /// <summary>
+    /// O registro que o usuário indicou: o caminho de um registro, ou o nome de um pacote. Pelo nome, vale a instalação
+    /// mais recente do pacote que ainda não foi desfeita, inclusive uma interrompida.
+    /// </summary>
+    /// <exception cref="InstallException">Não há instalação desse pacote por desfazer.</exception>
+    public string FindRecord(string packageOrPath)
+    {
+        // Num terminal estreito, um caminho longo sai quebrado em linhas; copiado assim, a quebra entra no argumento.
+        if (packageOrPath.AsSpan().IndexOfAny('\r', '\n') >= 0)
+        {
+            throw new InstallException("O caminho tem uma quebra de linha, que entra quando o comando é copiado em mais de uma linha. Indique a instalação pelo nome do pacote, ou rode sbmod rollback sem nada para ver as instalações feitas.");
+        }
+        if (packageOrPath.EndsWith(InstallRecord.FileSuffix, StringComparison.OrdinalIgnoreCase)) return Path.GetFullPath(packageOrPath);
+        return Records().Where(r => r.Record.UndoneAt is null && string.Equals(r.Record.Package, packageOrPath, StringComparison.OrdinalIgnoreCase)).Select(r => r.Path).FirstOrDefault()
+            ?? throw new InstallException($"Não há instalação de {packageOrPath} por desfazer. Rode sbmod rollback sem nada para ver as instalações feitas.");
+    }
+
+    /// <summary>O comando que desfaz a instalação mais recente do pacote. É curto para não ser quebrado em linhas.</summary>
+    public static string RollbackCommand(string package) =>
+        "sbmod rollback " + (package.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.') ? package : $"\"{package}\"");
 
     /// <summary>
     /// Os passos que tiram um mod. Os arquivos de um mod ficam juntos: se um dos nomes está ocupado, todos mudam de
@@ -304,6 +325,22 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
     /// <summary>Dentro de <c>~mods</c> ou de <c>~mods_disabled</c>, e não uma delas.</summary>
     private bool IsBelowModFolders(string folder) =>
         (GameLayout.IsIn(game.Mods, folder) && !GameLayout.IsIn(folder, game.Mods)) || (GameLayout.IsIn(game.DisabledMods, folder) && !GameLayout.IsIn(folder, game.DisabledMods));
+
+    /// <summary>
+    /// O primeiro passo cujo destino já tem outra coisa. Um destino que um passo anterior do plano esvazia não conta: ao
+    /// desfazer uma reinstalação, a cópia nova do pacote sai antes de a anterior voltar para o mesmo lugar.
+    /// </summary>
+    private static InstallStep? FirstBlocked(IReadOnlyList<InstallStep> steps)
+    {
+        var vacated = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var step in steps)
+        {
+            if (!vacated.Contains(step.Target) && IsBlocked(step)) return step;
+            // Uma cópia deixa o original onde está; os outros passos tiram o arquivo de origem do lugar.
+            if (step.Kind != StepKind.Copy) vacated.Add(step.Source);
+        }
+        return null;
+    }
 
     /// <summary>O destino já tem outra coisa. Um arquivo que já voltou do zip, igual ao que saiu, não atrapalha.</summary>
     private static bool IsBlocked(InstallStep step) => step.Kind == StepKind.Extract

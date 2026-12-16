@@ -276,11 +276,76 @@ public sealed class InstallerTests : IDisposable
         (InstallRecord.Load(record) with { FinishedAt = null }).Save(record);
         File.Move(Path.Combine(_game.Mods, Package, Package + ".utoc"), _root.Combine("nunca-copiado"));
 
+        Assert.Equal(record, _installer.FindRecord(Package));
         _installer.Rollback(record, _installer.PlanRollback(record).Code);
 
         Assert.Equal(before, Active(Mods(Snapshot())));
         Assert.Empty(EmptyFolders());
     }
+
+    [Theory]
+    [InlineData(DisableMethod.Move)]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task Desfazer_a_reinstalacao_devolve_a_versao_anterior_do_pacote(DisableMethod method)
+    {
+        var before = Snapshot();
+        var plan = await PlanAsync(CreatePackage("v1"), method, _first);
+        var first = _installer.Execute(plan, plan.Code);
+        var installed = Snapshot();
+        plan = await PlanAsync(CreatePackage("v2"), method);
+        var second = _installer.Execute(plan, plan.Code);
+
+        _installer.Rollback(second, _installer.PlanRollback(second).Code);
+        Assert.Equal(Active(Mods(installed)), Active(Mods(Snapshot())));
+        _installer.Rollback(first, _installer.PlanRollback(first).Code);
+
+        var after = Snapshot();
+        Assert.Equal(before, Active(Mods(after)));
+        AssertNothingLost(installed, after);
+    }
+
+    [Fact]
+    public async Task Pelo_nome_do_pacote_vale_a_instalacao_mais_recente_que_nao_foi_desfeita()
+    {
+        var records = new List<string>();
+        foreach (var version in new[] { "v1", "v2" })
+        {
+            var plan = await PlanAsync(CreatePackage(version), DisableMethod.Move);
+            records.Add(_installer.Execute(plan, plan.Code));
+        }
+
+        Assert.Equal(records[1], _installer.FindRecord(Package));
+        Assert.Equal(records[1], _installer.FindRecord(Package.ToLowerInvariant()));
+        _installer.Rollback(records[1], _installer.PlanRollback(records[1]).Code);
+        Assert.Equal(records[0], _installer.FindRecord(Package));
+        _installer.Rollback(records[0], _installer.PlanRollback(records[0]).Code);
+
+        Assert.Contains($"Não há instalação de {Package}", Assert.Throws<InstallException>(() => _installer.FindRecord(Package)).Message);
+        Assert.Contains("Não há instalação de Outro_P", Assert.Throws<InstallException>(() => _installer.FindRecord("Outro_P")).Message);
+        // O caminho de um registro continua valendo, mesmo o de uma instalação já desfeita: quem recusa é o plano.
+        Assert.Equal(records[0], _installer.FindRecord(records[0]));
+    }
+
+    [Fact]
+    public async Task Caminho_copiado_em_mais_de_uma_linha_e_recusado_com_a_explicacao()
+    {
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, _first);
+        var record = _installer.Execute(plan, plan.Code);
+        // Como o terminal mostra um caminho longo: quebrado num espaço, com o espaço no fim da linha.
+        var space = record.LastIndexOf(' ');
+        var pasted = record[..(space + 1)] + "\n" + record[(space + 1)..];
+        var installed = Snapshot();
+
+        Assert.Contains("quebra de linha", Assert.Throws<InstallException>(() => _installer.FindRecord(pasted)).Message);
+        Assert.Equal(installed, Snapshot());
+    }
+
+    [Theory]
+    [InlineData("00_Merged_P", "sbmod rollback 00_Merged_P")]
+    [InlineData("Modified-Execution.Damage_edited_P", "sbmod rollback Modified-Execution.Damage_edited_P")]
+    [InlineData("Meu pacote_P", "sbmod rollback \"Meu pacote_P\"")]
+    public void O_comando_de_desfazer_usa_o_nome_do_pacote(string package, string command) => Assert.Equal(command, Installer.RollbackCommand(package));
 
     [Theory]
     [InlineData(DisableMethod.Move, $"~mods_disabled/{Package}/{Package}.pak.disabled", $"~mods_disabled/outra cópia 2/{Package}/{Package}.pak.disabled")]
