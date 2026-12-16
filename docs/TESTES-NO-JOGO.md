@@ -79,19 +79,23 @@ A varredura do drone e a execução do chefe mostram se a `EffectTable` do pacot
 2. Instale: `sbmod install ZZ_Merged_P`
 3. No jogo, confira:
 
-| O que fazer                                             | O que deve acontecer                                        | Resultado  |
-| ------------------------------------------------------- | ----------------------------------------------------------- | ---------- |
-| Matar inimigos com a arma de fogo                       | Nenhuma câmera lenta na morte (os dois mods fazem isto)     | `________` |
-| Matar inimigos com a espada, em pé, caídos e no ar      | Nenhuma câmera lenta na morte (só o Smooth Combat faz isto) | `________` |
-| Jogar alguns minutos, com viagem rápida e troca de área | Nenhum travamento                                           | `________` |
+| O que fazer                                             | O que deve acontecer                                        | Resultado                                                                                                                              |
+| ------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Matar inimigos com a arma de fogo                       | Nenhuma câmera lenta na morte (os dois mods fazem isto)     | `Nenhuma câmera lenta ao matar com arma de fogo.`                                                                                      |
+| Matar inimigos com a espada, em pé, caídos e no ar      | Nenhuma câmera lenta na morte (só o Smooth Combat faz isto) | `Não houve camera lenta ao matar com espada de pé, caídos ou no ar. Mas ao executar saltando (investida), teve camera lenta na morte.` |
+| Jogar alguns minutos, com viagem rápida e troca de área | Nenhum travamento                                           | `Sem travamentos.`                                                                                                                     |
 
 O pacote deixa de fora as 291 mudanças do DeadEnemy que citam shows de morte que não existem (veja o teste 7). Nessas mortes vale o show do jogo, que pode ter câmera lenta; se uma morte ainda tiver câmera lenta, anote o inimigo e a arma.
 
-O único efeito que só o RemoveSlowMotion traz é difícil de achar: o inimigo que o jogo chama de `M_VipGuard`, morto com a arma de fogo, passa a soltar a recompensa 5 s depois. Se você o encontrar, anote: `________`
+O único efeito que só o RemoveSlowMotion traz é difícil de achar: o inimigo que o jogo chama de `M_VipGuard`, morto com a arma de fogo, passa a soltar a recompensa 5 s depois. Se você o encontrar, anote: `Ao matar as VIP Guard houve câmera lenta, mas nenhuma soltou qualquer recompensa visível, nem depois de 5s.`
 
 4. Desfaça com o `sbmod rollback` que a instalação mostrou e confira que os dois mods voltaram a aparecer em `sbmod scan --all`.
 
-Resultado do `rollback`: `____________________`
+Resultado do `rollback`: `Erro: Não consegui ler o registro de instalação /mnt/d/Games/Stellar 
+Blade/SB/Content/Paks/~mods_disabled/2026-12-16 09-31-45 
+ZZ_Merged_P.sbmodkit.json: Could not find file '/mnt/d/Games/Stellar 
+Blade/SB/Content/Paks/~mods_disabled/2026-12-16 09-31-45 
+ZZ_Merged_P.sbmodkit.json'.`
 
 ## 4. Golpes sem câmera lenta, refeitos a partir do jogo (F6)
 
