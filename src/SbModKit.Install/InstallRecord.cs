@@ -13,8 +13,11 @@ public sealed record InstallRecord
 {
     public const string FileSuffix = ".sbmodkit.json";
 
-    /// <summary>2: método de desativação, passos de zip e hash nas cópias. Os de formato 1 continuam sendo lidos.</summary>
-    private const int CurrentFormat = 2;
+    /// <summary>
+    /// 2: método de desativação, passos de zip e hash nas cópias. 3: passos que apagam a versão anterior do pacote e que
+    /// a copiam para a pasta do usuário. Os de formato 1 e 2 continuam sendo lidos.
+    /// </summary>
+    private const int CurrentFormat = 3;
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerOptions.Web)
     {
@@ -57,7 +60,7 @@ public sealed record InstallRecord
         try
         {
             var record = JsonSerializer.Deserialize<InstallRecord>(File.ReadAllText(path), Options);
-            return record is { Format: 1 or CurrentFormat } ? record : throw new InstallException($"{path} não é um registro de instalação que esta versão entenda.");
+            return record is { Format: >= 1 and <= CurrentFormat } ? record : throw new InstallException($"{path} não é um registro de instalação que esta versão entenda.");
         }
         catch (Exception e) when (e is JsonException or IOException)
         {

@@ -48,7 +48,7 @@ public class LooseModsTests(GameFixture fixture)
         // Um pacote qualquer entra, e o mod sai compactado.
         var package = CreatePackage(directory.Combine("saida", "ZZ_Teste_P"));
         var installer = new Installer(game, FileHasher.Instance, directory.Combine("registros"));
-        var plan = await installer.PlanAsync(package, BuildManifest.Load(Path.Combine(package, BuildManifest.FileName)), [installed], DisableMethod.Zip, cancellation);
+        var plan = await installer.PlanAsync(package, BuildManifest.Load(Path.Combine(package, BuildManifest.FileName)), [installed], DisableMethod.Zip, cancellation: cancellation);
         installer.Execute(plan, plan.Code);
         var zip = Path.Combine(folder, "uncapped_weapon_scaling_P.zip");
         Assert.All(installed.Files, f => Assert.False(File.Exists(f)));

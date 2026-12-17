@@ -96,12 +96,22 @@ public sealed record InstallPlan
     public IReadOnlyList<string> PackageFiles { get; init; } = [];
 
     /// <summary>
-    /// Ao desfazer: os arquivos da cópia instalada que não existem iguais em nenhum outro lugar, nem na pasta de saída.
-    /// Saem com o resto do pacote; o plano avisa antes, e o usuário pode guardar uma cópia (<see cref="BackupFolder"/>).
+    /// Os arquivos do pacote que saem de <c>~mods</c> e não existem iguais em nenhum outro lugar: ao desfazer, os da cópia
+    /// instalada; numa reinstalação, os da versão anterior. Saem mesmo assim; o plano avisa antes, e o usuário pode
+    /// guardar uma cópia (<see cref="BackupFolder"/>).
     /// </summary>
     public IReadOnlyList<string> UniqueFiles { get; init; } = [];
 
-    /// <summary>Ao desfazer: a pasta que o usuário escolheu para guardar uma cópia da versão instalada; nula se não pediu.</summary>
+    /// <summary>
+    /// Ao desfazer uma reinstalação: os arquivos da versão anterior que não voltam, porque não ficou uma cópia deles, ou
+    /// porque a que ficou mudou.
+    /// </summary>
+    public IReadOnlyList<string> MissingFiles { get; init; } = [];
+
+    /// <summary>
+    /// A pasta que o usuário escolheu para guardar o que sai do pacote: ao desfazer, a versão instalada; numa
+    /// reinstalação, a anterior. Nula se ele não pediu.
+    /// </summary>
     public string? BackupFolder { get; init; }
 
     /// <summary>A pasta nova, dentro de <see cref="BackupFolder"/>, em que a cópia fica, com o nome do pacote.</summary>
@@ -116,16 +126,35 @@ public sealed record InstallPlan
         get
         {
             if (!IsUndo) return null;
-            string? package = null;
-            if (PackageFiles.Count > 0) package = "O pacote é apagado de ~mods e, como você pediu, da pasta de saída.";
-            else if (BackupDirectory is not null) package = $"A cópia do pacote em ~mods é apagada depois de guardada em {BackupDirectory}.";
-            else if (UniqueFiles.Count > 0) package = "A cópia do pacote em ~mods é apagada, e esta versão dele não existe em nenhum outro lugar.";
-            else if (Steps.Any(s => s.Kind == StepKind.Delete)) package = "A cópia do pacote em ~mods é apagada, porque a pasta de saída guarda os mesmos arquivos.";
+            var package = PackageFiles.Count > 0
+                ? "O pacote é apagado de ~mods e, como você pediu, da pasta de saída."
+                : Removal("A cópia do pacote em ~mods é apagada", "e esta versão dele não existe em nenhum outro lugar");
             var rest = Steps.Any(s => s.Kind == StepKind.Extract)
                 ? (package is null ? "Um zip só sai" : "Fora isso, um zip só sai") + " depois que tudo o que está nele volta para o lugar, conferido."
                 : package is null ? "Nenhum arquivo é apagado." : "Nenhum outro arquivo é apagado.";
             return package is null ? rest : $"{package} {rest}";
         }
+    }
+
+    /// <summary>
+    /// Numa reinstalação, o que acontece com a versão anterior do pacote, para a confirmação. Nulo se não há versão
+    /// anterior, ou se o plano desfaz uma instalação.
+    /// </summary>
+    public string? PreviousPromise => IsUndo ? null : Removal("A versão anterior do pacote é apagada de ~mods", "e ela não existe em nenhum outro lugar");
+
+    /// <summary>
+    /// O que acontece com o que sai do pacote: guardado antes, sem outra cópia, ou com uma cópia igual em outro lugar.
+    /// Ao desfazer, essa cópia é a da pasta de saída, de onde a instalação copiou. Nulo se nada do pacote sai.
+    /// </summary>
+    /// <param name="removed">O que sai, já com o verbo.</param>
+    /// <param name="alone">O que dizer quando não há outra cópia.</param>
+    private string? Removal(string removed, string alone)
+    {
+        var deleted = Steps.Where(s => s.Kind == StepKind.Delete).ToList();
+        if (deleted.Count == 0) return null;
+        if (BackupDirectory is not null) return $"{removed} depois de guardada em {BackupDirectory}.";
+        if (UniqueFiles.Count > 0) return $"{removed}, {alone}.";
+        return IsUndo ? $"{removed}, porque a pasta de saída guarda os mesmos arquivos." : $"{removed}, e fica uma cópia igual em {Path.GetDirectoryName(deleted[0].Target)}.";
     }
 
     /// <summary>
