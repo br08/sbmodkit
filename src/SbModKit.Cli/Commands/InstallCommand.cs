@@ -49,7 +49,7 @@ internal static class InstallCommand
 
             workspace.Installer.Execute(preview.Plan, preview.Plan.Code);
             AnsiConsole.MarkupLine("[green]Instalado.[/] Para desfazer:");
-            WriteUnwrapped("  " + Installer.RollbackCommand(preview.Plan.Package));
+            CliContext.WriteUnwrapped("  " + Installer.RollbackCommand(preview.Plan.Package));
             return CliContext.Ok;
         });
         return command;
@@ -97,16 +97,10 @@ internal static class InstallCommand
                 _ => "em uso",
             };
             AnsiConsole.MarkupLineInterpolated($"[bold]{record.Package}[/], {record.StartedAt:yyyy-MM-dd HH:mm} ({state}); tirou {(record.Disabled.Count == 0 ? "nenhum mod" : string.Join(", ", record.Disabled))}");
-            WriteUnwrapped("  " + path);
+            CliContext.WriteUnwrapped("  " + path);
         }
         if (records.Any(r => r.Record.UndoneAt is null)) AnsiConsole.WriteLine("Para desfazer a mais recente de um pacote: sbmod rollback <pacote>");
     }
-
-    /// <summary>
-    /// Escreve sem passar pela quebra de linhas do Spectre, que põe quebras de verdade no texto. Num caminho ou comando
-    /// para copiar, elas entrariam no que é colado; o terminal só dobra a linha na tela, e a cópia sai inteira.
-    /// </summary>
-    private static void WriteUnwrapped(string text) => AnsiConsole.Profile.Out.Writer.WriteLine(text);
 
     /// <summary>Um bloco por mod, com o que acontece com os arquivos dele: de onde saem e para onde vão.</summary>
     private static void Print(InstallPlan plan, string paks)

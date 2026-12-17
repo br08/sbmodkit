@@ -81,4 +81,10 @@ internal static class CliContext
             }
         });
     }
+
+    /// <summary>
+    /// Escreve sem passar pela quebra de linhas do Spectre, que põe quebras de verdade no texto. Num caminho ou comando
+    /// para copiar, elas entrariam no que é colado; o terminal só dobra a linha na tela, e a cópia sai inteira.
+    /// </summary>
+    public static void WriteUnwrapped(string text) => AnsiConsole.Profile.Out.Writer.WriteLine(text);
 }

@@ -418,6 +418,36 @@ public sealed class SbWorkspace
         Game.EnsureOutside(outputDirectory);
         return new CopyProbe(Vanilla, Loader, Packager, Repak, TempRoot).BuildAsync(outputDirectory, cancellation);
     }
+
+    /// <summary>Gera o mod que mostra, na tela Mods, o quadro "Isso também desfaz". Não instala nada.</summary>
+    public Task<IReadOnlyList<string>> BuildDependencyProbeAsync(string outputDirectory, CancellationToken cancellation = default)
+    {
+        Game.EnsureOutside(outputDirectory);
+        return new DependencyProbe(Vanilla, Loader, Packager, TempRoot).BuildAsync(outputDirectory, CheckDependencyProbeAsync, cancellation);
+    }
+
+    /// <summary>
+    /// Abre o mod de teste como a interface abre um arquivo e confere o quadro: com tudo ligado, nada sai junto; com o
+    /// grupo da mudança desligado, sai junto a linha tirada, e só ela.
+    /// </summary>
+    private async Task CheckDependencyProbeAsync(string utoc, CancellationToken cancellation)
+    {
+        var (diff, groups) = await GroupAsync(await FindModAsync(utoc, cancellation), refresh: true, cancellation);
+        var changes = diff.Changes.ToList();
+        var removed = changes.SingleOrDefault(c => c.Kind == ChangeKind.Removed && c.Path.Row == DependencyProbe.RemovedRow);
+        var changed = changes.SingleOrDefault(c => c.Kind == ChangeKind.Modified && c.Path.Row == DependencyProbe.ChangedRow);
+        if (changes.Count != 2 || removed is null || changed is null)
+        {
+            throw new WorkspaceException($"{DependencyProbe.PackageName} saiu com {changes.Count} mudanças em relação ao jogo, e não com as duas planejadas; nada foi gravado.");
+        }
+        var off = groups.Single(g => g.Changes.Contains(changed)).Changes;
+        var dependencies = new DependencyResolver(Knowledge.References);
+        var dependents = dependencies.FindDependents([.. changes.Except(off)], off, keepListsWhole: true);
+        if (dependencies.FindDependents(changes, [], keepListsWhole: true).Count > 0 || dependents.Count != 1 || !ReferenceEquals(dependents[0].Change, removed))
+        {
+            throw new WorkspaceException($"Desligar o grupo {DependencyProbe.ChangedRow} não mostraria o quadro Isso também desfaz; nada foi gravado.");
+        }
+    }
 }
 
 /// <summary>As mudanças de um mod e os grupos em que elas foram reunidas.</summary>

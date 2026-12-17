@@ -63,6 +63,7 @@ dotnet run --project src/SbModKit.Cli -- <comando>
 | `vanilla build` | Extrai as tabelas do jogo para o cache. |
 | `lab prioridade` | Gera os paks do teste de prioridade. |
 | `lab copias` | Gera o pak do teste de qual cópia o jogo lê, a do `.ucas` ou a do `.pak`. |
+| `lab dependencia` | Gera um mod que mostra, na tela Mods, o quadro **Isso também desfaz**. Não é para instalar. |
 
 `sbmod <comando> --help` mostra as opções. A pasta do jogo é detectada; `--game`, `SBMODKIT_GAME` ou o `settings.json` a informam.
 
