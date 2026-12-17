@@ -5,8 +5,9 @@ using System.Text.Json.Serialization;
 namespace SbModKit.Install;
 
 /// <summary>
-/// Registro de uma instalação, guardado em <c>~mods_disabled</c> qualquer que seja o <see cref="DisableMethod"/>. É
-/// com ele que ela pode ser desfeita.
+/// Registro de uma instalação, guardado na pasta de registros do programa, fora da pasta do jogo, qualquer que seja o
+/// <see cref="DisableMethod"/>. É com ele que ela pode ser desfeita. Os das versões anteriores ficavam em
+/// <c>~mods_disabled</c>, e continuam sendo lidos de lá.
 /// </summary>
 public sealed record InstallRecord
 {

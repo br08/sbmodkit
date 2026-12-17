@@ -38,6 +38,12 @@ public sealed record WorkspaceOptions
     public static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "SbModKit", "settings.json");
 
+    /// <summary>
+    /// Onde ficam os registros das instalações, ao lado do <c>settings.json</c>. Nunca na pasta do jogo: <c>~mods_disabled</c>
+    /// é só para mods desativados.
+    /// </summary>
+    public static string RecordsFolder => Path.Combine(Path.GetDirectoryName(SettingsPath)!, "instalacoes");
+
     public WorkspaceOptions Resolve()
     {
         var file = ReadSettings();

@@ -67,7 +67,7 @@ public sealed class SbWorkspace
         _mergePlanner = new MergePlanner(knowledge, customValues, _assetDiffer);
         _writer = new PackageWriter(new PackageBuilder(Loader, Vanilla, Packager, Retoc, Repak, _assetDiffer, TempRoot), modAssets, Loader, Retoc, hasher);
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
-        Installer = new Installer(game, hasher);
+        Installer = new Installer(game, hasher, WorkspaceOptions.RecordsFolder);
         _texts = new GameTextStore(Repak, game.Paks, Snapshots.DirectoryOf(build));
     }
 
