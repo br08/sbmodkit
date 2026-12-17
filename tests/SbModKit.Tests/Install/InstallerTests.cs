@@ -148,10 +148,10 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Theory]
-    [InlineData(DisableMethod.Move, $"~mods_disabled/{Package}/{Package}.pak.disabled")]
-    [InlineData(DisableMethod.Rename, $"~mods/{Package}/{Package}.pak.disabled")]
-    [InlineData(DisableMethod.Zip, $"~mods/{Package}/{Package}.zip!{Package}.pak")]
-    public async Task Desfazer_devolve_a_pasta_de_mods_ao_que_era(DisableMethod method, string package)
+    [InlineData(DisableMethod.Move)]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task Desfazer_devolve_a_pasta_de_mods_ao_que_era(DisableMethod method)
     {
         var before = Snapshot();
         var plan = await PlanAsync(CreatePackage("v1"), method, _first, _second);
@@ -161,15 +161,44 @@ public sealed class InstallerTests : IDisposable
         Assert.Throws<InstallException>(() => _installer.Rollback(record, "errado"));
         Assert.Equal(installed, Snapshot());
         var undo = _installer.PlanRollback(record);
-        Assert.Equal(method, undo.Method);
+        Assert.Equal(DisableMethod.Move, undo.Method);
         _installer.Rollback(record, undo.Code);
 
         var after = Snapshot();
-        Assert.Equal(before, Active(Mods(after)));
-        // O pacote sai do mesmo jeito que os mods saíram.
-        Assert.Equal("v1.pak", after[package]);
+        // Exatamente o que era: em ~mods não fica nem um zip nem um .disabled do pacote.
+        Assert.Equal(before, Mods(after));
+        // O pacote vai para ~mods_disabled, qualquer que seja o método.
+        Assert.Equal("v1.pak", after[$"~mods_disabled/{Package}/{Package}.pak.disabled"]);
         Assert.Empty(EmptyFolders());
         Assert.Contains("já foi desfeita", Assert.Throws<InstallException>(() => { _installer.PlanRollback(record); }).Message);
+    }
+
+    /// <summary>
+    /// O caso do teste 5 no jogo: com o zip, desfazer deixava o pacote compactado numa pasta em ~mods, a reinstalação
+    /// entrava nessa pasta, e o segundo desfazer deixava outro zip, com (2) no nome.
+    /// </summary>
+    [Theory]
+    [InlineData(DisableMethod.Move)]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task Instalar_e_desfazer_de_novo_nao_deixa_nada_em_mods(DisableMethod method)
+    {
+        var before = Snapshot();
+        var package = CreatePackage("v1");
+        for (var round = 1; round <= 2; round++)
+        {
+            var plan = await PlanAsync(package, method, _first, _second);
+            var record = _installer.Execute(plan, plan.Code);
+            _installer.Rollback(record, _installer.PlanRollback(record).Code);
+
+            Assert.Equal(before, Mods(Snapshot()));
+        }
+
+        // As duas cópias desinstaladas ficam em ~mods_disabled, e nenhuma passa por cima da outra.
+        var after = Snapshot();
+        Assert.Equal("v1.pak", after[$"~mods_disabled/{Package}/{Package}.pak.disabled"]);
+        Assert.Equal("v1.pak", after[$"~mods_disabled/outra cópia 2/{Package}/{Package}.pak.disabled"]);
+        Assert.Empty(EmptyFolders());
     }
 
     [Fact]
@@ -279,7 +308,7 @@ public sealed class InstallerTests : IDisposable
         Assert.Equal(record, _installer.FindRecord(Package));
         _installer.Rollback(record, _installer.PlanRollback(record).Code);
 
-        Assert.Equal(before, Active(Mods(Snapshot())));
+        Assert.Equal(before, Mods(Snapshot()));
         Assert.Empty(EmptyFolders());
     }
 
@@ -297,11 +326,11 @@ public sealed class InstallerTests : IDisposable
         var second = _installer.Execute(plan, plan.Code);
 
         _installer.Rollback(second, _installer.PlanRollback(second).Code);
-        Assert.Equal(Active(Mods(installed)), Active(Mods(Snapshot())));
+        Assert.Equal(Mods(installed), Mods(Snapshot()));
         _installer.Rollback(first, _installer.PlanRollback(first).Code);
 
         var after = Snapshot();
-        Assert.Equal(before, Active(Mods(after)));
+        Assert.Equal(before, Mods(after));
         AssertNothingLost(installed, after);
     }
 
@@ -489,7 +518,7 @@ public sealed class InstallerTests : IDisposable
         var record = _installer.Execute(plan, plan.Code);
         var installed = Snapshot();
         var undo = _installer.PlanRollback(record);
-        // O pacote vira zip na pasta dele; o Dois_P não consegue voltar para ~mods, que ficou protegida.
+        // O pacote vai para ~mods_disabled; o Dois_P não consegue voltar para ~mods, que ficou protegida.
         Protect(_game.Mods, true);
         try
         {
@@ -597,10 +626,6 @@ public sealed class InstallerTests : IDisposable
     }
 
     private static SortedDictionary<string, string> Mods(IEnumerable<KeyValuePair<string, string>> files) => new(files.Where(f => f.Key.StartsWith("~mods/", StringComparison.Ordinal)).ToDictionary(), StringComparer.Ordinal);
-
-    /// <summary>Só o que o jogo carrega: sem os arquivos com <c>.disabled</c> no nome e sem o que está em zips.</summary>
-    private static SortedDictionary<string, string> Active(IEnumerable<KeyValuePair<string, string>> files) =>
-        new(files.Where(f => !GameLayout.IsDisabledName(f.Key) && !f.Key.Contains(".zip!", StringComparison.Ordinal)).ToDictionary(), StringComparer.Ordinal);
 
     /// <summary>Impede que se crie ou apague qualquer coisa na pasta, no Linux e no Windows.</summary>
     private static void Protect(string folder, bool on)

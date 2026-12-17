@@ -40,7 +40,9 @@ public enum DisableMethod
 /// <see cref="InstallPlan.EmptyFolders"/>.
 /// </summary>
 /// <param name="Mod">A quem o arquivo pertence.</param>
-/// <param name="Sha256">Hash do arquivo, com que o zip é conferido. Só nos passos de zip e nas cópias.</param>
+/// <param name="Sha256">
+/// Hash do arquivo. Só nos passos de zip, em que confere o zip, e nas cópias, em que registra o que foi instalado.
+/// </param>
 public sealed record InstallStep(StepKind Kind, string Mod, string Source, string Target, string? Sha256 = null);
 
 /// <summary>Tudo o que uma instalação faria, para mostrar antes de pedir a confirmação.</summary>
@@ -55,7 +57,10 @@ public sealed record InstallPlan
     /// <summary>IDs dos mods que saem de <c>~mods</c>.</summary>
     public required IReadOnlyList<string> Disabled { get; init; }
 
-    /// <summary>Como o que sai deixa de valer. Ao desfazer, é o mesmo da instalação.</summary>
+    /// <summary>
+    /// Como o que sai deixa de valer. Ao desfazer, é sempre <see cref="DisableMethod.Move"/>: só o pacote sai, e vai para
+    /// <c>~mods_disabled</c>.
+    /// </summary>
     public DisableMethod Method { get; init; } = DisableMethod.Move;
 
     /// <summary>
