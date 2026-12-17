@@ -8,8 +8,9 @@ namespace SbModKit.Install;
 
 /// <summary>
 /// Põe um pacote em <c>~mods</c> e tira os mods que ele substitui. É a única classe que escreve na pasta do jogo.
-/// Regras da §4.2: só age com a confirmação do plano, e nunca apaga. O que sai de <c>~mods</c> vai para
-/// <c>~mods_disabled</c>, ganha <c>.disabled</c> no nome ou vira um zip, conforme o <see cref="DisableMethod"/>. As duas
+/// Regras da §4.2: só age com a confirmação do plano, e nunca apaga. Um mod que sai de <c>~mods</c> vai para
+/// <c>~mods_disabled</c>, ganha <c>.disabled</c> no nome ou vira um zip, conforme o <see cref="DisableMethod"/>; o pacote,
+/// quando a instalação é desfeita, sempre vai para <c>~mods_disabled</c>. As duas
 /// exceções ao "nunca apagar" foram pedidas pelo usuário, e nenhuma perde um byte. Uma é a do zip: um arquivo só sai
 /// depois que está num zip relido e conferido, e um zip só sai depois que todos os arquivos dele estão de volta,
 /// conferidos. A outra é a das pastas que a própria instalação criou: ao desfazer, saem as que ficaram vazias.
@@ -82,7 +83,7 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
             {
                 // O que foi copiado pela metade vai para ~mods_disabled, qualquer que seja o método: o pacote continua
                 // inteiro na pasta de saída, e assim ~mods fica exatamente como era.
-                foreach (var unit in Units(StepsToUndo(record, DisableMethod.Move))) Run(unit);
+                foreach (var unit in Units(StepsToUndo(record))) Run(unit);
             }
             catch (Exception undo) when (IsFileProblem(undo))
             {
@@ -97,18 +98,20 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
     }
 
     /// <summary>
-    /// O que desfazer uma instalação faria. O pacote instalado sai do mesmo jeito que os mods saíram, e os mods voltam:
-    /// de <c>~mods_disabled</c>, do nome com <c>.disabled</c> ou do zip. No fim, saem as pastas que a instalação criou e
-    /// que ficaram vazias.
+    /// O que desfazer uma instalação faria. Os mods voltam de onde ela os deixou: de <c>~mods_disabled</c>, do nome com
+    /// <c>.disabled</c> ou do zip. O pacote instalado vai para <c>~mods_disabled</c>, qualquer que seja o método, como numa
+    /// instalação que falha: o método diz como saem os mods, e o pacote é uma cópia do que está na pasta de saída. Assim
+    /// <c>~mods</c> volta exatamente ao que era, sem um zip ou um <c>.disabled</c> do pacote. No fim, saem as pastas que a
+    /// instalação criou e que ficaram vazias, como a do pacote em <c>~mods</c>.
     /// </summary>
     public InstallPlan PlanRollback(string recordPath)
     {
         var record = InstallRecord.Load(recordPath);
         if (record.UndoneAt is not null) throw new InstallException($"Esta instalação já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
-        var steps = StepsToUndo(record, record.Method);
+        var steps = StepsToUndo(record);
         if (steps.Count == 0) throw new InstallException("Não há nada a desfazer: nenhum dos arquivos desta instalação está onde ela os deixou.");
         if (FirstBlocked(steps) is { } blocked) throw new InstallException($"Não dá para desfazer: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
-        return new InstallPlan { Package = record.Package, Steps = steps, Disabled = [record.Package], Method = record.Method, EmptyFolders = WillBeEmpty(record.CreatedFolders, steps) };
+        return new InstallPlan { Package = record.Package, Steps = steps, Disabled = [record.Package], Method = DisableMethod.Move, EmptyFolders = WillBeEmpty(record.CreatedFolders, steps) };
     }
 
     /// <param name="confirmation">O código do plano de <see cref="PlanRollback"/>.</param>
@@ -207,20 +210,16 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
         return hashes;
     }
 
-    /// <summary>Os passos contrários, de trás para a frente, só para o que de fato foi feito.</summary>
-    /// <param name="method">Como sai o que a instalação copiou.</param>
-    private List<InstallStep> StepsToUndo(InstallRecord record, DisableMethod method)
+    /// <summary>
+    /// Os passos contrários, de trás para a frente, só para o que de fato foi feito. O que a instalação copiou vai para
+    /// <c>~mods_disabled</c>.
+    /// </summary>
+    private List<InstallStep> StepsToUndo(InstallRecord record)
     {
         var steps = new List<InstallStep>();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var copies = record.Steps.Where(s => s.Kind == StepKind.Copy && File.Exists(s.Target)).ToList();
-        if (copies.Count > 0)
-        {
-            var hashes = method == DisableMethod.Zip
-                ? copies.ToDictionary(s => s.Target, s => s.Sha256 ?? throw new InstallException("O registro desta instalação não tem o hash dos arquivos copiados, e sem ele o zip não pode ser conferido."))
-                : null;
-            steps.AddRange(Disable(record.Package, [.. copies.Select(s => s.Target)], method, taken, hashes));
-        }
+        if (copies.Count > 0) steps.AddRange(Disable(record.Package, [.. copies.Select(s => s.Target)], DisableMethod.Move, taken, hashes: null));
         foreach (var unit in Units(record.Steps).Reverse())
         {
             switch (unit[0].Kind)

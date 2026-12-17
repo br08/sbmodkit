@@ -127,7 +127,8 @@ internal sealed class FakeKit : IModKit
             Package = installation.Package,
             Steps = [.. installation.Steps.Select(s => s with { Kind = s.Kind == StepKind.Compress ? StepKind.Extract : s.Kind, Source = s.Target, Target = s.Source })],
             Disabled = [installation.Package],
-            Method = installation.Method,
+            // Como no Installer: ao desfazer, o pacote vai para ~mods_disabled, qualquer que seja o método.
+            Method = DisableMethod.Move,
             EmptyFolders = installation.CreatedFolders ?? [],
         });
     }

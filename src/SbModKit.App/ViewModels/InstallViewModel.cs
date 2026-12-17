@@ -82,8 +82,8 @@ public sealed partial class InstallViewModel : ObservableObject
     public bool HasRivals => Rivals.Count > 0;
 
     /// <summary>
-    /// Refaz o plano com o método escolhido. Só a instalação deixa escolher; ao desfazer, vale o método com que
-    /// os mods saíram.
+    /// Refaz o plano com o método escolhido. Só a instalação deixa escolher; ao desfazer, os mods voltam de onde
+    /// estão, e o pacote vai para <c>~mods_disabled</c>.
     /// </summary>
     public Func<Task>? MethodChanged { get; set; }
 
