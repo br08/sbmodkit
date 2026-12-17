@@ -20,6 +20,14 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public string OutputFolder => workspace.OutputDirectory;
 
+    public Task ChangeOutputFolderAsync(string folder, CancellationToken cancellation) => RunAsync(
+        () =>
+        {
+            workspace.ChangeOutputDirectory(folder);
+            return Task.FromResult(true);
+        },
+        cancellation);
+
     public Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation) => RunAsync(() => workspace.ScanAsync(refresh, cancellation), cancellation);
 
     public Task<ModPackage> OpenAsync(string path, CancellationToken cancellation) => RunAsync(() => workspace.FindModAsync(path, cancellation), cancellation);

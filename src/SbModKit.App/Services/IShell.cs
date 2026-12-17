@@ -39,6 +39,9 @@ public interface IShell
     /// <summary>Abre a tela de merge já na revisão, com decisões tomadas antes.</summary>
     void ReviewMerge(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name);
 
+    /// <summary>Pede ao usuário outra pasta para os pacotes gerados e passa a usá-la.</summary>
+    Task ChangeOutputFolderAsync();
+
     /// <summary>Os arquivos da pasta de saída ou da pasta do jogo mudaram.</summary>
     void Refresh();
 }

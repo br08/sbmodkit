@@ -61,7 +61,7 @@ Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: �
 
 ### Pacotes
 
-Os pacotes gerados, juntando a cópia da pasta de saída e a instalada: se estão instalados, se há uma versão mais nova para instalar e se foram feitos para outra versão do jogo. **Refazer** faz o mesmo que o `sbmod rebase`: uma edição é refeita direto; um merge abre a revisão, com as decisões do manifesto já marcadas, porque pode haver conflitos novos.
+Os pacotes gerados, juntando a cópia da pasta de saída e a instalada: se estão instalados, se há uma versão mais nova para instalar e se foram feitos para outra versão do jogo. **Mudar a pasta…** escolhe onde os pacotes novos são gravados, sempre fora da pasta do jogo, e guarda a escolha no `settings.json`. Os pacotes que já estavam na pasta anterior ficam lá, e a tela só os mostra se estiverem instalados. **Refazer** faz o mesmo que o `sbmod rebase`: uma edição é refeita direto; um merge abre a revisão, com as decisões do manifesto já marcadas, porque pode haver conflitos novos.
 
 Embaixo, as instalações feitas pelo programa, com **Desfazer…**.
 
@@ -77,7 +77,7 @@ Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma ca
 
 | O quê | Onde, no Windows |
 |---|---|
-| Pacotes gerados | `Documentos\SBModKit`; a linha de comando usa `./out`. `SBMODKIT_OUT` ou `output` no `settings.json` trocam as duas. |
+| Pacotes gerados | `Documentos\SBModKit`, ou a pasta escolhida em **Mudar a pasta…**; a linha de comando usa `./out`. A escolha fica em `output`, no `settings.json`, e vale também para a linha de comando, como `SBMODKIT_OUT`. |
 | Cache | `%LOCALAPPDATA%\SbModKit` |
 | Configurações | `%APPDATA%\SbModKit\settings.json` |
 | Erros que o programa não soube explicar | `%LOCALAPPDATA%\SbModKit\erros.log`. A janela mostra a mensagem e o caminho do arquivo, e continua aberta. |

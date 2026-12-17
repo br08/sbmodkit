@@ -187,6 +187,10 @@ Para refazer os passos 6 e 8: feche o jogo e apague de `~mods` a pasta `00_DeadE
 
 Resultado do desfazer, refeito: `____`
 
+A pasta dos pacotes agora pode ser escolhida. Na tela **Pacotes**, use **Mudar a pasta…** e escolha uma pasta fora da pasta do jogo: o texto do alto deve passar a mostrá-la, e um pacote gerado depois disso deve ir para lá. Escolher uma pasta dentro da pasta do jogo deve ser recusado.
+
+Resultado de **Mudar a pasta…**: `____`
+
 ## 6. Contra-ataques com JSON malformado (All-in-One e Modified Execution Damage)
 
 Os dois mods trazem as mesmas 4 células malformadas na `SkillResultTable`. Em todas, o autor quis acrescentar um efeito ao golpe, mas fechou a lista antes dele. No ataque depois da Esquiva Perfeita, por exemplo, o jogo tem `[{"Alias":"SkillDamage_Eve"}]`, e os mods trazem:

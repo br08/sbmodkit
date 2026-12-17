@@ -11,6 +11,9 @@ public interface IPlatform
 
     void SaveGameFolder(string folder);
 
+    /// <summary>Guarda a pasta dos pacotes gerados, para as próximas vezes.</summary>
+    void SaveOutputFolder(string folder);
+
     /// <summary>Como desativar os mods que saem numa instalação: a última escolha, que fica guardada.</summary>
     DisableMethod DisableMethod { get; set; }
 

@@ -126,6 +126,9 @@ public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageV
         return Shell.ShowFolderAsync(Kit.OutputFolder);
     }
 
+    [RelayCommand]
+    private Task ChangeFolderAsync() => Shell.ChangeOutputFolderAsync();
+
     protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os pacotes…", async cancellation =>
     {
         var packages = await Kit.FindPackagesAsync(cancellation);
@@ -136,5 +139,7 @@ public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageV
         foreach (var (path, record) in installations) Installations.Add(new InstallationItem(Shell, path, record));
         IsEmpty = Packages.Count == 0;
         HasInstallations = Installations.Count > 0;
+        // A pasta pode ter mudado desde a última leitura.
+        OnPropertyChanged(nameof(FolderText));
     });
 }

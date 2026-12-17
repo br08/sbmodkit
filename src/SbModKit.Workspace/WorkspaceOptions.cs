@@ -54,6 +54,12 @@ public sealed record WorkspaceOptions
     /// <summary>Guarda a pasta do jogo escolhida pelo usuário, sem mexer nas outras configurações.</summary>
     public static void SaveGame(string folder) => Save(o => o with { Game = folder });
 
+    /// <summary>
+    /// Guarda a pasta dos pacotes gerados, sem mexer nas outras configurações. A linha de comando também a usa, se não
+    /// receber --out-dir nem SBMODKIT_OUT.
+    /// </summary>
+    public static void SaveOutput(string folder) => Save(o => o with { Output = folder });
+
     /// <summary>Guarda como desativar os mods que saem, sem mexer nas outras configurações.</summary>
     public static void SaveDisableMethod(DisableMethod method) => Save(o => o with { DisableMethod = method });
 

@@ -19,6 +19,9 @@ public interface IModKit
 
     string OutputFolder { get; }
 
+    /// <summary>Passa a gravar os pacotes em outra pasta, fora da pasta do jogo.</summary>
+    Task ChangeOutputFolderAsync(string folder, CancellationToken cancellation);
+
     Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation);
 
     /// <summary>Abre um mod que não está instalado.</summary>
