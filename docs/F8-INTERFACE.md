@@ -69,7 +69,7 @@ Embaixo, as instalações feitas pelo programa, com **Desfazer…**.
 
 Antes de instalar ou desfazer, uma janela mostra o que muda na pasta do jogo: que mods saem e como, e que pacote entra. **Ver cada arquivo** lista cada cópia, movimentação, renomeação e compactação, na ordem. Ao desfazer, a lista termina com as pastas que a instalação criou e que vão ficar vazias, e o rodapé avisa que elas saem.
 
-Na instalação, a janela pergunta como os mods que saem deixam de valer: **Mover para ~mods_disabled** (o padrão), **Renomear no lugar**, com `.disabled` no nome, ou **Compactar em zip**, na pasta de cada mod. Trocar refaz o plano, e a escolha fica guardada no `settings.json` para a próxima instalação. Ao desfazer, não há escolha de método: os mods voltam de onde estão, e a cópia do pacote é apagada de `~mods`, porque a pasta de saída guarda os mesmos arquivos. Se ela não guarda mais a versão instalada, a cópia vai para `~mods_disabled`. Quando guarda, a janela oferece **Apagar também o pacote de …**, desmarcada: marcada, o plano é refeito, e o pacote sai também da pasta de saída e da tela **Pacotes**. O rodapé da janela diz o que acontece com o que sai; com zip, que os originais só saem depois que o zip é relido e conferido.
+Na instalação, a janela pergunta como os mods que saem deixam de valer: **Mover para ~mods_disabled** (o padrão), **Renomear no lugar**, com `.disabled` no nome, ou **Compactar em zip**, na pasta de cada mod. Trocar refaz o plano, e a escolha fica guardada no `settings.json` para a próxima instalação. Ao desfazer, não há escolha de método: os mods voltam de onde estão, e a cópia do pacote é apagada de `~mods`. Nada dela vai para `~mods_disabled`, que é só para mods desativados. Se a versão instalada não existe em nenhum outro lugar, nem na pasta de saída, a janela avisa que ela se perde e oferece **Guardar uma cópia em…**, que pede uma pasta fora do jogo e refaz o plano; **Não guardar** volta atrás. Quando a pasta de saída guarda a versão instalada, a janela oferece **Apagar também o pacote de …**, desmarcada: marcada, o plano é refeito, e o pacote sai também da pasta de saída e da tela **Pacotes**. O rodapé da janela diz o que acontece com o que sai; com zip, que os originais só saem depois que o zip é relido e conferido.
 
 Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma caixa para tirá-los também; marcar uma refaz o plano. Embaixo de cada um, uma linha diz quem valeria nesses arquivos se ele ficar: ele ou o pacote. O botão de confirmar só funciona depois de marcar **O jogo está fechado**.
 
@@ -80,6 +80,7 @@ Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma ca
 | Pacotes gerados | `Documentos\SBModKit`, ou a pasta escolhida em **Mudar a pasta…**; a linha de comando usa `./out`. A escolha fica em `output`, no `settings.json`, e vale também para a linha de comando, como `SBMODKIT_OUT`. |
 | Cache | `%LOCALAPPDATA%\SbModKit` |
 | Configurações | `%APPDATA%\SbModKit\settings.json` |
+| Registros das instalações | `%APPDATA%\SbModKit\instalacoes`. Os das versões anteriores, em `~mods_disabled`, continuam sendo lidos. |
 | Erros que o programa não soube explicar | `%LOCALAPPDATA%\SbModKit\erros.log`. A janela mostra a mensagem e o caminho do arquivo, e continua aberta. |
 
 ## O que fica só na linha de comando
