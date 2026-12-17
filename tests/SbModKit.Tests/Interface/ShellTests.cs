@@ -44,6 +44,42 @@ public class ShellTests
     }
 
     [Fact]
+    public async Task Mudar_a_pasta_dos_pacotes_passa_a_usar_e_guarda_a_escolhida()
+    {
+        var kit = new FakeKit();
+        var platform = new FakePlatform(_ => kit) { PickedFolder = "/meus/pacotes" };
+        var shell = new ShellViewModel(platform);
+        await shell.StartAsync();
+        var packages = shell.Pages.OfType<PackagesViewModel>().Single();
+        shell.Page = packages;
+        await packages.ShowAsync();
+        Assert.StartsWith("Os pacotes gerados ficam em /saida.", packages.FolderText);
+
+        await packages.ChangeFolderCommand.ExecuteAsync(null);
+
+        Assert.Equal("/meus/pacotes", kit.OutputFolder);
+        Assert.Equal(["/meus/pacotes"], platform.SavedOutput);
+        Assert.StartsWith("Os pacotes gerados ficam em /meus/pacotes.", packages.FolderText);
+        Assert.Equal("Os pacotes novos vão para /meus/pacotes. Os que já estavam em /saida ficam lá, e a tela Pacotes só os mostra se estiverem instalados.", shell.Notice?.Text);
+    }
+
+    [Fact]
+    public async Task Pasta_dos_pacotes_dentro_do_jogo_e_recusada_e_nada_e_guardado()
+    {
+        var kit = new FakeKit();
+        var platform = new FakePlatform(_ => kit) { PickedFolder = "/jogo/SB/Content/Paks/~mods" };
+        var shell = new ShellViewModel(platform);
+        await shell.StartAsync();
+
+        await shell.ChangeOutputFolderAsync();
+
+        Assert.Equal("/saida", kit.OutputFolder);
+        Assert.Empty(platform.SavedOutput);
+        Assert.True(shell.Notice?.IsError);
+        Assert.Contains("fica dentro da pasta do jogo", shell.Notice?.Text);
+    }
+
+    [Fact]
     public async Task Erro_inesperado_vira_recado_e_vai_para_o_registro()
     {
         var platform = new FakePlatform(_ => new FakeKit());

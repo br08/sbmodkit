@@ -83,7 +83,20 @@ public sealed class SbWorkspace
 
     public string CacheDirectory { get; }
 
-    public string OutputDirectory { get; }
+    /// <summary>Onde os pacotes gerados são gravados. Fica sempre fora da pasta do jogo.</summary>
+    public string OutputDirectory { get; private set; }
+
+    /// <summary>
+    /// Passa a gravar os pacotes em outra pasta. Os que já estão na anterior ficam lá; os instalados continuam valendo,
+    /// e desfazer a instalação deles continua achando os arquivos onde estavam.
+    /// </summary>
+    /// <exception cref="WorkspaceException">A pasta fica dentro da pasta do jogo.</exception>
+    public void ChangeOutputDirectory(string folder)
+    {
+        var full = Path.GetFullPath(HostPath.FromUser(folder));
+        if (Game.Contains(full)) throw new WorkspaceException($"\"{full}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para os pacotes.");
+        OutputDirectory = full;
+    }
 
     public Retoc Retoc { get; }
 

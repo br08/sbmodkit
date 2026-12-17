@@ -20,6 +20,8 @@ internal sealed class DesktopPlatform(Func<TopLevel> window) : IPlatform
 
     public void SaveGameFolder(string folder) => WorkspaceOptions.SaveGame(folder);
 
+    public void SaveOutputFolder(string folder) => WorkspaceOptions.SaveOutput(folder);
+
     public DisableMethod DisableMethod
     {
         get => WorkspaceOptions.SavedDisableMethod;

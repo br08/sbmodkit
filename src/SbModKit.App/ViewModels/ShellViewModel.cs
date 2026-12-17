@@ -141,6 +141,18 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         });
     }
 
+    public async Task ChangeOutputFolderAsync()
+    {
+        if (await _platform.PickFolderAsync("Escolha onde gravar os pacotes gerados") is not { } folder) return;
+        var previous = _kit!.OutputFolder;
+        if (!await RunAsync("Mudando a pasta dos pacotes…", cancellation => _kit.ChangeOutputFolderAsync(folder, cancellation))) return;
+        if (string.Equals(_kit.OutputFolder, previous, StringComparison.OrdinalIgnoreCase)) return;
+        _platform.SaveOutputFolder(_kit.OutputFolder);
+        Refresh();
+        if (Page is not null) await Page.ShowAsync();
+        Tell($"Os pacotes novos vão para {_kit.OutputFolder}. Os que já estavam em {previous} ficam lá, e a tela Pacotes só os mostra se estiverem instalados.");
+    }
+
     [RelayCommand]
     private async Task ChooseGameAsync()
     {

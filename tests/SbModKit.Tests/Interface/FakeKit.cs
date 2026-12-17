@@ -15,7 +15,15 @@ internal sealed class FakeKit : IModKit
 
     public DateTimeOffset GameDate => Samples.Build.CompiledAt;
 
-    public string OutputFolder => "/saida";
+    public string OutputFolder { get; private set; } = "/saida";
+
+    public Task ChangeOutputFolderAsync(string folder, CancellationToken cancellation)
+    {
+        // Como o workspace: nunca dentro da pasta do jogo.
+        if (folder.StartsWith("/jogo", StringComparison.Ordinal)) throw new WorkspaceException($"\"{folder}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para os pacotes.");
+        OutputFolder = folder;
+        return Task.CompletedTask;
+    }
 
     public List<ModPackage> Mods { get; } = [];
 
@@ -198,6 +206,10 @@ internal sealed class FakePlatform(Func<string?, IModKit> open) : IPlatform
     }
 
     public void SaveGameFolder(string folder) => Saved.Add(folder);
+
+    public List<string> SavedOutput { get; } = [];
+
+    public void SaveOutputFolder(string folder) => SavedOutput.Add(folder);
 
     public DisableMethod DisableMethod { get; set; }
 
