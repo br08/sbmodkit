@@ -152,7 +152,9 @@ A interface foi testada sem janela, no Linux. Este teste confere a janela de ver
 
 1. Gere a pasta do programa: `dotnet publish src/SbModKit.App -c Release -r win-x64 --self-contained -o out/SBModKit-win-x64` e copie `tools/` para dentro dela. Se a pasta já existir em `out/`, use-a.
 2. Copie `SBModKit-win-x64` para uma pasta do Windows **fora da pasta do jogo**, por exemplo `D:\Modding\SBModKit`, e abra `SbModKit.exe`. A primeira abertura demora alguns minutos.
-3. Na tela **Mods**, escolha o All-in-One e confira se os grupos aparecem, se a chave de um grupo liga e desliga e se **Isso também desfaz** aparece quando cabe.
+3. Na tela **Mods**, clique em `Eve-All-in-One-Mod_P` na lista da esquerda. Não confunda com as duas cópias `Eve-All-in-One-Mod_edited_P`, que aparecem como desligadas. À direita aparecem os 19 grupos de mudanças do mod, cada um num cartão com uma chave **Ligado** ao lado do título. Desligue alguns grupos: a chave passa a dizer **Desligado**, o cartão fica mais apagado e o resumo no rodapé conta as mudanças desligadas. **Desfazer tudo** religa todos.
+
+   O quadro **Isso também desfaz** não deve aparecer. Ele fica no alto da lista, em amarelo, e só surge quando desligar um grupo obriga a tirar mudanças de outro grupo que dependem dele. O programa já põe no mesmo grupo as mudanças que dependem umas das outras, e nenhum dos mods instalados hoje tem esse caso. O quadro é conferido nos testes automáticos da interface.
 4. Use **Abrir arquivo…** com um zip da pasta de downloads e veja se o mod aparece na lista.
 5. Na tela **Arquivos em comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy, marque **Ignorar** nas mudanças do DeadEnemy que citam shows que não existem, como no teste 3, e gere o pacote. Na confirmação, confira a lista do que sai e do que entra, escolha **Compactar em zip**, marque **O jogo está fechado** e instale. Confira que os dois mods viraram zips nas pastas deles, em `~mods`.
 6. Abra o jogo e repita a conferência do teste 3.
@@ -161,6 +163,7 @@ A interface foi testada sem janela, no Linux. Este teste confere a janela de ver
 | Conferência                                                                           | Resultado |
 | ------------------------------------------------------------------------------------- | --------- |
 | A janela abriu, com o texto legível no tema do Windows                                | `____`    |
+| Os grupos do All-in-One aparecem e as chaves ligam e desligam                         | `____`    |
 | Escolher arquivo e **Abrir a pasta** funcionaram                                      | `____`    |
 | O pacote gerado pela interface funcionou no jogo                                      | `____`    |
 | **Desfazer** devolveu os mods                                                         | `____`    |
