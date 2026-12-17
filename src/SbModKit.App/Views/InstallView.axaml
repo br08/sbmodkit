@@ -29,6 +29,16 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <Border Classes="warning" IsVisible="{Binding WarnsLoss}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="wrap" Text="{Binding LossText}" />
+              <Button HorizontalAlignment="Left" Command="{Binding ChooseBackupCommand}">Guardar uma cópia em…</Button>
+            </StackPanel>
+          </Border>
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasBackup}">
+            <TextBlock Classes="wrap" VerticalAlignment="Center" Text="{Binding BackupText}" />
+            <Button Grid.Column="1" Classes="quiet" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}">Não guardar</Button>
+          </Grid>
           <StackPanel Spacing="6" IsVisible="{Binding ShowsMethods}">
             <TextBlock Classes="wrap" Text="Como os mods que saem deixam de valer:" />
             <RadioButton GroupName="metodo" IsChecked="{Binding IsMove}" AutomationProperties.Name="Mover para ~mods_disabled">

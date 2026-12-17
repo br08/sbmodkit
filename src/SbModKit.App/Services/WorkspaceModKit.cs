@@ -74,13 +74,13 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Installer.Records()), cancellation);
 
-    public Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, CancellationToken cancellation) =>
-        RunAsync(() => Task.FromResult(workspace.Installer.PlanRollback(record, deletePackage)), cancellation);
+    public Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation) =>
+        RunAsync(() => Task.FromResult(workspace.Installer.PlanRollback(record, deletePackage, backupFolder)), cancellation);
 
     public Task InstallAsync(InstallPlan confirmed) => RunAsync(() => Task.FromResult(workspace.Installer.Execute(confirmed, confirmed.Code)), CancellationToken.None);
 
     public Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed) =>
-        RunAsync(() => Task.FromResult(workspace.Installer.Rollback(record, confirmed.Code, confirmed.PackageFiles.Count > 0)), CancellationToken.None);
+        RunAsync(() => Task.FromResult(workspace.Installer.Rollback(record, confirmed.Code, confirmed.PackageFiles.Count > 0, confirmed.BackupFolder)), CancellationToken.None);
 
     public void Dispose() => _turn.Dispose();
 

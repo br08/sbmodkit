@@ -60,6 +60,12 @@ internal sealed class FakeKit : IModKit
     /// <summary>Se cada plano de desfazer pedido apaga o pacote da pasta de saída.</summary>
     public List<bool> RollbackDeletes { get; } = [];
 
+    /// <summary>A pasta da cópia em cada plano de desfazer pedido.</summary>
+    public List<string?> RollbackBackups { get; } = [];
+
+    /// <summary>Os arquivos da cópia instalada que, segundo o plano de desfazer, não existem em outro lugar.</summary>
+    public List<string> Unique { get; } = [];
+
     /// <summary>O que desfazer devolve.</summary>
     public RollbackResult RollbackResult { get; set; } = new([], []);
 
@@ -136,9 +142,12 @@ internal sealed class FakeKit : IModKit
     public Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) =>
         Task.FromResult<IReadOnlyList<(string Path, InstallRecord Record)>>([.. Installations]);
 
-    public Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, CancellationToken cancellation)
+    public Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation)
     {
+        // Como o workspace: nunca dentro da pasta do jogo.
+        if (backupFolder?.StartsWith("/jogo", StringComparison.Ordinal) == true) throw new InstallException($"\"{backupFolder}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para a cópia.");
         RollbackDeletes.Add(deletePackage);
+        RollbackBackups.Add(backupFolder);
         var installation = Installations.Single(i => i.Path == record).Record;
         return Task.FromResult(new InstallPlan
         {
@@ -162,8 +171,12 @@ internal sealed class FakeKit : IModKit
             // Como no Installer: ao desfazer, o pacote vai para ~mods_disabled, qualquer que seja o método.
             Method = DisableMethod.Move,
             EmptyFolders = installation.CreatedFolders ?? [],
+            IsUndo = true,
             PackageFolder = PackageFolder,
             PackageFiles = deletePackage ? [$"{PackageFolder}/{installation.Package}.utoc", $"{PackageFolder}/manifest.json"] : [],
+            UniqueFiles = backupFolder is null ? [.. Unique] : [],
+            BackupFolder = backupFolder,
+            BackupDirectory = backupFolder is null ? null : $"{backupFolder}/{installation.Package}",
         });
     }
 

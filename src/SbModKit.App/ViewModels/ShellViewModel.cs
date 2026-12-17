@@ -289,15 +289,33 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     public Task RollbackAsync(string record) => RunAsync("Vendo o que há para desfazer…", async cancellation =>
     {
+        string? backup = null;
         var dialog = new InstallViewModel("Desfazer a instalação", "Desfazer", _kit!.GameFolder, ConfirmAsync, () => Dialog = null);
         dialog.DeletePackageChanged = ReplanAsync;
-        dialog.Show(await _kit.PlanRollbackAsync(record, deletePackage: false, cancellation));
+        dialog.ChooseBackup = ChooseBackupAsync;
+        dialog.ClearBackup = () => UseBackupAsync(null);
+        dialog.Show(await _kit.PlanRollbackAsync(record, deletePackage: false, backupFolder: null, cancellation));
         Dialog = dialog;
+
+        Task<bool> PlanAsync() => RunAsync("Planejando…", async c => dialog.Show(await _kit!.PlanRollbackAsync(record, dialog.DeletesPackage, backup, c)));
 
         async Task ReplanAsync()
         {
             // Sem um plano novo, a janela mostraria um plano diferente do que o usuário marcou.
-            if (!await RunAsync("Planejando…", async c => dialog.Show(await _kit!.PlanRollbackAsync(record, dialog.DeletesPackage, c)))) Dialog = null;
+            if (!await PlanAsync()) Dialog = null;
+        }
+
+        async Task ChooseBackupAsync()
+        {
+            if (await _platform.PickFolderAsync("Escolha onde guardar a cópia do pacote") is { } folder) await UseBackupAsync(folder);
+        }
+
+        async Task UseBackupAsync(string? folder)
+        {
+            var previous = backup;
+            backup = folder;
+            // Uma pasta recusada, como uma dentro do jogo, vira recado, e o plano na tela continua o de antes.
+            if (!await PlanAsync()) backup = previous;
         }
 
         async Task ConfirmAsync(InstallPlan plan)
@@ -311,12 +329,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     private static string RolledBack(InstallPlan plan, RollbackResult result)
     {
         var text = $"A instalação de {plan.Package} foi desfeita.";
-        return result.KeptPackageFiles.Count switch
+        if (plan.BackupDirectory is not null) text += $" A cópia da versão instalada ficou em {plan.BackupDirectory}.";
+        return result.UndeletedFiles.Count switch
         {
             0 when plan.PackageFiles.Count > 0 => $"{text} O pacote também foi apagado de {plan.PackageFolder}.",
             0 => text,
-            1 => $"{text} 1 arquivo do pacote ficou em {plan.PackageFolder}, porque mudou depois do plano ou está em uso. Apague-o à mão, se quiser.",
-            var n => $"{text} {n} arquivos do pacote ficaram em {plan.PackageFolder}, porque mudaram depois do plano ou estão em uso. Apague-os à mão, se quiser.",
+            1 => $"{text} Não consegui apagar {result.UndeletedFiles[0]}, que mudou depois do plano ou está em uso. O jogo não o lê; apague-o à mão, se quiser.",
+            var n => $"{text} Não consegui apagar {n} arquivos, que mudaram depois do plano ou estão em uso: {string.Join(", ", result.UndeletedFiles)}. O jogo não os lê; apague-os à mão, se quiser.",
         };
     }
 

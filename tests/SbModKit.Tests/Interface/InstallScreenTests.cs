@@ -274,7 +274,93 @@ public class InstallScreenTests
 
         await dialog.ConfirmCommand.ExecuteAsync(null);
 
-        Assert.Equal("A instalação de ZZ_Merged_P foi desfeita. 1 arquivo do pacote ficou em /saida/ZZ_Merged_P, porque mudou depois do plano ou está em uso. Apague-o à mão, se quiser.", shell.Notice?.Text);
+        Assert.Equal("A instalação de ZZ_Merged_P foi desfeita. Não consegui apagar /saida/ZZ_Merged_P/ZZ_Merged_P.utoc, que mudou depois do plano ou está em uso. O jogo não o lê; apague-o à mão, se quiser.", shell.Notice?.Text);
+    }
+
+    private static async Task<InstallViewModel> UndoAsync(ShellViewModel shell, FakeKit kit)
+    {
+        var plan = Samples.InstallPlan("ZZ_Merged_P", kit.Mods[0]);
+        kit.Installations.Add(("/registro.sbmodkit.json", new InstallRecord { Package = "ZZ_Merged_P", StartedAt = DateTimeOffset.Now, FinishedAt = DateTimeOffset.Now, Disabled = ["A_P"], Steps = plan.Steps }));
+        var packages = shell.Pages.OfType<PackagesViewModel>().Single();
+        shell.Page = packages;
+        await packages.ShowAsync();
+        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+        return shell.Dialog!;
+    }
+
+    [Fact]
+    public async Task Desfazer_avisa_quando_a_versao_instalada_nao_existe_em_outro_lugar_e_pode_guardar_uma_copia()
+    {
+        var (shell, kit, platform) = await OpenAsync();
+        kit.Unique.Add("/jogo/SB/Content/Paks/~mods/ZZ_Merged_P/ZZ_Merged_P.utoc");
+        var dialog = await UndoAsync(shell, kit);
+        Assert.True(dialog.WarnsLoss);
+        Assert.False(dialog.HasBackup);
+        Assert.Equal("A versão instalada de ZZ_Merged_P não existe em nenhum outro lugar, nem na pasta de saída. Desfeita a instalação, ela se perde.", dialog.LossText);
+        Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && l.Text == "é apagado de ~mods, e não fica outra cópia");
+        Assert.StartsWith("A cópia do pacote em ~mods é apagada, e esta versão dele não existe em nenhum outro lugar.", dialog.Promise);
+
+        platform.PickedFolder = "/copias";
+        await dialog.ChooseBackupCommand.ExecuteAsync(null);
+
+        Assert.Equal([null, "/copias"], kit.RollbackBackups);
+        Assert.False(dialog.WarnsLoss);
+        Assert.True(dialog.HasBackup);
+        Assert.Equal("Antes de sair de ~mods, uma cópia da versão instalada vai para /copias/ZZ_Merged_P.", dialog.BackupText);
+        Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && l.Text == "é apagado de ~mods; antes, uma cópia vai para /copias/ZZ_Merged_P");
+        dialog.IsGameClosed = true;
+        await dialog.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal("A instalação de ZZ_Merged_P foi desfeita. A cópia da versão instalada ficou em /copias/ZZ_Merged_P.", shell.Notice?.Text);
+    }
+
+    [Fact]
+    public async Task Nao_guardar_a_copia_volta_ao_aviso()
+    {
+        var (shell, kit, platform) = await OpenAsync();
+        kit.Unique.Add("/jogo/SB/Content/Paks/~mods/ZZ_Merged_P/ZZ_Merged_P.utoc");
+        var dialog = await UndoAsync(shell, kit);
+        platform.PickedFolder = "/copias";
+        await dialog.ChooseBackupCommand.ExecuteAsync(null);
+
+        await dialog.ClearBackupCommand.ExecuteAsync(null);
+
+        Assert.Equal([null, "/copias", null], kit.RollbackBackups);
+        Assert.True(dialog.WarnsLoss);
+        Assert.False(dialog.HasBackup);
+    }
+
+    [Fact]
+    public async Task Pasta_da_copia_dentro_do_jogo_e_recusada_e_o_plano_continua_o_de_antes()
+    {
+        var (shell, kit, platform) = await OpenAsync();
+        kit.Unique.Add("/jogo/SB/Content/Paks/~mods/ZZ_Merged_P/ZZ_Merged_P.utoc");
+        var dialog = await UndoAsync(shell, kit);
+        var shown = dialog.Plan;
+        platform.PickedFolder = "/jogo/copias";
+
+        await dialog.ChooseBackupCommand.ExecuteAsync(null);
+
+        Assert.Same(dialog, shell.Dialog);
+        Assert.Same(shown, dialog.Plan);
+        Assert.True(dialog.WarnsLoss);
+        Assert.True(shell.Notice?.IsError);
+        Assert.Contains("fica dentro da pasta do jogo", shell.Notice?.Text);
+        // Desistir da escolha também não muda nada.
+        platform.PickedFolder = null;
+        await dialog.ChooseBackupCommand.ExecuteAsync(null);
+        Assert.Equal([null], kit.RollbackBackups);
+    }
+
+    [Fact]
+    public async Task Sem_arquivo_unico_nao_ha_aviso()
+    {
+        var (shell, kit, _) = await OpenAsync();
+
+        var dialog = await UndoAsync(shell, kit);
+
+        Assert.False(dialog.WarnsLoss);
+        Assert.False(dialog.HasBackup);
     }
 
     [Fact]

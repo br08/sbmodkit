@@ -56,7 +56,8 @@ public interface IModKit
     Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation);
 
     /// <param name="deletePackage">Tira o pacote também da pasta de saída.</param>
-    Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, CancellationToken cancellation);
+    /// <param name="backupFolder">Guarda nesta pasta uma cópia da versão instalada antes de apagá-la; nula para não guardar.</param>
+    Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation);
 
     /// <summary>Executa um plano que o usuário viu e confirmou. Escreve na pasta do jogo.</summary>
     Task InstallAsync(InstallPlan confirmed);
