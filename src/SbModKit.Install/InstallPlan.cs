@@ -20,6 +20,11 @@ public enum StepKind
     /// depois que todos os arquivos dele estão de volta, com o hash conferido.
     /// </summary>
     Extract,
+    /// <summary>
+    /// Apaga a cópia instalada de um arquivo do pacote. Só ao desfazer, e só quando a pasta de saída guarda um arquivo
+    /// igual, em <see cref="InstallStep.Target"/>. Se algo falhar no meio, a cópia volta de lá, conferida.
+    /// </summary>
+    Delete,
 }
 
 /// <summary>Como os mods que saem de <c>~mods</c> deixam de valer no jogo.</summary>
@@ -34,14 +39,18 @@ public enum DisableMethod
 }
 
 /// <summary>
-/// Uma operação com um arquivo. Não existe operação de apagar (§4.2), com uma exceção, pedida pelo usuário, no método
-/// <see cref="DisableMethod.Zip"/>: um arquivo só sai quando os mesmos bytes estão num zip conferido, e um zip só sai
-/// quando cada arquivo dele está de volta, conferido. As pastas vazias que saem ao desfazer não são passos: veja
-/// <see cref="InstallPlan.EmptyFolders"/>.
+/// Uma operação com um arquivo. Apagar só acontece nas exceções ao "nunca apagar" da §4.2, pedidas pelo usuário, e
+/// nenhuma perde um byte. No método <see cref="DisableMethod.Zip"/>, um arquivo só sai quando os mesmos bytes estão
+/// num zip conferido, e um zip só sai quando cada arquivo dele está de volta, conferido. Ao desfazer, a cópia instalada
+/// do pacote só é apagada quando a pasta de saída guarda outra igual (<see cref="StepKind.Delete"/>). As pastas vazias
+/// e o pacote na pasta de saída, que saem ao desfazer, não são passos: veja <see cref="InstallPlan.EmptyFolders"/> e
+/// <see cref="InstallPlan.PackageFiles"/>.
 /// </summary>
 /// <param name="Mod">A quem o arquivo pertence.</param>
+/// <param name="Target">Para onde o arquivo vai. Num <see cref="StepKind.Delete"/>, o arquivo igual que fica.</param>
 /// <param name="Sha256">
-/// Hash do arquivo. Só nos passos de zip, em que confere o zip, e nas cópias, em que registra o que foi instalado.
+/// Hash do arquivo. Nos passos de zip e nos que apagam, é com ele que tudo é conferido; nas cópias, registra o que foi
+/// instalado.
 /// </param>
 public sealed record InstallStep(StepKind Kind, string Mod, string Source, string Target, string? Sha256 = null);
 
@@ -58,8 +67,8 @@ public sealed record InstallPlan
     public required IReadOnlyList<string> Disabled { get; init; }
 
     /// <summary>
-    /// Como o que sai deixa de valer. Ao desfazer, é sempre <see cref="DisableMethod.Move"/>: só o pacote sai, e vai para
-    /// <c>~mods_disabled</c>.
+    /// Como os mods que saem deixam de valer. Ao desfazer, não há escolha, e vale <see cref="DisableMethod.Move"/>: a cópia
+    /// do pacote é apagada, ou vai para <c>~mods_disabled</c> se a pasta de saída não tiver outra igual.
     /// </summary>
     public DisableMethod Method { get; init; } = DisableMethod.Move;
 
@@ -70,11 +79,54 @@ public sealed record InstallPlan
     public IReadOnlyList<string> EmptyFolders { get; init; } = [];
 
     /// <summary>
+    /// Ao desfazer: a pasta do pacote na pasta de saída, quando ela guarda exatamente os arquivos que a instalação
+    /// copiou. Só então o usuário pode pedir que ele saia de lá também. Nula se ela não os guarda mais.
+    /// </summary>
+    public string? PackageFolder { get; init; }
+
+    /// <summary>
+    /// Ao desfazer, se o usuário pediu: os arquivos do pacote na pasta de saída, que saem no fim, depois que a pasta do
+    /// jogo voltou ao que era. Entram no <see cref="Code"/>, porque nada fica com uma cópia deles.
+    /// </summary>
+    public IReadOnlyList<string> PackageFiles { get; init; } = [];
+
+    /// <summary>
+    /// Ao desfazer, o que é apagado do pacote e o que garante que nada mais se perde, para a confirmação. Nulo se nada
+    /// do pacote é apagado.
+    /// </summary>
+    public string? DeletionPromise
+    {
+        get
+        {
+            var deleted = Steps.Any(s => s.Kind == StepKind.Delete);
+            if (!deleted && PackageFiles.Count == 0) return null;
+            var package = (deleted, PackageFiles.Count > 0) switch
+            {
+                (true, true) => "O pacote é apagado de ~mods e, como você pediu, da pasta de saída.",
+                (true, false) => "A cópia do pacote em ~mods é apagada, porque a pasta de saída guarda os mesmos arquivos.",
+                _ => "A cópia do pacote em ~mods mudou depois da instalação e vai para ~mods_disabled; da pasta de saída, o pacote é apagado, como você pediu.",
+            };
+            return Steps.Any(s => s.Kind == StepKind.Extract)
+                ? $"{package} Fora isso, um zip só sai depois que tudo o que está nele volta para o lugar, conferido."
+                : $"{package} Nenhum outro arquivo é apagado.";
+        }
+    }
+
+    /// <summary>
     /// Código que confirma exatamente este plano. Se o método, qualquer arquivo ou destino mudar, o código muda, e
     /// uma confirmação antiga deixa de valer.
     /// </summary>
-    public string Code => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Package + "\n" + Method + "\n" + string.Join('\n', Steps.Select(s => $"{s.Kind}|{s.Source}|{s.Target}")))).AsSpan(0, 4));
+    public string Code => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
+        Package + "\n" + Method + "\n" + string.Join('\n', Steps.Select(s => $"{s.Kind}|{s.Source}|{s.Target}").Concat(PackageFiles.Select(f => $"apaga|{f}"))))).AsSpan(0, 4));
 }
+
+/// <summary>O que desfazer uma instalação fez além dos passos do plano.</summary>
+/// <param name="RemovedFolders">As pastas que a instalação criou e que saíram por terem ficado vazias.</param>
+/// <param name="KeptPackageFiles">
+/// Os arquivos do pacote na pasta de saída que deviam sair e não saíram, porque mudaram depois do plano ou porque o
+/// sistema não deixou. A pasta do jogo já voltou ao que era.
+/// </param>
+public sealed record RollbackResult(IReadOnlyList<string> RemovedFolders, IReadOnlyList<string> KeptPackageFiles);
 
 /// <summary>Problema com uma instalação; a mensagem vai direto para a tela.</summary>
 public sealed class InstallException(string message, Exception? inner = null) : Exception(message, inner);

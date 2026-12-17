@@ -9,11 +9,12 @@ namespace SbModKit.Install;
 /// <summary>
 /// Põe um pacote em <c>~mods</c> e tira os mods que ele substitui. É a única classe que escreve na pasta do jogo.
 /// Regras da §4.2: só age com a confirmação do plano, e nunca apaga. Um mod que sai de <c>~mods</c> vai para
-/// <c>~mods_disabled</c>, ganha <c>.disabled</c> no nome ou vira um zip, conforme o <see cref="DisableMethod"/>; o pacote,
-/// quando a instalação é desfeita, sempre vai para <c>~mods_disabled</c>. As duas
-/// exceções ao "nunca apagar" foram pedidas pelo usuário, e nenhuma perde um byte. Uma é a do zip: um arquivo só sai
-/// depois que está num zip relido e conferido, e um zip só sai depois que todos os arquivos dele estão de volta,
-/// conferidos. A outra é a das pastas que a própria instalação criou: ao desfazer, saem as que ficaram vazias.
+/// <c>~mods_disabled</c>, ganha <c>.disabled</c> no nome ou vira um zip, conforme o <see cref="DisableMethod"/>. As
+/// exceções ao "nunca apagar" foram pedidas pelo usuário. A do zip: um arquivo só sai depois que está num zip relido e
+/// conferido, e um zip só sai depois que todos os arquivos dele estão de volta, conferidos. A das pastas que a própria
+/// instalação criou: ao desfazer, saem as que ficaram vazias. A do pacote: ao desfazer, a cópia instalada é apagada
+/// quando a pasta de saída guarda outra igual; se não guarda, ela vai para <c>~mods_disabled</c>. Só uma coisa apaga
+/// sem deixar cópia, e só quando o usuário pede ao desfazer: tirar o pacote também da pasta de saída.
 /// </summary>
 public sealed class Installer(GameLayout game, IFileHasher hasher)
 {
@@ -49,10 +50,12 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
 
         var folder = Path.Combine(game.Mods, manifest.Package);
         var files = manifest.Outputs.Select(o => o.Name).Append(BuildManifest.FileName).ToList();
-        // Uma versão anterior do mesmo pacote sai como qualquer outro mod. O que já foi desativado ali fica como está.
+        // Uma versão anterior do mesmo pacote vai para ~mods_disabled, qualquer que seja o método: ele é para os mods do
+        // usuário, e um pacote do SBModKit não vira zip nem ganha .disabled em ~mods. Desfeita a instalação, ela volta.
+        // O que já foi desativado ali fica como está.
         var leaving = steps.Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var previous = Directory.Exists(folder) ? Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Where(f => !leaving.Contains(f) && IsActive(f)).ToList() : [];
-        if (previous.Count > 0) steps.AddRange(Disable(manifest.Package, previous, method, taken, await HashesAsync(previous, method, cancellation)));
+        if (previous.Count > 0) steps.AddRange(Disable(manifest.Package, previous, DisableMethod.Move, taken, hashes: null));
         // O .utoc por último: sem ele, o jogo não carrega um pacote pela metade.
         steps.AddRange(files.OrderBy(f => f.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)).Select(f => new InstallStep(StepKind.Copy, manifest.Package, Path.Combine(packageDirectory, f), Path.Combine(folder, f), hashes[f])));
         return new InstallPlan { Package = manifest.Package, Steps = steps, Disabled = [.. disable.Select(m => m.Id)], Method = method };
@@ -81,8 +84,9 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
         {
             try
             {
-                // O que foi copiado pela metade vai para ~mods_disabled, qualquer que seja o método: o pacote continua
-                // inteiro na pasta de saída, e assim ~mods fica exatamente como era.
+                // O que já foi copiado sai de ~mods, qualquer que seja o método: é apagado, porque o pacote continua
+                // inteiro na pasta de saída, ou, se ficou pela metade, vai para ~mods_disabled. Assim ~mods fica
+                // exatamente como era.
                 foreach (var unit in Units(StepsToUndo(record))) Run(unit);
             }
             catch (Exception undo) when (IsFileProblem(undo))
@@ -99,26 +103,39 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
 
     /// <summary>
     /// O que desfazer uma instalação faria. Os mods voltam de onde ela os deixou: de <c>~mods_disabled</c>, do nome com
-    /// <c>.disabled</c> ou do zip. O pacote instalado vai para <c>~mods_disabled</c>, qualquer que seja o método, como numa
-    /// instalação que falha: o método diz como saem os mods, e o pacote é uma cópia do que está na pasta de saída. Assim
-    /// <c>~mods</c> volta exatamente ao que era, sem um zip ou um <c>.disabled</c> do pacote. No fim, saem as pastas que a
-    /// instalação criou e que ficaram vazias, como a do pacote em <c>~mods</c>.
+    /// <c>.disabled</c> ou do zip. A cópia instalada do pacote sai de <c>~mods</c>, qualquer que seja o método: é apagada
+    /// quando a pasta de saída guarda os mesmos arquivos, porque desfazer não é desativar, e vai para
+    /// <c>~mods_disabled</c> quando não guarda, para não se perder. Assim <c>~mods</c> volta exatamente ao que era. No
+    /// fim, saem as pastas que a instalação criou e que ficaram vazias, como a do pacote em <c>~mods</c>.
     /// </summary>
-    public InstallPlan PlanRollback(string recordPath)
+    /// <param name="deletePackage">
+    /// Tira o pacote também da pasta de saída. Só vale quando ela guarda exatamente o que foi instalado
+    /// (<see cref="InstallPlan.PackageFolder"/>).
+    /// </param>
+    public InstallPlan PlanRollback(string recordPath, bool deletePackage = false)
     {
         var record = InstallRecord.Load(recordPath);
         if (record.UndoneAt is not null) throw new InstallException($"Esta instalação já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
         var steps = StepsToUndo(record);
         if (steps.Count == 0) throw new InstallException("Não há nada a desfazer: nenhum dos arquivos desta instalação está onde ela os deixou.");
         if (FirstBlocked(steps) is { } blocked) throw new InstallException($"Não dá para desfazer: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
-        return new InstallPlan { Package = record.Package, Steps = steps, Disabled = [record.Package], Method = DisableMethod.Move, EmptyFolders = WillBeEmpty(record.CreatedFolders, steps) };
+        var folder = PackageFolder(record);
+        if (deletePackage && folder is null)
+        {
+            throw new InstallException("A pasta de saída não guarda mais a versão instalada deste pacote, então não há o que apagar lá. Desfaça sem apagar o pacote.");
+        }
+        return new InstallPlan
+        {
+            Package = record.Package, Steps = steps, Disabled = [record.Package], Method = DisableMethod.Move, EmptyFolders = WillBeEmpty(record.CreatedFolders, steps),
+            PackageFolder = folder, PackageFiles = deletePackage ? [.. Copies(record).Select(s => s.Source)] : [],
+        };
     }
 
     /// <param name="confirmation">O código do plano de <see cref="PlanRollback"/>.</param>
-    /// <returns>As pastas que a instalação criou e que saíram por terem ficado vazias.</returns>
-    public IReadOnlyList<string> Rollback(string recordPath, string confirmation)
+    /// <param name="deletePackage">O mesmo pedido feito ao plano.</param>
+    public RollbackResult Rollback(string recordPath, string confirmation, bool deletePackage = false)
     {
-        var plan = PlanRollback(recordPath);
+        var plan = PlanRollback(recordPath, deletePackage);
         if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
         var done = new Stack<Action>();
         try
@@ -139,7 +156,9 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
         }
         var record = InstallRecord.Load(recordPath);
         (record with { UndoneAt = DateTimeOffset.Now }).Save(recordPath);
-        return RemoveEmptyFolders(record.CreatedFolders);
+        var removed = RemoveEmptyFolders(record.CreatedFolders);
+        // Por último: a pasta do jogo já voltou ao que era, e o que acontecer aqui não a muda.
+        return new RollbackResult(removed, DeletePackage(record, plan.PackageFiles));
     }
 
     /// <summary>Registros das instalações feitas, da mais nova para a mais antiga. Ficam em <c>~mods_disabled</c> em todos os métodos.</summary>
@@ -211,15 +230,24 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
     }
 
     /// <summary>
-    /// Os passos contrários, de trás para a frente, só para o que de fato foi feito. O que a instalação copiou vai para
-    /// <c>~mods_disabled</c>.
+    /// Os passos contrários, de trás para a frente, só para o que de fato foi feito. O que a instalação copiou sai de
+    /// <c>~mods</c>: é apagado se cada arquivo continua igual ao que foi copiado e a pasta de saída ainda guarda um igual;
+    /// se algum não está assim, o pacote inteiro vai para <c>~mods_disabled</c>, e nada se perde.
     /// </summary>
     private List<InstallStep> StepsToUndo(InstallRecord record)
     {
         var steps = new List<InstallStep>();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var copies = record.Steps.Where(s => s.Kind == StepKind.Copy && File.Exists(s.Target)).ToList();
-        if (copies.Count > 0) steps.AddRange(Disable(record.Package, [.. copies.Select(s => s.Target)], DisableMethod.Move, taken, hashes: null));
+        var copies = Copies(record).Where(s => File.Exists(s.Target)).ToList();
+        if (copies.All(CanDelete))
+        {
+            // O .pak primeiro: sem ele, o jogo já não monta o resto do pacote.
+            steps.AddRange(copies.OrderBy(s => !s.Target.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)).Select(s => new InstallStep(StepKind.Delete, record.Package, s.Target, s.Source, s.Sha256)));
+        }
+        else
+        {
+            steps.AddRange(Disable(record.Package, [.. copies.Select(s => s.Target)], DisableMethod.Move, taken, hashes: null));
+        }
         foreach (var unit in Units(record.Steps).Reverse())
         {
             switch (unit[0].Kind)
@@ -233,6 +261,79 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
             }
         }
         return steps;
+    }
+
+    private static IEnumerable<InstallStep> Copies(InstallRecord record) => record.Steps.Where(s => s.Kind == StepKind.Copy);
+
+    /// <summary>
+    /// A cópia instalada pode ser apagada sem que nada se perca: continua igual ao que foi copiado, e a pasta de saída
+    /// ainda guarda um arquivo igual. Os registros de formato 1 não têm o hash, e com eles nada é apagado.
+    /// </summary>
+    private static bool CanDelete(InstallStep copy)
+    {
+        try
+        {
+            return copy.Sha256 is not null && Sha256(copy.Target) == copy.Sha256 && File.Exists(copy.Source) && Sha256(copy.Source) == copy.Sha256;
+        }
+        catch (Exception e) when (IsFileProblem(e))
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// A pasta do pacote na pasta de saída, se ela ainda guarda cada arquivo que a instalação copiou, com o mesmo hash.
+    /// Fica fora da pasta do jogo e tem todos os arquivos: um registro editado à mão não consegue apontar outra coisa.
+    /// </summary>
+    private string? PackageFolder(InstallRecord record)
+    {
+        var copies = Copies(record).ToList();
+        if (copies.Count == 0) return null;
+        var folder = Path.GetDirectoryName(copies[0].Source)!;
+        if (game.Contains(folder) || copies.Any(c => !string.Equals(Path.GetDirectoryName(c.Source), folder, StringComparison.OrdinalIgnoreCase))) return null;
+        try
+        {
+            return copies.All(c => c.Sha256 is not null && File.Exists(c.Source) && Sha256(c.Source) == c.Sha256) ? folder : null;
+        }
+        catch (Exception e) when (IsFileProblem(e))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Tira o pacote da pasta de saída: cada arquivo que a instalação copiou de lá, se ainda for o mesmo, e depois a
+    /// pasta, se ficou vazia. Um arquivo que mudou depois do plano, ou que o sistema não deixa apagar, fica.
+    /// </summary>
+    /// <param name="files">Os arquivos do plano; vazio se o usuário não pediu.</param>
+    /// <returns>Os arquivos que ficaram.</returns>
+    private static List<string> DeletePackage(InstallRecord record, IReadOnlyList<string> files)
+    {
+        var kept = new List<string>();
+        if (files.Count == 0) return kept;
+        foreach (var copy in Copies(record).Where(c => files.Contains(c.Source, StringComparer.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                if (File.Exists(copy.Source) && Sha256(copy.Source) != copy.Sha256) kept.Add(copy.Source);
+                else File.Delete(copy.Source);
+            }
+            catch (Exception e) when (IsFileProblem(e))
+            {
+                kept.Add(copy.Source);
+            }
+        }
+        var folder = Path.GetDirectoryName(files[0])!;
+        try
+        {
+            // Sem recursive: o sistema se recusa a apagar uma pasta que não esteja vazia.
+            if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder, recursive: false);
+        }
+        catch (Exception e) when (IsFileProblem(e))
+        {
+            // Fica onde está.
+        }
+        return kept;
     }
 
     /// <summary>
@@ -341,10 +442,16 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
         return null;
     }
 
-    /// <summary>O destino já tem outra coisa. Um arquivo que já voltou do zip, igual ao que saiu, não atrapalha.</summary>
-    private static bool IsBlocked(InstallStep step) => step.Kind == StepKind.Extract
-        ? File.Exists(step.Target) && Sha256(step.Target) != step.Sha256
-        : File.Exists(step.Target);
+    /// <summary>
+    /// O destino já tem outra coisa. Um arquivo que já voltou do zip, igual ao que saiu, não atrapalha, e apagar não
+    /// escreve nada.
+    /// </summary>
+    private static bool IsBlocked(InstallStep step) => step.Kind switch
+    {
+        StepKind.Extract => File.Exists(step.Target) && Sha256(step.Target) != step.Sha256,
+        StepKind.Delete => false,
+        _ => File.Exists(step.Target),
+    };
 
     /// <summary>Faz um passo, ou todos os passos de um mesmo zip, e devolve o que o desfaz.</summary>
     private static Action Run(IReadOnlyList<InstallStep> unit)
@@ -355,7 +462,7 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
             case StepKind.Copy:
                 Directory.CreateDirectory(Path.GetDirectoryName(step.Target)!);
                 File.Copy(step.Source, step.Target, overwrite: false);
-                // Uma cópia não é desfeita apagando (§4.2). Numa instalação que falha, quem a tira é StepsToUndo.
+                // Numa instalação que falha, quem tira a cópia é StepsToUndo, que só a apaga se a pasta de saída tiver uma igual.
                 return () => { };
             case StepKind.Move:
                 Move(step.Source, step.Target);
@@ -363,9 +470,40 @@ public sealed class Installer(GameLayout game, IFileHasher hasher)
             case StepKind.Compress:
                 Compress(unit);
                 return () => Extract([.. unit.Select(Reversed)]);
+            case StepKind.Delete:
+                Delete(step);
+                return () => Restore(step);
             default:
                 var created = Extract(unit).ToHashSet(StringComparer.Ordinal);
                 return () => Compress([.. unit.Select(Reversed)], created);
+        }
+    }
+
+    /// <summary>
+    /// Apaga a cópia instalada, depois de conferir de novo que ela é o arquivo que a instalação copiou e que a pasta de
+    /// saída ainda guarda um igual.
+    /// </summary>
+    private static void Delete(InstallStep step)
+    {
+        if (Sha256(step.Source) != step.Sha256) throw new IOException($"{step.Source} mudou depois do plano; nada foi apagado.");
+        if (!File.Exists(step.Target) || Sha256(step.Target) != step.Sha256) throw new IOException($"{step.Target} mudou depois do plano; nada foi apagado.");
+        File.Delete(step.Source);
+    }
+
+    /// <summary>Põe de volta uma cópia apagada, a partir do arquivo igual da pasta de saída, com o hash conferido.</summary>
+    private static void Restore(InstallStep step)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(step.Source)!);
+        var temp = step.Source + TempSuffix;
+        try
+        {
+            File.Copy(step.Target, temp, overwrite: true);
+            if (Sha256(temp) != step.Sha256) throw new IOException($"{step.Target} não é mais o arquivo que foi instalado.");
+            File.Move(temp, step.Source, overwrite: false);
+        }
+        finally
+        {
+            File.Delete(temp);
         }
     }
 
