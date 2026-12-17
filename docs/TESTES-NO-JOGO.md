@@ -163,7 +163,7 @@ A interface foi testada sem janela, no Linux. Este teste confere a janela de ver
 5. Use **Abrir arquivo…** com um zip da pasta de downloads e veja se o mod aparece na lista.
 6. Na tela **Arquivos em comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy, marque **Ignorar** nas mudanças do DeadEnemy que citam shows que não existem, como no teste 3, e gere o pacote. Na confirmação, confira a lista do que sai e do que entra, escolha **Compactar em zip**, marque **O jogo está fechado** e instale. Confira que os dois mods viraram zips nas pastas deles, em `~mods`.
 7. Abra o jogo e repita a conferência do teste 3.
-8. Feche o jogo e, na tela **Pacotes**, use **Desfazer…** na instalação. Confira se os dois mods voltaram para `~mods` e se os zips sumiram.
+8. Feche o jogo e, na tela **Pacotes**, use **Desfazer…** na instalação. Confira se os dois mods voltaram para `~mods` e se os zips sumiram. O pacote vai para `~mods_disabled`, e a pasta dele sai de `~mods`.
 
 | Conferência                                                                           | Resultado |
 | ------------------------------------------------------------------------------------- | --------- |
@@ -176,6 +176,16 @@ A interface foi testada sem janela, no Linux. Este teste confere a janela de ver
 | **Compactar em zip** deixou só os zips, e **Desfazer** devolveu os arquivos como eram | `sim`     |
 
 Observações: `Ressalva quanto aos passos 6 e 8: ao desfazer o mod do passo 6, ele cria na própria pasta ~mods um zip do mod dentro de uma pasta com o nome do mod. E se instalar novamente ele instala o mod dentro dessa pasta, e aí quando desfaz ele cria outro zip na mesma pasta, com (2) no final do nome.`
+
+**Resultado:** a interface funcionou no Windows. O defeito estava no que o **Desfazer** fazia com o pacote.
+
+Ao desfazer, o pacote saía de `~mods` pelo mesmo método com que a instalação tirou os mods. Com **Compactar em zip**, ele virava `00_DeadEnemy_RemoveSlowMotion_Merged_P.zip` dentro da pasta dele, em `~mods`, e a pasta ficava, porque não estava vazia. O jogo não lê zips, então nada mudava no jogo, mas `~mods` não voltava ao que era. A instalação seguinte entrava na mesma pasta, ao lado do zip, e o desfazer seguinte, com o nome ocupado, criava o `(2)`. Os dois zips que estão hoje na pasta são cópias idênticas do pacote, que continua na pasta de saída.
+
+Agora o desfazer manda o pacote para `~mods_disabled`, qualquer que seja o método, como já fazia quando uma instalação falhava no meio. Os mods voltam de onde a instalação os deixou, e a pasta do pacote sai de `~mods` por ter ficado vazia. Uma segunda instalação desfeita leva a outra cópia para `~mods_disabled/outra cópia 2`, como no teste 3.
+
+Para refazer os passos 6 e 8: feche o jogo e apague de `~mods` a pasta `00_DeadEnemy_RemoveSlowMotion_Merged_P`, que só guarda os dois zips. Copie de novo a pasta do programa, que já foi refeita em `out/SBModKit-win-x64`, por cima da que está no Windows. Instale e desfaça duas vezes. Depois de cada **Desfazer**, a pasta do pacote não deve estar em `~mods`, e o pacote deve estar em `~mods_disabled`.
+
+Resultado do desfazer, refeito: `____`
 
 ## 6. Contra-ataques com JSON malformado (All-in-One e Modified Execution Damage)
 
