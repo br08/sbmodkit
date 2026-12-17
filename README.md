@@ -16,7 +16,7 @@ Dois mods que trazem a mesma tabela não funcionam juntos: o jogo usa a tabela d
 
 ## Regras que o programa segue
 
-- Só escreve na pasta do jogo depois de você ver o plano e confirmar, e nada se perde. Se você escolher o zip, os originais só saem depois que ele é relido e cada arquivo confere; nos outros métodos, nenhum arquivo é apagado. Ao desfazer uma instalação, o pacote vai para `~mods_disabled`, e saem as pastas que ela criou e que ficaram vazias.
+- Só escreve na pasta do jogo depois de você ver o plano e confirmar, e nada se perde. Se você escolher o zip, os originais só saem depois que ele é relido e cada arquivo confere; nos outros métodos, nenhum arquivo é apagado. Ao desfazer uma instalação, a cópia do pacote é apagada de `~mods`, porque ele continua na pasta de saída, e saem as pastas que ela criou e que ficaram vazias. Apagar o pacote também da pasta de saída é opcional.
 - Os mods originais não são alterados; edição e merge geram pacotes novos.
 - Todo pacote gerado é conferido antes de ser gravado: relido, comparado com o que foi pedido e verificado com o `retoc`. Se a conferência falha, nada é gravado.
 - Cada pacote tem um `manifest.json` com os hashes dos mods, a versão do jogo e as suas decisões. É com ele que o pacote pode ser refeito.

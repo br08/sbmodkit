@@ -15,6 +15,7 @@ sbmod install 00_Merged_P --disable OutroMod
 sbmod install 00_Merged_P --disable-method zip       os mods que saem viram zips
 sbmod rollback                                       lista as instalações feitas
 sbmod rollback 00_Merged_P                           desfaz a instalação mais recente do pacote
+sbmod rollback 00_Merged_P --delete-package          e apaga o pacote também da pasta de saída
 sbmod rollback "…/~mods_disabled/2026-12-14 20-15-03 00_Merged_P.sbmodkit.json"
 ```
 
@@ -60,7 +61,7 @@ Um mod que traz arquivos dependentes de outro mod, como quase todo traje, não p
 
 1. O programa mostra o plano: que arquivos se movem, de onde e para onde.
 2. Você digita `sim`. Sem terminal, é preciso repetir o comando com `--confirm` e o código do plano; se algo mudar no meio, o código deixa de valer.
-3. O pacote é copiado para `~mods/<nome>/`. Os mods que ele junta, os de `--disable` e uma versão anterior do mesmo pacote saem de um destes jeitos, escolhido com `--disable-method`:
+3. O pacote é copiado para `~mods/<nome>/`. Os mods que ele junta e os de `--disable` saem de um destes jeitos, escolhido com `--disable-method`. Uma versão anterior do mesmo pacote vai sempre para `~mods_disabled`, com `.disabled` no nome:
 
 | Método | O que acontece com cada mod que sai |
 |---|---|
@@ -74,7 +75,7 @@ Se outro mod que traz arquivos do pacote continuar ligado, o plano avisa e diz q
 
 O `.disabled` no nome é o que tira o mod do jogo. A Unreal procura arquivos `.pak` em todas as subpastas de `Paks`, e é por isso que os mods funcionam em qualquer pasta dentro de `~mods`. Um mod só mudado de pasta provavelmente continuaria sendo carregado.
 
-Cada instalação deixa um registro em `~mods_disabled`, qualquer que seja o método. Com ele, `rollback` devolve a pasta de mods ao que era: os mods voltam, e o pacote desinstalado vai para `~mods_disabled`, qualquer que seja o método. Em `~mods` não fica nem um zip nem um `.disabled` dele. O `rollback` aceita o nome do pacote, como no comando que o `install` mostra no fim, e desfaz a instalação mais recente dele que ainda não foi desfeita; o plano diz de quando ela é. Se o mesmo pacote foi instalado duas vezes sem `rollback` no meio, o primeiro `rollback` tira a versão nova e devolve a anterior, e o segundo devolve o que havia antes das duas. O caminho do registro também serve, e `rollback` sem nada lista as instalações. O registro também guarda as pastas que a instalação criou, como a do pacote em `~mods` e as dos mods em `~mods_disabled`. No fim do `rollback`, saem as que ficaram vazias, e o plano as lista antes da confirmação. Uma pasta que já existia antes da instalação, ou que tem qualquer coisa dentro, fica. As instalações feitas antes desta versão não guardam essa lista, e o `rollback` delas não tira nenhuma pasta. Se uma instalação falha no meio, o que já tinha sido copiado vai para `~mods_disabled`: o pacote continua inteiro na pasta de saída. O código de confirmação muda com o método, então uma confirmação dada para um método não vale para outro.
+Cada instalação deixa um registro em `~mods_disabled`, qualquer que seja o método. Com ele, `rollback` devolve a pasta de mods ao que era: os mods voltam, e a cópia do pacote sai de `~mods`, qualquer que seja o método. Ela é apagada quando a pasta de saída guarda os mesmos arquivos, conferidos pelo SHA-256. Se não guarda, como depois de gerar o pacote de novo com o mesmo nome, ou se a cópia mudou depois da instalação, ela vai para `~mods_disabled`, porque é a única que existe. Com `--delete-package`, o pacote sai também da pasta de saída, no fim, se ela ainda guarda a versão instalada; as escolhas com que ele foi feito, que ficam no manifesto, saem com ele. O `rollback` aceita o nome do pacote, como no comando que o `install` mostra no fim, e desfaz a instalação mais recente dele que ainda não foi desfeita; o plano diz de quando ela é. Se o mesmo pacote foi instalado duas vezes sem `rollback` no meio, o primeiro `rollback` tira a versão nova e devolve a anterior, e o segundo devolve o que havia antes das duas. O caminho do registro também serve, e `rollback` sem nada lista as instalações. O registro também guarda as pastas que a instalação criou, como a do pacote em `~mods` e as dos mods em `~mods_disabled`. No fim do `rollback`, saem as que ficaram vazias, e o plano as lista antes da confirmação. Uma pasta que já existia antes da instalação, ou que tem qualquer coisa dentro, fica. As instalações feitas antes desta versão não guardam essa lista, e o `rollback` delas não tira nenhuma pasta. Se uma instalação falha no meio, o que já tinha sido copiado é apagado, porque o pacote continua inteiro na pasta de saída. O código de confirmação muda com o método e com `--delete-package`, então uma confirmação dada para um plano não vale para outro.
 
 ## O par do plano
 

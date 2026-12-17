@@ -154,7 +154,8 @@ public sealed class InstallerTests : IDisposable
     public async Task Desfazer_devolve_a_pasta_de_mods_ao_que_era(DisableMethod method)
     {
         var before = Snapshot();
-        var plan = await PlanAsync(CreatePackage("v1"), method, _first, _second);
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, method, _first, _second);
         var record = _installer.Execute(plan, plan.Code);
         var installed = Snapshot();
 
@@ -162,20 +163,22 @@ public sealed class InstallerTests : IDisposable
         Assert.Equal(installed, Snapshot());
         var undo = _installer.PlanRollback(record);
         Assert.Equal(DisableMethod.Move, undo.Method);
+        Assert.Equal(package, undo.PackageFolder);
+        // A cópia instalada é apagada, porque a pasta de saída guarda os mesmos arquivos.
+        Assert.Equal(4, undo.Steps.Count(s => s.Kind == StepKind.Delete && GameLayout.IsIn(package, s.Target)));
         _installer.Rollback(record, undo.Code);
 
-        var after = Snapshot();
-        // Exatamente o que era: em ~mods não fica nem um zip nem um .disabled do pacote.
-        Assert.Equal(before, Mods(after));
-        // O pacote vai para ~mods_disabled, qualquer que seja o método.
-        Assert.Equal("v1.pak", after[$"~mods_disabled/{Package}/{Package}.pak.disabled"]);
+        // Exatamente o que era, sem um zip, um .disabled ou uma cópia do pacote em ~mods_disabled.
+        Assert.Equal(before, Snapshot());
+        Assert.Equal("v1.pak", File.ReadAllText(Path.Combine(package, Package + ".pak")));
         Assert.Empty(EmptyFolders());
         Assert.Contains("já foi desfeita", Assert.Throws<InstallException>(() => { _installer.PlanRollback(record); }).Message);
     }
 
     /// <summary>
     /// O caso do teste 5 no jogo: com o zip, desfazer deixava o pacote compactado numa pasta em ~mods, a reinstalação
-    /// entrava nessa pasta, e o segundo desfazer deixava outro zip, com (2) no nome.
+    /// entrava nessa pasta, e o segundo desfazer deixava outro zip, com (2) no nome. Agora nada do pacote fica na pasta
+    /// do jogo.
     /// </summary>
     [Theory]
     [InlineData(DisableMethod.Move)]
@@ -191,13 +194,10 @@ public sealed class InstallerTests : IDisposable
             var record = _installer.Execute(plan, plan.Code);
             _installer.Rollback(record, _installer.PlanRollback(record).Code);
 
-            Assert.Equal(before, Mods(Snapshot()));
+            Assert.Equal(before, Snapshot());
         }
 
-        // As duas cópias desinstaladas ficam em ~mods_disabled, e nenhuma passa por cima da outra.
-        var after = Snapshot();
-        Assert.Equal("v1.pak", after[$"~mods_disabled/{Package}/{Package}.pak.disabled"]);
-        Assert.Equal("v1.pak", after[$"~mods_disabled/outra cópia 2/{Package}/{Package}.pak.disabled"]);
+        Assert.Equal("v1.pak", File.ReadAllText(Path.Combine(package, Package + ".pak")));
         Assert.Empty(EmptyFolders());
     }
 
@@ -211,11 +211,11 @@ public sealed class InstallerTests : IDisposable
 
         var undo = _installer.PlanRollback(record);
         Assert.Equal(new[] { "~mods/" + Package, "~mods_disabled/Pasta A" }, Relative(undo.EmptyFolders));
-        var removed = _installer.Rollback(record, undo.Code);
+        var removed = _installer.Rollback(record, undo.Code).RemovedFolders;
 
         Assert.Equal(undo.EmptyFolders, removed);
-        // Ficam as que já existiam e as que guardam alguma coisa: ~mods_disabled, com o registro, e o pacote desativado.
-        Assert.Equal(before.Append("~mods_disabled").Append("~mods_disabled/" + Package).Order(StringComparer.Ordinal), Folders());
+        // Ficam as que já existiam e a que guarda alguma coisa: ~mods_disabled, com o registro.
+        Assert.Equal(before.Append("~mods_disabled").Order(StringComparer.Ordinal), Folders());
         Assert.Empty(EmptyFolders());
     }
 
@@ -233,7 +233,7 @@ public sealed class InstallerTests : IDisposable
 
         var undo = _installer.PlanRollback(record);
         Assert.Empty(undo.EmptyFolders);
-        Assert.Empty(_installer.Rollback(record, undo.Code));
+        Assert.Empty(_installer.Rollback(record, undo.Code).RemovedFolders);
 
         Assert.True(Directory.Exists(existing));
         Assert.Equal("do usuário", File.ReadAllText(note));
@@ -251,7 +251,7 @@ public sealed class InstallerTests : IDisposable
 
         var undo = _installer.PlanRollback(record);
         Assert.Empty(undo.EmptyFolders);
-        Assert.Empty(_installer.Rollback(record, undo.Code));
+        Assert.Empty(_installer.Rollback(record, undo.Code).RemovedFolders);
 
         Assert.True(Directory.Exists(Path.Combine(_game.Mods, Package)));
         Assert.True(Directory.Exists(Path.Combine(_game.DisabledMods, "Pasta A")));
@@ -268,7 +268,7 @@ public sealed class InstallerTests : IDisposable
 
         var undo = _installer.PlanRollback(record);
         Assert.Empty(undo.EmptyFolders);
-        Assert.Empty(_installer.Rollback(record, undo.Code));
+        Assert.Empty(_installer.Rollback(record, undo.Code).RemovedFolders);
 
         Assert.All(outside, folder => Assert.True(Directory.Exists(folder), folder));
     }
@@ -287,7 +287,8 @@ public sealed class InstallerTests : IDisposable
 
         Assert.Contains("falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Execute(plan, plan.Code); }).Message);
 
-        Assert.Equal(before, Mods(Snapshot()));
+        // O que já tinha sido copiado é apagado: o pacote continua inteiro na pasta de saída.
+        Assert.Equal(before, Snapshot());
         Assert.NotNull(Assert.Single(_installer.Records()).Record.UndoneAt);
         Assert.Empty(EmptyFolders());
     }
@@ -329,9 +330,9 @@ public sealed class InstallerTests : IDisposable
         Assert.Equal(Mods(installed), Mods(Snapshot()));
         _installer.Rollback(first, _installer.PlanRollback(first).Code);
 
-        var after = Snapshot();
-        Assert.Equal(before, Mods(after));
-        AssertNothingLost(installed, after);
+        // As duas versões saíram apagadas: a pasta de saída de cada uma guarda os mesmos arquivos.
+        Assert.Equal(before, Snapshot());
+        Assert.Empty(EmptyFolders());
     }
 
     [Fact]
@@ -377,10 +378,10 @@ public sealed class InstallerTests : IDisposable
     public void O_comando_de_desfazer_usa_o_nome_do_pacote(string package, string command) => Assert.Equal(command, Installer.RollbackCommand(package));
 
     [Theory]
-    [InlineData(DisableMethod.Move, $"~mods_disabled/{Package}/{Package}.pak.disabled", $"~mods_disabled/outra cópia 2/{Package}/{Package}.pak.disabled")]
-    [InlineData(DisableMethod.Rename, $"~mods/{Package}/{Package}.pak.disabled", $"~mods/{Package}/outra cópia 2/{Package}.pak.disabled")]
-    [InlineData(DisableMethod.Zip, $"~mods/{Package}/{Package}.zip!{Package}.pak", $"~mods/{Package}/{Package} (2).zip!{Package}.pak")]
-    public async Task Versao_anterior_do_mesmo_pacote_sai_e_nada_e_sobrescrito(DisableMethod method, string first, string second)
+    [InlineData(DisableMethod.Move)]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task Versao_anterior_do_mesmo_pacote_vai_para_mods_disabled_e_nada_e_sobrescrito(DisableMethod method)
     {
         foreach (var version in new[] { "v1", "v2", "v3" })
         {
@@ -390,8 +391,116 @@ public sealed class InstallerTests : IDisposable
 
         var after = Snapshot();
         Assert.Equal("v3.pak", after[$"~mods/{Package}/{Package}.pak"]);
-        Assert.Equal("v1.pak", after[first]);
-        Assert.Equal("v2.pak", after[second]);
+        // Qualquer que seja o método: na pasta do pacote, em ~mods, só os 4 arquivos da versão nova, sem zip nem .disabled.
+        Assert.Equal(4, after.Keys.Count(k => k.StartsWith($"~mods/{Package}/", StringComparison.Ordinal)));
+        Assert.Equal("v1.pak", after[$"~mods_disabled/{Package}/{Package}.pak.disabled"]);
+        Assert.Equal("v2.pak", after[$"~mods_disabled/outra cópia 2/{Package}/{Package}.pak.disabled"]);
+    }
+
+    [Fact]
+    public async Task Pacote_refeito_na_pasta_de_saida_vai_para_mods_disabled_ao_desfazer()
+    {
+        var before = Snapshot();
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, DisableMethod.Zip, _second);
+        var record = _installer.Execute(plan, plan.Code);
+        // Gerado de novo com o mesmo nome: a pasta de saída já não guarda a versão instalada.
+        File.WriteAllText(Path.Combine(package, Package + ".ucas"), "v2.ucas");
+
+        var undo = _installer.PlanRollback(record);
+        Assert.Null(undo.PackageFolder);
+        Assert.DoesNotContain(undo.Steps, s => s.Kind == StepKind.Delete);
+        Assert.Contains("não guarda mais", Assert.Throws<InstallException>(() => _installer.PlanRollback(record, deletePackage: true)).Message);
+        _installer.Rollback(record, undo.Code);
+
+        // A única cópia da versão instalada não se perde: o pacote inteiro vai para ~mods_disabled.
+        var after = Snapshot();
+        Assert.Equal(before, Mods(after));
+        Assert.Equal("v1.ucas", after[$"~mods_disabled/{Package}/{Package}.ucas.disabled"]);
+        Assert.Equal("v1.pak", after[$"~mods_disabled/{Package}/{Package}.pak.disabled"]);
+        Assert.Equal("v2.ucas", File.ReadAllText(Path.Combine(package, Package + ".ucas")));
+    }
+
+    [Fact]
+    public async Task Copia_instalada_que_mudou_vai_para_mods_disabled_ao_desfazer()
+    {
+        var before = Snapshot();
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, _second);
+        var record = _installer.Execute(plan, plan.Code);
+        File.WriteAllText(Path.Combine(_game.Mods, Package, Package + ".ucas"), "mexido à mão");
+
+        var undo = _installer.PlanRollback(record);
+        Assert.DoesNotContain(undo.Steps, s => s.Kind == StepKind.Delete);
+        _installer.Rollback(record, undo.Code);
+
+        // O pacote fica junto: todos os arquivos dele vão para ~mods_disabled, e o que mudou não se perde.
+        var after = Snapshot();
+        Assert.Equal(before, Mods(after));
+        Assert.Equal("mexido à mão", after[$"~mods_disabled/{Package}/{Package}.ucas.disabled"]);
+        Assert.Equal("v1.pak", after[$"~mods_disabled/{Package}/{Package}.pak.disabled"]);
+    }
+
+    [Fact]
+    public async Task Desfazer_pode_apagar_o_pacote_tambem_da_pasta_de_saida()
+    {
+        var before = Snapshot();
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, DisableMethod.Zip, _first, _second);
+        var record = _installer.Execute(plan, plan.Code);
+
+        var keep = _installer.PlanRollback(record);
+        var delete = _installer.PlanRollback(record, deletePackage: true);
+        Assert.Empty(keep.PackageFiles);
+        Assert.Equal(4, delete.PackageFiles.Count);
+        Assert.All(delete.PackageFiles, f => Assert.True(GameLayout.IsIn(package, f), f));
+        // A confirmação de desfazer sem apagar o pacote não vale para apagá-lo.
+        Assert.NotEqual(keep.Code, delete.Code);
+        Assert.Throws<InstallException>(() => _installer.Rollback(record, keep.Code, deletePackage: true));
+        var result = _installer.Rollback(record, delete.Code, deletePackage: true);
+
+        Assert.Empty(result.KeptPackageFiles);
+        Assert.False(Directory.Exists(package));
+        Assert.Equal(before, Snapshot());
+    }
+
+    [Fact]
+    public async Task Pasta_do_pacote_com_outro_arquivo_fica_na_pasta_de_saida()
+    {
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, DisableMethod.Move, _first);
+        var record = _installer.Execute(plan, plan.Code);
+        // O merge deixa o modelo de decisões ao lado do pacote.
+        File.WriteAllText(Path.Combine(package, "res.json"), "{}");
+
+        var result = _installer.Rollback(record, _installer.PlanRollback(record, deletePackage: true).Code, deletePackage: true);
+
+        Assert.Empty(result.KeptPackageFiles);
+        Assert.Equal(["res.json"], Directory.GetFiles(package).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task Arquivo_do_pacote_que_nao_sai_da_pasta_de_saida_e_avisado_e_o_jogo_volta_ao_que_era()
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "Com privilégio de administrador, a pasta protegida não impede nada.");
+        var before = Snapshot();
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, DisableMethod.Move, _first);
+        var record = _installer.Execute(plan, plan.Code);
+        var undo = _installer.PlanRollback(record, deletePackage: true);
+        Protect(package, true);
+        try
+        {
+            var result = _installer.Rollback(record, undo.Code, deletePackage: true);
+
+            Assert.Equal(undo.PackageFiles.Order(StringComparer.Ordinal), result.KeptPackageFiles.Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            Protect(package, false);
+        }
+
+        Assert.Equal(before, Snapshot());
+        Assert.NotNull(InstallRecord.Load(record).UndoneAt);
     }
 
     [Fact]
@@ -518,7 +627,8 @@ public sealed class InstallerTests : IDisposable
         var record = _installer.Execute(plan, plan.Code);
         var installed = Snapshot();
         var undo = _installer.PlanRollback(record);
-        // O pacote vai para ~mods_disabled; o Dois_P não consegue voltar para ~mods, que ficou protegida.
+        // A cópia do pacote é apagada; o Dois_P não consegue voltar para ~mods, que ficou protegida, e a cópia volta da
+        // pasta de saída.
         Protect(_game.Mods, true);
         try
         {

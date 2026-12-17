@@ -89,6 +89,21 @@ public sealed partial class InstallViewModel : ObservableObject
 
     public bool CanChooseMethod => MethodChanged is not null;
 
+    /// <summary>Refaz o plano de desfazer com ou sem apagar o pacote da pasta de saída. Só ao desfazer.</summary>
+    public Func<Task>? DeletePackageChanged { get; set; }
+
+    /// <summary>Ao desfazer, o pacote sai também da pasta de saída.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    public partial bool DeletesPackage { get; set; }
+
+    partial void OnDeletesPackageChanged(bool value) => _ = DeletePackageChanged?.Invoke();
+
+    /// <summary>Ao desfazer, a pasta de saída guarda exatamente o que foi instalado, e o pacote pode sair de lá também.</summary>
+    public bool CanDeletePackage => DeletePackageChanged is not null && Plan?.PackageFolder is not null;
+
+    public string DeletePackageText => $"Apagar também o pacote de {Plan?.PackageFolder}";
+
     /// <summary>Como os mods que saem deixam de valer.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsMove), nameof(IsRename), nameof(IsZip))]
@@ -144,29 +159,46 @@ public sealed partial class InstallViewModel : ObservableObject
         foreach (var group in plan.Steps.GroupBy(s => (s.Mod, IsEntering: IsEntering(s))))
         {
             var first = group.First();
-            var text = group.Key.IsEntering ? Entering(first) : (entering.Contains(group.Key.Mod) ? "a cópia atual " : "") + Leaving(first);
+            var text = group.Key.IsEntering ? Entering(first) : Leaving(first, current: entering.Contains(group.Key.Mod), plan.PackageFiles.Count > 0);
             Lines.Add(new InstallLine(ModReference.NameOf(group.Key.Mod), group.Key.IsEntering, text));
         }
-        FilesHeader = plan.EmptyFolders.Count == 0 ? $"Ver cada arquivo ({plan.Steps.Count})" : $"Ver cada arquivo ({plan.Steps.Count}) e cada pasta ({plan.EmptyFolders.Count})";
-        FilesText = string.Join('\n', plan.Steps.Select(s => $"{Verb(s)} {Shorten(s.Source)}  →  {Shorten(s.Target)}").Concat(plan.EmptyFolders.Select(f => $"tira a pasta vazia {Shorten(f)}")));
+        var files = plan.Steps.Count + plan.PackageFiles.Count;
+        FilesHeader = plan.EmptyFolders.Count == 0 ? $"Ver cada arquivo ({files})" : $"Ver cada arquivo ({files}) e cada pasta ({plan.EmptyFolders.Count})";
+        FilesText = string.Join('\n', plan.Steps.Select(Describe).Concat(plan.EmptyFolders.Select(f => $"tira a pasta vazia {Shorten(f)}")).Concat(plan.PackageFiles.Select(f => $"apaga {f}")));
         ShowsMethods = CanChooseMethod && plan.Steps.Any(s => !IsEntering(s));
         Promise = PromiseOf(plan);
+        OnPropertyChanged(nameof(CanDeletePackage));
+        OnPropertyChanged(nameof(DeletePackageText));
         ConfirmCommand.NotifyCanExecuteChanged();
     }
 
     private static bool IsEntering(InstallStep step) => step.Kind switch
     {
         StepKind.Copy or StepKind.Extract => true,
-        StepKind.Compress => false,
+        StepKind.Compress or StepKind.Delete => false,
         _ => !GameLayout.IsDisabledName(step.Target),
     };
 
-    private string Leaving(InstallStep step) => step.Kind switch
+    /// <param name="current">Outra cópia do mesmo pacote entra no lugar desta.</param>
+    /// <param name="deletesPackage">O pacote sai também da pasta de saída.</param>
+    private string Leaving(InstallStep step, bool current, bool deletesPackage)
     {
-        StepKind.Compress => $"vira {Path.GetFileName(step.Target)}, na mesma pasta",
-        _ when GameLayout.IsIn(_disabledMods, step.Target) => "sai de ~mods e vai para ~mods_disabled",
-        _ => $"fica em ~mods, com {GameLayout.DisabledSuffix} no nome",
-    };
+        if (step.Kind == StepKind.Delete)
+        {
+            var where = deletesPackage ? " de ~mods e da pasta de saída" : " de ~mods; a pasta de saída guarda os mesmos arquivos";
+            return (current ? "a cópia atual é apagada" : "é apagado") + where;
+        }
+        return (current ? "a cópia atual " : "") + step.Kind switch
+        {
+            StepKind.Compress => $"vira {Path.GetFileName(step.Target)}, na mesma pasta",
+            _ when GameLayout.IsIn(_disabledMods, step.Target) => "sai de ~mods e vai para ~mods_disabled",
+            _ => $"fica em ~mods, com {GameLayout.DisabledSuffix} no nome",
+        };
+    }
+
+    private string Describe(InstallStep step) => step.Kind == StepKind.Delete
+        ? $"apaga {Shorten(step.Source)}  (a pasta de saída guarda um igual)"
+        : $"{Verb(step)} {Shorten(step.Source)}  →  {Shorten(step.Target)}";
 
     private string Entering(InstallStep step) => step.Kind switch
     {
@@ -189,18 +221,18 @@ public sealed partial class InstallViewModel : ObservableObject
     {
         // Com pastas saindo, "nada é apagado" deixaria de ser verdade; nenhum arquivo é, e as pastas estão vazias.
         var nothing = plan.EmptyFolders.Count == 0 ? "Nada é apagado" : "Nenhum arquivo é apagado";
-        var promise = plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
+        var promise = plan.DeletionPromise ?? (plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
             ? "Nada se perde: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que tudo o que está nele volta para o lugar, conferido. A tela Pacotes desfaz a instalação."
             : plan.Method == DisableMethod.Rename
                 ? $"{nothing}: o que sai fica em ~mods, com {GameLayout.DisabledSuffix} no nome, e a tela Pacotes desfaz a instalação."
-                : $"{nothing}: o que sai de ~mods vai para ~mods_disabled, e a tela Pacotes desfaz a instalação.";
+                : $"{nothing}: o que sai de ~mods vai para ~mods_disabled, e a tela Pacotes desfaz a instalação.");
         return plan.EmptyFolders.Count == 0 ? promise : $"{promise} Saem também as pastas vazias que a instalação criou.";
     }
 
     private string Shorten(string path) => path.StartsWith(_root, StringComparison.OrdinalIgnoreCase) ? path[_root.Length..].TrimStart('/', '\\') : path;
 
-    /// <summary>Só confirma o plano que está na tela, feito com o método que está marcado.</summary>
-    private bool CanConfirm => IsGameClosed && Plan is not null && (!CanChooseMethod || Plan.Method == Method);
+    /// <summary>Só confirma o plano que está na tela, feito com o método e a escolha de apagar o pacote que estão marcados.</summary>
+    private bool CanConfirm => IsGameClosed && Plan is not null && (!CanChooseMethod || Plan.Method == Method) && (Plan.PackageFiles.Count > 0) == DeletesPackage;
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
     private Task ConfirmAsync() => _confirm(Plan!);

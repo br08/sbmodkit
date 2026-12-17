@@ -182,7 +182,7 @@ public class InstallScreenTests
 
         Assert.Equal($"Ver cada arquivo ({plan.Steps.Count}) e cada pasta (1)", dialog.FilesHeader);
         Assert.Equal("tira a pasta vazia SB/Content/Paks/~mods/ZZ_Merged_P", dialog.FilesText.Split('\n')[^1]);
-        Assert.StartsWith("Nenhum arquivo é apagado", dialog.Promise);
+        Assert.StartsWith("A cópia do pacote em ~mods é apagada, porque a pasta de saída guarda os mesmos arquivos. Nenhum outro arquivo é apagado.", dialog.Promise);
         Assert.EndsWith("Saem também as pastas vazias que a instalação criou.", dialog.Promise);
     }
 
@@ -201,9 +201,80 @@ public class InstallScreenTests
 
         Assert.False(dialog.ShowsMethods);
         Assert.Contains(dialog.Lines, l => l.Mod == "A_P" && l.IsEntering && l.Text == "sai de A_P.zip e volta a valer");
-        Assert.Contains("zip relido e conferido", dialog.Promise);
+        Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && !l.IsEntering && l.Text == "é apagado de ~mods; a pasta de saída guarda os mesmos arquivos");
+        Assert.Contains("um zip só sai depois que tudo o que está nele volta para o lugar, conferido", dialog.Promise);
         dialog.IsGameClosed = true;
         Assert.True(dialog.ConfirmCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Desfazer_pode_apagar_o_pacote_tambem_da_pasta_de_saida()
+    {
+        var (shell, kit, _) = await OpenAsync();
+        kit.PackageFolder = "/saida/ZZ_Merged_P";
+        var plan = Samples.InstallPlan("ZZ_Merged_P", kit.Mods[0]);
+        kit.Installations.Add(("/registro.sbmodkit.json", new InstallRecord { Package = "ZZ_Merged_P", StartedAt = DateTimeOffset.Now, FinishedAt = DateTimeOffset.Now, Disabled = ["A_P"], Steps = plan.Steps }));
+        var packages = shell.Pages.OfType<PackagesViewModel>().Single();
+        shell.Page = packages;
+        await packages.ShowAsync();
+        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+        var dialog = shell.Dialog!;
+        Assert.True(dialog.CanDeletePackage);
+        Assert.Equal("Apagar também o pacote de /saida/ZZ_Merged_P", dialog.DeletePackageText);
+        Assert.Empty(dialog.Plan!.PackageFiles);
+
+        dialog.DeletesPackage = true;
+        await Task.Yield();
+
+        // O plano é refeito, e é ele que o botão confirma.
+        Assert.Equal([false, true], kit.RollbackDeletes);
+        Assert.Same(dialog, shell.Dialog);
+        Assert.NotEmpty(dialog.Plan!.PackageFiles);
+        Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && l.Text == "é apagado de ~mods e da pasta de saída");
+        Assert.Equal("apaga /saida/ZZ_Merged_P/manifest.json", dialog.FilesText.Split('\n')[^1]);
+        Assert.StartsWith("O pacote é apagado de ~mods e, como você pediu, da pasta de saída.", dialog.Promise);
+        dialog.IsGameClosed = true;
+        await dialog.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal(["/registro.sbmodkit.json"], kit.RolledBack);
+        Assert.Equal("A instalação de ZZ_Merged_P foi desfeita. O pacote também foi apagado de /saida/ZZ_Merged_P.", shell.Notice?.Text);
+    }
+
+    [Fact]
+    public async Task Sem_a_versao_instalada_na_pasta_de_saida_nao_ha_como_apagar_o_pacote()
+    {
+        var (shell, kit, _) = await OpenAsync();
+        var plan = Samples.InstallPlan("ZZ_Merged_P", kit.Mods[0]);
+        kit.Installations.Add(("/registro.sbmodkit.json", new InstallRecord { Package = "ZZ_Merged_P", StartedAt = DateTimeOffset.Now, FinishedAt = DateTimeOffset.Now, Disabled = ["A_P"], Steps = plan.Steps }));
+        var packages = shell.Pages.OfType<PackagesViewModel>().Single();
+        shell.Page = packages;
+        await packages.ShowAsync();
+
+        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+
+        Assert.False(shell.Dialog!.CanDeletePackage);
+    }
+
+    [Fact]
+    public async Task Arquivos_do_pacote_que_ficaram_na_pasta_de_saida_sao_avisados()
+    {
+        var (shell, kit, _) = await OpenAsync();
+        kit.PackageFolder = "/saida/ZZ_Merged_P";
+        kit.RollbackResult = new RollbackResult([], ["/saida/ZZ_Merged_P/ZZ_Merged_P.utoc"]);
+        var plan = Samples.InstallPlan("ZZ_Merged_P", kit.Mods[0]);
+        kit.Installations.Add(("/registro.sbmodkit.json", new InstallRecord { Package = "ZZ_Merged_P", StartedAt = DateTimeOffset.Now, FinishedAt = DateTimeOffset.Now, Disabled = ["A_P"], Steps = plan.Steps }));
+        var packages = shell.Pages.OfType<PackagesViewModel>().Single();
+        shell.Page = packages;
+        await packages.ShowAsync();
+        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+        var dialog = shell.Dialog!;
+        dialog.DeletesPackage = true;
+        await Task.Yield();
+        dialog.IsGameClosed = true;
+
+        await dialog.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal("A instalação de ZZ_Merged_P foi desfeita. 1 arquivo do pacote ficou em /saida/ZZ_Merged_P, porque mudou depois do plano ou está em uso. Apague-o à mão, se quiser.", shell.Notice?.Text);
     }
 
     [Fact]

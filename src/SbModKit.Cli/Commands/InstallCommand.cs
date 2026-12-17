@@ -62,7 +62,11 @@ internal static class InstallCommand
             Description = "Nome do pacote: desfaz a instalação mais recente dele. Também aceita o caminho do registro da instalação, em ~mods_disabled. Sem isto, lista as instalações feitas.",
             Arity = ArgumentArity.ZeroOrOne,
         };
-        var command = new Command("rollback", "Desfaz uma instalação: o pacote sai de ~mods, os mods que estavam lá voltam, e saem as pastas que ela criou e que ficaram vazias.") { record, Confirm };
+        var deletePackage = new Option<bool>("--delete-package")
+        {
+            Description = "Apaga também o pacote da pasta de saída. Só vale se ela ainda guarda a versão instalada; sem ele, as escolhas com que o pacote foi feito se perdem.",
+        };
+        var command = new Command("rollback", "Desfaz uma instalação: o pacote sai de ~mods, os mods que estavam lá voltam, e saem as pastas que ela criou e que ficaram vazias.") { record, deletePackage, Confirm };
         command.SetWorkspaceAction((workspace, parse, _) =>
         {
             if (parse.GetValue(record) is not { } argument)
@@ -71,14 +75,23 @@ internal static class InstallCommand
                 return Task.FromResult(CliContext.Ok);
             }
             var path = workspace.Installer.FindRecord(Toolchain.HostPath.FromUser(argument));
-            var plan = workspace.Installer.PlanRollback(path);
+            var plan = workspace.Installer.PlanRollback(path, parse.GetValue(deletePackage));
             AnsiConsole.MarkupLineInterpolated($"Desfazer a instalação de [bold]{plan.Package}[/] feita em {InstallRecord.Load(path).StartedAt:yyyy-MM-dd HH:mm}");
             Print(plan, workspace.Game.Paks);
             if (!IsConfirmed(parse, plan)) return Task.FromResult(CliContext.NeedsDecision);
-            var removed = workspace.Installer.Rollback(path, plan.Code);
+            var result = workspace.Installer.Rollback(path, plan.Code, plan.PackageFiles.Count > 0);
             AnsiConsole.MarkupLine("[green]Desfeito.[/]");
-            var kept = plan.EmptyFolders.Except(removed, StringComparer.OrdinalIgnoreCase).Select(f => Path.GetRelativePath(workspace.Game.Paks, f)).ToList();
+            var kept = plan.EmptyFolders.Except(result.RemovedFolders, StringComparer.OrdinalIgnoreCase).Select(f => Path.GetRelativePath(workspace.Game.Paks, f)).ToList();
             if (kept.Count > 0) AnsiConsole.MarkupLineInterpolated($"[grey]Estas pastas ficaram, porque não estavam vazias ou não puderam sair; elas não atrapalham o jogo: {string.Join(", ", kept)}[/]");
+            if (result.KeptPackageFiles.Count > 0)
+            {
+                AnsiConsole.MarkupLineInterpolated($"[yellow]Não consegui apagar da pasta de saída estes arquivos do pacote, que mudaram depois do plano ou estão em uso; apague-os à mão se quiser:[/]");
+                foreach (var file in result.KeptPackageFiles) CliContext.WriteUnwrapped("  " + file);
+            }
+            else if (plan.PackageFolder is { } folder && plan.PackageFiles.Count == 0)
+            {
+                AnsiConsole.MarkupLineInterpolated($"[grey]O pacote continua em {folder}. Para apagá-lo também, desfaça com --delete-package.[/]");
+            }
             return Task.FromResult(CliContext.Ok);
         });
         return command;
@@ -114,6 +127,7 @@ internal static class InstallCommand
                 StepKind.Copy => ("copia", $"{from} → {Path.GetRelativePath(paks, to)}"),
                 StepKind.Compress => ("compacta", $"{Path.GetRelativePath(paks, from)} → {Path.GetRelativePath(paks, first.Target)}"),
                 StepKind.Extract => ("extrai", $"{Path.GetRelativePath(paks, first.Source)} → {Path.GetRelativePath(paks, to)}"),
+                StepKind.Delete => ("apaga", $"{Path.GetRelativePath(paks, from)}; a pasta de saída guarda os mesmos arquivos, em {to}"),
                 _ when from.Equals(to, StringComparison.OrdinalIgnoreCase) => ("renomeia", $"{Path.GetRelativePath(paks, from)}, {(GameLayout.IsDisabledName(first.Target) ? "com" : "sem")} {GameLayout.DisabledSuffix} no nome"),
                 _ => ("move", $"{Path.GetRelativePath(paks, from)} → {Path.GetRelativePath(paks, to)}"),
             };
@@ -124,6 +138,10 @@ internal static class InstallCommand
             var folders = string.Join(", ", plan.EmptyFolders.Select(f => Path.GetRelativePath(paks, f)));
             AnsiConsole.MarkupLineInterpolated($"  {"tira",-8} {(plan.EmptyFolders.Count == 1 ? "a pasta vazia" : $"as {plan.EmptyFolders.Count} pastas vazias")} que a instalação criou: {folders}");
         }
+        if (plan.PackageFiles.Count > 0)
+        {
+            AnsiConsole.MarkupLineInterpolated($"  {"apaga",-8} [bold]{plan.Package}[/] da pasta de saída ({plan.PackageFiles.Count} arquivos): {plan.PackageFolder}");
+        }
     }
 
     /// <summary>O que acontece com o que sai, conforme o método.</summary>
@@ -131,11 +149,11 @@ internal static class InstallCommand
     {
         // Com pastas saindo, "nada é apagado" deixaria de ser verdade; nenhum arquivo é, e as pastas estão vazias.
         var nothing = plan.EmptyFolders.Count == 0 ? "Nada é apagado" : "Nenhum arquivo é apagado";
-        var promise = plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
+        var promise = plan.DeletionPromise ?? (plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
             ? "Nada se perde: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que tudo o que está nele volta para o lugar, conferido."
             : plan.Method == DisableMethod.Rename
                 ? $"{nothing}: o que sai fica onde está, com {GameLayout.DisabledSuffix} no nome."
-                : $"{nothing}: o que sai vai para ~mods_disabled.";
+                : $"{nothing}: o que sai vai para ~mods_disabled.");
         return plan.EmptyFolders.Count == 0 ? promise : $"{promise} Saem também as pastas vazias que a instalação criou.";
     }
 
