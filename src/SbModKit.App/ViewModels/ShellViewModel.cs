@@ -252,8 +252,11 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     public async Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null)
     {
+        string? backup = null;
         var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
         dialog.MethodChanged = ChangeMethodAsync;
+        dialog.ChooseBackup = ChooseBackupAsync;
+        dialog.ClearBackup = () => UseBackupAsync(null);
         foreach (var note in notes ?? []) dialog.Notes.Add(note);
         InstallPreview? preview = null;
         if (!await PlanAsync()) return;
@@ -263,9 +266,22 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
         Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
         {
-            preview = await _kit!.PlanInstallAsync(packageDirectory, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, cancellation);
+            preview = await _kit!.PlanInstallAsync(packageDirectory, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, backup, cancellation);
             dialog.Show(preview.Plan);
         });
+
+        async Task ChooseBackupAsync()
+        {
+            if (await _platform.PickFolderAsync("Escolha para onde vai a versão anterior do pacote") is { } folder) await UseBackupAsync(folder);
+        }
+
+        async Task UseBackupAsync(string? folder)
+        {
+            var previous = backup;
+            backup = folder;
+            // Uma pasta recusada, como uma dentro do jogo, vira recado, e o plano na tela continua o de antes.
+            if (!await PlanAsync()) backup = previous;
+        }
 
         // A escolha fica guardada para a próxima instalação.
         async Task ChangeMethodAsync()

@@ -25,15 +25,25 @@ internal static class InstallCommand
             Description = "Como os mods que saem deixam de valer: move (vão para ~mods_disabled, o padrão), rename (ficam onde estão, com .disabled no nome) ou zip (viram um zip na mesma pasta; os originais só saem depois que o zip é relido e conferido).",
             HelpName = "move|rename|zip",
         };
-        var command = new Command("install", "Põe um pacote gerado em ~mods e tira os mods que ele substitui. Mostra o plano e pede confirmação; nada se perde.") { package, disable, method, Confirm };
+        var backup = new Option<string?>("--backup")
+        {
+            Description = "Numa reinstalação, manda para esta pasta a versão do pacote que já está instalada, antes de apagá-la de ~mods. O plano avisa quando ela não existe em nenhum outro lugar.",
+            HelpName = "pasta",
+        };
+        var command = new Command("install", "Põe um pacote gerado em ~mods e tira os mods que ele substitui. Mostra o plano e pede confirmação.") { package, disable, method, backup, Confirm };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var mods = new List<ModPackage>();
             foreach (var name in parse.GetValue(disable) ?? []) mods.Add(await workspace.FindModAsync(name, cancellation));
-            var preview = await workspace.PlanInstallAsync(parse.GetRequiredValue(package), mods, parse.GetValue(method), cancellation);
+            var backupFolder = parse.GetValue(backup) is { } given ? Toolchain.HostPath.FromUser(given) : null;
+            var preview = await workspace.PlanInstallAsync(parse.GetRequiredValue(package), mods, parse.GetValue(method), backupFolder, cancellation);
 
             AnsiConsole.MarkupLineInterpolated($"Instalar [bold]{preview.Plan.Package}[/] em {workspace.Game.Mods}");
             Print(preview.Plan, workspace.Game.Paks);
+            if (preview.Plan.UniqueFiles.Count > 0)
+            {
+                AnsiConsole.MarkupLineInterpolated($"[yellow]Atenção:[/] a versão de {preview.Plan.Package} instalada hoje não existe em nenhum outro lugar. Com a nova, ela é apagada de ~mods e se perde. Para guardá-la antes: --backup <pasta>");
+            }
             foreach (var mod in preview.NotInstalled) AnsiConsole.MarkupLineInterpolated($"  [grey]{mod} faz parte do pacote e não está instalado[/]");
             foreach (var mod in preview.Overlapping)
             {
@@ -87,6 +97,10 @@ internal static class InstallCommand
             if (plan.UniqueFiles.Count > 0)
             {
                 AnsiConsole.MarkupLineInterpolated($"[yellow]Atenção:[/] a versão instalada de {plan.Package} não existe em nenhum outro lugar, nem na pasta de saída. Desfeita a instalação, ela se perde. Para guardar uma cópia antes: --backup <pasta>");
+            }
+            if (plan.MissingFiles.Count > 0)
+            {
+                AnsiConsole.MarkupLineInterpolated($"[yellow]Atenção:[/] a versão anterior de {plan.Package} não volta para ~mods, porque não ficou uma cópia dela, ou a que ficou mudou.");
             }
             if (!IsConfirmed(parse, plan)) return Task.FromResult(CliContext.NeedsDecision);
             var result = workspace.Installer.Rollback(path, plan.Code, plan.PackageFiles.Count > 0, backupFolder);
@@ -162,13 +176,17 @@ internal static class InstallCommand
     {
         // Com pastas saindo, "nada é apagado" deixaria de ser verdade; nenhum arquivo é, e as pastas estão vazias.
         var nothing = plan.EmptyFolders.Count == 0 ? "Nada é apagado" : "Nenhum arquivo é apagado";
-        var promise = plan.UndoPromise ?? (plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
+        var promise = plan.UndoPromise ?? Previous(plan, plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
             ? "Nada se perde: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que tudo o que está nele volta para o lugar, conferido."
             : plan.Method == DisableMethod.Rename
                 ? $"{nothing}: o que sai fica onde está, com {GameLayout.DisabledSuffix} no nome."
                 : $"{nothing}: o que sai vai para ~mods_disabled.");
         return plan.EmptyFolders.Count == 0 ? promise : $"{promise} Saem também as pastas vazias que a instalação criou.";
     }
+
+    /// <summary>Numa reinstalação, a promessa vale para tudo fora a versão anterior do pacote, que é dita antes.</summary>
+    private static string Previous(InstallPlan plan, string promise) =>
+        plan.PreviousPromise is { } previous ? $"{previous} Fora ela, {char.ToLowerInvariant(promise[0])}{promise[1..]}" : promise;
 
     /// <summary>A regra 1 da §4.2: sem um "sim" explícito, nada acontece.</summary>
     private static bool IsConfirmed(ParseResult parse, InstallPlan plan)

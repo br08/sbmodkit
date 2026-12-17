@@ -296,7 +296,7 @@ public class InstallScreenTests
         var dialog = await UndoAsync(shell, kit);
         Assert.True(dialog.WarnsLoss);
         Assert.False(dialog.HasBackup);
-        Assert.Equal("A versão instalada de ZZ_Merged_P não existe em nenhum outro lugar, nem na pasta de saída. Desfeita a instalação, ela se perde.", dialog.LossText);
+        Assert.Equal("A versão instalada de ZZ_Merged_P não existe em nenhum outro lugar, nem na pasta de saída. Desfeita a instalação, ela se perde.", dialog.BackupOffer);
         Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && l.Text == "é apagado de ~mods, e não fica outra cópia");
         Assert.StartsWith("A cópia do pacote em ~mods é apagada, e esta versão dele não existe em nenhum outro lugar.", dialog.Promise);
 
@@ -359,8 +359,89 @@ public class InstallScreenTests
 
         var dialog = await UndoAsync(shell, kit);
 
+        Assert.False(dialog.OffersBackup);
         Assert.False(dialog.WarnsLoss);
         Assert.False(dialog.HasBackup);
+        Assert.False(dialog.WarnsMissing);
+    }
+
+    [Fact]
+    public async Task Desfazer_uma_reinstalacao_avisa_quando_a_versao_anterior_nao_volta()
+    {
+        var (shell, kit, _) = await OpenAsync();
+        kit.Missing.Add("/jogo/SB/Content/Paks/~mods/ZZ_Merged_P/ZZ_Merged_P.utoc");
+
+        var dialog = await UndoAsync(shell, kit);
+
+        Assert.True(dialog.WarnsMissing);
+        Assert.Equal("A versão anterior de ZZ_Merged_P não volta para ~mods, porque não ficou uma cópia dela, ou a que ficou mudou. Desfeita esta instalação, o pacote sai do jogo.", dialog.MissingText);
+    }
+
+    [Fact]
+    public async Task Reinstalar_oferece_mandar_a_versao_anterior_para_uma_pasta()
+    {
+        var (shell, kit, platform) = await OpenAsync();
+        kit.Previous = "";
+        await shell.InstallAsync("/saida/ZZ_Merged_P");
+        var dialog = shell.Dialog!;
+        Assert.True(dialog.OffersBackup);
+        Assert.True(dialog.WarnsLoss);
+        Assert.Equal("A versão de ZZ_Merged_P instalada hoje não existe em nenhum outro lugar. Com a nova, ela é apagada de ~mods e se perde.", dialog.BackupOffer);
+        Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && !l.IsEntering && l.Text == "a cópia atual é apagada de ~mods, e não fica outra cópia");
+        Assert.StartsWith("A versão anterior do pacote é apagada de ~mods, e ela não existe em nenhum outro lugar. Fora ela, nada é apagado: o que sai de ~mods vai para ~mods_disabled", dialog.Promise);
+
+        platform.PickedFolder = "/copias";
+        await dialog.ChooseBackupCommand.ExecuteAsync(null);
+
+        Assert.Equal([null, "/copias"], kit.InstallBackups);
+        Assert.False(dialog.OffersBackup);
+        Assert.True(dialog.HasBackup);
+        Assert.Equal("Antes de a nova entrar, a versão anterior vai para /copias/ZZ_Merged_P.", dialog.BackupText);
+        Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && !l.IsEntering && l.Text == "a cópia atual é apagada de ~mods; antes, uma cópia vai para /copias/ZZ_Merged_P");
+        dialog.IsGameClosed = true;
+        await dialog.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal("/copias/ZZ_Merged_P", Assert.Single(kit.Installed).BackupDirectory);
+    }
+
+    [Fact]
+    public async Task Reinstalar_com_a_versao_anterior_em_outro_lugar_oferece_a_copia_sem_alarme()
+    {
+        var (shell, kit, _) = await OpenAsync();
+        kit.Previous = "/saida antiga/ZZ_Merged_P/ZZ_Merged_P.utoc";
+
+        await shell.InstallAsync("/saida/ZZ_Merged_P");
+        var dialog = shell.Dialog!;
+
+        Assert.True(dialog.OffersBackup);
+        Assert.False(dialog.WarnsLoss);
+        Assert.True(dialog.OffersQuietly);
+        Assert.Equal("A versão de ZZ_Merged_P instalada hoje é apagada de ~mods. Fica uma cópia igual em /saida antiga/ZZ_Merged_P.", dialog.BackupOffer);
+    }
+
+    [Fact]
+    public async Task Reinstalar_sem_mods_saindo_nao_mostra_a_escolha_do_metodo()
+    {
+        var (shell, kit, _) = await OpenAsync();
+        kit.Leaving.Clear();
+        kit.Previous = "";
+
+        await shell.InstallAsync("/saida/ZZ_Merged_P");
+
+        // O método é para os mods que saem; a versão anterior do pacote sai apagada, qualquer que seja ele.
+        Assert.False(shell.Dialog!.ShowsMethods);
+        Assert.True(shell.Dialog.OffersBackup);
+    }
+
+    [Fact]
+    public async Task Instalar_sem_versao_anterior_nao_oferece_copia()
+    {
+        var (shell, _, _) = await OpenAsync();
+
+        await shell.InstallAsync("/saida/ZZ_Merged_P");
+
+        Assert.False(shell.Dialog!.OffersBackup);
+        Assert.False(shell.Dialog.HasBackup);
     }
 
     [Fact]

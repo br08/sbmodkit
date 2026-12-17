@@ -66,6 +66,18 @@ internal sealed class FakeKit : IModKit
     /// <summary>Os arquivos da cópia instalada que, segundo o plano de desfazer, não existem em outro lugar.</summary>
     public List<string> Unique { get; } = [];
 
+    /// <summary>Os arquivos da versão anterior que, segundo o plano de desfazer, não voltam.</summary>
+    public List<string> Missing { get; } = [];
+
+    /// <summary>
+    /// Uma versão anterior do pacote está instalada, e a instalação a tira. O valor diz onde fica um arquivo igual a
+    /// ela, ou é vazio se não fica nenhum; nulo se não há versão anterior.
+    /// </summary>
+    public string? Previous { get; set; }
+
+    /// <summary>A pasta para a versão anterior em cada plano de instalação pedido.</summary>
+    public List<string?> InstallBackups { get; } = [];
+
     /// <summary>O que desfazer devolve.</summary>
     public RollbackResult RollbackResult { get; set; } = new([], []);
 
@@ -118,15 +130,35 @@ internal sealed class FakeKit : IModKit
 
     public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, CancellationToken cancellation) => Task.FromResult(Built(name, PackageKind.Edit, plan.Mod.Id));
 
-    public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation)
+    public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
     {
+        // Como o workspace: nunca dentro da pasta do jogo.
+        if (backupFolder?.StartsWith("/jogo", StringComparison.Ordinal) == true) throw new InstallException($"\"{backupFolder}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para a cópia.");
         InstallPlans.Add(alsoDisable);
         InstallMethods.Add(method);
+        InstallBackups.Add(backupFolder);
         var name = Path.GetFileName(package);
         var manifest = Samples.Manifest(name, PackageKind.Merge, Samples.Build);
+        var plan = Samples.InstallPlan(name, method, [.. Leaving, .. alsoDisable]);
+        if (Previous is not null)
+        {
+            // Como no Installer: a versão anterior vai para a pasta escolhida, se houver, e é apagada de ~mods.
+            var old = $"/jogo/SB/Content/Paks/~mods/{name}/{name}.utoc";
+            var backup = backupFolder is null ? null : $"{backupFolder}/{name}";
+            var kept = backup is null ? Previous : $"{backup}/{name}.utoc";
+            List<InstallStep> previous = backup is null ? [] : [new InstallStep(StepKind.Copy, name, old, kept, "antiga")];
+            previous.Add(new InstallStep(StepKind.Delete, name, old, kept, "antiga"));
+            plan = plan with
+            {
+                Steps = [.. plan.Steps.Where(s => s.Kind != StepKind.Copy), .. previous, .. plan.Steps.Where(s => s.Kind == StepKind.Copy)],
+                UniqueFiles = backup is null && Previous.Length == 0 ? [old] : [],
+                BackupFolder = backupFolder,
+                BackupDirectory = backup,
+            };
+        }
         return Task.FromResult(new InstallPreview
         {
-            Plan = Samples.InstallPlan(name, method, [.. Leaving, .. alsoDisable]),
+            Plan = plan,
             Manifest = manifest,
             Overlapping = [.. Overlapping.Where(m => !alsoDisable.Contains(m))],
             NotInstalled = [],
@@ -175,6 +207,7 @@ internal sealed class FakeKit : IModKit
             PackageFolder = PackageFolder,
             PackageFiles = deletePackage ? [$"{PackageFolder}/{installation.Package}.utoc", $"{PackageFolder}/manifest.json"] : [],
             UniqueFiles = backupFolder is null ? [.. Unique] : [],
+            MissingFiles = [.. Missing],
             BackupFolder = backupFolder,
             BackupDirectory = backupFolder is null ? null : $"{backupFolder}/{installation.Package}",
         });

@@ -29,12 +29,19 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <Border Classes="warning" IsVisible="{Binding WarnsMissing}">
+            <TextBlock Classes="wrap" Text="{Binding MissingText}" />
+          </Border>
           <Border Classes="warning" IsVisible="{Binding WarnsLoss}">
             <StackPanel Spacing="8">
-              <TextBlock Classes="wrap" Text="{Binding LossText}" />
+              <TextBlock Classes="wrap" Text="{Binding BackupOffer}" />
               <Button HorizontalAlignment="Left" Command="{Binding ChooseBackupCommand}">Guardar uma cópia em…</Button>
             </StackPanel>
           </Border>
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding OffersQuietly}">
+            <TextBlock Classes="wrap" VerticalAlignment="Center" Text="{Binding BackupOffer}" />
+            <Button Grid.Column="1" Classes="quiet" Margin="12,0,0,0" Command="{Binding ChooseBackupCommand}">Guardar uma cópia em…</Button>
+          </Grid>
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasBackup}">
             <TextBlock Classes="wrap" VerticalAlignment="Center" Text="{Binding BackupText}" />
             <Button Grid.Column="1" Classes="quiet" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}">Não guardar</Button>
