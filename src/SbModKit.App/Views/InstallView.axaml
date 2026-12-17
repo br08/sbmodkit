@@ -8,6 +8,12 @@
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Classes="title" Text="{Binding Title}" Margin="0,0,0,14" />
       <StackPanel DockPanel.Dock="Bottom" Spacing="14" Margin="0,16,0,0">
+        <CheckBox IsChecked="{Binding DeletesPackage}" IsVisible="{Binding CanDeletePackage}">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="wrap" Text="{Binding DeletePackageText}" />
+            <TextBlock Classes="muted small wrap" Text="Ele não é preciso para desfazer. Apagado, ele some da tela Pacotes, e as escolhas com que foi feito se perdem." />
+          </StackPanel>
+        </CheckBox>
         <CheckBox IsChecked="{Binding IsGameClosed}">O jogo está fechado</CheckBox>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
           <Button Command="{Binding CancelCommand}" IsCancel="True">Agora não</Button>

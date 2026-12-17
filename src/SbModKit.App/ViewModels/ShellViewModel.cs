@@ -278,15 +278,35 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public Task RollbackAsync(string record) => RunAsync("Vendo o que há para desfazer…", async cancellation =>
     {
         var dialog = new InstallViewModel("Desfazer a instalação", "Desfazer", _kit!.GameFolder, ConfirmAsync, () => Dialog = null);
-        dialog.Show(await _kit.PlanRollbackAsync(record, cancellation));
+        dialog.DeletePackageChanged = ReplanAsync;
+        dialog.Show(await _kit.PlanRollbackAsync(record, deletePackage: false, cancellation));
         Dialog = dialog;
+
+        async Task ReplanAsync()
+        {
+            // Sem um plano novo, a janela mostraria um plano diferente do que o usuário marcou.
+            if (!await RunAsync("Planejando…", async c => dialog.Show(await _kit!.PlanRollbackAsync(record, dialog.DeletesPackage, c)))) Dialog = null;
+        }
 
         async Task ConfirmAsync(InstallPlan plan)
         {
-            if (!await WriteGameAsync("Desfazendo a instalação…", () => _kit!.RollbackAsync(record, plan))) return;
-            await FinishAsync($"A instalação de {plan.Package} foi desfeita.");
+            RollbackResult? result = null;
+            if (!await WriteGameAsync("Desfazendo a instalação…", async () => result = await _kit!.RollbackAsync(record, plan))) return;
+            await FinishAsync(RolledBack(plan, result!));
         }
     });
+
+    private static string RolledBack(InstallPlan plan, RollbackResult result)
+    {
+        var text = $"A instalação de {plan.Package} foi desfeita.";
+        return result.KeptPackageFiles.Count switch
+        {
+            0 when plan.PackageFiles.Count > 0 => $"{text} O pacote também foi apagado de {plan.PackageFolder}.",
+            0 => text,
+            1 => $"{text} 1 arquivo do pacote ficou em {plan.PackageFolder}, porque mudou depois do plano ou está em uso. Apague-o à mão, se quiser.",
+            var n => $"{text} {n} arquivos do pacote ficaram em {plan.PackageFolder}, porque mudaram depois do plano ou estão em uso. Apague-os à mão, se quiser.",
+        };
+    }
 
     /// <summary>A pasta de mods mudou: fecha a janela de confirmação e lê tudo de novo.</summary>
     private async Task FinishAsync(string text)

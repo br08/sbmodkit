@@ -46,6 +46,15 @@ internal sealed class FakeKit : IModKit
 
     public List<string> RolledBack { get; } = [];
 
+    /// <summary>A pasta do pacote que o plano de desfazer diz que a pasta de saída guarda; nula se não guarda.</summary>
+    public string? PackageFolder { get; set; }
+
+    /// <summary>Se cada plano de desfazer pedido apaga o pacote da pasta de saída.</summary>
+    public List<bool> RollbackDeletes { get; } = [];
+
+    /// <summary>O que desfazer devolve.</summary>
+    public RollbackResult RollbackResult { get; set; } = new([], []);
+
     public int Scans { get; private set; }
 
     public RebasePlan? Rebase { get; set; }
@@ -119,17 +128,34 @@ internal sealed class FakeKit : IModKit
     public Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) =>
         Task.FromResult<IReadOnlyList<(string Path, InstallRecord Record)>>([.. Installations]);
 
-    public Task<InstallPlan> PlanRollbackAsync(string record, CancellationToken cancellation)
+    public Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, CancellationToken cancellation)
     {
+        RollbackDeletes.Add(deletePackage);
         var installation = Installations.Single(i => i.Path == record).Record;
         return Task.FromResult(new InstallPlan
         {
             Package = installation.Package,
-            Steps = [.. installation.Steps.Select(s => s with { Kind = s.Kind == StepKind.Compress ? StepKind.Extract : s.Kind, Source = s.Target, Target = s.Source })],
+            // Como no Installer: o pacote é apagado de ~mods, porque a pasta de saída guarda os mesmos arquivos.
+            Steps =
+            [
+                .. installation.Steps.Select(s => s with
+                {
+                    Kind = s.Kind switch
+                    {
+                        StepKind.Compress => StepKind.Extract,
+                        StepKind.Copy => StepKind.Delete,
+                        var kind => kind,
+                    },
+                    Source = s.Target,
+                    Target = s.Source,
+                }),
+            ],
             Disabled = [installation.Package],
             // Como no Installer: ao desfazer, o pacote vai para ~mods_disabled, qualquer que seja o método.
             Method = DisableMethod.Move,
             EmptyFolders = installation.CreatedFolders ?? [],
+            PackageFolder = PackageFolder,
+            PackageFiles = deletePackage ? [$"{PackageFolder}/{installation.Package}.utoc", $"{PackageFolder}/manifest.json"] : [],
         });
     }
 
@@ -139,10 +165,10 @@ internal sealed class FakeKit : IModKit
         Installed.Add(confirmed);
     }
 
-    public Task RollbackAsync(string record, InstallPlan confirmed)
+    public Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed)
     {
         RolledBack.Add(record);
-        return Task.CompletedTask;
+        return Task.FromResult(RollbackResult);
     }
 
     private static BuiltPackage Built(string name, PackageKind kind, params string[] mods) =>
