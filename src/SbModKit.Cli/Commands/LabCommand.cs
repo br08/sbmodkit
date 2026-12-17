@@ -51,6 +51,20 @@ internal static class LabCommand
             return CliContext.Ok;
         });
         lab.Subcommands.Add(copies);
+
+        var dependency = new Command("dependencia", "Um mod que mostra, na tela Mods, o quadro Isso também desfaz. Não é para instalar.");
+        dependency.SetWorkspaceAction(async (workspace, _, cancellation) =>
+        {
+            var directory = Path.Combine(workspace.OutputDirectory, "testes-no-jogo", "dependencia");
+            await AnsiConsole.Status().StartAsync("Gerando e conferindo o mod…", _ => workspace.BuildDependencyProbeAsync(directory, cancellation));
+
+            AnsiConsole.MarkupLine("Mod gerado e conferido. Nada foi instalado, e este mod não é para instalar:");
+            CliContext.WriteUnwrapped("  " + Path.Combine(directory, DependencyProbe.Folder, DependencyProbe.PackageName + ".utoc"));
+            AnsiConsole.MarkupLineInterpolated($"Abra-o na tela Mods com [bold]Abrir arquivo…[/] e desligue o grupo [bold]{DependencyProbe.ChangedRow}[/]: aparece o quadro [bold]Isso também desfaz[/].");
+            AnsiConsole.MarkupLine("Para testar, siga [bold]docs/TESTES-NO-JOGO.md[/].");
+            return CliContext.Ok;
+        });
+        lab.Subcommands.Add(dependency);
         return lab;
     }
 }

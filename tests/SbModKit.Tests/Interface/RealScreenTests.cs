@@ -1,8 +1,12 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SbModKit.App.Services;
 using SbModKit.App.ViewModels;
 using SbModKit.Tests.Support;
+using SbModKit.Toolchain;
+using SbModKit.Toolchain.Probes;
 
 namespace SbModKit.Tests.Interface;
 
@@ -70,6 +74,39 @@ public class RealScreenTests(GameFixture fixture)
         merge.Prefer(merge.Conflicts[0].Conflict.Sides[0].Mods[0]);
         screen.Save("real-3-juntar-revisao");
         screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task O_mod_de_teste_mostra_o_quadro_Isso_tambem_desfaz()
+    {
+        var workspace = await fixture.OpenWorkspaceAsync();
+        using var output = new TempDirectory(fixture.WorkDirectory, "dependencia");
+        await workspace.BuildDependencyProbeAsync(output.Path, TestContext.Current.CancellationToken);
+        using var kit = new WorkspaceModKit(workspace);
+        var platform = new FakePlatform(_ => kit) { PickedMod = Path.Combine(output.Path, DependencyProbe.Folder, DependencyProbe.PackageName + ".utoc") };
+        var shell = new ShellViewModel(platform);
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var mods = (ModsViewModel)shell.Page!;
+
+        // Como no Abrir arquivo…: o mod não está instalado.
+        await mods.OpenFileCommand.ExecuteAsync(null);
+        var detail = mods.Detail!;
+        await UntilAsync(() => !detail.IsLoading);
+        Assert.Null(detail.Error);
+        Assert.Equal(DependencyProbe.PackageName, detail.Item.Name);
+        Assert.False(detail.HasDependents);
+        screen.Pump();
+
+        screen.Click(screen.Find<ToggleSwitch>(t => AutomationProperties.GetName(t) == DependencyProbe.ChangedRow));
+        Assert.True(detail.HasDependents);
+        Assert.Equal(["UITutorialTable / Test_Final: tira UITutorialTable/Test_Final, que volta a ser citada"], detail.Dependents);
+        Assert.Equal("1 de 1 sai junto com o que foi desligado", detail.Groups.Single(g => g.Title != DependencyProbe.ChangedRow).UndoneText);
+        screen.Save("real-5-isso-tambem-desfaz");
+        screen.AssertNoBindingErrors();
+
+        detail.Groups.Single(g => g.Title == DependencyProbe.ChangedRow).IsOn = true;
+        Assert.False(detail.HasDependents);
     }
 
     /// <summary>Deixa a interface trabalhar até a condição valer, o que inclui o que roda fora dela.</summary>
