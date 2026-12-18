@@ -6,6 +6,7 @@ Um mod de tabela traz a tabela inteira. Se ele foi feito antes de uma atualizaç
 sbmod rebase                            lista os pacotes e diz quais precisam ser refeitos
 sbmod rebase 00_Merged_P --dry-run      mostra o que mudaria
 sbmod rebase 00_Merged_P                refaz com as mesmas decisões
+sbmod rebase 00_Merged_P --replace      também por cima de uma cópia guardada com esse nome
 sbmod install 00_Merged_P               troca a versão instalada
 ```
 
