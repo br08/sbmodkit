@@ -106,16 +106,22 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// ele escolheu; depois, apagar. Cada passo que apaga diz onde fica um arquivo igual, se houver.
     /// </summary>
     /// <param name="folder">A pasta do pacote em <c>~mods</c>; a cópia repete o que está dentro dela.</param>
-    /// <returns>Os passos, e os arquivos que não existem iguais em nenhum outro lugar.</returns>
-    private static (List<InstallStep> Steps, List<string> Unique) Remove(string package, string folder, IReadOnlyList<(string File, string Hash, string? Elsewhere)> files, string? backup)
+    /// <param name="stays">
+    /// Os que vão para a cópia, mas não saem de <c>~mods</c>: ao desfazer uma reinstalação, os que a versão anterior tem
+    /// iguais. A cópia leva o pacote inteiro.
+    /// </param>
+    /// <returns>Os passos, e os arquivos que saem e não existem iguais em nenhum outro lugar.</returns>
+    private static (List<InstallStep> Steps, List<string> Unique) Remove(
+        string package, string folder, IReadOnlyList<(string File, string Hash, string? Elsewhere)> files, string? backup, IReadOnlySet<string>? stays = null)
     {
         // O .pak primeiro: sem ele, o jogo já não monta o resto do pacote.
         var ordered = files.OrderBy(f => !f.File.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)).ToList();
         string KeptAt((string File, string Hash, string? Elsewhere) f) => backup is not null ? Path.Combine(backup, Path.GetRelativePath(folder, f.File)) : f.Elsewhere ?? "";
         var steps = new List<InstallStep>();
         if (backup is not null) steps.AddRange(ordered.Select(f => new InstallStep(StepKind.Copy, package, f.File, KeptAt(f), f.Hash)));
-        steps.AddRange(ordered.Select(f => new InstallStep(StepKind.Delete, package, f.File, KeptAt(f), f.Hash)));
-        return (steps, backup is null ? [.. ordered.Where(f => f.Elsewhere is null).Select(f => f.File)] : []);
+        var leaving = ordered.Where(f => stays is null || !stays.Contains(f.File)).ToList();
+        steps.AddRange(leaving.Select(f => new InstallStep(StepKind.Delete, package, f.File, KeptAt(f), f.Hash)));
+        return (steps, backup is null ? [.. leaving.Where(f => f.Elsewhere is null).Select(f => f.File)] : []);
     }
 
     /// <summary>Executa o plano. Se algo falhar no meio, devolve tudo ao lugar.</summary>
@@ -166,9 +172,10 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// <c>.disabled</c> ou do zip. A cópia instalada do pacote é apagada de <c>~mods</c>, qualquer que seja o método,
     /// porque desfazer não é desativar; nada dela vai para <c>~mods_disabled</c>. Se ela não existe igual em nenhum outro
     /// lugar, o plano diz quais arquivos (<see cref="InstallPlan.UniqueFiles"/>), e o usuário pode pedir que uma cópia
-    /// seja guardada antes. Numa reinstalação, a versão anterior volta da cópia que ficou dela; se não ficou nenhuma, o
-    /// plano diz o que não volta (<see cref="InstallPlan.MissingFiles"/>). No fim, saem as pastas que a instalação criou e
-    /// que ficaram vazias, como a do pacote em <c>~mods</c>.
+    /// seja guardada antes. Numa reinstalação, a versão anterior volta inteira da cópia que ficou dela, e o que ela tem
+    /// igual à versão nova, como o .pak, fica onde está. Se falta a cópia de algum arquivo dela, nada dela volta, o pacote
+    /// sai do jogo, e o plano diz o que falta (<see cref="InstallPlan.MissingFiles"/>). No fim, saem as pastas que a
+    /// instalação criou e que ficaram vazias, como a do pacote em <c>~mods</c>.
     /// </summary>
     /// <param name="deletePackage">
     /// Tira o pacote também da pasta de saída. Só vale quando ela guarda exatamente o que foi instalado
@@ -312,7 +319,8 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// <summary>
     /// Os passos contrários, de trás para a frente, só para o que de fato foi feito. A cópia do pacote é apagada de
     /// <c>~mods</c>; antes, se o usuário pediu, uma cópia dela vai para a pasta que ele escolheu. Os mods voltam de onde
-    /// estão, e a versão anterior do pacote, numa reinstalação, volta da cópia que ficou dela.
+    /// estão. A versão anterior do pacote, numa reinstalação, volta inteira, da cópia que ficou dela, ou não volta nada
+    /// dela, e o pacote sai do jogo.
     /// </summary>
     /// <param name="backup">A pasta da cópia da versão instalada; nula se o usuário não pediu.</param>
     /// <returns>
@@ -321,36 +329,38 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// </returns>
     private (List<InstallStep> Steps, List<string> Unique, List<string> Missing) StepsToUndo(InstallRecord record, string? backup)
     {
+        // A versão anterior do pacote, arquivo por arquivo: escondido por uma instalação interrompida, volta ao nome de
+        // antes; no lugar e igual, fica, porque a instalação parou antes de chegar a ele ou porque a versão nova trouxe o
+        // mesmo arquivo, como o .pak, que sai igual em todo pacote; já apagado, volta da cópia que ficou, conferida; sem
+        // cópia, não há como voltar.
+        var back = new List<InstallStep>();
+        var stays = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var missing = new List<string>();
+        foreach (var step in record.Steps.Where(s => s.Kind == StepKind.Delete).Reverse())
+        {
+            var hidden = HiddenPath(step.Source, step.Sha256);
+            if (File.Exists(hidden)) back.Add(new InstallStep(StepKind.Move, step.Mod, hidden, step.Source));
+            else if (IsSame(step.Source, step.Sha256)) stays.Add(step.Source);
+            else if (step.Target.Length > 0 && IsSame(step.Target, step.Sha256)) back.Add(new InstallStep(StepKind.Copy, step.Mod, step.Target, step.Source, step.Sha256));
+            else missing.Add(step.Source);
+        }
+        // Ela volta inteira, ou nada dela volta e o pacote sai do jogo, como o plano avisa: um pacote pela metade pode
+        // impedir o jogo de abrir.
+        if (missing.Count > 0)
+        {
+            back.Clear();
+            stays.Clear();
+        }
         // Um arquivo que mudou depois da instalação também sai, mas não é mais igual ao que foi copiado, e o plano avisa.
         var installed = Copies(record).Where(s => File.Exists(s.Target)).Select(s => Current(s.Target, s.Source)).ToList();
-        var (steps, unique) = Remove(record.Package, Path.Combine(game.Mods, record.Package), installed, backup);
-        var missing = new List<string>();
+        var (steps, unique) = Remove(record.Package, Path.Combine(game.Mods, record.Package), installed, backup, stays);
+        // A versão anterior volta depois que a nova saiu, porque os caminhos são os mesmos; os mods, por último.
+        steps.AddRange(back);
         foreach (var unit in Units(record.Steps).Reverse())
         {
             var step = unit[0];
-            switch (step.Kind)
-            {
-                case StepKind.Move when File.Exists(step.Target):
-                    steps.Add(Reversed(step));
-                    break;
-                case StepKind.Compress when IsOurZip(unit):
-                    steps.AddRange(unit.Select(Reversed));
-                    break;
-                // A versão anterior do pacote: escondida por uma instalação interrompida, volta ao nome de antes; ainda no
-                // lugar, fica; já apagada, volta da cópia que ficou, conferida; sem cópia, não há como voltar. No mesmo
-                // caminho, normalmente, está a versão nova, que este plano apaga antes.
-                case StepKind.Delete when File.Exists(HiddenPath(step.Source, step.Sha256)):
-                    steps.Add(new InstallStep(StepKind.Move, step.Mod, HiddenPath(step.Source, step.Sha256), step.Source));
-                    break;
-                case StepKind.Delete when IsSame(step.Source, step.Sha256):
-                    break;
-                case StepKind.Delete when step.Target.Length > 0 && IsSame(step.Target, step.Sha256):
-                    steps.Add(new InstallStep(StepKind.Copy, step.Mod, step.Target, step.Source, step.Sha256));
-                    break;
-                case StepKind.Delete:
-                    missing.Add(step.Source);
-                    break;
-            }
+            if (step.Kind == StepKind.Move && File.Exists(step.Target)) steps.Add(Reversed(step));
+            else if (step.Kind == StepKind.Compress && IsOurZip(unit)) steps.AddRange(unit.Select(Reversed));
         }
         return (steps, unique, missing);
     }

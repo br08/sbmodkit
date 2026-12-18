@@ -103,8 +103,9 @@ public sealed record InstallPlan
     public IReadOnlyList<string> UniqueFiles { get; init; } = [];
 
     /// <summary>
-    /// Ao desfazer uma reinstalação: os arquivos da versão anterior que não voltam, porque não ficou uma cópia deles, ou
-    /// porque a que ficou mudou.
+    /// Ao desfazer uma reinstalação: os arquivos da versão anterior que não têm como voltar, porque não ficou uma cópia
+    /// deles, ou porque a que ficou mudou. Se falta um só, nada da versão anterior volta, e o pacote sai do jogo: um
+    /// pacote pela metade pode impedir o jogo de abrir.
     /// </summary>
     public IReadOnlyList<string> MissingFiles { get; init; } = [];
 

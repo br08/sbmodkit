@@ -502,6 +502,83 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task Reinstalacao_interrompida_antes_de_esconder_a_versao_anterior_inteira_a_devolve()
+    {
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, DisableMethod.Move);
+        _installer.Execute(plan, plan.Code);
+        var installed = Snapshot();
+        var previous = Directory.GetFiles(Path.Combine(_game.Mods, Package)).ToDictionary(f => f, File.ReadAllBytes);
+        CreatePackage("v2", package);
+        plan = await PlanAsync(package, DisableMethod.Move);
+        var second = _installer.Execute(plan, plan.Code);
+        // Como se a energia tivesse caído logo depois de esconder o .pak da versão anterior: o resto dela ainda estava no
+        // lugar, e nada da versão nova tinha sido copiado.
+        foreach (var step in InstallRecord.Load(second).Steps.Where(s => s.Kind == StepKind.Delete))
+        {
+            var pak = step.Source.EndsWith(".pak", StringComparison.Ordinal);
+            File.WriteAllBytes(pak ? Installer.HiddenPath(step.Source, step.Sha256) : step.Source, previous[step.Source]);
+            if (pak) File.Delete(step.Source);
+        }
+        (InstallRecord.Load(second) with { FinishedAt = null }).Save(second);
+
+        var undo = _installer.PlanRollback(second);
+        Assert.Empty(undo.MissingFiles);
+        _installer.Rollback(second, undo.Code);
+
+        Assert.Equal(Mods(installed), Mods(Snapshot()));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Desfazer_a_reinstalacao_deixa_no_lugar_o_pak_igual_e_devolve_o_resto(bool backupOnReinstall)
+    {
+        var package = CreatePackage("v1", samePak: true);
+        var plan = await PlanAsync(package, DisableMethod.Move, _first);
+        _installer.Execute(plan, plan.Code);
+        var installed = Snapshot();
+        // Com a cópia, a versão nova é gerada no mesmo lugar, como na pasta de saída; sem ela, a anterior fica na pasta dela.
+        plan = backupOnReinstall
+            ? await PlanAsync(CreatePackage("v2", package, samePak: true), DisableMethod.Move, _root.Combine("cópias"))
+            : await PlanAsync(CreatePackage("v2", samePak: true), DisableMethod.Move);
+        var second = _installer.Execute(plan, plan.Code);
+        var undoBackups = _root.Combine("cópias do desfazer");
+
+        var undo = _installer.PlanRollback(second, backupFolder: undoBackups);
+        Assert.Empty(undo.MissingFiles);
+        Assert.DoesNotContain(undo.Steps, s => s.Kind == StepKind.Delete && s.Source.EndsWith(".pak", StringComparison.Ordinal));
+        _installer.Rollback(second, undo.Code, backupFolder: undoBackups);
+
+        Assert.Equal(Mods(installed), Mods(Snapshot()));
+        // A cópia da versão desfeita leva o pacote inteiro, com o .pak que ficou no jogo.
+        Assert.Equal(4, Directory.GetFiles(Path.Combine(undoBackups, Package)).Length);
+    }
+
+    [Fact]
+    public async Task Desfazer_a_reinstalacao_sem_copia_da_versao_anterior_tira_o_pacote_inteiro()
+    {
+        var before = Snapshot();
+        var package = CreatePackage("v1", samePak: true);
+        var plan = await PlanAsync(package, DisableMethod.Move, _first);
+        var first = _installer.Execute(plan, plan.Code);
+        // Gerado de novo no mesmo lugar e reinstalado sem cópia: da versão anterior, só o .pak tem outro igual.
+        CreatePackage("v2", package, samePak: true);
+        plan = await PlanAsync(package, DisableMethod.Move);
+        var second = _installer.Execute(plan, plan.Code);
+
+        var undo = _installer.PlanRollback(second);
+        Assert.Equal(3, undo.MissingFiles.Count);
+        _installer.Rollback(second, undo.Code);
+
+        // Nem o .pak, igual ao de antes, fica: um pacote pela metade não volta para o jogo.
+        Assert.DoesNotContain(Snapshot().Keys, k => k.StartsWith($"~mods/{Package}/", StringComparison.Ordinal));
+        _installer.Rollback(first, _installer.PlanRollback(first).Code);
+        Assert.Equal(before, Snapshot());
+        Assert.Empty(EmptyFolders());
+    }
+
+    [Fact]
     public async Task Pacote_refeito_na_pasta_de_saida_e_apagado_com_aviso_ao_desfazer()
     {
         var before = Snapshot();
@@ -889,7 +966,8 @@ public sealed class InstallerTests : IDisposable
     }
 
     /// <param name="directory">Onde gerar; sem isto, numa pasta de saída só desta versão.</param>
-    private string CreatePackage(string content, string? directory = null)
+    /// <param name="samePak">O .pak igual em toda versão, como o que o SBModKit gera.</param>
+    private string CreatePackage(string content, string? directory = null, bool samePak = false)
     {
         directory ??= _root.Combine("out " + content, Package);
         Directory.CreateDirectory(directory);
@@ -897,7 +975,7 @@ public sealed class InstallerTests : IDisposable
         foreach (var extension in (string[])["pak", "ucas", "utoc"])
         {
             var file = Path.Combine(directory, $"{Package}.{extension}");
-            File.WriteAllText(file, $"{content}.{extension}");
+            File.WriteAllText(file, samePak && extension == "pak" ? "pak" : $"{content}.{extension}");
             outputs.Add(new FileRecord(Path.GetFileName(file), new FileInfo(file).Length, FileHasher.Instance.Sha256Async(file).GetAwaiter().GetResult()));
         }
         new BuildManifest
