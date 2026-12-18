@@ -42,6 +42,8 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
             Copies = [.. (await Task.WhenAll(copies.GroupBy(c => c.Mod).Select(g => SourcesAsync(g.Key, [.. g.Select(c => c.Asset)], cancellation)))).SelectMany(s => s)],
             LooseFiles = [.. (await Task.WhenAll(loose.GroupBy(c => c.Mod).Select(g => LooseFilesAsync(g.Key, [.. g.Select(c => c.Asset)], cancellation)))).SelectMany(s => s)],
         };
+        // Antes de gravar qualquer coisa: se um mod sumiu, o pacote que já está lá continua inteiro, com o manifesto dele.
+        var inputs = await Task.WhenAll(plan.Inputs.Select(async m => new ManifestInput(m.Id, m.Fingerprint, m.Archive?.FileName, await RecordAsync(m.Files, cancellation))));
         var directory = Path.Combine(outputDirectory, plan.Name);
         var files = await builder.BuildAsync(content, directory, cancellation);
         // Uma versão anterior do mesmo pacote pode ter tido um container, e esta só o .pak.
@@ -51,7 +53,7 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
         {
             Package = plan.Name,
             Kind = plan.Kind,
-            Inputs = [.. await Task.WhenAll(plan.Inputs.Select(async m => new ManifestInput(m.Id, m.Fingerprint, m.Archive?.FileName, await RecordAsync(m.Files, cancellation))))],
+            Inputs = inputs,
             Decisions = plan.Decisions,
             Assets =
             [

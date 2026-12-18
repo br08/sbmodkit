@@ -48,7 +48,7 @@ public class MissingShowTests(GameFixture fixture)
         Assert.Equal(291, plan.Ignored.Count);
         Assert.Equal((1088 - 291, 69), (plan.Outcome.Automatic, plan.Outcome.Identical));
 
-        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, new Dictionary<string, Choice>(), Cancellation), "TesteSemShowsQuebrados_P", Cancellation);
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, new Dictionary<string, Choice>(), Cancellation), "TesteSemShowsQuebrados_P", cancellation: Cancellation);
         var result = (await workspace.Differ.DiffAsync(await workspace.FindModAsync(built.Directory, Cancellation), cancellation: Cancellation)).Changes.ToList();
 
         Assert.Equal(plan.Outcome.Accepted.Count, result.Count);

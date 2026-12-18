@@ -12,7 +12,10 @@ namespace SbModKit.App.ViewModels;
 /// <param name="IsEntering">Verdadeiro se o mod passa a valer no jogo; falso se deixa de valer.</param>
 public sealed record InstallLine(string Mod, bool IsEntering, string Text)
 {
-    public string Sign => IsEntering ? "+" : "−";
+    /// <summary>O mod já vale no jogo, e nada muda para ele.</summary>
+    public bool IsStaying { get; init; }
+
+    public string Sign => IsStaying ? "=" : IsEntering ? "+" : "−";
 }
 
 /// <summary>Um mod que continuaria ligado e disputaria arquivos com o pacote.</summary>
@@ -83,7 +86,7 @@ public sealed partial class InstallViewModel : ObservableObject
 
     /// <summary>
     /// Refaz o plano com o método escolhido. Só a instalação deixa escolher; ao desfazer, os mods voltam de onde
-    /// estão, e o pacote vai para <c>~mods_disabled</c>.
+    /// estão, e o pacote é apagado de <c>~mods</c>.
     /// </summary>
     public Func<Task>? MethodChanged { get; set; }
 
@@ -103,6 +106,79 @@ public sealed partial class InstallViewModel : ObservableObject
     public bool CanDeletePackage => DeletePackageChanged is not null && Plan?.PackageFolder is not null;
 
     public string DeletePackageText => $"Apagar também o pacote de {Plan?.PackageFolder}";
+
+    /// <summary>
+    /// Pede uma pasta ao usuário e refaz o plano guardando lá o que sai do pacote: ao desfazer, a versão instalada; numa
+    /// reinstalação, a anterior.
+    /// </summary>
+    public Func<Task>? ChooseBackup { get; set; }
+
+    /// <summary>Refaz o plano sem guardar a cópia.</summary>
+    public Func<Task>? ClearBackup { get; set; }
+
+    /// <summary>A pasta que o usuário escolheu para a cópia; nula se ele não pediu. Entra no próximo plano.</summary>
+    public string? BackupFolder { get; set; }
+
+    /// <summary>
+    /// O recado que chegou com a janela aberta, como o de uma pasta recusada ou de uma instalação que falhou. A faixa do
+    /// alto da tela fica apagada atrás dela, e ali ele passaria despercebido.
+    /// </summary>
+    [ObservableProperty]
+    public partial Notice? Notice { get; set; }
+
+    /// <summary>
+    /// A janela oferece guardar uma cópia: numa reinstalação, sempre que uma versão anterior sai; ao desfazer, quando a
+    /// versão instalada não existe em nenhum outro lugar.
+    /// </summary>
+    public bool OffersBackup => ChooseBackup is not null && Plan is { BackupDirectory: null } plan && plan.Steps.Any(s => s.Kind == StepKind.Delete) && (!plan.IsUndo || plan.UniqueFiles.Count > 0);
+
+    /// <summary>A versão que sai não existe em nenhum outro lugar: a oferta aparece como aviso, em amarelo.</summary>
+    public bool WarnsLoss => OffersBackup && Plan!.UniqueFiles.Count > 0;
+
+    /// <summary>
+    /// O usuário aceitou que a versão que sai se perca. Sem isto, ou sem uma cópia, o plano não pode ser confirmado: uma
+    /// escolha que não valeu, como uma pasta recusada, não pode acabar apagando a única versão.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsBackupChoice))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    public partial bool AcceptsLoss { get; set; }
+
+    public string LossText => $"{Action} sem guardar";
+
+    /// <summary>Falta dizer o que fazer com a versão que sai e se perderia.</summary>
+    public bool NeedsBackupChoice => WarnsLoss && !AcceptsLoss;
+
+    public string BackupChoiceText => $"Escolha onde guardar uma cópia, ou marque \"{LossText}\".";
+
+    /// <summary>A versão que sai existe igual em outro lugar: a oferta aparece sem alarde.</summary>
+    public bool OffersQuietly => OffersBackup && !WarnsLoss;
+
+    public string BackupOffer => Plan switch
+    {
+        null => "",
+        { IsUndo: true } => $"A versão instalada de {Plan.Package} não existe em nenhum outro lugar, nem na pasta de saída. Desfeita a instalação, ela se perde.",
+        { IsSameVersion: true } => $"A versão de {Plan.Package} instalada hoje tem os mesmos arquivos de jogo que esta. Instalar de novo não muda nada no jogo.",
+        { UniqueFiles.Count: > 0 } => $"A versão de {Plan.Package} instalada hoje não existe em nenhum outro lugar. Com a nova, ela é apagada de ~mods e se perde.",
+        _ => $"A versão de {Plan.Package} instalada hoje é apagada de ~mods. {KeptCopy(Plan)}",
+    };
+
+    public bool HasBackup => Plan?.BackupDirectory is not null;
+
+    public string BackupText => Plan?.IsUndo == true
+        ? $"Ao desfazer, uma cópia da versão instalada vai para {Plan.BackupDirectory}, antes de ela sair de ~mods."
+        : $"Ao instalar, a versão anterior vai para {Plan?.BackupDirectory}, antes de a nova entrar.";
+
+    /// <summary>Ao desfazer uma reinstalação, a versão anterior não volta, porque não ficou uma cópia dela.</summary>
+    public bool WarnsMissing => Plan?.MissingFiles.Count > 0;
+
+    public string MissingText => $"A versão anterior de {Plan?.Package} não volta para ~mods, porque não ficou uma cópia dela, ou a que ficou mudou. Desfeita esta instalação, o pacote sai do jogo.";
+
+    [RelayCommand]
+    private Task ChooseBackupAsync() => ChooseBackup?.Invoke() ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private Task ClearBackupAsync() => ClearBackup?.Invoke() ?? Task.CompletedTask;
 
     /// <summary>Como os mods que saem deixam de valer.</summary>
     [ObservableProperty]
@@ -154,27 +230,50 @@ public sealed partial class InstallViewModel : ObservableObject
     public void Show(InstallPlan plan)
     {
         Plan = plan;
+        Notice = null;
+        if (!WarnsLoss) AcceptsLoss = false;
         Lines.Clear();
         var entering = plan.Steps.Where(IsEntering).Select(s => s.Mod).ToHashSet();
         foreach (var group in plan.Steps.GroupBy(s => (s.Mod, IsEntering: IsEntering(s))))
         {
-            var first = group.First();
+            // Trocado por outro com os mesmos arquivos de jogo, o pacote não sai nem entra: a linha dele vem depois.
+            if (plan.IsSameVersion && group.Key.Mod == plan.Package) continue;
+            // Ao desfazer com cópia guardada, o que diz o que acontece com o pacote é o passo que o apaga.
+            var first = group.FirstOrDefault(s => s.Kind == StepKind.Delete) ?? group.First();
             var text = group.Key.IsEntering ? Entering(first) : Leaving(first, current: entering.Contains(group.Key.Mod), plan.PackageFiles.Count > 0);
             Lines.Add(new InstallLine(ModReference.NameOf(group.Key.Mod), group.Key.IsEntering, text));
+        }
+        if (plan.IsSameVersion)
+        {
+            Lines.Add(new InstallLine(plan.Package, true, plan.IsUndo
+                ? "continua em ~mods: a versão anterior tem os mesmos arquivos de jogo"
+                : "já está em ~mods com os mesmos arquivos de jogo: para o jogo, nada muda") { IsStaying = true });
         }
         var files = plan.Steps.Count + plan.PackageFiles.Count;
         FilesHeader = plan.EmptyFolders.Count == 0 ? $"Ver cada arquivo ({files})" : $"Ver cada arquivo ({files}) e cada pasta ({plan.EmptyFolders.Count})";
         FilesText = string.Join('\n', plan.Steps.Select(Describe).Concat(plan.EmptyFolders.Select(f => $"tira a pasta vazia {Shorten(f)}")).Concat(plan.PackageFiles.Select(f => $"apaga {f}")));
-        ShowsMethods = CanChooseMethod && plan.Steps.Any(s => !IsEntering(s));
+        // O método vale para os mods que saem; a versão anterior do pacote sai apagada, qualquer que seja ele.
+        ShowsMethods = CanChooseMethod && plan.Steps.Any(s => s.Kind is StepKind.Move or StepKind.Compress);
         Promise = PromiseOf(plan);
         OnPropertyChanged(nameof(CanDeletePackage));
         OnPropertyChanged(nameof(DeletePackageText));
+        OnPropertyChanged(nameof(OffersBackup));
+        OnPropertyChanged(nameof(WarnsLoss));
+        OnPropertyChanged(nameof(NeedsBackupChoice));
+        OnPropertyChanged(nameof(OffersQuietly));
+        OnPropertyChanged(nameof(BackupOffer));
+        OnPropertyChanged(nameof(HasBackup));
+        OnPropertyChanged(nameof(BackupText));
+        OnPropertyChanged(nameof(WarnsMissing));
+        OnPropertyChanged(nameof(MissingText));
         ConfirmCommand.NotifyCanExecuteChanged();
     }
 
-    private static bool IsEntering(InstallStep step) => step.Kind switch
+    /// <summary>O arquivo passa a valer no jogo. A cópia guardada ao desfazer vai para fora dele.</summary>
+    private bool IsEntering(InstallStep step) => step.Kind switch
     {
-        StepKind.Copy or StepKind.Extract => true,
+        StepKind.Copy => GameLayout.IsIn(_root, step.Target),
+        StepKind.Extract => true,
         StepKind.Compress or StepKind.Delete => false,
         _ => !GameLayout.IsDisabledName(step.Target),
     };
@@ -185,7 +284,10 @@ public sealed partial class InstallViewModel : ObservableObject
     {
         if (step.Kind == StepKind.Delete)
         {
-            var where = deletesPackage ? " de ~mods e da pasta de saída" : " de ~mods; a pasta de saída guarda os mesmos arquivos";
+            var where = deletesPackage ? " de ~mods e da pasta de saída"
+                : Plan!.BackupDirectory is { } backup ? $" de ~mods; antes, uma cópia vai para {backup}"
+                : Plan.UniqueFiles.Count > 0 ? " de ~mods, e não fica outra cópia"
+                : " de ~mods; " + char.ToLowerInvariant(KeptCopy(Plan)[0]) + KeptCopy(Plan)[1..^1];
             return (current ? "a cópia atual é apagada" : "é apagado") + where;
         }
         return (current ? "a cópia atual " : "") + step.Kind switch
@@ -196,13 +298,26 @@ public sealed partial class InstallViewModel : ObservableObject
         };
     }
 
-    private string Describe(InstallStep step) => step.Kind == StepKind.Delete
-        ? $"apaga {Shorten(step.Source)}  (a pasta de saída guarda um igual)"
-        : $"{Verb(step)} {Shorten(step.Source)}  →  {Shorten(step.Target)}";
+    private string Describe(InstallStep step) => step.Kind switch
+    {
+        StepKind.Delete when step.Target.Length == 0 => $"apaga {Shorten(step.Source)}  (não fica outra cópia)",
+        StepKind.Delete => $"apaga {Shorten(step.Source)}  (fica uma cópia igual em {Shorten(step.Target)})",
+        _ => $"{Verb(step)} {Shorten(step.Source)}  →  {Shorten(step.Target)}",
+    };
+
+    /// <summary>
+    /// Onde fica uma cópia igual do que é apagado: ao desfazer, a pasta de saída, de onde a instalação copiou; numa
+    /// reinstalação, a pasta de onde a versão anterior foi instalada.
+    /// </summary>
+    private static string KeptCopy(InstallPlan plan) => plan.IsUndo
+        ? "A pasta de saída guarda os mesmos arquivos."
+        : $"Fica uma cópia igual em {Path.GetDirectoryName(plan.Steps.FirstOrDefault(s => s.Kind == StepKind.Delete)?.Target)}.";
 
     private string Entering(InstallStep step) => step.Kind switch
     {
+        StepKind.Copy when Plan!.IsUndo => $"volta para ~mods, da cópia em {Path.GetDirectoryName(step.Source)}",
         StepKind.Copy => "entra em ~mods",
+        StepKind.Move when step.Source.EndsWith(Installer.TempSuffix, StringComparison.OrdinalIgnoreCase) => "volta a valer",
         StepKind.Extract => $"sai de {Path.GetFileName(step.Source)} e volta a valer",
         _ when GameLayout.IsIn(_disabledMods, step.Source) => "volta de ~mods_disabled para ~mods",
         _ => $"perde o {GameLayout.DisabledSuffix} do nome e volta a valer",
@@ -221,7 +336,7 @@ public sealed partial class InstallViewModel : ObservableObject
     {
         // Com pastas saindo, "nada é apagado" deixaria de ser verdade; nenhum arquivo é, e as pastas estão vazias.
         var nothing = plan.EmptyFolders.Count == 0 ? "Nada é apagado" : "Nenhum arquivo é apagado";
-        var promise = plan.DeletionPromise ?? (plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
+        var promise = plan.UndoPromise ?? Previous(plan, plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
             ? "Nada se perde: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que tudo o que está nele volta para o lugar, conferido. A tela Pacotes desfaz a instalação."
             : plan.Method == DisableMethod.Rename
                 ? $"{nothing}: o que sai fica em ~mods, com {GameLayout.DisabledSuffix} no nome, e a tela Pacotes desfaz a instalação."
@@ -229,10 +344,17 @@ public sealed partial class InstallViewModel : ObservableObject
         return plan.EmptyFolders.Count == 0 ? promise : $"{promise} Saem também as pastas vazias que a instalação criou.";
     }
 
+    /// <summary>Numa reinstalação, a promessa vale para tudo fora a versão anterior do pacote, que é dita antes.</summary>
+    private static string Previous(InstallPlan plan, string promise) =>
+        plan.PreviousPromise is { } previous ? $"{previous} Fora ela, {char.ToLowerInvariant(promise[0])}{promise[1..]}" : promise;
+
     private string Shorten(string path) => path.StartsWith(_root, StringComparison.OrdinalIgnoreCase) ? path[_root.Length..].TrimStart('/', '\\') : path;
 
-    /// <summary>Só confirma o plano que está na tela, feito com o método e a escolha de apagar o pacote que estão marcados.</summary>
-    private bool CanConfirm => IsGameClosed && Plan is not null && (!CanChooseMethod || Plan.Method == Method) && (Plan.PackageFiles.Count > 0) == DeletesPackage;
+    /// <summary>
+    /// Só confirma o plano que está na tela, feito com o método e a escolha de apagar o pacote que estão marcados, e com
+    /// um destino para a versão que se perderia.
+    /// </summary>
+    private bool CanConfirm => IsGameClosed && Plan is not null && !NeedsBackupChoice && (!CanChooseMethod || Plan.Method == Method) && (Plan.PackageFiles.Count > 0) == DeletesPackage;
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
     private Task ConfirmAsync() => _confirm(Plan!);

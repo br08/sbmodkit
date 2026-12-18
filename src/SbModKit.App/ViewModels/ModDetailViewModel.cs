@@ -76,6 +76,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(UndoAllCommand))]
     public partial bool HasEdits { get; set; }
 
+
     [ObservableProperty]
     public partial string PackageName { get; set; }
 
@@ -165,15 +166,49 @@ public sealed partial class ModDetailViewModel : ObservableObject
         Recalculate();
     }
 
-    [RelayCommand(CanExecute = nameof(HasEdits))]
+    /// <summary>
+    /// O que já está na pasta de saída com o nome do pacote e não é uma edição deste mod; nulo se nada. Gerar só passa
+    /// por cima disso com <see cref="Replaces"/>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasClash))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    public partial string? Clash { get; set; }
+
+    public bool HasClash => Clash is not null;
+
+    /// <summary>O usuário aceitou passar por cima do pacote que já tem este nome.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    public partial bool Replaces { get; set; }
+
+    partial void OnPackageNameChanged(string value) => CheckClash();
+
+    /// <summary>Confere o nome de novo; um aceite dado para outro nome não vale para este.</summary>
+    /// <returns>Verdadeiro se o aviso mudou.</returns>
+    private bool CheckClash()
+    {
+        var clash = ClashText.Of(_kit.FindPackageClash(PackageName, PackageKind.Edit, [Item.Mod.Id]));
+        if (clash == Clash) return false;
+        Clash = clash;
+        Replaces = false;
+        return true;
+    }
+
+    private bool CanGenerate => HasEdits && (!HasClash || Replaces);
+
+    [RelayCommand(CanExecute = nameof(CanGenerate))]
     private Task GenerateAsync() => _shell.RunAsync("Gerando o pacote e conferindo o resultado…", async cancellation =>
     {
+        // A pasta de saída pode ter mudado desde que o nome foi digitado: um aviso novo pede um aceite novo.
+        if (CheckClash() && HasClash) return;
         var request = new EditRequest
         {
             Off = [.. ChangesWhere(isOn: false).Select(c => c.Id)],
             Set = [.. EditedChanges.Select(c => $"{c.Change.Id}={c.Text}")],
         };
-        var built = await _kit.EditAsync(Item.Mod, request, PackageName, cancellation);
+        var built = await _kit.EditAsync(Item.Mod, request, PackageName, Replaces, cancellation);
+        CheckClash();
         _shell.Refresh();
         await _shell.InstallAsync(built.Directory);
     });

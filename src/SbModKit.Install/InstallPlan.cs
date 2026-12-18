@@ -6,7 +6,10 @@ namespace SbModKit.Install;
 
 public enum StepKind
 {
-    /// <summary>Copia um arquivo do pacote para a pasta do jogo.</summary>
+    /// <summary>
+    /// Copia um arquivo do pacote para a pasta do jogo. Ao desfazer, copia a versão instalada para a pasta que o usuário
+    /// escolheu para guardá-la. A cópia passa por um arquivo temporário e só ganha o nome final com o hash conferido.
+    /// </summary>
     Copy,
     /// <summary>Muda um arquivo de lugar, ou de nome, dentro da pasta do jogo.</summary>
     Move,
@@ -21,8 +24,10 @@ public enum StepKind
     /// </summary>
     Extract,
     /// <summary>
-    /// Apaga a cópia instalada de um arquivo do pacote. Só ao desfazer, e só quando a pasta de saída guarda um arquivo
-    /// igual, em <see cref="InstallStep.Target"/>. Se algo falhar no meio, a cópia volta de lá, conferida.
+    /// Apaga a cópia instalada de um arquivo do pacote, ao desfazer ou quando a instalação falha. O arquivo primeiro
+    /// ganha um nome que o jogo não lê, e só é apagado depois que todos os passos deram certo; se algo falhar, volta ao
+    /// nome de antes. <see cref="InstallStep.Target"/> é a cópia igual que fica, na pasta de saída ou na pasta que o
+    /// usuário escolheu; vazio se não fica nenhuma, e então o plano avisa antes (<see cref="InstallPlan.UniqueFiles"/>).
     /// </summary>
     Delete,
 }
@@ -39,15 +44,15 @@ public enum DisableMethod
 }
 
 /// <summary>
-/// Uma operação com um arquivo. Apagar só acontece nas exceções ao "nunca apagar" da §4.2, pedidas pelo usuário, e
-/// nenhuma perde um byte. No método <see cref="DisableMethod.Zip"/>, um arquivo só sai quando os mesmos bytes estão
-/// num zip conferido, e um zip só sai quando cada arquivo dele está de volta, conferido. Ao desfazer, a cópia instalada
-/// do pacote só é apagada quando a pasta de saída guarda outra igual (<see cref="StepKind.Delete"/>). As pastas vazias
-/// e o pacote na pasta de saída, que saem ao desfazer, não são passos: veja <see cref="InstallPlan.EmptyFolders"/> e
+/// Uma operação com um arquivo. Apagar só acontece nas exceções ao "nunca apagar" da §4.2, pedidas pelo usuário. No
+/// método <see cref="DisableMethod.Zip"/>, um arquivo só sai quando os mesmos bytes estão num zip conferido, e um zip
+/// só sai quando cada arquivo dele está de volta, conferido. Ao desfazer, a cópia instalada do pacote é apagada
+/// (<see cref="StepKind.Delete"/>), e o plano avisa quando não fica outra igual. As pastas vazias e o pacote na pasta de
+/// saída, que saem ao desfazer, não são passos: veja <see cref="InstallPlan.EmptyFolders"/> e
 /// <see cref="InstallPlan.PackageFiles"/>.
 /// </summary>
 /// <param name="Mod">A quem o arquivo pertence.</param>
-/// <param name="Target">Para onde o arquivo vai. Num <see cref="StepKind.Delete"/>, o arquivo igual que fica.</param>
+/// <param name="Target">Para onde o arquivo vai. Num <see cref="StepKind.Delete"/>, o arquivo igual que fica, ou vazio.</param>
 /// <param name="Sha256">
 /// Hash do arquivo. Nos passos de zip e nos que apagam, é com ele que tudo é conferido; nas cópias, registra o que foi
 /// instalado.
@@ -66,14 +71,20 @@ public sealed record InstallPlan
     /// <summary>IDs dos mods que saem de <c>~mods</c>.</summary>
     public required IReadOnlyList<string> Disabled { get; init; }
 
-    /// <summary>
-    /// Como os mods que saem deixam de valer. Ao desfazer, não há escolha, e vale <see cref="DisableMethod.Move"/>: a cópia
-    /// do pacote é apagada, ou vai para <c>~mods_disabled</c> se a pasta de saída não tiver outra igual.
-    /// </summary>
+    /// <summary>Como os mods que saem deixam de valer. Ao desfazer, não há escolha, e o valor não conta.</summary>
     public DisableMethod Method { get; init; } = DisableMethod.Move;
 
+    /// <summary>O plano desfaz uma instalação.</summary>
+    public bool IsUndo { get; init; }
+
     /// <summary>
-    /// Ao desfazer: as pastas que a instalação criou e que vão ficar vazias depois dos passos. Elas saem no fim. Não
+    /// Numa reinstalação, a versão instalada tem os mesmos arquivos de jogo que a nova; ao desfazer uma, a anterior tem os
+    /// mesmos que a instalada. Para o jogo, nada muda: só o manifesto, que ele não lê, é outro.
+    /// </summary>
+    public bool IsSameVersion { get; init; }
+
+    /// <summary>
+    /// Ao desfazer: as pastas que a instalação criou, ou a do pacote, e que vão ficar vazias depois dos passos. Elas saem no fim. Não
     /// entram no <see cref="Code"/>: uma pasta só sai se estiver vazia, então nada do que está nela se perde.
     /// </summary>
     public IReadOnlyList<string> EmptyFolders { get; init; } = [];
@@ -91,25 +102,68 @@ public sealed record InstallPlan
     public IReadOnlyList<string> PackageFiles { get; init; } = [];
 
     /// <summary>
-    /// Ao desfazer, o que é apagado do pacote e o que garante que nada mais se perde, para a confirmação. Nulo se nada
-    /// do pacote é apagado.
+    /// Os arquivos do pacote que saem de <c>~mods</c> e não existem iguais em nenhum outro lugar: ao desfazer, os da cópia
+    /// instalada; numa reinstalação, os da versão anterior. Saem mesmo assim; o plano avisa antes, e o usuário pode
+    /// guardar uma cópia (<see cref="BackupFolder"/>).
     /// </summary>
-    public string? DeletionPromise
+    public IReadOnlyList<string> UniqueFiles { get; init; } = [];
+
+    /// <summary>
+    /// Ao desfazer uma reinstalação: os arquivos de jogo da versão anterior que não têm como voltar, porque não ficou uma
+    /// cópia deles, ou porque a que ficou mudou. Se falta um só, nada da versão anterior volta, e o pacote sai do jogo: um
+    /// pacote pela metade pode impedir o jogo de abrir. O manifesto não conta, porque o jogo não o lê.
+    /// </summary>
+    public IReadOnlyList<string> MissingFiles { get; init; } = [];
+
+    /// <summary>
+    /// A pasta que o usuário escolheu para guardar o que sai do pacote: ao desfazer, a versão instalada; numa
+    /// reinstalação, a anterior. Nula se ele não pediu.
+    /// </summary>
+    public string? BackupFolder { get; init; }
+
+    /// <summary>A pasta nova, dentro de <see cref="BackupFolder"/>, em que a cópia fica, com o nome do pacote.</summary>
+    public string? BackupDirectory { get; init; }
+
+    /// <summary>
+    /// Ao desfazer, o que é apagado e o que garante que nada mais se perde, para a confirmação. Nulo se o plano não
+    /// desfaz uma instalação.
+    /// </summary>
+    public string? UndoPromise
     {
         get
         {
-            var deleted = Steps.Any(s => s.Kind == StepKind.Delete);
-            if (!deleted && PackageFiles.Count == 0) return null;
-            var package = (deleted, PackageFiles.Count > 0) switch
-            {
-                (true, true) => "O pacote é apagado de ~mods e, como você pediu, da pasta de saída.",
-                (true, false) => "A cópia do pacote em ~mods é apagada, porque a pasta de saída guarda os mesmos arquivos.",
-                _ => "A cópia do pacote em ~mods mudou depois da instalação e vai para ~mods_disabled; da pasta de saída, o pacote é apagado, como você pediu.",
-            };
-            return Steps.Any(s => s.Kind == StepKind.Extract)
-                ? $"{package} Fora isso, um zip só sai depois que tudo o que está nele volta para o lugar, conferido."
-                : $"{package} Nenhum outro arquivo é apagado.";
+            if (!IsUndo) return null;
+            var package = PackageFiles.Count > 0
+                ? "O pacote é apagado de ~mods e, como você pediu, da pasta de saída."
+                : Removal("A cópia do pacote em ~mods é apagada", "e esta versão dele não existe em nenhum outro lugar");
+            var rest = Steps.Any(s => s.Kind == StepKind.Extract)
+                ? (package is null ? "Um zip só sai" : "Fora isso, um zip só sai") + " depois que tudo o que está nele volta para o lugar, conferido."
+                : package is null ? "Nenhum arquivo é apagado." : "Nenhum outro arquivo é apagado.";
+            return package is null ? rest : $"{package} {rest}";
         }
+    }
+
+    /// <summary>
+    /// Numa reinstalação, o que acontece com a versão anterior do pacote, para a confirmação. Nulo se não há versão
+    /// anterior, ou se o plano desfaz uma instalação.
+    /// </summary>
+    public string? PreviousPromise => IsUndo ? null
+        : IsSameVersion && BackupDirectory is null ? "A versão instalada do pacote é trocada por outra com os mesmos arquivos de jogo."
+        : Removal("A versão anterior do pacote é apagada de ~mods", "e ela não existe em nenhum outro lugar");
+
+    /// <summary>
+    /// O que acontece com o que sai do pacote: guardado antes, sem outra cópia, ou com uma cópia igual em outro lugar.
+    /// Ao desfazer, essa cópia é a da pasta de saída, de onde a instalação copiou. Nulo se nada do pacote sai.
+    /// </summary>
+    /// <param name="removed">O que sai, já com o verbo.</param>
+    /// <param name="alone">O que dizer quando não há outra cópia.</param>
+    private string? Removal(string removed, string alone)
+    {
+        var deleted = Steps.Where(s => s.Kind == StepKind.Delete).ToList();
+        if (deleted.Count == 0) return null;
+        if (BackupDirectory is not null) return $"{removed} depois de guardada em {BackupDirectory}.";
+        if (UniqueFiles.Count > 0) return $"{removed}, {alone}.";
+        return IsUndo ? $"{removed}, porque a pasta de saída guarda os mesmos arquivos." : $"{removed}, e fica uma cópia igual em {Path.GetDirectoryName(deleted[0].Target)}.";
     }
 
     /// <summary>
@@ -122,11 +176,12 @@ public sealed record InstallPlan
 
 /// <summary>O que desfazer uma instalação fez além dos passos do plano.</summary>
 /// <param name="RemovedFolders">As pastas que a instalação criou e que saíram por terem ficado vazias.</param>
-/// <param name="KeptPackageFiles">
-/// Os arquivos do pacote na pasta de saída que deviam sair e não saíram, porque mudaram depois do plano ou porque o
-/// sistema não deixou. A pasta do jogo já voltou ao que era.
+/// <param name="UndeletedFiles">
+/// Os arquivos que deviam ter sido apagados e não foram, porque mudaram depois do plano ou porque o sistema não deixou:
+/// da cópia do pacote em <c>~mods</c>, já com um nome que o jogo não lê, ou do pacote na pasta de saída. A pasta do jogo
+/// já voltou ao que era.
 /// </param>
-public sealed record RollbackResult(IReadOnlyList<string> RemovedFolders, IReadOnlyList<string> KeptPackageFiles);
+public sealed record RollbackResult(IReadOnlyList<string> RemovedFolders, IReadOnlyList<string> UndeletedFiles);
 
 /// <summary>Problema com uma instalação; a mensagem vai direto para a tela.</summary>
 public sealed class InstallException(string message, Exception? inner = null) : Exception(message, inner);

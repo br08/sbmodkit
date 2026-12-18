@@ -64,7 +64,7 @@ public class ShowModTests(GameFixture fixture)
 
         var plan = await workspace.PlanMergeAsync(new MergeRequest { Mods = mods }, Cancellation);
         Assert.Empty(plan.Outcome.Conflicts);
-        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, new Dictionary<string, Choice>(), Cancellation), "TesteShows_P", Cancellation);
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, new Dictionary<string, Choice>(), Cancellation), "TesteShows_P", cancellation: Cancellation);
         var result = (await workspace.Differ.DiffAsync(await workspace.FindModAsync(built.Directory, Cancellation), cancellation: Cancellation)).Changes.ToList();
 
         Assert.Equal(plan.Outcome.Accepted.Count, result.Count);

@@ -9,9 +9,9 @@ using SbModKit.Workspace;
 namespace SbModKit.Tests.Interface;
 
 /// <summary>O kit das telas sem o jogo: devolve o que o teste preparou e anota o que foi pedido.</summary>
-internal sealed class FakeKit : IModKit
+internal class FakeKit : IModKit
 {
-    public string GameFolder => "/jogo";
+    public virtual string GameFolder => "/jogo";
 
     public DateTimeOffset GameDate => Samples.Build.CompiledAt;
 
@@ -60,6 +60,24 @@ internal sealed class FakeKit : IModKit
     /// <summary>Se cada plano de desfazer pedido apaga o pacote da pasta de saída.</summary>
     public List<bool> RollbackDeletes { get; } = [];
 
+    /// <summary>A pasta da cópia em cada plano de desfazer pedido.</summary>
+    public List<string?> RollbackBackups { get; } = [];
+
+    /// <summary>Os arquivos da cópia instalada que, segundo o plano de desfazer, não existem em outro lugar.</summary>
+    public List<string> Unique { get; } = [];
+
+    /// <summary>Os arquivos da versão anterior que, segundo o plano de desfazer, não voltam.</summary>
+    public List<string> Missing { get; } = [];
+
+    /// <summary>
+    /// Uma versão anterior do pacote está instalada, e a instalação a tira. O valor diz onde fica um arquivo igual a
+    /// ela, ou é vazio se não fica nenhum; nulo se não há versão anterior.
+    /// </summary>
+    public string? Previous { get; set; }
+
+    /// <summary>A pasta para a versão anterior em cada plano de instalação pedido.</summary>
+    public List<string?> InstallBackups { get; } = [];
+
     /// <summary>O que desfazer devolve.</summary>
     public RollbackResult RollbackResult { get; set; } = new([], []);
 
@@ -86,9 +104,18 @@ internal sealed class FakeKit : IModKit
 
     public IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected) => Dependents(accepted, rejected);
 
-    public Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, CancellationToken cancellation)
+    /// <summary>Pacotes que já estão na pasta de saída e não são o que se vai gerar, pelo nome.</summary>
+    public Dictionary<string, PackageClash> Clashes { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Se cada pacote gerado foi gravado por cima de outro.</summary>
+    public List<bool> Replaced { get; } = [];
+
+    public PackageClash? FindPackageClash(string name, PackageKind kind, IReadOnlyCollection<string> inputs) => Clashes.GetValueOrDefault(name);
+
+    public Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation)
     {
         Edits.Add((mod, request, name));
+        Replaced.Add(replace);
         return Task.FromResult(Built(name, PackageKind.Edit, mod.Id));
     }
 
@@ -99,9 +126,10 @@ internal sealed class FakeKit : IModKit
     public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, CancellationToken cancellation) =>
         Task.FromResult(Plan!(plan.Request with { IgnoreSuspect = ignoreSuspect }));
 
-    public Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, CancellationToken cancellation)
+    public Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation)
     {
         Merges.Add((plan, choices, name));
+        Replaced.Add(replace);
         var finished = new FinishedMerge { Plan = plan, Accepted = plan.Outcome.Accepted, Dependents = [], Decisions = [] };
         return Task.FromResult((finished, Built(name, PackageKind.Merge, [.. plan.Request.Mods.Select(m => m.Id)])));
     }
@@ -110,17 +138,41 @@ internal sealed class FakeKit : IModKit
 
     public Task<RebasePlan> PlanRebaseAsync(string package, CancellationToken cancellation) => Task.FromResult(Rebase!);
 
-    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, CancellationToken cancellation) => Task.FromResult(Built(name, PackageKind.Edit, plan.Mod.Id));
-
-    public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation)
+    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation)
     {
+        Replaced.Add(replace);
+        return Task.FromResult(Built(name, PackageKind.Edit, plan.Mod.Id));
+    }
+
+    public virtual Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
+    {
+        // Como o workspace: nunca dentro da pasta do jogo.
+        if (backupFolder?.StartsWith("/jogo", StringComparison.Ordinal) == true) throw new InstallException($"\"{backupFolder}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para a cópia.");
         InstallPlans.Add(alsoDisable);
         InstallMethods.Add(method);
+        InstallBackups.Add(backupFolder);
         var name = Path.GetFileName(package);
         var manifest = Samples.Manifest(name, PackageKind.Merge, Samples.Build);
+        var plan = Samples.InstallPlan(name, method, [.. Leaving, .. alsoDisable]);
+        if (Previous is not null)
+        {
+            // Como no Installer: a versão anterior vai para a pasta escolhida, se houver, e é apagada de ~mods.
+            var old = $"/jogo/SB/Content/Paks/~mods/{name}/{name}.utoc";
+            var backup = backupFolder is null ? null : $"{backupFolder}/{name}";
+            var kept = backup is null ? Previous : $"{backup}/{name}.utoc";
+            List<InstallStep> previous = backup is null ? [] : [new InstallStep(StepKind.Copy, name, old, kept, "antiga")];
+            previous.Add(new InstallStep(StepKind.Delete, name, old, kept, "antiga"));
+            plan = plan with
+            {
+                Steps = [.. plan.Steps.Where(s => s.Kind != StepKind.Copy), .. previous, .. plan.Steps.Where(s => s.Kind == StepKind.Copy)],
+                UniqueFiles = backup is null && Previous.Length == 0 ? [old] : [],
+                BackupFolder = backupFolder,
+                BackupDirectory = backup,
+            };
+        }
         return Task.FromResult(new InstallPreview
         {
-            Plan = Samples.InstallPlan(name, method, [.. Leaving, .. alsoDisable]),
+            Plan = plan,
             Manifest = manifest,
             Overlapping = [.. Overlapping.Where(m => !alsoDisable.Contains(m))],
             NotInstalled = [],
@@ -133,12 +185,15 @@ internal sealed class FakeKit : IModKit
     /// <summary>Mods que disputariam arquivos com o pacote.</summary>
     public List<ModPackage> Overlapping { get; } = [];
 
-    public Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) =>
+    public virtual Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) =>
         Task.FromResult<IReadOnlyList<(string Path, InstallRecord Record)>>([.. Installations]);
 
-    public Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, CancellationToken cancellation)
+    public virtual Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation)
     {
+        // Como o workspace: nunca dentro da pasta do jogo.
+        if (backupFolder?.StartsWith("/jogo", StringComparison.Ordinal) == true) throw new InstallException($"\"{backupFolder}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para a cópia.");
         RollbackDeletes.Add(deletePackage);
+        RollbackBackups.Add(backupFolder);
         var installation = Installations.Single(i => i.Path == record).Record;
         return Task.FromResult(new InstallPlan
         {
@@ -162,18 +217,23 @@ internal sealed class FakeKit : IModKit
             // Como no Installer: ao desfazer, o pacote vai para ~mods_disabled, qualquer que seja o método.
             Method = DisableMethod.Move,
             EmptyFolders = installation.CreatedFolders ?? [],
+            IsUndo = true,
             PackageFolder = PackageFolder,
             PackageFiles = deletePackage ? [$"{PackageFolder}/{installation.Package}.utoc", $"{PackageFolder}/manifest.json"] : [],
+            UniqueFiles = backupFolder is null ? [.. Unique] : [],
+            MissingFiles = [.. Missing],
+            BackupFolder = backupFolder,
+            BackupDirectory = backupFolder is null ? null : $"{backupFolder}/{installation.Package}",
         });
     }
 
-    public async Task InstallAsync(InstallPlan confirmed)
+    public virtual async Task InstallAsync(InstallPlan confirmed)
     {
         if (Gate is not null) await Gate.Task;
         Installed.Add(confirmed);
     }
 
-    public Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed)
+    public virtual Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed)
     {
         RolledBack.Add(record);
         return Task.FromResult(RollbackResult);

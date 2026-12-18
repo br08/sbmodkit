@@ -67,7 +67,7 @@ public sealed class SbWorkspace
         _mergePlanner = new MergePlanner(knowledge, customValues, _assetDiffer);
         _writer = new PackageWriter(new PackageBuilder(Loader, Vanilla, Packager, Retoc, Repak, _assetDiffer, TempRoot), modAssets, Loader, Retoc, hasher);
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
-        Installer = new Installer(game, hasher);
+        Installer = new Installer(game, hasher, WorkspaceOptions.RecordsFolder);
         _texts = new GameTextStore(Repak, game.Paks, Snapshots.DirectoryOf(build));
     }
 
@@ -226,7 +226,8 @@ public sealed class SbWorkspace
     /// <summary>Gera o pacote de uma edição, confere o resultado e o grava na pasta de saída. Não instala nada.</summary>
     /// <param name="name">Nome do pacote; nulo = <c>&lt;Mod&gt;_edited_P</c>.</param>
     /// <exception cref="PackageCheckException">O pacote não saiu como pedido; nada foi gravado.</exception>
-    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string? name = null, CancellationToken cancellation = default)
+    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string? name = null, bool replace = false, CancellationToken cancellation = default)
     {
         if (plan.Accepted.Count == 0) throw new EditException("Não sobrou nenhuma mudança: sem este mod, o jogo já fica assim.");
         var fromMod = plan.Diff.Changes.ToHashSet<Change>(ReferenceEqualityComparer.Instance);
@@ -239,6 +240,7 @@ public sealed class SbWorkspace
                 Accepted = [.. plan.Accepted.Select(c => (c, (IReadOnlyList<ModPackage>)(fromMod.Contains(c) ? [plan.Mod] : [])))],
                 Decisions = plan.Decisions,
             },
+            replace,
             cancellation);
     }
 
@@ -298,7 +300,8 @@ public sealed class SbWorkspace
 
     /// <summary>Gera o pacote de um merge, confere o resultado e o grava na pasta de saída. Não instala nada.</summary>
     /// <exception cref="PackageCheckException">O pacote não saiu como pedido; nada foi gravado.</exception>
-    public Task<BuiltPackage> BuildMergeAsync(FinishedMerge merge, string name, CancellationToken cancellation = default)
+    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    public Task<BuiltPackage> BuildMergeAsync(FinishedMerge merge, string name, bool replace = false, CancellationToken cancellation = default)
     {
         if (merge.Accepted.Count == 0) throw new EditException("Não sobrou nenhuma mudança para pôr no pacote.");
         var mods = merge.Plan.Request.Mods.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
@@ -312,8 +315,18 @@ public sealed class SbWorkspace
                 Decisions = merge.Decisions,
                 IgnoreSuspect = [.. merge.Plan.Request.IgnoreSuspect],
             },
+            replace,
             cancellation);
     }
+
+    /// <summary>
+    /// O que já está na pasta de saída com o nome de um pacote novo e não é o mesmo pacote; nulo se nada. Veja
+    /// <see cref="PackageClash"/>.
+    /// </summary>
+    /// <param name="inputs">Os IDs dos mods do pacote novo.</param>
+    /// <exception cref="EditException">O nome não serve para um pacote.</exception>
+    public PackageClash? FindPackageClash(string name, PackageKind kind, IEnumerable<string> inputs) =>
+        PackageClash.Find(OutputDirectory, PackageName.Normalize(name), kind, inputs, Installer.FindBackup);
 
     /// <summary>Pacotes gerados que estão na pasta de saída ou instalados, e se servem para a versão atual do jogo.</summary>
     public IReadOnlyList<GeneratedPackage> FindPackages()
@@ -357,8 +370,9 @@ public sealed class SbWorkspace
     /// <param name="package">Pasta do pacote, ou só o nome dele na pasta de saída.</param>
     /// <param name="alsoDisable">Outros mods instalados que devem sair.</param>
     /// <param name="method">Como os mods que saem deixam de valer.</param>
+    /// <param name="backupFolder">Pasta para onde vai a versão do pacote que já está instalada; nula para não guardá-la.</param>
     public async Task<InstallPreview> PlanInstallAsync(
-        string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method = DisableMethod.Move, CancellationToken cancellation = default)
+        string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method = DisableMethod.Move, string? backupFolder = null, CancellationToken cancellation = default)
     {
         var given = HostPath.FromUser(package);
         var directory = new[] { Path.GetFullPath(given), Path.Combine(OutputDirectory, package), Path.Combine(OutputDirectory, package + PackageName.Suffix) }
@@ -372,21 +386,26 @@ public sealed class SbWorkspace
         var enabled = (await ScanAsync(refresh: true, cancellation)).Mods.Where(m => m is { Enabled: true, IsMergeable: true }).ToList();
         var inputs = manifest.Inputs.ToLookup(i => enabled.FirstOrDefault(m => m.Fingerprint == i.Fingerprint));
         var disable = inputs.Where(g => g.Key is not null).Select(g => g.Key!).UnionBy(alsoDisable, m => m.Id).ToList();
-        var plan = await Installer.PlanAsync(directory, manifest, disable, method, cancellation);
-        var leaving = plan.Steps.Where(s => s.Kind is StepKind.Move or StepKind.Compress).Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var assets = manifest.Assets.Select(a => a.GamePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var plan = await Installer.PlanAsync(directory, manifest, disable, method, backupFolder, cancellation);
         return new InstallPreview
         {
             Plan = plan,
             Manifest = manifest,
-            Overlapping = [.. enabled.Where(m => !m.Files.Any(leaving.Contains) && m.Assets.Any(a => assets.Contains(a.GamePath)))],
+            Overlapping = InstallPreview.FindOverlapping(plan, manifest, enabled),
             NotInstalled = [.. inputs[null].Select(i => i.Mod)],
         };
     }
 
-    private Task<BuiltPackage> WriteAsync(PackagePlan plan, CancellationToken cancellation)
+    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    private async Task<BuiltPackage> WriteAsync(PackagePlan plan, bool replace, CancellationToken cancellation)
     {
         Game.EnsureOutside(OutputDirectory);
+        plan = await RelocateAsync(plan, cancellation);
+        // O mesmo pacote é gerado de novo por cima sem perguntar; outro, ou uma cópia guardada, só com o pedido do usuário.
+        if (!replace && FindPackageClash(plan.Name, plan.Kind, plan.Inputs.Select(m => m.Id)) is { } clash)
+        {
+            throw new WorkspaceException($"Já existe {clash.Folder}, {clash.Description}. Gerar este pacote com o mesmo nome passaria por cima do que está lá. Escolha outro nome ou outra pasta para os pacotes, ou peça para substituir: na janela, marque Substituir; na linha de comando, use --replace.");
+        }
         var recipe = new BuildManifest
         {
             Package = plan.Name,
@@ -401,7 +420,34 @@ public sealed class SbWorkspace
             Assets = [],
             Outputs = [],
         };
-        return _writer.WriteAsync(plan, recipe, OutputDirectory, cancellation);
+        return await _writer.WriteAsync(plan, recipe, OutputDirectory, cancellation);
+    }
+
+    /// <summary>
+    /// O plano com cada mod no lugar em que está agora. Entre comparar e gerar, uma instalação pode ter mandado os mods
+    /// para <c>~mods_disabled</c>: é o que acontece ao instalar um merge e gerá-lo de novo, com outra escolha, sem
+    /// comparar outra vez.
+    /// </summary>
+    /// <exception cref="WorkspaceException">Um dos mods não está mais instalado; nada foi gravado.</exception>
+    private async Task<PackagePlan> RelocateAsync(PackagePlan plan, CancellationToken cancellation)
+    {
+        if (plan.Inputs.All(m => m.Files.All(File.Exists))) return plan;
+        var inventory = await ScanAsync(refresh: true, cancellation);
+        var now = new Dictionary<string, ModPackage>(StringComparer.Ordinal);
+        foreach (var mod in plan.Inputs.Where(m => !m.Files.All(File.Exists)))
+        {
+            // A impressão digital vem do conteúdo: é o mesmo mod, ainda que os arquivos tenham outro nome e outra pasta.
+            var found = inventory.Mods.FirstOrDefault(m => m.Fingerprint == mod.Fingerprint)
+                ?? throw new WorkspaceException($"{mod.Name} não está mais onde estava quando os mods foram comparados. Escolha os mods e compare de novo.");
+            now[mod.Fingerprint] = await OpenAsync(found, cancellation) with { Id = mod.Id };
+        }
+        return plan with
+        {
+            Inputs = [.. plan.Inputs.Select(Now)],
+            Accepted = [.. plan.Accepted.Select(a => (a.Change, (IReadOnlyList<ModPackage>)[.. a.Mods.Select(Now)]))],
+        };
+
+        ModPackage Now(ModPackage mod) => now.GetValueOrDefault(mod.Fingerprint, mod);
     }
 
     /// <summary>

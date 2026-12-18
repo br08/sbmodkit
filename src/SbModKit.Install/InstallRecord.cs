@@ -5,15 +5,19 @@ using System.Text.Json.Serialization;
 namespace SbModKit.Install;
 
 /// <summary>
-/// Registro de uma instalação, guardado em <c>~mods_disabled</c> qualquer que seja o <see cref="DisableMethod"/>. É
-/// com ele que ela pode ser desfeita.
+/// Registro de uma instalação, guardado na pasta de registros do programa, fora da pasta do jogo, qualquer que seja o
+/// <see cref="DisableMethod"/>. É com ele que ela pode ser desfeita. Os das versões anteriores ficavam em
+/// <c>~mods_disabled</c>, e continuam sendo lidos de lá.
 /// </summary>
 public sealed record InstallRecord
 {
     public const string FileSuffix = ".sbmodkit.json";
 
-    /// <summary>2: método de desativação, passos de zip e hash nas cópias. Os de formato 1 continuam sendo lidos.</summary>
-    private const int CurrentFormat = 2;
+    /// <summary>
+    /// 2: método de desativação, passos de zip e hash nas cópias. 3: passos que apagam a versão anterior do pacote e que
+    /// a copiam para a pasta do usuário. Os de formato 1 e 2 continuam sendo lidos.
+    /// </summary>
+    private const int CurrentFormat = 3;
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerOptions.Web)
     {
@@ -39,6 +43,12 @@ public sealed record InstallRecord
 
     public required IReadOnlyList<InstallStep> Steps { get; init; }
 
+    /// <summary>
+    /// O que desfazer a instalação fez, para saber depois que cópias foram guardadas. Nulo se ela não foi desfeita, se
+    /// falhou e voltou atrás sozinha, ou se foi desfeita antes de isto ser anotado.
+    /// </summary>
+    public IReadOnlyList<InstallStep>? UndoSteps { get; init; }
+
     /// <summary>Como os mods saíram. Os registros de formato 1 não dizem, e neles tudo foi para <c>~mods_disabled</c>.</summary>
     public DisableMethod Method { get; init; } = DisableMethod.Move;
 
@@ -56,7 +66,7 @@ public sealed record InstallRecord
         try
         {
             var record = JsonSerializer.Deserialize<InstallRecord>(File.ReadAllText(path), Options);
-            return record is { Format: 1 or CurrentFormat } ? record : throw new InstallException($"{path} não é um registro de instalação que esta versão entenda.");
+            return record is { Format: >= 1 and <= CurrentFormat } ? record : throw new InstallException($"{path} não é um registro de instalação que esta versão entenda.");
         }
         catch (Exception e) when (e is JsonException or IOException)
         {

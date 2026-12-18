@@ -181,15 +181,51 @@ Observações: `Ressalva quanto aos passos 6 e 8: ao desfazer o mod do passo 6, 
 
 Ao desfazer, o pacote saía de `~mods` pelo mesmo método com que a instalação tirou os mods. Com **Compactar em zip**, ele virava `00_DeadEnemy_RemoveSlowMotion_Merged_P.zip` dentro da pasta dele, em `~mods`, e a pasta ficava, porque não estava vazia. O jogo não lê zips, então nada mudava no jogo, mas `~mods` não voltava ao que era. A instalação seguinte entrava na mesma pasta, ao lado do zip, e o desfazer seguinte, com o nome ocupado, criava o `(2)`. Os dois zips que estão hoje na pasta são cópias idênticas do pacote, que continua na pasta de saída.
 
-A primeira correção mandava o pacote para `~mods_disabled`. Você observou que desfazer não é desativar: o pacote veio do SBModKit, e não de um mod que você instalou, e continua na pasta de saída. Agora, ao desfazer, a cópia do pacote é apagada de `~mods`, e a pasta dele sai por ter ficado vazia. Os mods voltam de onde a instalação os deixou. A cópia só é apagada quando a pasta de saída guarda os mesmos arquivos; se o pacote foi gerado de novo com o mesmo nome depois da instalação, a versão instalada é a única que existe, e vai para `~mods_disabled`. A confirmação também oferece **Apagar também o pacote de …**, para tirá-lo da pasta de saída. Numa reinstalação, a versão anterior do pacote vai para `~mods_disabled`, qualquer que seja o método, em vez de virar zip na pasta dele.
+A primeira correção mandava o pacote para `~mods_disabled`. Você observou que desfazer não é desativar: o pacote veio do SBModKit, e não de um mod que você instalou, e continua na pasta de saída. Agora, ao desfazer, a cópia do pacote é apagada de `~mods`, e a pasta dele sai por ter ficado vazia. Os mods voltam de onde a instalação os deixou. A segunda correção ainda mandava para `~mods_disabled` a versão instalada quando ela era a única cópia, por exemplo depois de gerar o pacote de novo com o mesmo nome. Pela sua regra, `~mods_disabled` é exclusivamente para mods desativados: agora a confirmação avisa que essa versão se perde e oferece **Guardar uma cópia em…**, numa pasta que você escolhe. Os registros das instalações também saíram de lá e ficam em `%APPDATA%\SbModKit\instalacoes`. A confirmação oferece ainda **Apagar também o pacote de …**, para tirá-lo da pasta de saída. Reinstalar também não é desativar: numa reinstalação, a versão anterior do pacote é apagada de `~mods`, e a confirmação oferece mandá-la antes para uma pasta que você escolhe. Desfeita a reinstalação, ela volta dessa cópia; sem cópia, a confirmação avisa que ela não volta.
 
-Para refazer os passos 6 e 8: feche o jogo e apague de `~mods` a pasta `00_DeadEnemy_RemoveSlowMotion_Merged_P`, que só guarda os dois zips. Copie de novo a pasta do programa, que já foi refeita em `out/SBModKit-win-x64`, por cima da que está no Windows. Instale e desfaça duas vezes, com **Compactar em zip**. Depois de cada **Desfazer**, a pasta do pacote não deve estar em `~mods`, nada dele deve aparecer em `~mods_disabled`, e o pacote deve continuar em `Documentos\SBModKit`. No segundo, marque **Apagar também o pacote de …**: o pacote deve sumir da tela **Pacotes** e de `Documentos\SBModKit`.
+Para refazer os passos 6 e 8: copie de novo a pasta do programa, que já foi refeita em `out/SBModKit-win-x64`, por cima da que está no Windows. Instale e desfaça duas vezes, com **Compactar em zip**. Depois de cada **Desfazer**, a pasta do pacote não deve estar em `~mods`, nada dele deve aparecer em `~mods_disabled`, e o pacote deve continuar em `Documentos\SBModKit`. No segundo, marque **Apagar também o pacote de …**: o pacote deve sumir da tela **Pacotes** e de `Documentos\SBModKit`.
 
-Resultado do desfazer, refeito: `____`
+Resultado do desfazer, refeito: `Deletou o mod junto com a pasta, como esperado.`
+
+Para conferir a reinstalação: na tela **Juntar mods**, gere de novo o pacote do passo 6, com o mesmo nome, mas sem marcar **Ignorar** nas mudanças do DeadEnemy; esse merge não tem conflitos, e o **Ignorar** é o que muda o pacote. Instale por cima do que está instalado; não é preciso abrir o jogo. A confirmação deve avisar que a versão instalada hoje não existe em nenhum outro lugar e oferecer **Guardar uma cópia em…**; escolha uma pasta fora do jogo. Depois da instalação, a versão anterior deve estar nessa pasta, e nada dela em `~mods_disabled`. Desfaça a reinstalação: a versão anterior deve voltar para `~mods`, e a cópia continuar na pasta escolhida.
+
+Resultado da reinstalação: `A reinstalação voltou a versão anterior para ~mods e a cópia continuou na pasta escolhida.`
+
+Nesta rodada, o passo pedia uma escolha num conflito que esse merge não tem. O pacote reinstalado acabou sendo uma edição do mod de teste do passo 4, gerada na tela **Mods** com o nome do merge, e ela passou por cima do merge em `Documentos\SBModKit`, sem aviso. Da versão anterior, voltaram da cópia guardada o `.ucas`, o `.utoc` e o `manifest.json`, mas não o `.pak`, como explica o parágrafo seguinte. A pasta `SBModKit_Dependencia` não foi renomeada: a `SBModKit_Dependencia_edited_P` é outro pacote, gerado antes com o nome que a tela sugere. Agora, gerar um pacote com o nome de outro pede **Substituir o que está lá**.
+
+Conferindo `~mods` depois, faltava o `.pak` do merge. O `.pak` que o SBModKit gera é igual em todo pacote, e o desfazer apagou o da versão nova sem devolver o da anterior, porque o achou já no lugar. Sem o `.pak`, o jogo não monta o resto do pacote, e, com o DeadEnemy e o RemoveSlowMotion em `~mods_disabled`, nenhum dos dois valia no jogo. O `.pak` voltou depois, da cópia guardada em `D:\Modding\Stellar Blade\Mods\Backup`, conferido pelo SHA-256. Numa reinstalação interrompida, o desfazer também perdia os arquivos da versão anterior que ela ainda não tinha escondido. Agora, o que a versão anterior tem igual à nova fica onde está, e o resto volta da cópia. Se falta a cópia de algum arquivo, nada dela volta, e o pacote sai do jogo, porque um pacote pela metade pode impedir o jogo de abrir.
+
+Para refazer a reinstalação: com o merge instalado inteiro, com o `.pak`, copie de novo a pasta do programa, refeita em `out/SBModKit-win-x64`, por cima da que está no Windows, e repita o parágrafo da reinstalação, desde gerar o pacote de novo. Ele vai para a pasta de saída escolhida em **Mudar a pasta…**. Desfeita a reinstalação, a pasta do pacote em `~mods` deve ter os quatro arquivos: `.pak`, `.ucas`, `.utoc` e `manifest.json`.
+
+Resultado da reinstalação, refeita: `A cópia nunca chegou na pasta escolhida.`
+
+Nesta rodada, nenhuma das quatro reinstalações chegou a pedir a cópia, como mostram os registros. A pasta escolhida foi `D:\Games\Stellar Blade\SB\Content\Paks\Nova pasta`, criada 9 segundos antes de uma delas. Ela fica dentro da pasta do jogo, e o programa a recusa: o jogo carrega qualquer `.pak` que esteja em `Paks`, e a cópia valeria como mais um mod. O defeito estava no aviso, que aparecia apagado, atrás da janela, e dava para instalar sem perceber. Fechar a caixa de escolher a pasta também não dizia nada. Agora o motivo aparece na própria janela, e **Instalar** só funciona com a cópia pedida ou com **Instalar sem guardar** marcado.
+
+Três outras coisas confundiam, e também foram corrigidas:
+
+- Três das quatro reinstalações trocaram o pacote por outro igual. Gerar de novo com as mesmas escolhas só muda o `manifest.json`, que o jogo não lê. Agora a janela diz que, para o jogo, nada muda.
+- Desfeita uma dessas, o pacote saía inteiro do jogo, porque não ficava cópia do `manifest.json` antigo. Agora ele continua no jogo.
+- `Backup`, a pasta das cópias, tinha virado também a dos pacotes, e o merge gerado de novo passou por cima da cópia guardada de manhã. Agora o programa pergunta antes. O merge original continua em `D:\Modding\Stellar Blade\Mods\00_DeadEnemy_RemoveSlowMotion_Merged_P`.
+
+Para refazer a reinstalação, do começo, copie de novo a pasta do programa, refeita em `out/SBModKit-win-x64`, por cima da que está no Windows. Duas pastas entram neste teste. Use uma diferente para cada, para ver bem o que vai para onde:
+
+| Pasta       | O que vai para ela                             | Onde você a escolhe                                    |
+| ----------- | ---------------------------------------------- | ------------------------------------------------------ |
+| dos pacotes | cada pacote, quando você o gera                | na tela **Pacotes**, em **Mudar a pasta…**             |
+| das cópias  | a versão que sai do jogo quando você reinstala | na janela de confirmação, em **Guardar uma cópia em…** |
+
+1. Na tela **Pacotes**, use **Mudar a pasta…** e escolha uma pasta nova, só para os pacotes, como `D:\Modding\Stellar Blade\Mods\Pacotes`.
+2. Na tela **Arquivos em comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy. Marque **Ignorar** nas mudanças do DeadEnemy, deixe o nome que a tela sugere, `00_Merged_P`, gere o pacote e instale. Esta é a primeira versão.
+3. A tela **Juntar mods** continua com esse merge aberto. Desmarque **Ignorar** e gere o pacote de novo, com o mesmo nome. A janela deve avisar, em amarelo, que a versão instalada não existe em nenhum outro lugar. Marque **O jogo está fechado**: **Instalar** deve continuar desligado.
+4. Clique em **Guardar uma cópia em…** e escolha a pasta das cópias, `D:\Modding\Stellar Blade\Mods\Backup`. Se a caixa do Windows abrir em outro lugar, como na pasta do jogo, vá até ela. No lugar do quadro amarelo deve aparecer um azul, que diz onde a cópia vai ficar: em `Backup\00_Merged_P (2)`, porque já existe uma `00_Merged_P` ali. Se aparecer um recado vermelho, anote o que ele diz.
+5. Clique em **Instalar**. O recado no alto da tela deve dizer onde a versão anterior ficou guardada. Confira se essa pasta tem os quatro arquivos: `.pak`, `.ucas`, `.utoc` e `manifest.json`.
+6. Na tela **Pacotes**, use **Desfazer…** na instalação mais recente. A pasta `00_Merged_P`, em `~mods`, deve ter os quatro arquivos, agora os da primeira versão, e a cópia deve continuar em `Backup`.
+
+Resultado da reinstalação, do começo: `Deu certo.`
 
 A pasta dos pacotes agora pode ser escolhida. Na tela **Pacotes**, use **Mudar a pasta…** e escolha uma pasta fora da pasta do jogo: o texto do alto deve passar a mostrá-la, e um pacote gerado depois disso deve ir para lá. Escolher uma pasta dentro da pasta do jogo deve ser recusado.
 
-Resultado de **Mudar a pasta…**: `____`
+Resultado de **Mudar a pasta…**: `Como esperado.`
 
 ## 6. Contra-ataques com JSON malformado (All-in-One e Modified Execution Damage)
 

@@ -28,7 +28,7 @@ public class EditTests(GameFixture fixture)
         Assert.Equal(suit, plan.Off);
         Assert.Contains(plan.Warnings, w => w.Contains("provável tabela velha"));
 
-        var built = await workspace.BuildEditAsync(plan, "TesteSemTraje", Cancellation);
+        var built = await workspace.BuildEditAsync(plan, "TesteSemTraje", cancellation: Cancellation);
         // O pacote pronto é lido do zero, como se fosse um mod qualquer.
         var changes = await ChangesOfAsync(workspace, built);
 
@@ -56,7 +56,7 @@ public class EditTests(GameFixture fixture)
             // Pelo código da mudança, pelo valor do jogo (que a desfaz) e numa tabela em que o mod não mexe.
             new EditRequest { Set = [$"{mine.Id}=999", $"CharacterLevelTable/{mine.Path.Row}/StatValue2=610", "SoundEquipmentSetTable/BS_Nier_01/SoundEventAlias=Teste"] },
             Cancellation);
-        var built = await workspace.BuildEditAsync(plan, "TesteValores_P", Cancellation);
+        var built = await workspace.BuildEditAsync(plan, "TesteValores_P", cancellation: Cancellation);
         var changes = await ChangesOfAsync(workspace, built);
 
         Assert.Equal("999", changes.Single(c => c.Path.Equals(mine.Path)).Value!.ToDisplay());
@@ -72,6 +72,28 @@ public class EditTests(GameFixture fixture)
     }
 
     [Fact]
+    public async Task Nome_de_outro_pacote_e_recusado_sem_pedir_para_substituir()
+    {
+        var mod = await fixture.RequireModAsync(Uncapped);
+        var workspace = await fixture.OpenWorkspaceAsync();
+        var row = (await workspace.Differ.DiffAsync(mod, cancellation: Cancellation)).Changes.First().Path.Row;
+        var plan = await workspace.PlanEditAsync(mod, new EditRequest { Set = [$"CharacterLevelTable/{row}/StatValue1=2"] }, Cancellation);
+        // Um merge de outros mods já tem este nome na pasta de saída.
+        var folder = Directory.CreateDirectory(Path.Combine(workspace.OutputDirectory, "TesteNomeOcupado_P")).FullName;
+        new BuildManifest
+        {
+            Package = "TesteNomeOcupado_P", Kind = PackageKind.Merge, CreatedAt = DateTimeOffset.UtcNow, Game = workspace.Build, Rules = "1", Tools = new Dictionary<string, string>(),
+            Inputs = [new ManifestInput("Outro/Outro_P", "x", null, []), new ManifestInput("Mais/Mais_P", "y", null, [])], Decisions = [], Assets = [], Outputs = [],
+        }.Save(Path.Combine(folder, BuildManifest.FileName));
+
+        Assert.Contains("que junta Outro_P, Mais_P", (await Assert.ThrowsAsync<WorkspaceException>(() => workspace.BuildEditAsync(plan, "TesteNomeOcupado", cancellation: Cancellation))).Message);
+        var built = await workspace.BuildEditAsync(plan, "TesteNomeOcupado", replace: true, Cancellation);
+
+        Assert.Equal(PackageKind.Edit, built.Manifest.Kind);
+        Assert.Equal(mod.Id, Assert.Single(built.Manifest.Inputs).Mod);
+    }
+
+    [Fact]
     public async Task O_mesmo_pedido_gera_sempre_os_mesmos_bytes()
     {
         var mod = await fixture.RequireModAsync(Uncapped);
@@ -79,7 +101,7 @@ public class EditTests(GameFixture fixture)
         var row = (await workspace.Differ.DiffAsync(mod, cancellation: Cancellation)).Changes.First().Path.Row;
 
         async Task<IEnumerable<string>> BuildAsync() =>
-            (await workspace.BuildEditAsync(await workspace.PlanEditAsync(mod, new EditRequest { Set = [$"CharacterLevelTable/{row}/StatValue1=1"] }, Cancellation), "TesteRepete_P", Cancellation)).Manifest.Outputs.Select(o => o.Sha256);
+            (await workspace.BuildEditAsync(await workspace.PlanEditAsync(mod, new EditRequest { Set = [$"CharacterLevelTable/{row}/StatValue1=1"] }, Cancellation), "TesteRepete_P", cancellation: Cancellation)).Manifest.Outputs.Select(o => o.Sha256);
 
         Assert.Equal(await BuildAsync(), await BuildAsync());
     }
@@ -105,7 +127,7 @@ public class EditTests(GameFixture fixture)
         Assert.Equal([ini.Path.Asset], package.Assets.Select(a => a.GamePath));
 
         async Task<BuiltPackage> BuildWithoutAsync(Change off) =>
-            await workspace.BuildEditAsync(await workspace.PlanEditAsync(mod, new EditRequest { Off = [off.Id] }, Cancellation), "TesteIntro_P", Cancellation);
+            await workspace.BuildEditAsync(await workspace.PlanEditAsync(mod, new EditRequest { Off = [off.Id] }, Cancellation), "TesteIntro_P", cancellation: Cancellation);
     }
 
     [Fact]

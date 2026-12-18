@@ -135,6 +135,35 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     [ObservableProperty]
     public partial string PackageName { get; set; } = Edit.PackageName.DefaultMerge;
 
+    /// <summary>
+    /// O que já está na pasta de saída com o nome do pacote e não junta estes mesmos mods; nulo se nada. Gerar só passa
+    /// por cima disso com <see cref="Replaces"/>.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasClash))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    public partial string? Clash { get; set; }
+
+    public bool HasClash => Clash is not null;
+
+    /// <summary>O usuário aceitou passar por cima do pacote que já tem este nome.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    public partial bool Replaces { get; set; }
+
+    partial void OnPackageNameChanged(string value) => CheckClash();
+
+    /// <summary>Confere o nome de novo; um aceite dado para outro nome, ou outros mods, não vale para este.</summary>
+    /// <returns>Verdadeiro se o aviso mudou.</returns>
+    private bool CheckClash()
+    {
+        var clash = _plan is null ? null : ClashText.Of(Kit.FindPackageClash(PackageName, PackageKind.Merge, [.. _plan.Request.Mods.Select(m => m.Id)]));
+        if (clash == Clash) return false;
+        Clash = clash;
+        Replaces = false;
+        return true;
+    }
+
     /// <summary>Escolhe estes mods e já os compara.</summary>
     public async Task StartAsync(IReadOnlyList<ModPackage> mods)
     {
@@ -206,6 +235,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     private void Show(MergePlan plan, IReadOnlyDictionary<string, Choice> choices)
     {
         _plan = plan;
+        CheckClash();
         var outcome = plan.Outcome;
         Heading = string.Join(" + ", plan.Request.Mods.Select(m => m.Name));
 
@@ -274,12 +304,15 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         foreach (var conflict in Conflicts.Where(c => !c.IsDecided && c.Conflict.Suggestion is not null)) conflict.Choose(conflict.Conflict.Suggestion!.Mods[0]);
     });
 
-    private bool CanGenerate => _plan is not null && Remaining == 0;
+    private bool CanGenerate => _plan is not null && Remaining == 0 && (!HasClash || Replaces);
 
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private Task GenerateAsync() => Shell.RunAsync("Gerando o pacote e conferindo o resultado…", async cancellation =>
     {
-        var (merge, package) = await Kit.MergeAsync(_plan!, Choices, PackageName, cancellation);
+        // A pasta de saída pode ter mudado desde que o nome foi digitado: um aviso novo pede um aceite novo.
+        if (CheckClash() && HasClash) return;
+        var (merge, package) = await Kit.MergeAsync(_plan!, Choices, PackageName, Replaces, cancellation);
+        CheckClash();
         Shell.Refresh();
         await Shell.InstallAsync(package.Directory, merge.Dependents.Count == 0
             ? []

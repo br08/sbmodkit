@@ -2,6 +2,7 @@ using SbModKit.Core.Domain;
 using SbModKit.Edit;
 using SbModKit.Merge;
 using SbModKit.Tests.Support;
+using SbModKit.Toolchain;
 using SbModKit.Workspace;
 
 namespace SbModKit.Tests.Workspace;
@@ -30,7 +31,7 @@ public class MergeTests(GameFixture fixture)
         Assert.Empty(plan.Outcome.Conflicts);
         Assert.Equal((1088, 69), (plan.Outcome.Automatic, plan.Outcome.Identical));
 
-        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, NoChoices, Cancellation), "TesteMerge_P", Cancellation);
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, NoChoices, Cancellation), "TesteMerge_P", cancellation: Cancellation);
         var result = (await workspace.Differ.DiffAsync(await workspace.FindModAsync(built.Directory, Cancellation), cancellation: Cancellation)).Changes.ToList();
 
         // Tudo o que cada mod faz está no pacote, e nada além disso.
@@ -41,6 +42,61 @@ public class MergeTests(GameFixture fixture)
         Assert.Equal(mods.Select(m => m.Id).Order(), Assert.Single(built.Manifest.Assets).Mods.Order());
     }
 
+    /// <summary>
+    /// Instalar um merge manda os mods dele para ~mods_disabled; gerá-lo de novo sem comparar outra vez, com outra escolha,
+    /// tem de achá-los lá. Aqui, o mod comparado é uma cópia que some, e o instalado é achado pelo conteúdo.
+    /// </summary>
+    [Fact]
+    public async Task Gera_de_novo_com_os_mods_que_mudaram_de_lugar_depois_de_comparados()
+    {
+        fixture.RequireInstalled(DeadEnemy);
+        var workspace = await fixture.OpenWorkspaceAsync();
+        using var folder = new TempDirectory(fixture.WorkDirectory, "mudou-de-lugar");
+        var installed = await fixture.RequireModAsync(DeadEnemy);
+        var copy = await workspace.FindModAsync(CopyTo(installed, folder.Combine("antes")), Cancellation);
+        Assert.Equal(installed.Fingerprint, copy.Fingerprint);
+        var other = await fixture.RequireModAsync(SlowMotion);
+        var merge = await workspace.FinishMergeAsync(await workspace.PlanMergeAsync(new MergeRequest { Mods = [copy, other] }, Cancellation), NoChoices, Cancellation);
+        var before = await workspace.BuildMergeAsync(merge, "TesteMudou_P", cancellation: Cancellation);
+        Directory.Delete(folder.Combine("antes"), recursive: true);
+
+        var after = await workspace.BuildMergeAsync(merge, "TesteMudou_P", cancellation: Cancellation);
+
+        Assert.Equal(before.Manifest.Outputs, after.Manifest.Outputs);
+        Assert.Equal(before.Manifest.Inputs.Select(i => i.Mod), after.Manifest.Inputs.Select(i => i.Mod));
+        Assert.Equal(before.Manifest.Inputs.SelectMany(i => i.Files), after.Manifest.Inputs.SelectMany(i => i.Files));
+    }
+
+    [Fact]
+    public async Task Com_um_mod_que_sumiu_o_pacote_que_ja_existe_fica_inteiro()
+    {
+        var workspace = await fixture.OpenWorkspaceAsync();
+        using var folder = new TempDirectory(fixture.WorkDirectory, "sumiu");
+        var mod = await fixture.RequireModAsync(Uncapped);
+        // Uma variante que não está instalada: sem os arquivos dela, não há onde achá-la.
+        var change = (await workspace.Differ.DiffAsync(mod, cancellation: Cancellation)).Changes.First();
+        var built = await workspace.BuildEditAsync(await workspace.PlanEditAsync(mod, new EditRequest { Set = [$"{change.Id}=778"] }, Cancellation), "TesteSumiu_P", cancellation: Cancellation);
+        var variant = await workspace.FindModAsync(CopyTo(await workspace.FindModAsync(built.Directory, Cancellation), folder.Combine("variante")), Cancellation);
+        var edit = await workspace.PlanEditAsync(variant, new EditRequest(), Cancellation);
+        var package = await workspace.BuildEditAsync(edit, "TesteSumiuEdit_P", cancellation: Cancellation);
+        var files = Directory.GetFiles(package.Directory).ToDictionary(f => f, File.ReadAllBytes);
+        Directory.Delete(folder.Combine("variante"), recursive: true);
+
+        var error = await Assert.ThrowsAsync<WorkspaceException>(() => workspace.BuildEditAsync(edit, "TesteSumiuEdit_P", cancellation: Cancellation));
+
+        Assert.Contains("não está mais onde estava", error.Message);
+        Assert.Equal(files.Keys.Order(), Directory.GetFiles(package.Directory).Order());
+        Assert.All(files, f => Assert.Equal(f.Value, File.ReadAllBytes(f.Key)));
+    }
+
+    /// <returns>O .utoc da cópia.</returns>
+    private static string CopyTo(ModPackage mod, string folder)
+    {
+        Directory.CreateDirectory(folder);
+        foreach (var file in mod.Files) File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+        return Path.Combine(folder, Path.GetFileName(mod.Utoc!));
+    }
+
     [Fact]
     public async Task O_que_so_um_mod_traz_passa_inteiro_para_o_pacote()
     {
@@ -48,7 +104,7 @@ public class MergeTests(GameFixture fixture)
         ModPackage[] mods = [await fixture.RequireModAsync(Uncapped), await fixture.RequireModAsync(Intro)];
 
         var plan = await workspace.PlanMergeAsync(new MergeRequest { Mods = mods }, Cancellation);
-        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, NoChoices, Cancellation), "TestePassagem_P", Cancellation);
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, NoChoices, Cancellation), "TestePassagem_P", cancellation: Cancellation);
 
         var package = await workspace.FindModAsync(built.Directory, Cancellation);
         Assert.Equal(mods.SelectMany(m => m.Assets).Select(a => a.GamePath).Order(), package.Assets.Select(a => a.GamePath).Order());
@@ -63,14 +119,14 @@ public class MergeTests(GameFixture fixture)
         var changes = (await workspace.Differ.DiffAsync(mod, cancellation: Cancellation)).Changes.Take(3).ToList();
         // Uma variante do mesmo mod, gerada aqui, com três valores diferentes.
         var edit = await workspace.PlanEditAsync(mod, new EditRequest { Set = [.. changes.Select(c => $"{c.Id}=777")] }, Cancellation);
-        var variant = await workspace.FindModAsync((await workspace.BuildEditAsync(edit, "TesteVariante_P", Cancellation)).Directory, Cancellation);
+        var variant = await workspace.FindModAsync((await workspace.BuildEditAsync(edit, "TesteVariante_P", cancellation: Cancellation)).Directory, Cancellation);
 
         var plan = await workspace.PlanMergeAsync(new MergeRequest { Mods = [mod, variant] }, Cancellation);
         Assert.Equal(changes.Select(c => c.Id).Order(), plan.Outcome.Conflicts.Select(c => c.Id).Order());
         Assert.Contains("Falta decidir", (await Assert.ThrowsAsync<EditException>(() => workspace.FinishMergeAsync(plan, NoChoices, Cancellation))).Message);
 
         var choices = new Dictionary<string, Choice> { [changes[0].Id] = Choice.Of(variant.Id), [changes[1].Id] = Choice.Vanilla, [changes[2].Id] = Choice.Typed("555") };
-        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, choices, Cancellation), "TesteConflito_P", Cancellation);
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, choices, Cancellation), "TesteConflito_P", cancellation: Cancellation);
         var result = (await workspace.Differ.DiffAsync(await workspace.FindModAsync(built.Directory, Cancellation), cancellation: Cancellation)).Changes.ToDictionary(c => c.Id);
 
         Assert.Equal("777", result[changes[0].Id].Value!.ToDisplay());
