@@ -387,13 +387,11 @@ public sealed class SbWorkspace
         var inputs = manifest.Inputs.ToLookup(i => enabled.FirstOrDefault(m => m.Fingerprint == i.Fingerprint));
         var disable = inputs.Where(g => g.Key is not null).Select(g => g.Key!).UnionBy(alsoDisable, m => m.Id).ToList();
         var plan = await Installer.PlanAsync(directory, manifest, disable, method, backupFolder, cancellation);
-        var leaving = plan.Steps.Where(s => s.Kind is StepKind.Move or StepKind.Compress).Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var assets = manifest.Assets.Select(a => a.GamePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return new InstallPreview
         {
             Plan = plan,
             Manifest = manifest,
-            Overlapping = [.. enabled.Where(m => !m.Files.Any(leaving.Contains) && m.Assets.Any(a => assets.Contains(a.GamePath)))],
+            Overlapping = InstallPreview.FindOverlapping(plan, manifest, enabled),
             NotInstalled = [.. inputs[null].Select(i => i.Mod)],
         };
     }

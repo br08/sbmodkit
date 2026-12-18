@@ -16,6 +16,18 @@ public sealed record InstallPreview
     /// <summary>Mods que o pacote junta e que não estão instalados; não há o que tirar.</summary>
     public required IReadOnlyList<string> NotInstalled { get; init; }
 
+    /// <summary>
+    /// Os mods ligados que o plano deixa onde estão e que trazem algum arquivo do pacote. A versão anterior do próprio
+    /// pacote não é um deles: ela sai, apagada, para a nova entrar.
+    /// </summary>
+    internal static IReadOnlyList<ModPackage> FindOverlapping(InstallPlan plan, BuildManifest manifest, IEnumerable<ModPackage> enabled)
+    {
+        // Só uma cópia deixa o arquivo de origem onde estava.
+        var leaving = plan.Steps.Where(s => s.Kind != StepKind.Copy).Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var assets = manifest.Assets.Select(a => a.GamePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. enabled.Where(m => !m.Files.Any(leaving.Contains) && m.Assets.Any(a => assets.Contains(a.GamePath)))];
+    }
+
     /// <summary>Quem valeria, com o pacote instalado, nos arquivos que ele e o mod dado trazem.</summary>
     public Precedence Against(ModPackage rival)
     {
