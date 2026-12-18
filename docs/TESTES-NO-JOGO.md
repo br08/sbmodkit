@@ -197,7 +197,31 @@ Conferindo `~mods` depois, faltava o `.pak` do merge. O `.pak` que o SBModKit ge
 
 Para refazer a reinstalação: com o merge instalado inteiro, com o `.pak`, copie de novo a pasta do programa, refeita em `out/SBModKit-win-x64`, por cima da que está no Windows, e repita o parágrafo da reinstalação, desde gerar o pacote de novo. Ele vai para a pasta de saída escolhida em **Mudar a pasta…**. Desfeita a reinstalação, a pasta do pacote em `~mods` deve ter os quatro arquivos: `.pak`, `.ucas`, `.utoc` e `manifest.json`.
 
-Resultado da reinstalação, refeita: `____`
+Resultado da reinstalação, refeita: `A cópia nunca chegou na pasta escolhida.`
+
+Nesta rodada, nenhuma das quatro reinstalações chegou a pedir a cópia, como mostram os registros. Não deu para saber por que a escolha da pasta não valeu: pela mesma janela, com o mesmo instalador, a cópia é feita. Mas dois motivos possíveis passavam despercebidos. Uma pasta dentro da do jogo era recusada com um aviso apagado, atrás da janela, e fechar a caixa de escolher a pasta não dizia nada. Agora o motivo aparece na própria janela, e **Instalar** só funciona com a cópia pedida ou com **Instalar sem guardar** marcado.
+
+Três outras coisas confundiam, e também foram corrigidas:
+
+- Três das quatro reinstalações trocaram o pacote por outro igual. Gerar de novo com as mesmas escolhas só muda o `manifest.json`, que o jogo não lê. Agora a janela diz que, para o jogo, nada muda.
+- Desfeita uma dessas, o pacote saía inteiro do jogo, porque não ficava cópia do `manifest.json` antigo. Agora ele continua no jogo.
+- `Backup`, a pasta das cópias, tinha virado também a dos pacotes, e o merge gerado de novo passou por cima da cópia guardada de manhã. Agora o programa pergunta antes. O merge original continua em `D:\Modding\Stellar Blade\Mods\00_DeadEnemy_RemoveSlowMotion_Merged_P`.
+
+Para refazer a reinstalação, do começo, copie de novo a pasta do programa, refeita em `out/SBModKit-win-x64`, por cima da que está no Windows. Duas pastas entram neste teste. Use uma diferente para cada, para ver bem o que vai para onde:
+
+| Pasta       | O que vai para ela                                | Onde você a escolhe                                          |
+| ----------- | ------------------------------------------------- | ------------------------------------------------------------ |
+| dos pacotes | cada pacote, quando você o gera                   | na tela **Pacotes**, em **Mudar a pasta…**                   |
+| das cópias  | a versão que sai do jogo quando você reinstala    | na janela de confirmação, em **Guardar uma cópia em…**       |
+
+1. Na tela **Pacotes**, use **Mudar a pasta…** e escolha uma pasta nova, só para os pacotes, como `D:\Modding\Stellar Blade\Mods\Pacotes`.
+2. Na tela **Arquivos em comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy. Marque **Ignorar** nas mudanças do DeadEnemy, deixe o nome que a tela sugere, `00_Merged_P`, gere o pacote e instale. Esta é a primeira versão.
+3. A tela **Juntar mods** continua com esse merge aberto. Desmarque **Ignorar** e gere o pacote de novo, com o mesmo nome. A janela deve avisar, em amarelo, que a versão instalada não existe em nenhum outro lugar. Marque **O jogo está fechado**: **Instalar** deve continuar desligado.
+4. Clique em **Guardar uma cópia em…** e escolha a pasta das cópias, `D:\Modding\Stellar Blade\Mods\Backup`. No lugar do quadro amarelo deve aparecer um azul, que diz onde a cópia vai ficar: em `Backup\00_Merged_P (2)`, porque já existe uma `00_Merged_P` ali. Se aparecer um recado vermelho, anote o que ele diz.
+5. Clique em **Instalar**. O recado no alto da tela deve dizer onde a versão anterior ficou guardada. Confira se essa pasta tem os quatro arquivos: `.pak`, `.ucas`, `.utoc` e `manifest.json`.
+6. Na tela **Pacotes**, use **Desfazer…** na instalação mais recente. A pasta `00_Merged_P`, em `~mods`, deve ter os quatro arquivos, agora os da primeira versão, e a cópia deve continuar em `Backup`.
+
+Resultado da reinstalação, do começo: `____`
 
 A pasta dos pacotes agora pode ser escolhida. Na tela **Pacotes**, use **Mudar a pasta…** e escolha uma pasta fora da pasta do jogo: o texto do alto deve passar a mostrá-la, e um pacote gerado depois disso deve ir para lá. Escolher uma pasta dentro da pasta do jogo deve ser recusado.
 
