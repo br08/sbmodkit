@@ -187,9 +187,11 @@ Para refazer os passos 6 e 8: copie de novo a pasta do programa, que já foi ref
 
 Resultado do desfazer, refeito: `Deletou o mod junto com a pasta, como esperado.`
 
-Para conferir a reinstalação: gere de novo o pacote do passo 6, com outra escolha num dos conflitos, e instale por cima do que está instalado. A confirmação deve avisar que a versão instalada hoje não existe em nenhum outro lugar e oferecer **Guardar uma cópia em…**; escolha uma pasta fora do jogo. Depois da instalação, a versão anterior deve estar nessa pasta, e nada dela em `~mods_disabled`. Desfaça a reinstalação: a versão anterior deve voltar para `~mods`, e a cópia continuar na pasta escolhida.
+Para conferir a reinstalação: na tela **Juntar mods**, gere de novo o pacote do passo 6, com o mesmo nome, mas sem marcar **Ignorar** nas mudanças do DeadEnemy; esse merge não tem conflitos, e o **Ignorar** é o que muda o pacote. Instale por cima do que está instalado; não é preciso abrir o jogo. A confirmação deve avisar que a versão instalada hoje não existe em nenhum outro lugar e oferecer **Guardar uma cópia em…**; escolha uma pasta fora do jogo. Depois da instalação, a versão anterior deve estar nessa pasta, e nada dela em `~mods_disabled`. Desfaça a reinstalação: a versão anterior deve voltar para `~mods`, e a cópia continuar na pasta escolhida.
 
 Resultado da reinstalação: `A reinstalação voltou a versão anterior para ~mods e a cópia continuou na pasta escolhida.`
+
+Nesta rodada, o passo pedia uma escolha num conflito que esse merge não tem. O pacote reinstalado acabou sendo uma edição do mod de teste do passo 4, gerada na tela **Mods** com o nome do merge, e ela passou por cima do merge em `Documentos\SBModKit`, sem aviso. A reinstalação em si funcionou: a versão anterior voltou da cópia guardada. A pasta `SBModKit_Dependencia` não foi renomeada: a `SBModKit_Dependencia_edited_P` é outro pacote, gerado antes com o nome que a tela sugere. Agora, gerar um pacote com o nome de outro pede **Substituir o que está lá**.
 
 A pasta dos pacotes agora pode ser escolhida. Na tela **Pacotes**, use **Mudar a pasta…** e escolha uma pasta fora da pasta do jogo: o texto do alto deve passar a mostrá-la, e um pacote gerado depois disso deve ir para lá. Escolher uma pasta dentro da pasta do jogo deve ser recusado.
 
