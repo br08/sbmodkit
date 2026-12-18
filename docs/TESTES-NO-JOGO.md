@@ -191,7 +191,13 @@ Para conferir a reinstalação: na tela **Juntar mods**, gere de novo o pacote d
 
 Resultado da reinstalação: `A reinstalação voltou a versão anterior para ~mods e a cópia continuou na pasta escolhida.`
 
-Nesta rodada, o passo pedia uma escolha num conflito que esse merge não tem. O pacote reinstalado acabou sendo uma edição do mod de teste do passo 4, gerada na tela **Mods** com o nome do merge, e ela passou por cima do merge em `Documentos\SBModKit`, sem aviso. A reinstalação em si funcionou: a versão anterior voltou da cópia guardada. A pasta `SBModKit_Dependencia` não foi renomeada: a `SBModKit_Dependencia_edited_P` é outro pacote, gerado antes com o nome que a tela sugere. Agora, gerar um pacote com o nome de outro pede **Substituir o que está lá**.
+Nesta rodada, o passo pedia uma escolha num conflito que esse merge não tem. O pacote reinstalado acabou sendo uma edição do mod de teste do passo 4, gerada na tela **Mods** com o nome do merge, e ela passou por cima do merge em `Documentos\SBModKit`, sem aviso. Da versão anterior, voltaram da cópia guardada o `.ucas`, o `.utoc` e o `manifest.json`, mas não o `.pak`, como explica o parágrafo seguinte. A pasta `SBModKit_Dependencia` não foi renomeada: a `SBModKit_Dependencia_edited_P` é outro pacote, gerado antes com o nome que a tela sugere. Agora, gerar um pacote com o nome de outro pede **Substituir o que está lá**.
+
+Conferindo `~mods` depois, faltava o `.pak` do merge. O `.pak` que o SBModKit gera é igual em todo pacote, e o desfazer apagou o da versão nova sem devolver o da anterior, porque o achou já no lugar. Sem o `.pak`, o jogo não monta o resto do pacote, e, com o DeadEnemy e o RemoveSlowMotion em `~mods_disabled`, nenhum dos dois valia no jogo. Numa reinstalação interrompida, o desfazer também perdia os arquivos da versão anterior que ela ainda não tinha escondido. Agora, o que a versão anterior tem igual à nova fica onde está, e o resto volta da cópia. Se falta a cópia de algum arquivo, nada dela volta, e o pacote sai do jogo, porque um pacote pela metade pode impedir o jogo de abrir.
+
+Para refazer a reinstalação: com o merge instalado inteiro, com o `.pak`, copie de novo a pasta do programa, refeita em `out/SBModKit-win-x64`, por cima da que está no Windows, e repita o parágrafo da reinstalação, desde gerar o pacote de novo. Ele vai para a pasta de saída escolhida em **Mudar a pasta…**. Desfeita a reinstalação, a pasta do pacote em `~mods` deve ter os quatro arquivos: `.pak`, `.ucas`, `.utoc` e `manifest.json`.
+
+Resultado da reinstalação, refeita: `____`
 
 A pasta dos pacotes agora pode ser escolhida. Na tela **Pacotes**, use **Mudar a pasta…** e escolha uma pasta fora da pasta do jogo: o texto do alto deve passar a mostrá-la, e um pacote gerado depois disso deve ir para lá. Escolher uma pasta dentro da pasta do jogo deve ser recusado.
 
