@@ -160,6 +160,7 @@ internal static class InstallCommand
             };
             AnsiConsole.MarkupLineInterpolated($"  {verb,-8} [bold]{group.Key.Mod}[/] ({(group.Count() == 1 ? "1 arquivo" : $"{group.Count()} arquivos")}): {detail}");
         }
+        if (plan.IsSameVersion) AnsiConsole.MarkupLineInterpolated($"  {"fica",-8} [bold]{plan.Package}[/]: a versão {(plan.IsUndo ? "anterior" : "instalada")} tem os mesmos arquivos de jogo, e para o jogo nada muda");
         if (plan.EmptyFolders.Count > 0)
         {
             var folders = string.Join(", ", plan.EmptyFolders.Select(f => Path.GetRelativePath(paks, f)));

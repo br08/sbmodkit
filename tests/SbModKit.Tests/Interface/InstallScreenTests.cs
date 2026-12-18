@@ -306,7 +306,7 @@ public class InstallScreenTests
         Assert.Equal([null, "/copias"], kit.RollbackBackups);
         Assert.False(dialog.WarnsLoss);
         Assert.True(dialog.HasBackup);
-        Assert.Equal("Antes de sair de ~mods, uma cópia da versão instalada vai para /copias/ZZ_Merged_P.", dialog.BackupText);
+        Assert.Equal("Ao desfazer, uma cópia da versão instalada vai para /copias/ZZ_Merged_P, antes de ela sair de ~mods.", dialog.BackupText);
         Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && l.Text == "é apagado de ~mods; antes, uma cópia vai para /copias/ZZ_Merged_P");
         dialog.IsGameClosed = true;
         await dialog.ConfirmCommand.ExecuteAsync(null);
@@ -396,7 +396,7 @@ public class InstallScreenTests
         Assert.Equal([null, "/copias"], kit.InstallBackups);
         Assert.False(dialog.OffersBackup);
         Assert.True(dialog.HasBackup);
-        Assert.Equal("Antes de a nova entrar, a versão anterior vai para /copias/ZZ_Merged_P.", dialog.BackupText);
+        Assert.Equal("Ao instalar, a versão anterior vai para /copias/ZZ_Merged_P, antes de a nova entrar.", dialog.BackupText);
         Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && !l.IsEntering && l.Text == "a cópia atual é apagada de ~mods; antes, uma cópia vai para /copias/ZZ_Merged_P");
         dialog.IsGameClosed = true;
         await dialog.ConfirmCommand.ExecuteAsync(null);

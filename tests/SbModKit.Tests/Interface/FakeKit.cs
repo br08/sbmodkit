@@ -9,9 +9,9 @@ using SbModKit.Workspace;
 namespace SbModKit.Tests.Interface;
 
 /// <summary>O kit das telas sem o jogo: devolve o que o teste preparou e anota o que foi pedido.</summary>
-internal sealed class FakeKit : IModKit
+internal class FakeKit : IModKit
 {
-    public string GameFolder => "/jogo";
+    public virtual string GameFolder => "/jogo";
 
     public DateTimeOffset GameDate => Samples.Build.CompiledAt;
 
@@ -144,7 +144,7 @@ internal sealed class FakeKit : IModKit
         return Task.FromResult(Built(name, PackageKind.Edit, plan.Mod.Id));
     }
 
-    public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
+    public virtual Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
     {
         // Como o workspace: nunca dentro da pasta do jogo.
         if (backupFolder?.StartsWith("/jogo", StringComparison.Ordinal) == true) throw new InstallException($"\"{backupFolder}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para a cópia.");
@@ -185,10 +185,10 @@ internal sealed class FakeKit : IModKit
     /// <summary>Mods que disputariam arquivos com o pacote.</summary>
     public List<ModPackage> Overlapping { get; } = [];
 
-    public Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) =>
+    public virtual Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) =>
         Task.FromResult<IReadOnlyList<(string Path, InstallRecord Record)>>([.. Installations]);
 
-    public Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation)
+    public virtual Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation)
     {
         // Como o workspace: nunca dentro da pasta do jogo.
         if (backupFolder?.StartsWith("/jogo", StringComparison.Ordinal) == true) throw new InstallException($"\"{backupFolder}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para a cópia.");
@@ -227,13 +227,13 @@ internal sealed class FakeKit : IModKit
         });
     }
 
-    public async Task InstallAsync(InstallPlan confirmed)
+    public virtual async Task InstallAsync(InstallPlan confirmed)
     {
         if (Gate is not null) await Gate.Task;
         Installed.Add(confirmed);
     }
 
-    public Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed)
+    public virtual Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed)
     {
         RolledBack.Add(record);
         return Task.FromResult(RollbackResult);

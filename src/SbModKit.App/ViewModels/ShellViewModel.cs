@@ -98,6 +98,9 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     [ObservableProperty]
     public partial Notice? Notice { get; set; }
 
+    /// <summary>Com a confirmação aberta, a faixa do alto fica apagada atrás dela; o recado aparece também na janela.</summary>
+    partial void OnNoticeChanged(Notice? value) => Dialog?.Notice = value;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial InstallViewModel? Dialog { get; set; }
@@ -252,11 +255,9 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     public async Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null)
     {
-        string? backup = null;
         var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
         dialog.MethodChanged = ChangeMethodAsync;
-        dialog.ChooseBackup = ChooseBackupAsync;
-        dialog.ClearBackup = () => UseBackupAsync(null);
+        OfferBackup(dialog, "Escolha onde guardar a versão anterior do pacote", PlanAsync);
         foreach (var note in notes ?? []) dialog.Notes.Add(note);
         InstallPreview? preview = null;
         if (!await PlanAsync()) return;
@@ -266,22 +267,9 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
         Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
         {
-            preview = await _kit!.PlanInstallAsync(packageDirectory, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, backup, cancellation);
+            preview = await _kit!.PlanInstallAsync(packageDirectory, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, dialog.BackupFolder, cancellation);
             dialog.Show(preview.Plan);
         });
-
-        async Task ChooseBackupAsync()
-        {
-            if (await _platform.PickFolderAsync("Escolha para onde vai a versão anterior do pacote") is { } folder) await UseBackupAsync(folder);
-        }
-
-        async Task UseBackupAsync(string? folder)
-        {
-            var previous = backup;
-            backup = folder;
-            // Uma pasta recusada, como uma dentro do jogo, vira recado, e o plano na tela continua o de antes.
-            if (!await PlanAsync()) backup = previous;
-        }
 
         // A escolha fica guardada para a próxima instalação.
         async Task ChangeMethodAsync()
@@ -299,39 +287,60 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         async Task ConfirmAsync(InstallPlan plan)
         {
             if (!await WriteGameAsync("Instalando…", () => _kit!.InstallAsync(plan))) return;
-            await FinishAsync($"{plan.Package} foi instalado. Para voltar atrás, use Desfazer na tela Pacotes.");
+            await FinishAsync(Installed(plan));
         }
+    }
+
+    /// <summary>
+    /// Liga a oferta de guardar uma cópia do que sai do pacote: pede a pasta e refaz o plano com ela. Se a escolha não
+    /// vale, a janela diz por quê, e o plano na tela continua o de antes.
+    /// </summary>
+    /// <param name="title">O título da caixa de escolher a pasta.</param>
+    /// <param name="plan">Refaz o plano com <see cref="InstallViewModel.BackupFolder"/>; falso se não conseguiu.</param>
+    private void OfferBackup(InstallViewModel dialog, string title, Func<Task<bool>> plan)
+    {
+        dialog.ChooseBackup = async () =>
+        {
+            Notice = null;
+            if (await _platform.PickFolderAsync(title) is { } folder) await UseAsync(folder);
+            else Tell("Nenhuma pasta foi escolhida: por enquanto, nenhuma cópia vai ser guardada.");
+        };
+        dialog.ClearBackup = () => UseAsync(null);
+
+        async Task UseAsync(string? folder)
+        {
+            var previous = dialog.BackupFolder;
+            dialog.BackupFolder = folder;
+            if (!await plan()) dialog.BackupFolder = previous;
+        }
+    }
+
+    /// <summary>O recado do fim da instalação. Numa reinstalação, diz o que foi feito da versão anterior.</summary>
+    private static string Installed(InstallPlan plan)
+    {
+        var previous = plan switch
+        {
+            { BackupDirectory: { } backup } => $" A versão anterior ficou guardada em {backup}.",
+            { UniqueFiles.Count: > 0 } => " A versão anterior foi apagada, sem cópia.",
+            _ => "",
+        };
+        return $"{plan.Package} foi instalado.{previous} Para voltar atrás, use Desfazer na tela Pacotes.";
     }
 
     public Task RollbackAsync(string record) => RunAsync("Vendo o que há para desfazer…", async cancellation =>
     {
-        string? backup = null;
         var dialog = new InstallViewModel("Desfazer a instalação", "Desfazer", _kit!.GameFolder, ConfirmAsync, () => Dialog = null);
         dialog.DeletePackageChanged = ReplanAsync;
-        dialog.ChooseBackup = ChooseBackupAsync;
-        dialog.ClearBackup = () => UseBackupAsync(null);
+        OfferBackup(dialog, "Escolha onde guardar a cópia do pacote", PlanAsync);
         dialog.Show(await _kit.PlanRollbackAsync(record, deletePackage: false, backupFolder: null, cancellation));
         Dialog = dialog;
 
-        Task<bool> PlanAsync() => RunAsync("Planejando…", async c => dialog.Show(await _kit!.PlanRollbackAsync(record, dialog.DeletesPackage, backup, c)));
+        Task<bool> PlanAsync() => RunAsync("Planejando…", async c => dialog.Show(await _kit!.PlanRollbackAsync(record, dialog.DeletesPackage, dialog.BackupFolder, c)));
 
         async Task ReplanAsync()
         {
             // Sem um plano novo, a janela mostraria um plano diferente do que o usuário marcou.
             if (!await PlanAsync()) Dialog = null;
-        }
-
-        async Task ChooseBackupAsync()
-        {
-            if (await _platform.PickFolderAsync("Escolha onde guardar a cópia do pacote") is { } folder) await UseBackupAsync(folder);
-        }
-
-        async Task UseBackupAsync(string? folder)
-        {
-            var previous = backup;
-            backup = folder;
-            // Uma pasta recusada, como uma dentro do jogo, vira recado, e o plano na tela continua o de antes.
-            if (!await PlanAsync()) backup = previous;
         }
 
         async Task ConfirmAsync(InstallPlan plan)
@@ -345,6 +354,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     private static string RolledBack(InstallPlan plan, RollbackResult result)
     {
         var text = $"A instalação de {plan.Package} foi desfeita.";
+        if (plan.IsSameVersion) text += " O pacote continua no jogo, porque a versão anterior tem os mesmos arquivos de jogo.";
+        if (plan.MissingFiles.Count > 0) text += " A versão anterior não voltou, porque não ficou uma cópia dela, e o pacote saiu do jogo.";
         if (plan.BackupDirectory is not null) text += $" A cópia da versão instalada ficou em {plan.BackupDirectory}.";
         return result.UndeletedFiles.Count switch
         {
