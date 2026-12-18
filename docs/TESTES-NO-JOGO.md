@@ -199,7 +199,7 @@ Para refazer a reinstalação: com o merge instalado inteiro, com o `.pak`, copi
 
 Resultado da reinstalação, refeita: `A cópia nunca chegou na pasta escolhida.`
 
-Nesta rodada, nenhuma das quatro reinstalações chegou a pedir a cópia, como mostram os registros. Não deu para saber por que a escolha da pasta não valeu: pela mesma janela, com o mesmo instalador, a cópia é feita. Mas dois motivos possíveis passavam despercebidos. Uma pasta dentro da do jogo era recusada com um aviso apagado, atrás da janela, e fechar a caixa de escolher a pasta não dizia nada. Agora o motivo aparece na própria janela, e **Instalar** só funciona com a cópia pedida ou com **Instalar sem guardar** marcado.
+Nesta rodada, nenhuma das quatro reinstalações chegou a pedir a cópia, como mostram os registros. A pasta escolhida foi `D:\Games\Stellar Blade\SB\Content\Paks\Nova pasta`, criada 9 segundos antes de uma delas. Ela fica dentro da pasta do jogo, e o programa a recusa: o jogo carrega qualquer `.pak` que esteja em `Paks`, e a cópia valeria como mais um mod. O defeito estava no aviso, que aparecia apagado, atrás da janela, e dava para instalar sem perceber. Fechar a caixa de escolher a pasta também não dizia nada. Agora o motivo aparece na própria janela, e **Instalar** só funciona com a cópia pedida ou com **Instalar sem guardar** marcado.
 
 Três outras coisas confundiam, e também foram corrigidas:
 
@@ -217,7 +217,7 @@ Para refazer a reinstalação, do começo, copie de novo a pasta do programa, re
 1. Na tela **Pacotes**, use **Mudar a pasta…** e escolha uma pasta nova, só para os pacotes, como `D:\Modding\Stellar Blade\Mods\Pacotes`.
 2. Na tela **Arquivos em comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy. Marque **Ignorar** nas mudanças do DeadEnemy, deixe o nome que a tela sugere, `00_Merged_P`, gere o pacote e instale. Esta é a primeira versão.
 3. A tela **Juntar mods** continua com esse merge aberto. Desmarque **Ignorar** e gere o pacote de novo, com o mesmo nome. A janela deve avisar, em amarelo, que a versão instalada não existe em nenhum outro lugar. Marque **O jogo está fechado**: **Instalar** deve continuar desligado.
-4. Clique em **Guardar uma cópia em…** e escolha a pasta das cópias, `D:\Modding\Stellar Blade\Mods\Backup`. No lugar do quadro amarelo deve aparecer um azul, que diz onde a cópia vai ficar: em `Backup\00_Merged_P (2)`, porque já existe uma `00_Merged_P` ali. Se aparecer um recado vermelho, anote o que ele diz.
+4. Clique em **Guardar uma cópia em…** e escolha a pasta das cópias, `D:\Modding\Stellar Blade\Mods\Backup`. Se a caixa do Windows abrir em outro lugar, como na pasta do jogo, vá até ela. No lugar do quadro amarelo deve aparecer um azul, que diz onde a cópia vai ficar: em `Backup\00_Merged_P (2)`, porque já existe uma `00_Merged_P` ali. Se aparecer um recado vermelho, anote o que ele diz.
 5. Clique em **Instalar**. O recado no alto da tela deve dizer onde a versão anterior ficou guardada. Confira se essa pasta tem os quatro arquivos: `.pak`, `.ucas`, `.utoc` e `manifest.json`.
 6. Na tela **Pacotes**, use **Desfazer…** na instalação mais recente. A pasta `00_Merged_P`, em `~mods`, deve ter os quatro arquivos, agora os da primeira versão, e a cópia deve continuar em `Backup`.
 
