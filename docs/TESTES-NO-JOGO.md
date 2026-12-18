@@ -209,10 +209,10 @@ Três outras coisas confundiam, e também foram corrigidas:
 
 Para refazer a reinstalação, do começo, copie de novo a pasta do programa, refeita em `out/SBModKit-win-x64`, por cima da que está no Windows. Duas pastas entram neste teste. Use uma diferente para cada, para ver bem o que vai para onde:
 
-| Pasta       | O que vai para ela                                | Onde você a escolhe                                          |
-| ----------- | ------------------------------------------------- | ------------------------------------------------------------ |
-| dos pacotes | cada pacote, quando você o gera                   | na tela **Pacotes**, em **Mudar a pasta…**                   |
-| das cópias  | a versão que sai do jogo quando você reinstala    | na janela de confirmação, em **Guardar uma cópia em…**       |
+| Pasta       | O que vai para ela                             | Onde você a escolhe                                    |
+| ----------- | ---------------------------------------------- | ------------------------------------------------------ |
+| dos pacotes | cada pacote, quando você o gera                | na tela **Pacotes**, em **Mudar a pasta…**             |
+| das cópias  | a versão que sai do jogo quando você reinstala | na janela de confirmação, em **Guardar uma cópia em…** |
 
 1. Na tela **Pacotes**, use **Mudar a pasta…** e escolha uma pasta nova, só para os pacotes, como `D:\Modding\Stellar Blade\Mods\Pacotes`.
 2. Na tela **Arquivos em comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy. Marque **Ignorar** nas mudanças do DeadEnemy, deixe o nome que a tela sugere, `00_Merged_P`, gere o pacote e instale. Esta é a primeira versão.
@@ -221,7 +221,7 @@ Para refazer a reinstalação, do começo, copie de novo a pasta do programa, re
 5. Clique em **Instalar**. O recado no alto da tela deve dizer onde a versão anterior ficou guardada. Confira se essa pasta tem os quatro arquivos: `.pak`, `.ucas`, `.utoc` e `manifest.json`.
 6. Na tela **Pacotes**, use **Desfazer…** na instalação mais recente. A pasta `00_Merged_P`, em `~mods`, deve ter os quatro arquivos, agora os da primeira versão, e a cópia deve continuar em `Backup`.
 
-Resultado da reinstalação, do começo: `____`
+Resultado da reinstalação, do começo: `Deu certo.`
 
 A pasta dos pacotes agora pode ser escolhida. Na tela **Pacotes**, use **Mudar a pasta…** e escolha uma pasta fora da pasta do jogo: o texto do alto deve passar a mostrá-la, e um pacote gerado depois disso deve ir para lá. Escolher uma pasta dentro da pasta do jogo deve ser recusado.
 
