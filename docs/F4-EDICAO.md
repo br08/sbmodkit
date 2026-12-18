@@ -9,10 +9,11 @@ sbmod edit all-in-one --off c115b463f2             ou só uma mudança, pelo có
 sbmod edit all-in-one --off 1 --dry-run            mostra o que seria feito, sem gerar nada
 sbmod edit all-in-one --set "EffectTable/SkillDamage_EveLink/CalculationValue=-1,5"
 sbmod edit all-in-one --set c115b463f2=-1,5 --out MeuMod
+sbmod edit all-in-one --off 1 --out MeuMod --replace  grava por cima de outro pacote com esse nome
 sbmod edit "D:\Downloads\Mod-123.zip" --off 2      um mod que não está instalado: zip, .utoc ou pasta
 ```
 
-O pacote sai em `out/<nome>/`: o trio `.utoc`/`.ucas`/`.pak` e um `manifest.json`. O nome padrão é `<mod>_edited_P`; o final `_P` é acrescentado se faltar, porque é ele que dá prioridade ao pacote.
+O pacote sai em `out/<nome>/`: o trio `.utoc`/`.ucas`/`.pak` e um `manifest.json`. O nome padrão é `<mod>_edited_P`; o final `_P` é acrescentado se faltar, porque é ele que dá prioridade ao pacote. Gerar de novo com o mesmo nome passa por cima do pacote anterior, se ele for uma edição do mesmo mod. Se o nome já é de outro pacote, feito de outros mods ou de outro tipo, ou de uma pasta com arquivos que não são de um pacote, o comando recusa, e `--replace` grava por cima.
 
 ## Como o pacote é feito
 

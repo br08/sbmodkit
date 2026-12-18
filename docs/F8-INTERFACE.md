@@ -35,7 +35,7 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 - O botão com o número de mudanças abre a lista delas, 50 por vez. Num valor simples, **Trocar valor** abre um campo para digitar outro.
 - Os avisos sobre os arquivos do mod, como células de JSON malformadas, ficam recolhidos num expansor com a contagem.
 
-Embaixo, o resumo do que vai para o pacote, o nome dele e **Gerar pacote**. O pacote é gerado e conferido como no `sbmod edit`, e em seguida aparece a confirmação de instalação, que pode ser deixada para depois.
+Embaixo, o resumo do que vai para o pacote, o nome dele e **Gerar pacote**. Se o nome já é de outro pacote, feito de outros mods ou de outro tipo, a tela diz qual, e só gera depois de marcar **Substituir o que está lá**; o aceite vale só para aquele nome. O pacote é gerado e conferido como no `sbmod edit`, e em seguida aparece a confirmação de instalação, que pode ser deixada para depois.
 
 Mods de UE4SS, plugins do CPS e DLLs aparecem na lista para constar. O programa não compara nem edita o que eles fazem.
 
@@ -57,7 +57,7 @@ Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: �
 
 1. **Escolher os mods.** A lista mostra os que mudam tabelas ou shows; uma caixa mostra também os que só trocam arquivos inteiros. **Adicionar arquivo…** inclui um mod que não está instalado.
 2. **Decidir os conflitos.** O topo diz que arquivos o merge junta e quantas mudanças se juntam sozinhas. Cada conflito mostra o valor de cada mod, o do jogo e, num valor simples, um campo para digitar outro. O lado sugerido vem marcado, e há botões para usar um mod em todos os conflitos que faltam ou para aceitar as sugestões. Se um mod tem mudanças com cara de tabela velha, uma caixa permite ignorá-las, e a comparação é refeita sem perder as decisões.
-3. **Gerar o pacote.** O botão só funciona com todos os conflitos decididos. Se alguma mudança tiver de sair por depender do que perdeu um conflito, a confirmação de instalação avisa.
+3. **Gerar o pacote.** O botão só funciona com todos os conflitos decididos. Se o nome já é de outro pacote, a tela avisa, como na tela **Mods**, e pede **Substituir o que está lá**. Se alguma mudança tiver de sair por depender do que perdeu um conflito, a confirmação de instalação avisa.
 
 ### Pacotes
 

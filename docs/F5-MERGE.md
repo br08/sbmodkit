@@ -9,6 +9,7 @@ sbmod merge RemoveSlowMotion DeadEnemy               o pacote sai como 00_Merged
 sbmod merge A B C --dry-run                          só o relatório
 sbmod merge A B C --resolutions res.json             com as decisões num arquivo
 sbmod merge A B C --prefer B                         nos conflitos, vale o B
+sbmod merge A B --out Antigo_P --replace             grava por cima de outro pacote com esse nome
 sbmod merge A B C --ignore-suspect A                 ignora o que em A parece ser só tabela velha
 sbmod install 00_Merged_P                            mostra o plano e pede confirmação
 sbmod install 00_Merged_P --disable OutroMod
@@ -73,7 +74,7 @@ Um mod que traz arquivos dependentes de outro mod, como quase todo traje, não p
 
 **Nada é sobrescrito, e nada se perde.** Com `move` e `rename`, nenhum arquivo é apagado. Com `zip`, os originais só saem depois que o zip é relido e o SHA-256 de cada arquivo bate com o do plano; ao desfazer, cada arquivo volta do zip, é conferido, e só então o zip sai. Um zip que não seja exatamente o que a instalação fez, como um do usuário com o mesmo nome, nunca é tocado. Se algum passo falhar, por exemplo porque o jogo está aberto, o que já foi feito é desfeito na hora, e as pastas que a instalação tinha criado e que ficaram vazias saem.
 
-Se outro mod que traz arquivos do pacote continuar ligado, o plano avisa e diz quem valeria nesses arquivos, o pacote ou ele, e `--disable` o tira também. De cada arquivo, o jogo usa a versão do mod que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)). Por isso o pacote do merge se chama `00_Merged_P` por padrão: com algarismos no começo, ele vem antes dos outros mods. Com `ZZ_`, perderia para todos eles.
+Se outro mod que traz arquivos do pacote continuar ligado, o plano avisa e diz quem valeria nesses arquivos, o pacote ou ele, e `--disable` o tira também. De cada arquivo, o jogo usa a versão do mod que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)). Gerar de novo com o mesmo nome passa por cima do pacote anterior, se ele juntar os mesmos mods; se o nome é de outro pacote, o `merge` recusa sem `--replace`, como o `edit`. Por isso o pacote do merge se chama `00_Merged_P` por padrão: com algarismos no começo, ele vem antes dos outros mods. Com `ZZ_`, perderia para todos eles.
 
 O `.disabled` no nome é o que tira o mod do jogo. A Unreal procura arquivos `.pak` em todas as subpastas de `Paks`, e é por isso que os mods funcionam em qualquer pasta dentro de `~mods`. Um mod só mudado de pasta provavelmente continuaria sendo carregado.
 
