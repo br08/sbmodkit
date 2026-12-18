@@ -397,9 +397,10 @@ public sealed class SbWorkspace
     }
 
     /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
-    private Task<BuiltPackage> WriteAsync(PackagePlan plan, bool replace, CancellationToken cancellation)
+    private async Task<BuiltPackage> WriteAsync(PackagePlan plan, bool replace, CancellationToken cancellation)
     {
         Game.EnsureOutside(OutputDirectory);
+        plan = await RelocateAsync(plan, cancellation);
         // O mesmo pacote é gerado de novo por cima sem perguntar; outro, ou uma cópia guardada, só com o pedido do usuário.
         if (!replace && FindPackageClash(plan.Name, plan.Kind, plan.Inputs.Select(m => m.Id)) is { } clash)
         {
@@ -419,7 +420,34 @@ public sealed class SbWorkspace
             Assets = [],
             Outputs = [],
         };
-        return _writer.WriteAsync(plan, recipe, OutputDirectory, cancellation);
+        return await _writer.WriteAsync(plan, recipe, OutputDirectory, cancellation);
+    }
+
+    /// <summary>
+    /// O plano com cada mod no lugar em que está agora. Entre comparar e gerar, uma instalação pode ter mandado os mods
+    /// para <c>~mods_disabled</c>: é o que acontece ao instalar um merge e gerá-lo de novo, com outra escolha, sem
+    /// comparar outra vez.
+    /// </summary>
+    /// <exception cref="WorkspaceException">Um dos mods não está mais instalado; nada foi gravado.</exception>
+    private async Task<PackagePlan> RelocateAsync(PackagePlan plan, CancellationToken cancellation)
+    {
+        if (plan.Inputs.All(m => m.Files.All(File.Exists))) return plan;
+        var inventory = await ScanAsync(refresh: true, cancellation);
+        var now = new Dictionary<string, ModPackage>(StringComparer.Ordinal);
+        foreach (var mod in plan.Inputs.Where(m => !m.Files.All(File.Exists)))
+        {
+            // A impressão digital vem do conteúdo: é o mesmo mod, ainda que os arquivos tenham outro nome e outra pasta.
+            var found = inventory.Mods.FirstOrDefault(m => m.Fingerprint == mod.Fingerprint)
+                ?? throw new WorkspaceException($"{mod.Name} não está mais onde estava quando os mods foram comparados. Escolha os mods e compare de novo.");
+            now[mod.Fingerprint] = await OpenAsync(found, cancellation) with { Id = mod.Id };
+        }
+        return plan with
+        {
+            Inputs = [.. plan.Inputs.Select(Now)],
+            Accepted = [.. plan.Accepted.Select(a => (a.Change, (IReadOnlyList<ModPackage>)[.. a.Mods.Select(Now)]))],
+        };
+
+        ModPackage Now(ModPackage mod) => now.GetValueOrDefault(mod.Fingerprint, mod);
     }
 
     /// <summary>
