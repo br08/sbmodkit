@@ -43,7 +43,7 @@ public sealed class RebaseTests(GameFixture fixture) : IDisposable
         var plan = await workspace.PlanMergeAsync(new MergeRequest { Mods = [stale, fresh] }, Cancellation);
         var conflict = Assert.Single(plan.Outcome.Conflicts);
         Assert.Equal(hasSnapshot, conflict.IsSuspect);
-        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, new Dictionary<string, Choice> { [conflict.Id] = Choice.Of(stale.Id) }, Cancellation), "Simulado_P", Cancellation);
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, new Dictionary<string, Choice> { [conflict.Id] = Choice.Of(stale.Id) }, Cancellation), "Simulado_P", cancellation: Cancellation);
         (built.Manifest with { Game = old }).Save(Path.Combine(built.Directory, BuildManifest.FileName));
         Assert.False(Assert.Single(workspace.FindPackages(), p => p.Manifest.Package == "Simulado_P").IsCurrent);
 
@@ -62,7 +62,7 @@ public sealed class RebaseTests(GameFixture fixture) : IDisposable
             Assert.Equal(ChangeKind.Removed, Assert.Single(rebase.Reverted).Kind);
             Assert.Equal(Choice.Of(stale.Id), Assert.Single(rebase.Choices).Value);
         }
-        var result = await ChangesOfAsync(workspace, await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(rebase.Merge!, rebase.Choices, Cancellation), "Simulado_P", Cancellation));
+        var result = await ChangesOfAsync(workspace, await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(rebase.Merge!, rebase.Choices, Cancellation), "Simulado_P", cancellation: Cancellation));
 
         Assert.DoesNotContain(result, c => c.Kind == ChangeKind.Removed);
         Assert.Contains(result, c => c.Value!.ToDisplay() == "9999");
@@ -82,11 +82,11 @@ public sealed class RebaseTests(GameFixture fixture) : IDisposable
         var changes = (await workspace.Differ.DiffAsync(mod, cancellation: Cancellation)).Changes.ToList();
         Change Of(string value) => changes.Single(c => c.Value?.ToDisplay() == value);
         var edit = await workspace.PlanEditAsync(mod, new EditRequest { Off = [Of("8888").Id], Set = [$"{Of("9999").Id}=7777"] }, Cancellation);
-        var built = await workspace.BuildEditAsync(edit, "Edicao_P", Cancellation);
+        var built = await workspace.BuildEditAsync(edit, "Edicao_P", cancellation: Cancellation);
         (built.Manifest with { Game = old }).Save(Path.Combine(built.Directory, BuildManifest.FileName));
 
         var rebase = await workspace.PlanRebaseAsync("Edicao_P", cancellation: Cancellation);
-        var result = await ChangesOfAsync(workspace, await workspace.BuildEditAsync(rebase.Edit!, "Edicao_P", Cancellation));
+        var result = await ChangesOfAsync(workspace, await workspace.BuildEditAsync(rebase.Edit!, "Edicao_P", cancellation: Cancellation));
 
         Assert.Equal("7777", Assert.Single(result).Value!.ToDisplay());
         Assert.Equal(3, rebase.Reverted.Count);
@@ -99,7 +99,7 @@ public sealed class RebaseTests(GameFixture fixture) : IDisposable
     {
         var (workspace, _) = await SimulateUpdateAsync(hasSnapshot: false);
         var mod = await AddModAsync(workspace, "ModSumido_P", fromOldVersion: false, rows => Set(rows, 20, "StatValue1", 9999));
-        await workspace.BuildEditAsync(await workspace.PlanEditAsync(mod, new EditRequest(), Cancellation), "Orfao_P", Cancellation);
+        await workspace.BuildEditAsync(await workspace.PlanEditAsync(mod, new EditRequest(), Cancellation), "Orfao_P", cancellation: Cancellation);
 
         Assert.Contains("Não achei ModSumido_P", (await Assert.ThrowsAsync<WorkspaceException>(() => workspace.PlanRebaseAsync("Orfao_P", cancellation: Cancellation))).Message);
     }

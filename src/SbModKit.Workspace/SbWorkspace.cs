@@ -226,7 +226,8 @@ public sealed class SbWorkspace
     /// <summary>Gera o pacote de uma edição, confere o resultado e o grava na pasta de saída. Não instala nada.</summary>
     /// <param name="name">Nome do pacote; nulo = <c>&lt;Mod&gt;_edited_P</c>.</param>
     /// <exception cref="PackageCheckException">O pacote não saiu como pedido; nada foi gravado.</exception>
-    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string? name = null, CancellationToken cancellation = default)
+    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string? name = null, bool replace = false, CancellationToken cancellation = default)
     {
         if (plan.Accepted.Count == 0) throw new EditException("Não sobrou nenhuma mudança: sem este mod, o jogo já fica assim.");
         var fromMod = plan.Diff.Changes.ToHashSet<Change>(ReferenceEqualityComparer.Instance);
@@ -239,6 +240,7 @@ public sealed class SbWorkspace
                 Accepted = [.. plan.Accepted.Select(c => (c, (IReadOnlyList<ModPackage>)(fromMod.Contains(c) ? [plan.Mod] : [])))],
                 Decisions = plan.Decisions,
             },
+            replace,
             cancellation);
     }
 
@@ -298,7 +300,8 @@ public sealed class SbWorkspace
 
     /// <summary>Gera o pacote de um merge, confere o resultado e o grava na pasta de saída. Não instala nada.</summary>
     /// <exception cref="PackageCheckException">O pacote não saiu como pedido; nada foi gravado.</exception>
-    public Task<BuiltPackage> BuildMergeAsync(FinishedMerge merge, string name, CancellationToken cancellation = default)
+    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    public Task<BuiltPackage> BuildMergeAsync(FinishedMerge merge, string name, bool replace = false, CancellationToken cancellation = default)
     {
         if (merge.Accepted.Count == 0) throw new EditException("Não sobrou nenhuma mudança para pôr no pacote.");
         var mods = merge.Plan.Request.Mods.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
@@ -312,8 +315,18 @@ public sealed class SbWorkspace
                 Decisions = merge.Decisions,
                 IgnoreSuspect = [.. merge.Plan.Request.IgnoreSuspect],
             },
+            replace,
             cancellation);
     }
+
+    /// <summary>
+    /// O que já está na pasta de saída com o nome de um pacote novo e não é o mesmo pacote; nulo se nada. Veja
+    /// <see cref="PackageClash"/>.
+    /// </summary>
+    /// <param name="inputs">Os IDs dos mods do pacote novo.</param>
+    /// <exception cref="EditException">O nome não serve para um pacote.</exception>
+    public PackageClash? FindPackageClash(string name, PackageKind kind, IEnumerable<string> inputs) =>
+        PackageClash.Find(OutputDirectory, PackageName.Normalize(name), kind, inputs);
 
     /// <summary>Pacotes gerados que estão na pasta de saída ou instalados, e se servem para a versão atual do jogo.</summary>
     public IReadOnlyList<GeneratedPackage> FindPackages()
@@ -385,9 +398,15 @@ public sealed class SbWorkspace
         };
     }
 
-    private Task<BuiltPackage> WriteAsync(PackagePlan plan, CancellationToken cancellation)
+    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    private Task<BuiltPackage> WriteAsync(PackagePlan plan, bool replace, CancellationToken cancellation)
     {
         Game.EnsureOutside(OutputDirectory);
+        // O mesmo pacote é gerado de novo por cima sem perguntar; outro, só com o pedido do usuário.
+        if (!replace && PackageClash.Find(OutputDirectory, plan.Name, plan.Kind, plan.Inputs.Select(m => m.Id)) is { } clash)
+        {
+            throw new WorkspaceException($"Já existe {clash.Folder}, {clash.Description}. Gerar este pacote com o mesmo nome passaria por cima dele. Escolha outro nome, ou peça para substituí-lo: na janela, marque Substituir; na linha de comando, use --replace.");
+        }
         var recipe = new BuildManifest
         {
             Package = plan.Name,

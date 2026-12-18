@@ -30,7 +30,7 @@ public class MergeTests(GameFixture fixture)
         Assert.Empty(plan.Outcome.Conflicts);
         Assert.Equal((1088, 69), (plan.Outcome.Automatic, plan.Outcome.Identical));
 
-        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, NoChoices, Cancellation), "TesteMerge_P", Cancellation);
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, NoChoices, Cancellation), "TesteMerge_P", cancellation: Cancellation);
         var result = (await workspace.Differ.DiffAsync(await workspace.FindModAsync(built.Directory, Cancellation), cancellation: Cancellation)).Changes.ToList();
 
         // Tudo o que cada mod faz está no pacote, e nada além disso.
@@ -48,7 +48,7 @@ public class MergeTests(GameFixture fixture)
         ModPackage[] mods = [await fixture.RequireModAsync(Uncapped), await fixture.RequireModAsync(Intro)];
 
         var plan = await workspace.PlanMergeAsync(new MergeRequest { Mods = mods }, Cancellation);
-        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, NoChoices, Cancellation), "TestePassagem_P", Cancellation);
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, NoChoices, Cancellation), "TestePassagem_P", cancellation: Cancellation);
 
         var package = await workspace.FindModAsync(built.Directory, Cancellation);
         Assert.Equal(mods.SelectMany(m => m.Assets).Select(a => a.GamePath).Order(), package.Assets.Select(a => a.GamePath).Order());
@@ -63,14 +63,14 @@ public class MergeTests(GameFixture fixture)
         var changes = (await workspace.Differ.DiffAsync(mod, cancellation: Cancellation)).Changes.Take(3).ToList();
         // Uma variante do mesmo mod, gerada aqui, com três valores diferentes.
         var edit = await workspace.PlanEditAsync(mod, new EditRequest { Set = [.. changes.Select(c => $"{c.Id}=777")] }, Cancellation);
-        var variant = await workspace.FindModAsync((await workspace.BuildEditAsync(edit, "TesteVariante_P", Cancellation)).Directory, Cancellation);
+        var variant = await workspace.FindModAsync((await workspace.BuildEditAsync(edit, "TesteVariante_P", cancellation: Cancellation)).Directory, Cancellation);
 
         var plan = await workspace.PlanMergeAsync(new MergeRequest { Mods = [mod, variant] }, Cancellation);
         Assert.Equal(changes.Select(c => c.Id).Order(), plan.Outcome.Conflicts.Select(c => c.Id).Order());
         Assert.Contains("Falta decidir", (await Assert.ThrowsAsync<EditException>(() => workspace.FinishMergeAsync(plan, NoChoices, Cancellation))).Message);
 
         var choices = new Dictionary<string, Choice> { [changes[0].Id] = Choice.Of(variant.Id), [changes[1].Id] = Choice.Vanilla, [changes[2].Id] = Choice.Typed("555") };
-        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, choices, Cancellation), "TesteConflito_P", Cancellation);
+        var built = await workspace.BuildMergeAsync(await workspace.FinishMergeAsync(plan, choices, Cancellation), "TesteConflito_P", cancellation: Cancellation);
         var result = (await workspace.Differ.DiffAsync(await workspace.FindModAsync(built.Directory, Cancellation), cancellation: Cancellation)).Changes.ToDictionary(c => c.Id);
 
         Assert.Equal("777", result[changes[0].Id].Value!.ToDisplay());
