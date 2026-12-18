@@ -1,6 +1,7 @@
 using SbModKit.App.ViewModels;
 using SbModKit.Core.Domain;
 using SbModKit.Knowledge;
+using SbModKit.Workspace;
 
 namespace SbModKit.Tests.Interface;
 
@@ -109,8 +110,38 @@ public class ModsScreenTests
         Assert.Equal([NewRow.Id], request.Off);
         Assert.Equal([$"{Damage.Id}=120"], request.Set);
         Assert.Equal("Eve-All-in-One-Mod_edited_P", name);
+        Assert.Equal([false], kit.Replaced);
         Assert.NotNull(shell.Dialog);
         Assert.Equal("Instalar no jogo", shell.Dialog.Title);
+    }
+
+    [Fact]
+    public async Task Nome_de_outro_pacote_so_gera_depois_de_aceitar_substituir()
+    {
+        var (_, mods, kit) = await OpenAsync();
+        kit.Clashes["Meu_P"] = new PackageClash("/saida/Meu_P", Samples.Manifest("Meu_P", PackageKind.Merge, Samples.Build, "A/A_P", "B/B_P"));
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        detail.Groups[1].IsOn = false;
+        Assert.False(detail.HasClash);
+        Assert.True(detail.GenerateCommand.CanExecute(null));
+
+        detail.PackageName = "Meu_P";
+        Assert.Equal("Já existe /saida/Meu_P, que junta A_P, B_P. Gerar este pacote com o mesmo nome passa por cima dele.", detail.Clash);
+        Assert.False(detail.GenerateCommand.CanExecute(null));
+        detail.Replaces = true;
+        Assert.True(detail.GenerateCommand.CanExecute(null));
+        // O aceite vale só para o nome em que foi dado.
+        detail.PackageName = "Outro_P";
+        Assert.False(detail.HasClash);
+        detail.PackageName = "Meu_P";
+        Assert.False(detail.Replaces);
+        Assert.False(detail.GenerateCommand.CanExecute(null));
+        detail.Replaces = true;
+
+        await detail.GenerateCommand.ExecuteAsync(null);
+
+        Assert.Equal("Meu_P", Assert.Single(kit.Edits).Name);
+        Assert.Equal([true], kit.Replaced);
     }
 
     [Fact]

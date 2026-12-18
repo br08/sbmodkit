@@ -32,7 +32,15 @@ public interface IModKit
     /// <summary>O que, entre as mudanças ligadas, não pode ficar sem as desligadas.</summary>
     IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected);
 
-    Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, CancellationToken cancellation);
+    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation);
+
+    /// <summary>
+    /// O que já está na pasta de saída com o nome de um pacote novo e não é o mesmo pacote; nulo se nada, ou se o nome
+    /// não serve, o que a geração diz.
+    /// </summary>
+    /// <param name="inputs">Os IDs dos mods do pacote novo.</param>
+    PackageClash? FindPackageClash(string name, PackageKind kind, IReadOnlyCollection<string> inputs);
 
     Task<ConflictReport> FindSharedAsync(CancellationToken cancellation);
 
@@ -42,13 +50,15 @@ public interface IModKit
     /// <param name="ignoreSuspect">IDs dos mods cujas mudanças suspeitas devem ser deixadas de lado.</param>
     Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, CancellationToken cancellation);
 
-    Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, CancellationToken cancellation);
+    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation);
 
     Task<IReadOnlyList<GeneratedPackage>> FindPackagesAsync(CancellationToken cancellation);
 
     Task<RebasePlan> PlanRebaseAsync(string package, CancellationToken cancellation);
 
-    Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, CancellationToken cancellation);
+    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation);
 
     /// <param name="method">Como os mods que saem deixam de valer.</param>
     /// <param name="backupFolder">Pasta para onde vai a versão do pacote que já está instalada; nula para não guardá-la.</param>

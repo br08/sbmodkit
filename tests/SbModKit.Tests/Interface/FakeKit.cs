@@ -104,9 +104,18 @@ internal sealed class FakeKit : IModKit
 
     public IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected) => Dependents(accepted, rejected);
 
-    public Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, CancellationToken cancellation)
+    /// <summary>Pacotes que já estão na pasta de saída e não são o que se vai gerar, pelo nome.</summary>
+    public Dictionary<string, PackageClash> Clashes { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Se cada pacote gerado foi gravado por cima de outro.</summary>
+    public List<bool> Replaced { get; } = [];
+
+    public PackageClash? FindPackageClash(string name, PackageKind kind, IReadOnlyCollection<string> inputs) => Clashes.GetValueOrDefault(name);
+
+    public Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation)
     {
         Edits.Add((mod, request, name));
+        Replaced.Add(replace);
         return Task.FromResult(Built(name, PackageKind.Edit, mod.Id));
     }
 
@@ -117,9 +126,10 @@ internal sealed class FakeKit : IModKit
     public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, CancellationToken cancellation) =>
         Task.FromResult(Plan!(plan.Request with { IgnoreSuspect = ignoreSuspect }));
 
-    public Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, CancellationToken cancellation)
+    public Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation)
     {
         Merges.Add((plan, choices, name));
+        Replaced.Add(replace);
         var finished = new FinishedMerge { Plan = plan, Accepted = plan.Outcome.Accepted, Dependents = [], Decisions = [] };
         return Task.FromResult((finished, Built(name, PackageKind.Merge, [.. plan.Request.Mods.Select(m => m.Id)])));
     }
@@ -128,7 +138,11 @@ internal sealed class FakeKit : IModKit
 
     public Task<RebasePlan> PlanRebaseAsync(string package, CancellationToken cancellation) => Task.FromResult(Rebase!);
 
-    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, CancellationToken cancellation) => Task.FromResult(Built(name, PackageKind.Edit, plan.Mod.Id));
+    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation)
+    {
+        Replaced.Add(replace);
+        return Task.FromResult(Built(name, PackageKind.Edit, plan.Mod.Id));
+    }
 
     public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
     {

@@ -46,13 +46,19 @@
         <TextBlock Classes="title" Text="{Binding Heading}" />
       </StackPanel>
       <Border DockPanel.Dock="Bottom" Classes="footer">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Classes="wrap" Text="{Binding Progress}" VerticalAlignment="Center" Margin="0,0,16,0" />
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-            <TextBox Text="{Binding PackageName}" Width="250" ToolTip.Tip="Nome do pacote que será gerado" AutomationProperties.Name="Nome do pacote" />
-            <Button Classes="accent" Command="{Binding GenerateCommand}">Gerar pacote</Button>
+        <StackPanel Spacing="10">
+          <StackPanel Spacing="4" IsVisible="{Binding HasClash}">
+            <TextBlock Classes="warn wrap" Text="{Binding Clash}" />
+            <CheckBox IsChecked="{Binding Replaces}">Substituir o que está lá</CheckBox>
           </StackPanel>
-        </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="wrap" Text="{Binding Progress}" VerticalAlignment="Center" Margin="0,0,16,0" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <TextBox Text="{Binding PackageName}" Width="250" ToolTip.Tip="Nome do pacote que será gerado" AutomationProperties.Name="Nome do pacote" />
+              <Button Classes="accent" Command="{Binding GenerateCommand}">Gerar pacote</Button>
+            </StackPanel>
+          </Grid>
+        </StackPanel>
       </Border>
       <ScrollViewer Classes="page">
         <StackPanel Spacing="12">

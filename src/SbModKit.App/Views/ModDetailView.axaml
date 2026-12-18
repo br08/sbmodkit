@@ -26,6 +26,10 @@
     <Border DockPanel.Dock="Bottom" Classes="footer" IsVisible="{Binding CanEdit}">
       <StackPanel Spacing="10">
         <TextBlock Classes="wrap" Text="{Binding Summary}" />
+        <StackPanel Spacing="4" IsVisible="{Binding HasClash}">
+          <TextBlock Classes="warn wrap" Text="{Binding Clash}" />
+          <CheckBox IsChecked="{Binding Replaces}">Substituir o que está lá</CheckBox>
+        </StackPanel>
         <Grid ColumnDefinitions="Auto,*,Auto">
           <TextBlock Classes="muted" Text="Nome do pacote" VerticalAlignment="Center" Margin="0,0,10,0" />
           <TextBox Grid.Column="1" Text="{Binding PackageName}" AutomationProperties.Name="Nome do pacote" />

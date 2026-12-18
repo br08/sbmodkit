@@ -1,4 +1,5 @@
 using SbModKit.Core.Domain;
+using SbModKit.Edit;
 using SbModKit.Install;
 using SbModKit.Knowledge;
 using SbModKit.Merge;
@@ -38,8 +39,21 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
     public IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected) =>
         _dependencies.FindDependents(accepted, rejected, keepListsWhole: true);
 
-    public Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, CancellationToken cancellation) => RunAsync(
-        async () => await workspace.BuildEditAsync(await workspace.PlanEditAsync(await workspace.OpenAsync(mod, cancellation), request, cancellation), name, cancellation), cancellation);
+    public Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation) => RunAsync(
+        async () => await workspace.BuildEditAsync(await workspace.PlanEditAsync(await workspace.OpenAsync(mod, cancellation), request, cancellation), name, replace, cancellation), cancellation);
+
+    public PackageClash? FindPackageClash(string name, PackageKind kind, IReadOnlyCollection<string> inputs)
+    {
+        try
+        {
+            return workspace.FindPackageClash(name, kind, inputs);
+        }
+        catch (EditException)
+        {
+            // O nome não serve; a geração diz por quê.
+            return null;
+        }
+    }
 
     public Task<ConflictReport> FindSharedAsync(CancellationToken cancellation) => RunAsync(() => workspace.FindConflictsAsync(cancellation: cancellation), cancellation);
 
@@ -55,11 +69,11 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
     public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, CancellationToken cancellation) =>
         RunAsync(() => Task.FromResult(workspace.ReplanMerge(plan, ignoreSuspect)), cancellation);
 
-    public Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, CancellationToken cancellation) => RunAsync(
+    public Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation) => RunAsync(
         async () =>
         {
             var merge = await workspace.FinishMergeAsync(plan, choices, cancellation);
-            return (merge, await workspace.BuildMergeAsync(merge, name, cancellation));
+            return (merge, await workspace.BuildMergeAsync(merge, name, replace, cancellation));
         },
         cancellation);
 
@@ -67,7 +81,7 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public Task<RebasePlan> PlanRebaseAsync(string package, CancellationToken cancellation) => RunAsync(() => workspace.PlanRebaseAsync(package, cancellation: cancellation), cancellation);
 
-    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, CancellationToken cancellation) => RunAsync(() => workspace.BuildEditAsync(plan, name, cancellation), cancellation);
+    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation) => RunAsync(() => workspace.BuildEditAsync(plan, name, replace, cancellation), cancellation);
 
     public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation) =>
         RunAsync(() => workspace.PlanInstallAsync(package, alsoDisable, method, backupFolder, cancellation), cancellation);

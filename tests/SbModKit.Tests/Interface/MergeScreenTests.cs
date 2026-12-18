@@ -81,6 +81,26 @@ public class MergeScreenTests
     }
 
     [Fact]
+    public async Task Nome_de_outro_pacote_so_gera_depois_de_aceitar_substituir()
+    {
+        var (_, merge, kit) = await OpenAsync();
+        kit.Clashes["Antigo_P"] = new PackageClash("/saida/Antigo_P", null);
+        Choose(merge, Aio, Med);
+        await merge.CompareCommand.ExecuteAsync(null);
+        merge.Rivals.Single(r => r.Text.Contains("Eve-All-in-One")).PreferCommand.Execute(null);
+        Assert.True(merge.GenerateCommand.CanExecute(null));
+
+        merge.PackageName = "Antigo_P";
+        Assert.Equal("Já existe /saida/Antigo_P, com arquivos que não são de um pacote do SBModKit. Gerar este pacote com o mesmo nome passa por cima dele.", merge.Clash);
+        Assert.False(merge.GenerateCommand.CanExecute(null));
+        merge.Replaces = true;
+        await merge.GenerateCommand.ExecuteAsync(null);
+
+        Assert.Equal("Antigo_P", Assert.Single(kit.Merges).Name);
+        Assert.Equal([true], kit.Replaced);
+    }
+
+    [Fact]
     public async Task So_gera_depois_de_decidir_todos_os_conflitos()
     {
         var (shell, merge, kit) = await OpenAsync();
@@ -102,6 +122,7 @@ public class MergeScreenTests
 
         var (_, choices, name) = Assert.Single(kit.Merges);
         Assert.Equal("ZZ_Teste_P", name);
+        Assert.Equal([false], kit.Replaced);
         Assert.Equal(Choice.Of(Med), choices[AioParry.Id]);
         Assert.Equal(Choice.Of(Aio), choices[AioBurst.Id]);
         Assert.Equal("Instalar no jogo", shell.Dialog!.Title);

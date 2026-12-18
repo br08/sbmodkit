@@ -18,7 +18,8 @@ internal static class MergeFlow
 
     /// <summary>Completa as decisões que faltam e gera o pacote; se não der para decidir aqui, escreve o modelo a preencher.</summary>
     /// <returns>Código de saída do comando.</returns>
-    public static async Task<int> FinishAsync(SbWorkspace workspace, MergePlan plan, string package, Dictionary<string, Choice> choices, string? prefer, CancellationToken cancellation)
+    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome.</param>
+    public static async Task<int> FinishAsync(SbWorkspace workspace, MergePlan plan, string package, Dictionary<string, Choice> choices, string? prefer, bool replace, CancellationToken cancellation)
     {
         var conflicts = plan.Outcome.Conflicts;
         if (prefer is not null) Prefer(Pick(prefer, [.. plan.Request.Mods.Select(m => m.Id)]), conflicts, choices);
@@ -37,7 +38,7 @@ internal static class MergeFlow
         var merge = await workspace.FinishMergeAsync(plan, choices, cancellation);
         foreach (var dependent in merge.Dependents) AnsiConsole.MarkupLineInterpolated($"  [red]-[/] {ChangeText.Address(dependent.Change.Path)} também sai [grey]({dependent.Reason})[/]");
         AnsiConsole.WriteLine();
-        var built = await AnsiConsole.Status().StartAsync("Gerando o pacote e conferindo o resultado…", _ => workspace.BuildMergeAsync(merge, package, cancellation));
+        var built = await AnsiConsole.Status().StartAsync("Gerando o pacote e conferindo o resultado…", _ => workspace.BuildMergeAsync(merge, package, replace, cancellation));
         AnsiConsole.MarkupLineInterpolated($"[green]Pacote conferido:[/] difere do jogo exatamente {(merge.Accepted.Count == 1 ? "pela mudança aceita" : $"pelas {merge.Accepted.Count} mudanças aceitas")}.");
         foreach (var output in built.Files) AnsiConsole.MarkupLineInterpolated($"  {output}");
         AnsiConsole.MarkupLineInterpolated($"Nada foi instalado. Para pôr no jogo no lugar dos mods que ele junta: sbmod install {package}");

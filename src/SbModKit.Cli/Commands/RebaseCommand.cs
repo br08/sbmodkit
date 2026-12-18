@@ -37,10 +37,11 @@ internal static class RebaseCommand
                 // Uma decisão nova no arquivo vale mais que a do manifesto.
                 var choices = new Dictionary<string, Choice>(plan.Choices);
                 foreach (var (id, choice) in MergeFlow.Load(parse.GetValue(resolutions), merge)) choices[id] = choice;
-                return await MergeFlow.FinishAsync(workspace, merge, plan.Manifest.Package, choices, parse.GetValue(prefer), cancellation);
+                // Refazer é gerar de novo este mesmo pacote, ainda que os mods dele tenham mudado de nome.
+                return await MergeFlow.FinishAsync(workspace, merge, plan.Manifest.Package, choices, parse.GetValue(prefer), replace: true, cancellation);
             }
             EditCommand.Print(plan.Edit!);
-            return parse.GetValue(dryRun) ? CliContext.Ok : await EditCommand.BuildAsync(workspace, plan.Edit!, plan.Manifest.Package, cancellation);
+            return parse.GetValue(dryRun) ? CliContext.Ok : await EditCommand.BuildAsync(workspace, plan.Edit!, plan.Manifest.Package, replace: true, cancellation);
         });
         return command;
     }

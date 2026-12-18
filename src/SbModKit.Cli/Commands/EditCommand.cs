@@ -18,7 +18,8 @@ internal static class EditCommand
         var set = new Option<string[]>("--set") { Description = "Troca um valor: Tabela/Linha/Campo=valor, ou o código da mudança no lugar do endereço. Pode repetir.", HelpName = "entrada=valor" };
         var name = new Option<string?>("--out") { Description = "Nome do pacote. Padrão: <mod>_edited_P.", HelpName = "nome" };
         var dryRun = new Option<bool>("--dry-run") { Description = "Só mostra o que seria feito." };
-        var command = new Command("edit", "Gera uma versão do mod sem alguns grupos de mudanças ou com valores trocados. O mod original não é tocado.") { mod, off, set, name, dryRun };
+        var replace = new Option<bool>("--replace") { Description = "Grava por cima de um pacote com o mesmo nome feito de outros mods, ou de outro tipo. Sem isto, o comando recusa." };
+        var command = new Command("edit", "Gera uma versão do mod sem alguns grupos de mudanças ou com valores trocados. O mod original não é tocado.") { mod, off, set, name, dryRun, replace };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var request = new EditRequest { Off = parse.GetValue(off) ?? [], Set = parse.GetValue(set) ?? [] };
@@ -32,16 +33,17 @@ internal static class EditCommand
             Print(plan);
             if (parse.GetValue(dryRun)) return CliContext.Ok;
 
-            return await BuildAsync(workspace, plan, parse.GetValue(name), cancellation);
+            return await BuildAsync(workspace, plan, parse.GetValue(name), parse.GetValue(replace), cancellation);
         });
         return command;
     }
 
     /// <summary>Gera o pacote de uma edição e mostra onde ele ficou.</summary>
-    public static async Task<int> BuildAsync(SbWorkspace workspace, EditPlan plan, string? name, CancellationToken cancellation)
+    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome.</param>
+    public static async Task<int> BuildAsync(SbWorkspace workspace, EditPlan plan, string? name, bool replace, CancellationToken cancellation)
     {
         AnsiConsole.WriteLine();
-        var built = await AnsiConsole.Status().StartAsync("Gerando o pacote e conferindo o resultado…", _ => workspace.BuildEditAsync(plan, name, cancellation));
+        var built = await AnsiConsole.Status().StartAsync("Gerando o pacote e conferindo o resultado…", _ => workspace.BuildEditAsync(plan, name, replace, cancellation));
         AnsiConsole.MarkupLineInterpolated($"[green]Pacote conferido:[/] difere do jogo exatamente {(plan.Accepted.Count == 1 ? "pela mudança acima" : $"pelas {plan.Accepted.Count} mudanças acima")}.");
         foreach (var file in built.Files) AnsiConsole.MarkupLineInterpolated($"  {file}");
         AnsiConsole.MarkupLineInterpolated($"Nada foi instalado. Para pôr no jogo no lugar de {plan.Mod.Name}: sbmod install {built.Manifest.Package}");

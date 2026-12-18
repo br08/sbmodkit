@@ -76,7 +76,8 @@ public sealed partial class PackageItem : ObservableObject
             _shell.Tell(string.Join(' ', ["Confira o merge refeito e gere o pacote.", .. notes]));
             return;
         }
-        var built = await _kit.BuildEditAsync(plan.Edit!, Name, cancellation);
+        // Refazer é gerar de novo este mesmo pacote, ainda que o mod dele tenha mudado de nome.
+        var built = await _kit.BuildEditAsync(plan.Edit!, Name, replace: true, cancellation);
         _shell.Refresh();
         await _shell.InstallAsync(built.Directory, notes);
     });
