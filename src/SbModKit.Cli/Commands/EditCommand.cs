@@ -18,7 +18,7 @@ internal static class EditCommand
         var set = new Option<string[]>("--set") { Description = "Troca um valor: Tabela/Linha/Campo=valor, ou o código da mudança no lugar do endereço. Pode repetir.", HelpName = "entrada=valor" };
         var name = new Option<string?>("--out") { Description = "Nome do pacote. Padrão: <mod>_edited_P.", HelpName = "nome" };
         var dryRun = new Option<bool>("--dry-run") { Description = "Só mostra o que seria feito." };
-        var replace = new Option<bool>("--replace") { Description = "Grava por cima de um pacote com o mesmo nome feito de outros mods, ou de outro tipo. Sem isto, o comando recusa." };
+        var replace = new Option<bool>("--replace") { Description = "Grava por cima de um pacote com o mesmo nome feito de outros mods, ou de outro tipo, ou de uma cópia que você guardou ali. Sem isto, o comando recusa." };
         var command = new Command("edit", "Gera uma versão do mod sem alguns grupos de mudanças ou com valores trocados. O mod original não é tocado.") { mod, off, set, name, dryRun, replace };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {

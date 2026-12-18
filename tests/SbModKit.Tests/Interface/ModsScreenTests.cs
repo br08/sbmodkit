@@ -126,7 +126,7 @@ public class ModsScreenTests
         Assert.True(detail.GenerateCommand.CanExecute(null));
 
         detail.PackageName = "Meu_P";
-        Assert.Equal("Já existe /saida/Meu_P, que junta A_P, B_P. Gerar este pacote com o mesmo nome passa por cima dele.", detail.Clash);
+        Assert.Equal("Já existe /saida/Meu_P, que junta A_P, B_P. Gerar este pacote com o mesmo nome passa por cima do que está lá.", detail.Clash);
         Assert.False(detail.GenerateCommand.CanExecute(null));
         detail.Replaces = true;
         Assert.True(detail.GenerateCommand.CanExecute(null));

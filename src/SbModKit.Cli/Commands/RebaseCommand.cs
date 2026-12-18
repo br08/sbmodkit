@@ -20,7 +20,8 @@ internal static class RebaseCommand
         var prefer = new Option<string?>("--prefer") { Description = "Nos conflitos ainda sem decisão, vale este mod.", HelpName = "mod" };
         var all = new Option<bool>("--all") { Description = "Não abrevia listas longas." };
         var dryRun = new Option<bool>("--dry-run") { Description = "Só mostra o que seria feito." };
-        var command = new Command("rebase", "Refaz um pacote sobre a versão atual do jogo, com as mesmas decisões.") { package, keep, resolutions, prefer, all, dryRun };
+        var replace = new Option<bool>("--replace") { Description = "Grava também por cima de uma cópia que você guardou na pasta de saída com o nome do pacote. Sem isto, o comando recusa." };
+        var command = new Command("rebase", "Refaz um pacote sobre a versão atual do jogo, com as mesmas decisões.") { package, keep, resolutions, prefer, all, dryRun, replace };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             if (parse.GetValue(package) is not { } name)
@@ -30,6 +31,9 @@ internal static class RebaseCommand
             }
             var plan = await workspace.PlanRebaseAsync(name, parse.GetValue(keep), cancellation);
             Print(plan, workspace.Build, parse.GetValue(all) ? int.MaxValue : Limit);
+            // Refazer é gerar de novo este mesmo pacote, ainda que os mods dele tenham mudado de nome. Só uma cópia que o
+            // usuário guardou com o mesmo nome pede --replace.
+            var replaces = parse.GetValue(replace) || workspace.FindPackageClash(plan.Manifest.Package, plan.Manifest.Kind, plan.Manifest.Inputs.Select(i => i.Mod))?.SavedAt is null;
             if (plan.Merge is { } merge)
             {
                 MergeFlow.Print(merge, parse.GetValue(all));
@@ -37,11 +41,10 @@ internal static class RebaseCommand
                 // Uma decisão nova no arquivo vale mais que a do manifesto.
                 var choices = new Dictionary<string, Choice>(plan.Choices);
                 foreach (var (id, choice) in MergeFlow.Load(parse.GetValue(resolutions), merge)) choices[id] = choice;
-                // Refazer é gerar de novo este mesmo pacote, ainda que os mods dele tenham mudado de nome.
-                return await MergeFlow.FinishAsync(workspace, merge, plan.Manifest.Package, choices, parse.GetValue(prefer), replace: true, cancellation);
+                return await MergeFlow.FinishAsync(workspace, merge, plan.Manifest.Package, choices, parse.GetValue(prefer), replaces, cancellation);
             }
             EditCommand.Print(plan.Edit!);
-            return parse.GetValue(dryRun) ? CliContext.Ok : await EditCommand.BuildAsync(workspace, plan.Edit!, plan.Manifest.Package, replace: true, cancellation);
+            return parse.GetValue(dryRun) ? CliContext.Ok : await EditCommand.BuildAsync(workspace, plan.Edit!, plan.Manifest.Package, replaces, cancellation);
         });
         return command;
     }

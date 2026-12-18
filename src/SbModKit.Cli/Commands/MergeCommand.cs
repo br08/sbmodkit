@@ -22,7 +22,7 @@ internal static class MergeCommand
         var ignore = new Option<string[]>("--ignore-suspect") { Description = "Ignora as mudanças suspeitas deste mod: as que parecem ser só tabela velha e as que citam shows ou arquivos que não existem. Pode repetir.", HelpName = "mod" };
         var all = new Option<bool>("--all") { Description = "Mostra todos os conflitos." };
         var dryRun = new Option<bool>("--dry-run") { Description = "Só mostra o que seria feito." };
-        var replace = new Option<bool>("--replace") { Description = "Grava por cima de um pacote com o mesmo nome feito de outros mods, ou de outro tipo. Sem isto, o comando recusa." };
+        var replace = new Option<bool>("--replace") { Description = "Grava por cima de um pacote com o mesmo nome feito de outros mods, ou de outro tipo, ou de uma cópia que você guardou ali. Sem isto, o comando recusa." };
         var command = new Command("merge", "Junta vários mods num pacote só, valor a valor. Os mods originais não são tocados.") { mods, name, resolutions, prefer, ignore, all, dryRun, replace };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {

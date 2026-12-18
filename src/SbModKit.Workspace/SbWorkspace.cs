@@ -326,7 +326,7 @@ public sealed class SbWorkspace
     /// <param name="inputs">Os IDs dos mods do pacote novo.</param>
     /// <exception cref="EditException">O nome não serve para um pacote.</exception>
     public PackageClash? FindPackageClash(string name, PackageKind kind, IEnumerable<string> inputs) =>
-        PackageClash.Find(OutputDirectory, PackageName.Normalize(name), kind, inputs);
+        PackageClash.Find(OutputDirectory, PackageName.Normalize(name), kind, inputs, Installer.FindBackup);
 
     /// <summary>Pacotes gerados que estão na pasta de saída ou instalados, e se servem para a versão atual do jogo.</summary>
     public IReadOnlyList<GeneratedPackage> FindPackages()
@@ -400,10 +400,10 @@ public sealed class SbWorkspace
     private Task<BuiltPackage> WriteAsync(PackagePlan plan, bool replace, CancellationToken cancellation)
     {
         Game.EnsureOutside(OutputDirectory);
-        // O mesmo pacote é gerado de novo por cima sem perguntar; outro, só com o pedido do usuário.
-        if (!replace && PackageClash.Find(OutputDirectory, plan.Name, plan.Kind, plan.Inputs.Select(m => m.Id)) is { } clash)
+        // O mesmo pacote é gerado de novo por cima sem perguntar; outro, ou uma cópia guardada, só com o pedido do usuário.
+        if (!replace && FindPackageClash(plan.Name, plan.Kind, plan.Inputs.Select(m => m.Id)) is { } clash)
         {
-            throw new WorkspaceException($"Já existe {clash.Folder}, {clash.Description}. Gerar este pacote com o mesmo nome passaria por cima dele. Escolha outro nome, ou peça para substituí-lo: na janela, marque Substituir; na linha de comando, use --replace.");
+            throw new WorkspaceException($"Já existe {clash.Folder}, {clash.Description}. Gerar este pacote com o mesmo nome passaria por cima do que está lá. Escolha outro nome ou outra pasta para os pacotes, ou peça para substituir: na janela, marque Substituir; na linha de comando, use --replace.");
         }
         var recipe = new BuildManifest
         {

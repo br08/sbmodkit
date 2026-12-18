@@ -61,6 +61,20 @@ public sealed class PackageClashTests : IDisposable
         Assert.Equal("com arquivos que não são de um pacote do SBModKit", clash?.Description);
     }
 
+    [Fact]
+    public void Uma_copia_guardada_do_mesmo_pacote_atrapalha()
+    {
+        Save("Junta_P", PackageKind.Merge, "A/A_P", "B/B_P");
+        var saved = new DateTimeOffset(2026, 12, 18, 8, 12, 21, TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 18, 8, 12, 21)));
+
+        var clash = PackageClash.Find(_output.Path, "Junta_P", PackageKind.Merge, ["A/A_P", "B/B_P"], folder => folder == _output.Combine("Junta_P") ? saved : null);
+
+        Assert.Equal(saved, clash?.SavedAt);
+        Assert.Equal("uma cópia guardada em 18/12/2026 08:12 de uma versão que estava instalada", clash?.Description);
+        // As outras pastas não são cópias.
+        Assert.Null(PackageClash.Find(_output.Path, "Junta_P", PackageKind.Merge, ["A/A_P", "B/B_P"], _ => null));
+    }
+
     private void Save(string name, PackageKind kind, params string[] mods)
     {
         var folder = Directory.CreateDirectory(_output.Combine(name)).FullName;

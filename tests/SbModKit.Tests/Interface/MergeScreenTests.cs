@@ -91,7 +91,7 @@ public class MergeScreenTests
         Assert.True(merge.GenerateCommand.CanExecute(null));
 
         merge.PackageName = "Antigo_P";
-        Assert.Equal("Já existe /saida/Antigo_P, com arquivos que não são de um pacote do SBModKit. Gerar este pacote com o mesmo nome passa por cima dele.", merge.Clash);
+        Assert.Equal("Já existe /saida/Antigo_P, com arquivos que não são de um pacote do SBModKit. Gerar este pacote com o mesmo nome passa por cima do que está lá.", merge.Clash);
         Assert.False(merge.GenerateCommand.CanExecute(null));
         merge.Replaces = true;
         await merge.GenerateCommand.ExecuteAsync(null);
@@ -205,6 +205,29 @@ public class MergeScreenTests
         var merge = Assert.IsType<MergeViewModel>(shell.Page);
         Assert.True(merge.IsReviewing);
         Assert.Equal(2, merge.Conflicts.Count);
+    }
+
+    /// <summary>Refazer é gerar o mesmo pacote por cima, ainda que o mod tenha mudado de nome; uma cópia guardada fica.</summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Refazer_uma_edicao_nao_passa_por_cima_de_uma_copia_guardada(bool isBackup, bool replaces)
+    {
+        var (shell, _, kit) = await OpenAsync();
+        var old = new GameBuild(new string('b', 64), new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero));
+        var manifest = Samples.Manifest("AiO_edited_P", PackageKind.Edit, old, "Antes/AiO_P");
+        kit.Packages.Add(new GeneratedPackage("/saida/AiO_edited_P", manifest, IsCurrent: false, IsInstalled: false));
+        kit.Clashes["AiO_edited_P"] = new PackageClash("/saida/AiO_edited_P", manifest, isBackup ? DateTimeOffset.Now : null);
+        var edit = new EditPlan { Mod = kit.Mods[0], Diff = Samples.Diff(kit.Mods[0]).Diff, Groups = [], Off = [], Ignored = [], Dependents = [], Custom = [], Accepted = [], Warnings = [] };
+        kit.Rebase = new RebasePlan { Manifest = manifest, Edit = edit, Choices = new Dictionary<string, Choice>(), Unused = [], Reverted = [], Notes = [] };
+        var packages = shell.Pages.OfType<PackagesViewModel>().Single();
+        shell.Page = packages;
+        await packages.ShowAsync();
+
+        await Assert.Single(packages.Packages).RebaseCommand.ExecuteAsync(null);
+
+        // Sem o aceite, o workspace recusa e diz que há uma cópia guardada ali.
+        Assert.Equal([replaces], kit.Replaced);
     }
 
     [Fact]
