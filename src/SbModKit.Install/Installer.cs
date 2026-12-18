@@ -55,6 +55,12 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
         }
         hashes[BuildManifest.FileName] = await FileHasher.Instance.Sha256Async(Path.Combine(packageDirectory, BuildManifest.FileName), cancellation);
 
+        var folder = Path.Combine(game.Mods, manifest.Package);
+        var previous = InstalledFiles(folder, manifest.Package);
+        // A versão instalada do próprio pacote não é um mod a desativar, ainda que venha na lista: pedida pelo usuário, ou
+        // porque o pacote novo é uma edição dela. Ela sai como versão anterior, mais abaixo.
+        disable = [.. disable.Where(m => m.Files.Count == 0 || !m.Files.All(f => previous.Contains(f, StringComparer.OrdinalIgnoreCase)))];
+
         var steps = new List<InstallStep>();
         // Os nomes já usados por este plano também contam como ocupados.
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -64,16 +70,15 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
             steps.AddRange(Disable(mod.Id, mod.Files, method, taken, await HashesAsync(mod.Files, method, cancellation)));
         }
 
-        var folder = Path.Combine(game.Mods, manifest.Package);
         var files = manifest.Outputs.Select(o => o.Name).Append(BuildManifest.FileName).ToList();
         // Uma versão anterior do mesmo pacote é apagada de ~mods: reinstalar não é desativar, e ~mods_disabled é só para
         // mods desativados. Antes, se o usuário pediu, ela vai para a pasta que ele escolheu; se não há outra igual em
         // lugar nenhum, o plano avisa. O que já foi desativado ali fica como está.
-        var leaving = steps.Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var previous = Directory.Exists(folder) ? Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Where(f => !leaving.Contains(f) && IsActive(f)).ToList() : [];
         var backup = backupFolder is not null && previous.Count > 0 ? BackupDirectory(backupFolder, manifest.Package) : null;
         var from = InstalledFrom(manifest.Package);
-        var (replaced, unique) = Remove(manifest.Package, folder, [.. previous.Select(f => Current(f, from.GetValueOrDefault(f)))], backup);
+        // O que a versão nova traz igual também não se perde.
+        var installed = previous.Select(f => Current(f, from.GetValueOrDefault(f), Path.Combine(packageDirectory, Path.GetFileName(f)))).ToList();
+        var (replaced, unique) = Remove(manifest.Package, folder, installed, backup);
         steps.AddRange(replaced);
         // O .utoc por último: sem ele, o jogo não carrega um pacote pela metade.
         steps.AddRange(files.OrderBy(f => f.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)).Select(f => new InstallStep(StepKind.Copy, manifest.Package, Path.Combine(packageDirectory, f), Path.Combine(folder, f), hashes[f])));
@@ -81,8 +86,20 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
         {
             Package = manifest.Package, Steps = steps, Disabled = [.. disable.Select(m => m.Id)], Method = method,
             UniqueFiles = unique, BackupFolder = backup is null ? null : Path.GetFullPath(backupFolder!), BackupDirectory = backup,
+            IsSameVersion = installed.Where(f => IsForGame(f.File)).Select(f => $"{Path.GetFileName(f.File).ToUpperInvariant()}|{f.Hash}").ToHashSet().SetEquals(manifest.Outputs.Select(o => $"{o.Name.ToUpperInvariant()}|{o.Sha256}")),
         };
     }
+
+    /// <summary>
+    /// Os arquivos do pacote que estão na pasta dele em <c>~mods</c>: os que têm o nome dele e o manifesto. Outra coisa que
+    /// o usuário tenha posto ali não é do pacote, e fica onde está.
+    /// </summary>
+    private static List<string> InstalledFiles(string folder, string package) => Directory.Exists(folder)
+        ? [.. Directory.GetFiles(folder).Where(f => IsActive(f) && (!IsForGame(f) || Path.GetFileNameWithoutExtension(f).Equals(package, StringComparison.OrdinalIgnoreCase)))]
+        : [];
+
+    /// <summary>O jogo lê este arquivo do pacote. O manifesto é o único que só o SBModKit lê.</summary>
+    private static bool IsForGame(string file) => !Path.GetFileName(file).Equals(BuildManifest.FileName, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// De onde veio cada arquivo da versão do pacote que está instalada agora, segundo a instalação dela que ainda não
@@ -94,11 +111,11 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
             : new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Um arquivo instalado, o hash dele agora e, se houver, um arquivo igual fora do jogo.</summary>
-    /// <param name="candidate">Onde pode haver um igual, como o arquivo de que ele foi copiado.</param>
-    private static (string File, string Hash, string? Elsewhere) Current(string file, string? candidate)
+    /// <param name="candidates">Onde pode haver um igual, como o arquivo de que ele foi copiado.</param>
+    private static (string File, string Hash, string? Elsewhere) Current(string file, params IEnumerable<string?> candidates)
     {
         var hash = Sha256(file);
-        return (file, hash, candidate is not null && IsSame(candidate, hash) ? candidate : null);
+        return (file, hash, candidates.FirstOrDefault(c => c is not null && IsSame(c, hash)));
     }
 
     /// <summary>
@@ -110,7 +127,10 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// Os que vão para a cópia, mas não saem de <c>~mods</c>: ao desfazer uma reinstalação, os que a versão anterior tem
     /// iguais. A cópia leva o pacote inteiro.
     /// </param>
-    /// <returns>Os passos, e os arquivos que saem e não existem iguais em nenhum outro lugar.</returns>
+    /// <returns>
+    /// Os passos, e os arquivos que saem e não existem iguais em nenhum outro lugar. Só o manifesto não conta: o jogo não o
+    /// lê, e ele muda a cada vez que o pacote é gerado, mesmo que nada mais mude.
+    /// </returns>
     private static (List<InstallStep> Steps, List<string> Unique) Remove(
         string package, string folder, IReadOnlyList<(string File, string Hash, string? Elsewhere)> files, string? backup, IReadOnlySet<string>? stays = null)
     {
@@ -121,7 +141,8 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
         if (backup is not null) steps.AddRange(ordered.Select(f => new InstallStep(StepKind.Copy, package, f.File, KeptAt(f), f.Hash)));
         var leaving = ordered.Where(f => stays is null || !stays.Contains(f.File)).ToList();
         steps.AddRange(leaving.Select(f => new InstallStep(StepKind.Delete, package, f.File, KeptAt(f), f.Hash)));
-        return (steps, backup is null ? [.. leaving.Where(f => f.Elsewhere is null).Select(f => f.File)] : []);
+        var unique = leaving.Where(f => f.Elsewhere is null).Select(f => f.File).ToList();
+        return (steps, backup is null && unique.Any(IsForGame) ? unique : []);
     }
 
     /// <summary>Executa o plano. Se algo falhar no meio, devolve tudo ao lugar.</summary>
@@ -173,9 +194,10 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// porque desfazer não é desativar; nada dela vai para <c>~mods_disabled</c>. Se ela não existe igual em nenhum outro
     /// lugar, o plano diz quais arquivos (<see cref="InstallPlan.UniqueFiles"/>), e o usuário pode pedir que uma cópia
     /// seja guardada antes. Numa reinstalação, a versão anterior volta inteira da cópia que ficou dela, e o que ela tem
-    /// igual à versão nova, como o .pak, fica onde está. Se falta a cópia de algum arquivo dela, nada dela volta, o pacote
-    /// sai do jogo, e o plano diz o que falta (<see cref="InstallPlan.MissingFiles"/>). No fim, saem as pastas que a
-    /// instalação criou e que ficaram vazias, como a do pacote em <c>~mods</c>.
+    /// igual à versão nova, como o .pak, fica onde está. Se falta a cópia de algum arquivo de jogo dela, nada dela volta, o
+    /// pacote sai do jogo, e o plano diz o que falta (<see cref="InstallPlan.MissingFiles"/>). O manifesto, que o jogo não
+    /// lê, não impede nada: sem a cópia dele, ela volta sem ele, e, se os arquivos de jogo são os mesmos, fica o de agora.
+    /// No fim, saem as pastas que a instalação criou e que ficaram vazias, como a do pacote em <c>~mods</c>.
     /// </summary>
     /// <param name="deletePackage">
     /// Tira o pacote também da pasta de saída. Só vale quando ela guarda exatamente o que foi instalado
@@ -187,17 +209,20 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
         var record = InstallRecord.Load(recordPath);
         if (record.UndoneAt is not null) throw new InstallException($"Esta instalação já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
         var backup = backupFolder is null ? null : BackupDirectory(backupFolder, record.Package);
-        var (steps, unique, missing) = StepsToUndo(record, backup);
-        if (steps.Count == 0) throw new InstallException("Não há nada a desfazer: nenhum dos arquivos desta instalação está onde ela os deixou.");
+        var (steps, unique, missing, isSame) = StepsToUndo(record, backup);
+        if (steps.Count == 0 && !isSame) throw new InstallException("Não há nada a desfazer: nenhum dos arquivos desta instalação está onde ela os deixou.");
         if (FirstBlocked(steps) is { } blocked) throw new InstallException($"Não dá para desfazer: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
-        var folder = PackageFolder(record);
+        // Se o pacote continua no jogo, apagá-lo da pasta de saída não faz parte de desfazer.
+        var folder = isSame ? null : PackageFolder(record);
         if (deletePackage && folder is null)
         {
-            throw new InstallException("A pasta de saída não guarda mais a versão instalada deste pacote, então não há o que apagar lá. Desfaça sem apagar o pacote.");
+            throw new InstallException(isSame
+                ? "O pacote continua no jogo, porque a versão anterior tem os mesmos arquivos de jogo. Desfaça sem apagar o pacote da pasta de saída."
+                : "A pasta de saída não guarda mais a versão instalada deste pacote, então não há o que apagar lá. Desfaça sem apagar o pacote.");
         }
         return new InstallPlan
         {
-            Package = record.Package, Steps = steps, Disabled = [record.Package], Method = DisableMethod.Move, IsUndo = true, EmptyFolders = WillBeEmpty(record.CreatedFolders, steps),
+            Package = record.Package, Steps = steps, Disabled = [record.Package], Method = DisableMethod.Move, IsUndo = true, IsSameVersion = isSame, EmptyFolders = WillBeEmpty(FoldersToRemove(record), steps),
             PackageFolder = folder, PackageFiles = deletePackage ? [.. Copies(record).Select(s => s.Source)] : [],
             UniqueFiles = unique, MissingFiles = missing, BackupFolder = backupFolder is null ? null : Path.GetFullPath(backupFolder), BackupDirectory = backup,
         };
@@ -229,9 +254,9 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
             throw new InstallException($"Não consegui desfazer a instalação, e nada mudou: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
         }
         var record = InstallRecord.Load(recordPath);
-        (record with { UndoneAt = DateTimeOffset.Now }).Save(recordPath);
+        (record with { UndoneAt = DateTimeOffset.Now, UndoSteps = plan.Steps }).Save(recordPath);
         var undeleted = FinishDeletes(plan.Steps);
-        var removed = RemoveEmptyFolders(record.CreatedFolders);
+        var removed = RemoveEmptyFolders(FoldersToRemove(record));
         // Por último: a pasta do jogo já voltou ao que era, e o que acontecer aqui não a muda.
         undeleted.AddRange(DeletePackage(record, plan.PackageFiles));
         return new RollbackResult(removed, undeleted);
@@ -324,25 +349,28 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// </summary>
     /// <param name="backup">A pasta da cópia da versão instalada; nula se o usuário não pediu.</param>
     /// <returns>
-    /// Os passos; os arquivos da cópia instalada que não existem iguais em nenhum outro lugar; e os da versão anterior
-    /// que não podem voltar, porque não ficou uma cópia deles.
+    /// Os passos; os arquivos da cópia instalada que não existem iguais em nenhum outro lugar; os de jogo da versão
+    /// anterior que não podem voltar, porque não ficou uma cópia deles; e se a versão anterior já está no lugar, porque os
+    /// arquivos de jogo dela são os que estão lá.
     /// </returns>
-    private (List<InstallStep> Steps, List<string> Unique, List<string> Missing) StepsToUndo(InstallRecord record, string? backup)
+    private (List<InstallStep> Steps, List<string> Unique, List<string> Missing, bool IsSame) StepsToUndo(InstallRecord record, string? backup)
     {
         // A versão anterior do pacote, arquivo por arquivo: escondido por uma instalação interrompida, volta ao nome de
         // antes; no lugar e igual, fica, porque a instalação parou antes de chegar a ele ou porque a versão nova trouxe o
         // mesmo arquivo, como o .pak, que sai igual em todo pacote; já apagado, volta da cópia que ficou, conferida; sem
-        // cópia, não há como voltar.
+        // cópia, não há como voltar. O manifesto, que o jogo não lê, não faz falta.
         var back = new List<InstallStep>();
         var stays = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var missing = new List<string>();
-        foreach (var step in record.Steps.Where(s => s.Kind == StepKind.Delete).Reverse())
+        var lost = new List<string>();
+        var previous = record.Steps.Where(s => s.Kind == StepKind.Delete).Reverse().ToList();
+        foreach (var step in previous)
         {
             var hidden = HiddenPath(step.Source, step.Sha256);
             if (File.Exists(hidden)) back.Add(new InstallStep(StepKind.Move, step.Mod, hidden, step.Source));
             else if (IsSame(step.Source, step.Sha256)) stays.Add(step.Source);
             else if (step.Target.Length > 0 && IsSame(step.Target, step.Sha256)) back.Add(new InstallStep(StepKind.Copy, step.Mod, step.Target, step.Source, step.Sha256));
-            else missing.Add(step.Source);
+            else (IsForGame(step.Source) ? missing : lost).Add(step.Source);
         }
         // Ela volta inteira, ou nada dela volta e o pacote sai do jogo, como o plano avisa: um pacote pela metade pode
         // impedir o jogo de abrir.
@@ -351,6 +379,9 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
             back.Clear();
             stays.Clear();
         }
+        var isSame = previous.Any(s => IsForGame(s.Source)) && previous.Where(s => IsForGame(s.Source)).All(s => stays.Contains(s.Source));
+        // O manifesto de agora descreve os mesmos arquivos de jogo: ele serve para a versão anterior.
+        if (isSame) stays.UnionWith(lost);
         // Um arquivo que mudou depois da instalação também sai, mas não é mais igual ao que foi copiado, e o plano avisa.
         var installed = Copies(record).Where(s => File.Exists(s.Target)).Select(s => Current(s.Target, s.Source)).ToList();
         var (steps, unique) = Remove(record.Package, Path.Combine(game.Mods, record.Package), installed, backup, stays);
@@ -362,7 +393,37 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
             if (step.Kind == StepKind.Move && File.Exists(step.Target)) steps.Add(Reversed(step));
             else if (step.Kind == StepKind.Compress && IsOurZip(unit)) steps.AddRange(unit.Select(Reversed));
         }
-        return (steps, unique, missing);
+        return (steps, unique, missing, isSame);
+    }
+
+    /// <summary>
+    /// As pastas que saem ao desfazer, se ficarem vazias: as que a instalação criou e, numa reinstalação, a do pacote, que
+    /// uma instalação anterior dele criou. Os registros sem a lista não dizem, e com eles nenhuma sai.
+    /// </summary>
+    private List<string>? FoldersToRemove(InstallRecord record) => record.CreatedFolders is { } created
+        ? [.. created.Concat(record.Steps.Any(s => s.Kind == StepKind.Delete) ? [Path.Combine(game.Mods, record.Package)] : []).Distinct(StringComparer.OrdinalIgnoreCase)]
+        : null;
+
+    /// <summary>
+    /// Quando foi guardada a cópia que está nesta pasta, se ela é a que o usuário pediu ao reinstalar ou desfazer e está
+    /// inteira. Nula se a pasta não é de uma dessas cópias, ou se o que está nela já é outra coisa.
+    /// </summary>
+    public DateTimeOffset? FindBackup(string folder)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        foreach (var (_, record) in Records())
+        {
+            if (IsBackup(record.Steps)) return record.StartedAt;
+            if (IsBackup(record.UndoSteps ?? [])) return record.UndoneAt;
+        }
+        return null;
+
+        // As cópias para fora do jogo são só as que o usuário pediu.
+        bool IsBackup(IReadOnlyList<InstallStep> steps)
+        {
+            var copies = steps.Where(s => s.Kind == StepKind.Copy && !game.Contains(s.Target) && full.Equals(Path.GetDirectoryName(s.Target), StringComparison.OrdinalIgnoreCase)).ToList();
+            return copies.Count > 0 && copies.All(c => IsSame(c.Target, c.Sha256));
+        }
     }
 
     /// <summary>As cópias da instalação para dentro do jogo. As que guardam a versão anterior numa pasta do usuário ficam de fora.</summary>

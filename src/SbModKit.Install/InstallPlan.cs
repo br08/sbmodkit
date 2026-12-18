@@ -78,7 +78,13 @@ public sealed record InstallPlan
     public bool IsUndo { get; init; }
 
     /// <summary>
-    /// Ao desfazer: as pastas que a instalação criou e que vão ficar vazias depois dos passos. Elas saem no fim. Não
+    /// Numa reinstalação, a versão instalada tem os mesmos arquivos de jogo que a nova; ao desfazer uma, a anterior tem os
+    /// mesmos que a instalada. Para o jogo, nada muda: só o manifesto, que ele não lê, é outro.
+    /// </summary>
+    public bool IsSameVersion { get; init; }
+
+    /// <summary>
+    /// Ao desfazer: as pastas que a instalação criou, ou a do pacote, e que vão ficar vazias depois dos passos. Elas saem no fim. Não
     /// entram no <see cref="Code"/>: uma pasta só sai se estiver vazia, então nada do que está nela se perde.
     /// </summary>
     public IReadOnlyList<string> EmptyFolders { get; init; } = [];
@@ -103,9 +109,9 @@ public sealed record InstallPlan
     public IReadOnlyList<string> UniqueFiles { get; init; } = [];
 
     /// <summary>
-    /// Ao desfazer uma reinstalação: os arquivos da versão anterior que não têm como voltar, porque não ficou uma cópia
-    /// deles, ou porque a que ficou mudou. Se falta um só, nada da versão anterior volta, e o pacote sai do jogo: um
-    /// pacote pela metade pode impedir o jogo de abrir.
+    /// Ao desfazer uma reinstalação: os arquivos de jogo da versão anterior que não têm como voltar, porque não ficou uma
+    /// cópia deles, ou porque a que ficou mudou. Se falta um só, nada da versão anterior volta, e o pacote sai do jogo: um
+    /// pacote pela metade pode impedir o jogo de abrir. O manifesto não conta, porque o jogo não o lê.
     /// </summary>
     public IReadOnlyList<string> MissingFiles { get; init; } = [];
 
@@ -141,7 +147,9 @@ public sealed record InstallPlan
     /// Numa reinstalação, o que acontece com a versão anterior do pacote, para a confirmação. Nulo se não há versão
     /// anterior, ou se o plano desfaz uma instalação.
     /// </summary>
-    public string? PreviousPromise => IsUndo ? null : Removal("A versão anterior do pacote é apagada de ~mods", "e ela não existe em nenhum outro lugar");
+    public string? PreviousPromise => IsUndo ? null
+        : IsSameVersion && BackupDirectory is null ? "A versão instalada do pacote é trocada por outra com os mesmos arquivos de jogo."
+        : Removal("A versão anterior do pacote é apagada de ~mods", "e ela não existe em nenhum outro lugar");
 
     /// <summary>
     /// O que acontece com o que sai do pacote: guardado antes, sem outra cópia, ou com uma cópia igual em outro lugar.

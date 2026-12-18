@@ -43,6 +43,12 @@ public sealed record InstallRecord
 
     public required IReadOnlyList<InstallStep> Steps { get; init; }
 
+    /// <summary>
+    /// O que desfazer a instalação fez, para saber depois que cópias foram guardadas. Nulo se ela não foi desfeita, se
+    /// falhou e voltou atrás sozinha, ou se foi desfeita antes de isto ser anotado.
+    /// </summary>
+    public IReadOnlyList<InstallStep>? UndoSteps { get; init; }
+
     /// <summary>Como os mods saíram. Os registros de formato 1 não dizem, e neles tudo foi para <c>~mods_disabled</c>.</summary>
     public DisableMethod Method { get; init; } = DisableMethod.Move;
 

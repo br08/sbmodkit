@@ -420,7 +420,8 @@ public sealed class InstallerTests : IDisposable
         Assert.DoesNotContain(FilesIn(_game.DisabledMods), f => f.Contains(Package, StringComparison.Ordinal));
 
         var undo = _installer.PlanRollback(second);
-        Assert.Equal(4, undo.MissingFiles.Count);
+        // Só os arquivos de jogo contam: o manifesto não faz falta ao jogo.
+        Assert.Equal(3, undo.MissingFiles.Count);
         _installer.Rollback(second, undo.Code);
         Assert.DoesNotContain(Snapshot().Keys, k => k.StartsWith($"~mods/{Package}/", StringComparison.Ordinal));
         // A primeira instalação ainda devolve os mods que tirou.
@@ -568,7 +569,7 @@ public sealed class InstallerTests : IDisposable
         var second = _installer.Execute(plan, plan.Code);
 
         var undo = _installer.PlanRollback(second);
-        Assert.Equal(3, undo.MissingFiles.Count);
+        Assert.Equal(2, undo.MissingFiles.Count);
         _installer.Rollback(second, undo.Code);
 
         // Nem o .pak, igual ao de antes, fica: um pacote pela metade não volta para o jogo.
@@ -576,6 +577,153 @@ public sealed class InstallerTests : IDisposable
         _installer.Rollback(first, _installer.PlanRollback(first).Code);
         Assert.Equal(before, Snapshot());
         Assert.Empty(EmptyFolders());
+    }
+
+    [Theory]
+    [InlineData(DisableMethod.Move)]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task A_versao_instalada_do_proprio_pacote_nunca_e_desativada(DisableMethod method)
+    {
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, method);
+        _installer.Execute(plan, plan.Code);
+        CreatePackage("v2", package);
+        // Para o inventário ela é um mod como os outros, e pode chegar aqui como um mod a tirar: pedida com --disable, ou
+        // porque o pacote novo é uma edição dela.
+        var folder = Path.Combine(_game.Mods, Package);
+        var installed = _first with { Id = $"{Package}/{Package}", Name = Package, Folder = folder, Files = [.. new[] { "pak", "ucas", "utoc" }.Select(e => Path.Combine(folder, $"{Package}.{e}"))] };
+
+        plan = await PlanAsync(package, method, installed, _first);
+        Assert.Equal([_first.Id], plan.Disabled);
+        _installer.Execute(plan, plan.Code);
+
+        // Reinstalar não é desativar: ela é apagada, e o outro mod, sim, é desativado.
+        Assert.Equal(4, Snapshot().Keys.Count(k => k.Contains(Package, StringComparison.Ordinal)));
+        Assert.Equal("v2.pak", Snapshot()[$"~mods/{Package}/{Package}.pak"]);
+        Assert.DoesNotContain($"~mods/{_first.Id}.pak", Snapshot().Keys);
+    }
+
+    [Fact]
+    public async Task O_que_o_usuario_pos_na_pasta_do_pacote_fica_onde_esta_na_reinstalacao()
+    {
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, DisableMethod.Move);
+        _installer.Execute(plan, plan.Code);
+        AddMod($"{Package}/De_outra_pessoa_P", "outro");
+        AddMod($"{Package}/Mais fundo/{Package}", "fundo");
+        var before = Snapshot().Where(f => f.Value.StartsWith("outro", StringComparison.Ordinal) || f.Value.StartsWith("fundo", StringComparison.Ordinal)).ToDictionary();
+        Assert.Equal(6, before.Count);
+        CreatePackage("v2", package);
+
+        plan = await PlanAsync(package, DisableMethod.Move);
+        Assert.Equal(4, plan.Steps.Count(s => s.Kind == StepKind.Delete));
+        var second = _installer.Execute(plan, plan.Code);
+        Assert.All(before, f => Assert.Equal(f.Value, Snapshot().GetValueOrDefault(f.Key)));
+        _installer.Rollback(second, _installer.PlanRollback(second).Code);
+
+        Assert.All(before, f => Assert.Equal(f.Value, Snapshot().GetValueOrDefault(f.Key)));
+    }
+
+    /// <summary>
+    /// O caso do teste 5 no jogo: o pacote gerado de novo com as mesmas escolhas só muda no manifesto, e desfazer a
+    /// reinstalação tirava o pacote inteiro do jogo.
+    /// </summary>
+    [Fact]
+    public async Task Desfazer_a_reinstalacao_de_uma_versao_igual_deixa_o_pacote_no_jogo()
+    {
+        var before = Snapshot();
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, DisableMethod.Move, _first);
+        Assert.False(plan.IsSameVersion);
+        var first = _installer.Execute(plan, plan.Code);
+        CreatePackage("v1", package);
+
+        plan = await PlanAsync(package, DisableMethod.Move);
+        Assert.True(plan.IsSameVersion);
+        // O jogo não lê o manifesto, e os arquivos de jogo são os da versão nova: nada se perde.
+        Assert.Empty(plan.UniqueFiles);
+        var second = _installer.Execute(plan, plan.Code);
+        var installed = Snapshot();
+        var undo = _installer.PlanRollback(second);
+        Assert.True(undo.IsSameVersion);
+        Assert.Empty(undo.MissingFiles);
+        Assert.Empty(undo.Steps);
+        Assert.Null(undo.PackageFolder);
+        _installer.Rollback(second, undo.Code);
+
+        Assert.Equal(installed, Snapshot());
+        Assert.NotNull(InstallRecord.Load(second).UndoneAt);
+        // Com a reinstalação desfeita, vale a primeira instalação, que ainda devolve os mods que tirou.
+        Assert.Equal(first, _installer.FindRecord(Package));
+        _installer.Rollback(first, _installer.PlanRollback(first).Code);
+        Assert.Equal(before, Snapshot());
+        Assert.Empty(EmptyFolders());
+    }
+
+    [Fact]
+    public async Task A_versao_anterior_volta_mesmo_sem_o_manifesto_dela()
+    {
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, DisableMethod.Move);
+        _installer.Execute(plan, plan.Code);
+        var installed = Mods(Snapshot());
+        CreatePackage("v2", package);
+        var backups = _root.Combine("cópias");
+        plan = await PlanAsync(package, DisableMethod.Move, backups);
+        var second = _installer.Execute(plan, plan.Code);
+        File.Delete(Path.Combine(backups, Package, BuildManifest.FileName));
+
+        var undo = _installer.PlanRollback(second);
+        Assert.False(undo.IsSameVersion);
+        Assert.Empty(undo.MissingFiles);
+        _installer.Rollback(second, undo.Code);
+
+        // O manifesto da versão nova não descreve a que voltou, e sai com ela.
+        installed.Remove($"~mods/{Package}/{BuildManifest.FileName}");
+        Assert.Equal(installed, Mods(Snapshot()));
+    }
+
+    [Fact]
+    public async Task Sem_a_versao_anterior_a_pasta_do_pacote_sai_com_ele()
+    {
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, DisableMethod.Move);
+        _installer.Execute(plan, plan.Code);
+        CreatePackage("v2", package);
+        plan = await PlanAsync(package, DisableMethod.Move);
+        var second = _installer.Execute(plan, plan.Code);
+
+        var undo = _installer.PlanRollback(second);
+        Assert.Equal([Path.Combine(_game.Mods, Package)], undo.EmptyFolders);
+        _installer.Rollback(second, undo.Code);
+
+        Assert.False(Directory.Exists(Path.Combine(_game.Mods, Package)));
+    }
+
+    [Fact]
+    public async Task Sabe_que_pasta_guarda_uma_copia_e_quando_ela_deixa_de_guardar()
+    {
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, DisableMethod.Move);
+        _installer.Execute(plan, plan.Code);
+        CreatePackage("v2", package);
+        var backups = _root.Combine("cópias");
+        plan = await PlanAsync(package, DisableMethod.Move, backups);
+        var second = _installer.Execute(plan, plan.Code);
+        _installer.Rollback(second, _installer.PlanRollback(second, backupFolder: backups).Code, backupFolder: backups);
+        var (previous, undone) = (Path.Combine(backups, Package), Path.Combine(backups, Package + " (2)"));
+
+        // A da versão anterior, guardada na reinstalação, e a da nova, guardada ao desfazer.
+        Assert.Equal(InstallRecord.Load(second).StartedAt, _installer.FindBackup(previous));
+        Assert.Equal(InstallRecord.Load(second).UndoneAt, _installer.FindBackup(undone));
+        Assert.Equal(InstallRecord.Load(second).UndoneAt, _installer.FindBackup(undone + Path.DirectorySeparatorChar));
+        Assert.Null(_installer.FindBackup(package));
+        Assert.Null(_installer.FindBackup(backups));
+
+        // Trocada por outro pacote, a pasta já não é a cópia.
+        CreatePackage("v3", previous);
+        Assert.Null(_installer.FindBackup(previous));
     }
 
     [Fact]
