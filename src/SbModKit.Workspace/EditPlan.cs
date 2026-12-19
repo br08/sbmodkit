@@ -16,6 +16,9 @@ public sealed record EditRequest
 
     /// <summary>O que fazer com as mudanças que só trazem de volta a versão anterior do jogo.</summary>
     public Reversions Reversions { get; init; } = Reversions.Keep;
+
+    /// <summary>Copia como estão no mod as células malformadas, em vez de consertá-las. O jogo descarta essas células.</summary>
+    public bool KeepBrokenJson { get; init; }
 }
 
 /// <summary>Uma edição já resolvida: dá para mostrar ao usuário antes de gerar qualquer coisa.</summary>
@@ -40,6 +43,12 @@ public sealed record EditPlan
 
     /// <summary>O que o pacote vai mudar em relação ao jogo.</summary>
     public required IReadOnlyList<Change> Accepted { get; init; }
+
+    /// <summary>As células que o mod traz malformadas e que entram consertadas no pacote. As que foram desligadas ficam como no jogo.</summary>
+    public IReadOnlyList<FixedCell> FixedCells { get; init; } = [];
+
+    /// <summary>O usuário pediu para copiar as células malformadas como estão no mod.</summary>
+    public bool KeepBrokenJson { get; init; }
 
     /// <summary>O que o usuário deve saber antes de gerar.</summary>
     public required IReadOnlyList<string> Warnings { get; init; }

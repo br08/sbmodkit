@@ -21,6 +21,9 @@
 - title: Dano de equilíbrio das habilidades
   match: ["SkillResultTable:*P_Eve_SkillTree_*_StaminaDamage*"]
   tags: [Combate]
+- title: Dano das habilidades em escudos
+  match: ["SkillResultTable:*P_Eve_SkillTree_*_ShieldDamage*"]
+  tags: [Combate]
 - title: Regeneração de energia
   match: ["T_Eve_*GaugeRegen"]
   tags: [Energia]

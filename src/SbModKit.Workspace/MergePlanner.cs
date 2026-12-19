@@ -15,7 +15,8 @@ internal sealed class MergePlanner(KnowledgeBase knowledge, CustomValueApplier c
     {
         var ignored = new List<MergedChange>();
         var changes = new List<ModChanges>();
-        foreach (var diff in diffs)
+        IReadOnlyList<ModDiff> used = request.KeepBrokenJson ? [.. diffs.Select(d => d.WithBrokenCells())] : diffs;
+        foreach (var diff in used)
         {
             var all = request.IgnoreSuspect.Contains(diff.ModId, StringComparer.OrdinalIgnoreCase);
             var suspects = diff.Changes.Where(c => all ? c.Suspicion is not null : request.Reversions.Covers(c)).ToHashSet();
@@ -23,7 +24,7 @@ internal sealed class MergePlanner(KnowledgeBase knowledge, CustomValueApplier c
             changes.Add(new ModChanges(diff.ModId, [.. diff.Changes.Where(c => !suspects.Contains(c))]));
         }
         var outcome = new ChangeMerger(differ).Merge(changes);
-        return new MergePlan { Request = request, Diffs = diffs, Outcome = outcome, Ignored = ignored, Warnings = [.. WarningsOf(diffs, outcome)] };
+        return new MergePlan { Request = request, Diffs = diffs, Outcome = outcome, Ignored = ignored, Warnings = [.. WarningsOf(used, outcome)] };
     }
 
     public async Task<FinishedMerge> FinishAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, CancellationToken cancellation)

@@ -30,7 +30,7 @@ internal static class DiffCommand
             var result = await workspace.GroupAsync(package, parse.GetValue(refresh), cancellation);
             var everything = parse.GetValue(all);
             if (parse.GetValue(json)) Console.WriteLine(JsonSerializer.Serialize(ToJson(result), CliContext.Json));
-            else if (parse.GetValue(raw)) PrintRaw(result.Diff);
+            else if (parse.GetValue(raw)) PrintRaw(result.Diff, everything ? int.MaxValue : LineLimit);
             else if (parse.GetValue(group) is { } query) PrintGroup(result, result.Groups.Pick(query), everything ? int.MaxValue : RowLimit);
             else Print(result, everything ? int.MaxValue : LineLimit);
             return CliContext.Ok;
@@ -56,6 +56,7 @@ internal static class DiffCommand
                 value = c.Value?.ToDisplay(int.MaxValue),
                 suspicion = c.Suspicion,
             }),
+            fixedCells = a.FixedCells.Select(f => new { path = f.Path.ToString(), f.Text }),
             a.Warnings,
         }),
         groups = result.Groups.Select(g => new
@@ -68,7 +69,7 @@ internal static class DiffCommand
         }),
     };
 
-    private static void PrintRaw(ModDiff diff)
+    private static void PrintRaw(ModDiff diff, int limit)
     {
         foreach (var asset in diff.Assets)
         {
@@ -77,7 +78,7 @@ internal static class DiffCommand
             {
                 AnsiConsole.MarkupLine($"  [grey]{change.Id}[/] {Sign(change.Kind)} {Markup.Escape(change.Path.Local)}: {Markup.Escape(ChangeText.Values(change))}{Suspicion(change)}");
             }
-            PrintWarnings(asset);
+            PrintWarnings(asset, limit);
         }
     }
 
@@ -88,7 +89,7 @@ internal static class DiffCommand
         foreach (var asset in diff.Assets.OrderBy(a => a.Kind).Where(a => a.Kind == AssetDiffKind.Values || a.Warnings.Count > 0))
         {
             AnsiConsole.MarkupLineInterpolated($"  {GamePath.ShortName(asset.GamePath)}: {Summary(asset.Changes, asset.Kind)}");
-            PrintWarnings(asset);
+            PrintWarnings(asset, limit);
         }
         for (var i = 0; i < result.Groups.Count; i++)
         {
@@ -186,8 +187,14 @@ internal static class DiffCommand
         if (hidden > 0) AnsiConsole.MarkupLineInterpolated($"    [grey]… e mais {hidden} (use --all para ver todas)[/]");
     }
 
-    private static void PrintWarnings(AssetDiff asset)
+    private static void PrintWarnings(AssetDiff asset, int limit)
     {
+        if (asset.FixedCells.Count > 0)
+        {
+            AnsiConsole.MarkupLineInterpolated($"  [red]![/] Em {Count(asset.FixedCells.Count, "célula", "células")}, o autor fechou a lista antes da hora, e o jogo descarta uma célula assim inteira. Aqui {(asset.FixedCells.Count == 1 ? "ela já aparece consertada, como sai" : "elas já aparecem consertadas, como saem")} na edição e no merge:");
+            foreach (var cell in asset.FixedCells.Take(limit)) AnsiConsole.MarkupLineInterpolated($"      {ChangeText.Address(cell.Path)}");
+            PrintRest(asset.FixedCells.Count - limit);
+        }
         foreach (var warning in asset.Warnings) AnsiConsole.MarkupLineInterpolated($"  [red]![/] {warning}");
     }
 

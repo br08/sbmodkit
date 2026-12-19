@@ -36,6 +36,9 @@ internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, 
             Dependents = dependents,
             Custom = custom,
             Accepted = accepted,
+            // Uma célula digitada inteira vale como foi digitada.
+            FixedCells = [.. diff.FixedCells.Where(f => accepted.Any(c => f.IsTouchedBy(c.Path)) && !custom.Any(v => v.Path.Equals(f.Path)))],
+            KeepBrokenJson = request.KeepBrokenJson,
             Warnings = [.. WarningsOf(diff, groups, accepted)],
         };
     }

@@ -219,7 +219,15 @@ public sealed class SbWorkspace
     /// <exception cref="EditException">O pedido não faz sentido para este mod.</exception>
     public async Task<EditPlan> PlanEditAsync(ModPackage mod, EditRequest request, CancellationToken cancellation = default)
     {
-        var (diff, groups) = await GroupAsync(await Differ.ComputeAsync(mod, cancellation), cancellation);
+        var computed = await Differ.ComputeAsync(mod, cancellation);
+        if (request.KeepBrokenJson)
+        {
+            // Na janela, o que se desliga são as mudanças da célula consertada; como está no mod, ela é uma mudança só.
+            var asIs = computed.Assets.SelectMany(a => a.FixedCells.SelectMany(f => a.Changes.Where(c => f.IsTouchedBy(c.Path)).Select(c => (c.Id, AsIs: f.AsIs.Id)))).DistinctBy(p => p.Id).ToDictionary(p => p.Id, p => p.AsIs);
+            request = request with { Off = [.. request.Off.Select(o => asIs.GetValueOrDefault(o, o)).Distinct()] };
+            computed = computed.WithBrokenCells();
+        }
+        var (diff, groups) = await GroupAsync(computed, cancellation);
         return await _editPlanner.PlanAsync(mod, diff, groups, request, cancellation);
     }
 
@@ -239,6 +247,8 @@ public sealed class SbWorkspace
                 Inputs = [plan.Mod],
                 Accepted = [.. plan.Accepted.Select(c => (c, (IReadOnlyList<ModPackage>)(fromMod.Contains(c) ? [plan.Mod] : [])))],
                 Decisions = plan.Decisions,
+                KeepBrokenJson = plan.KeepBrokenJson,
+                FixedCells = [.. plan.FixedCells.Select(f => new ManifestFix(f.Path, plan.Mod.Id))],
             },
             replace,
             cancellation);
@@ -289,9 +299,12 @@ public sealed class SbWorkspace
         return _mergePlanner.Plan(request, diffs);
     }
 
-    /// <summary>Compara de novo os mesmos mods, sem lê-los outra vez, com outra escolha sobre as mudanças suspeitas.</summary>
-    public MergePlan ReplanMerge(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect) =>
-        _mergePlanner.Plan(plan.Request with { IgnoreSuspect = ignoreSuspect }, plan.Diffs);
+    /// <summary>
+    /// Compara de novo os mesmos mods, sem lê-los outra vez, com outra escolha sobre as mudanças suspeitas ou sobre as
+    /// células malformadas.
+    /// </summary>
+    public MergePlan ReplanMerge(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, bool keepBrokenJson) =>
+        _mergePlanner.Plan(plan.Request with { IgnoreSuspect = ignoreSuspect, KeepBrokenJson = keepBrokenJson }, plan.Diffs);
 
     /// <summary>Aplica as decisões e mostra o que elas obrigam a desfazer. Ainda não gera nada.</summary>
     /// <param name="choices">Uma para cada conflito do plano, pelo código dele.</param>
@@ -314,6 +327,8 @@ public sealed class SbWorkspace
                 Accepted = [.. merge.Accepted.Select(a => (a.Change, (IReadOnlyList<ModPackage>)[.. a.Mods.Select(id => mods[id])]))],
                 Decisions = merge.Decisions,
                 IgnoreSuspect = [.. merge.Plan.Request.IgnoreSuspect],
+                KeepBrokenJson = merge.Plan.Request.KeepBrokenJson,
+                FixedCells = [.. merge.FixedCells.Select(f => new ManifestFix(f.Cell.Path, f.Mod))],
             },
             replace,
             cancellation);
@@ -417,6 +432,8 @@ public sealed class SbWorkspace
             Inputs = [],
             Decisions = [],
             IgnoreSuspect = plan.IgnoreSuspect,
+            KeepBrokenJson = plan.KeepBrokenJson,
+            FixedCells = plan.FixedCells,
             Assets = [],
             Outputs = [],
         };

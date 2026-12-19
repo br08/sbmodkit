@@ -28,18 +28,24 @@ internal sealed class Rebaser(SbWorkspace workspace, string? downloads)
 
     private async Task<RebasePlan> PlanEditAsync(BuildManifest manifest, ModPackage mod, Reversions reversions, List<string> notes, CancellationToken cancellation)
     {
-        var changes = (await workspace.Differ.DiffAsync(mod, cancellation: cancellation)).Changes.Select(c => c.Id).ToHashSet();
-        var off = manifest.Decisions.Where(d => d.Kind is DecisionKind.Off or DecisionKind.Dependency).ToList();
+        var diff = await workspace.Differ.DiffAsync(mod, cancellation: cancellation);
+        if (manifest.KeepBrokenJson) diff = diff.WithBrokenCells();
+        var changes = diff.Changes.DistinctBy(c => c.Id).ToDictionary(c => c.Id);
+        // Uma entrada que era uma mudança só pode hoje aparecer em partes, como uma célula malformada que agora é
+        // consertada: desligada antes, continua desligada inteira.
+        var off = manifest.Decisions.Where(d => d.Kind is DecisionKind.Off or DecisionKind.Dependency)
+            .Select(d => (Decision: d, Changes: changes.ContainsKey(d.Path.Id) ? [d.Path.Id] : changes.Values.Where(c => d.Path.Contains(c.Path)).Select(c => c.Id).ToList())).ToList();
         var request = new EditRequest
         {
-            Off = [.. off.Select(d => d.Path.Id).Where(changes.Contains)],
+            Off = [.. off.SelectMany(o => o.Changes).Distinct()],
             Set = [.. manifest.Decisions.Where(d => d.Kind == DecisionKind.Custom).Select(d => $"{d.Path}={d.Value}")],
             Reversions = reversions,
+            KeepBrokenJson = manifest.KeepBrokenJson,
         };
         try
         {
             var plan = await workspace.PlanEditAsync(mod, request, cancellation);
-            return new RebasePlan { Manifest = manifest, Edit = plan, Unused = [.. off.Where(d => !changes.Contains(d.Path.Id))], Reverted = plan.Ignored, Notes = notes };
+            return new RebasePlan { Manifest = manifest, Edit = plan, Unused = [.. off.Where(o => o.Changes.Count == 0).Select(o => o.Decision)], Reverted = plan.Ignored, Notes = notes };
         }
         catch (EditException e)
         {
@@ -53,7 +59,7 @@ internal sealed class Rebaser(SbWorkspace workspace, string? downloads)
         // Um mod pode ter mudado de pasta, e o ID dele é o caminho.
         var ids = manifest.Inputs.Zip(mods).ToDictionary(p => p.First.Mod, p => p.Second.Id, StringComparer.OrdinalIgnoreCase);
         var plan = await workspace.PlanMergeAsync(
-            new MergeRequest { Mods = mods, IgnoreSuspect = [.. manifest.IgnoreSuspect.Select(m => ids.GetValueOrDefault(m, m))], Reversions = reversions }, cancellation);
+            new MergeRequest { Mods = mods, IgnoreSuspect = [.. manifest.IgnoreSuspect.Select(m => ids.GetValueOrDefault(m, m))], Reversions = reversions, KeepBrokenJson = manifest.KeepBrokenJson }, cancellation);
 
         var conflicts = plan.Outcome.Conflicts.ToDictionary(c => c.Id);
         var choices = new Dictionary<string, Choice>();

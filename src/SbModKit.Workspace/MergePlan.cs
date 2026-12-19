@@ -16,6 +16,9 @@ public sealed record MergeRequest
 
     /// <summary>Deixa de lado, em todos os mods, as mudanças que só desfariam a atualização do jogo.</summary>
     public Reversions Reversions { get; init; } = Reversions.Keep;
+
+    /// <summary>Copia como estão nos mods as células malformadas, em vez de consertá-las. O jogo descarta essas células.</summary>
+    public bool KeepBrokenJson { get; init; }
 }
 
 /// <summary>O que fazer com mudanças que só trazem de volta o conteúdo de uma versão anterior do jogo.</summary>
@@ -34,7 +37,7 @@ public sealed record MergePlan
 {
     public required MergeRequest Request { get; init; }
 
-    /// <summary>Um por mod, na mesma ordem.</summary>
+    /// <summary>Um por mod, na mesma ordem. As células malformadas aparecem consertadas, ainda que o pedido seja não consertá-las.</summary>
     public required IReadOnlyList<ModDiff> Diffs { get; init; }
 
     public required MergeOutcome Outcome { get; init; }
@@ -43,6 +46,9 @@ public sealed record MergePlan
     public required IReadOnlyList<MergedChange> Ignored { get; init; }
 
     public required IReadOnlyList<string> Warnings { get; init; }
+
+    /// <summary>As células que os mods trazem malformadas e que entram consertadas, com o ID do mod; vazio se o pedido é não consertá-las.</summary>
+    public IReadOnlyList<(string Mod, FixedCell Cell)> FixedCells => Request.KeepBrokenJson ? [] : [.. Diffs.SelectMany(d => d.FixedCells.Select(f => (d.ModId, f)))];
 }
 
 /// <summary>Um merge sem decisões pendentes, pronto para virar pacote.</summary>
@@ -57,4 +63,8 @@ public sealed record FinishedMerge
     public required IReadOnlyList<Dependent> Dependents { get; init; }
 
     public required IReadOnlyList<Decision> Decisions { get; init; }
+
+    /// <summary>As células consertadas que de fato entram no pacote: uma que perdeu um conflito fica de fora.</summary>
+    public IReadOnlyList<(string Mod, FixedCell Cell)> FixedCells =>
+        [.. Plan.FixedCells.Where(f => Accepted.Any(a => f.Cell.IsTouchedBy(a.Change.Path) && a.Mods.Contains(f.Mod, StringComparer.OrdinalIgnoreCase)))];
 }
