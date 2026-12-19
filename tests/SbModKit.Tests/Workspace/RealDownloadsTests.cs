@@ -22,7 +22,7 @@ public class RealDownloadsTests(GameFixture fixture)
 
         // Cada arquivo e cada pasta aparece uma vez, e só uma.
         Assert.Equal(
-            folder.EnumerateFileSystemInfos().Select(f => f.Name).Order(StringComparer.Ordinal),
+            folder.EnumerateFileSystemInfos("*", new EnumerationOptions()).Select(f => f.Name).Order(StringComparer.Ordinal),
             report.Downloads.Select(d => Path.GetFileName(d.Download.File)).Concat(report.Ignored.Select(i => i.TrimEnd('/'))).Order(StringComparer.Ordinal));
         // De cada um se sabe o que há dentro: mods, o que ele é ou por que não deu para ler.
         Assert.All(report.Downloads, d => Assert.True(d.Mods.Count > 0 || d.Download.Note is not null || d.Download.Problem is not null, d.Download.Title));
@@ -42,6 +42,8 @@ public class RealDownloadsTests(GameFixture fixture)
         using var root = new TempDirectory(fixture.WorkDirectory, "downloads");
         Directory.CreateDirectory(root.Combine("Extraído"));
         File.WriteAllText(root.Combine("baixando.zip.crdownload"), "x");
+        File.WriteAllText(root.Combine(".oculto"), "x");
+        File.SetAttributes(root.Combine(".oculto"), FileAttributes.Hidden);
         Archives.Write(root.Combine("Nota.zip"), "zip", ("leia.txt", [1]));
         try
         {

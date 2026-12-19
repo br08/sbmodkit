@@ -67,7 +67,10 @@ public sealed record InspectedDownload(Download Download, IReadOnlyList<Inspecte
 }
 
 /// <summary>Tudo o que há na pasta de downloads.</summary>
-/// <param name="Ignored">O que há na pasta e ninguém olhou: subpastas, com a barra no fim, e arquivos que não são zip, 7z nem rar.</param>
+/// <param name="Ignored">
+/// O que há na pasta e ninguém olhou: subpastas, com a barra no fim, e arquivos que não são zip, 7z nem rar. Os ocultos não
+/// entram.
+/// </param>
 public sealed record DownloadReport(string Folder, IReadOnlyList<InspectedDownload> Downloads, IReadOnlyList<string> Ignored)
 {
     /// <summary>Diz, de cada mod baixado, se ele está instalado e com que mods ligados ele disputaria arquivos.</summary>

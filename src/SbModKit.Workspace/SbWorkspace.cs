@@ -186,8 +186,12 @@ public sealed class SbWorkspace
         if (!Directory.Exists(folder)) throw new WorkspaceException($"A pasta de downloads {folder} não existe.");
         var inventory = await ScanAsync(refresh, cancellation);
         var downloads = await (await DownloadScannerAsync(cancellation)).ScanAsync(folder, cancellation);
-        var ignored = Directory.EnumerateDirectories(folder).Select(d => Path.GetFileName(d) + "/").Concat(Directory.EnumerateFiles(folder).Where(f => !GameLayout.IsArchive(f)).Select(f => Path.GetFileName(f)));
-        return new DownloadReport(folder, DownloadReport.Compare(downloads, inventory), [.. ignored.Order(StringComparer.OrdinalIgnoreCase)]);
+        // Os ocultos, como o desktop.ini do Windows, não entram.
+        var ignored = new DirectoryInfo(folder).EnumerateFileSystemInfos("*", new EnumerationOptions())
+            .Where(f => f is DirectoryInfo || !GameLayout.IsArchive(f.Name))
+            .Select(f => f is DirectoryInfo ? f.Name + "/" : f.Name)
+            .Order(StringComparer.OrdinalIgnoreCase);
+        return new DownloadReport(folder, DownloadReport.Compare(downloads, inventory), [.. ignored]);
     }
 
     /// <summary>
