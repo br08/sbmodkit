@@ -4,7 +4,7 @@ using SbModKit.Workspace;
 
 namespace SbModKit.Tests.Workspace;
 
-/// <summary>Os zips em que o refazer de um pacote procura um mod que saiu compactado.</summary>
+/// <summary>Os arquivos compactados em que o refazer de um pacote procura um mod que foi desativado assim.</summary>
 public sealed class ZippedCopiesTests : IDisposable
 {
     private readonly TempDirectory _root = new(Path.GetTempPath(), "sbmodkit-zips");
@@ -12,10 +12,10 @@ public sealed class ZippedCopiesTests : IDisposable
     public void Dispose() => _root.Dispose();
 
     [Fact]
-    public void Acha_os_zips_com_o_nome_do_mod_em_mods_e_em_mods_disabled()
+    public void Acha_os_compactados_com_o_nome_do_mod_em_mods_e_em_mods_disabled()
     {
         var game = new GameLayout(_root.Path);
-        foreach (var file in (string[])["~mods/Pasta/Um_P.zip", "~mods/Pasta/Um_P (2).zip", "~mods/Um_P - cópia.zip", "~mods/Um_P (x).zip", "~mods/Outro_P.zip", "~mods/Um_P.7z", "~mods_disabled/velhos/um_p.ZIP"])
+        foreach (var file in (string[])["~mods/Pasta/Um_P.zip", "~mods/Pasta/Um_P (2).zip", "~mods/Um_P - cópia.zip", "~mods/Um_P (x).zip", "~mods/Outro_P.zip", "~mods/Um_P.7z", "~mods/Um_P.pak", "~mods_disabled/velhos/um_p.ZIP"])
         {
             var path = Path.Combine(game.Paks, file.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -24,7 +24,7 @@ public sealed class ZippedCopiesTests : IDisposable
 
         var found = Rebaser.ZippedCopies(game, "Um_P").Select(f => Path.GetRelativePath(game.Paks, f).Replace('\\', '/'));
 
-        Assert.Equal(["~mods/Pasta/Um_P.zip", "~mods_disabled/velhos/um_p.ZIP", "~mods/Pasta/Um_P (2).zip"], found);
+        Assert.Equal(["~mods/Pasta/Um_P.zip", "~mods/Um_P.7z", "~mods_disabled/velhos/um_p.ZIP", "~mods/Pasta/Um_P (2).zip"], found);
     }
 
     [Fact]

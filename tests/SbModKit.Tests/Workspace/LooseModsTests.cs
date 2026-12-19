@@ -1,3 +1,4 @@
+using SbModKit.Cache;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
@@ -25,7 +26,7 @@ public class LooseModsTests(GameFixture fixture)
 
         var disabled = Assert.Single((await scanner.ScanAsync(game, new GameBuild(new string('0', 64), DateTimeOffset.UnixEpoch), cancellation: cancellation)).Mods);
         Assert.Empty(disabled.Assets);
-        var opened = await new LooseMods(scanner, FileHasher.Instance, directory.Combine("cache")).OpenDisabledAsync(disabled, cancellation);
+        var opened = await CreateLoose(scanner, directory).OpenDisabledAsync(disabled, cancellation);
 
         Assert.Equal((disabled.Id, disabled.Fingerprint, false), (opened.Id, opened.Fingerprint, opened.Enabled));
         Assert.Equal(["/Game/Local/Data/CharacterLevelTable"], opened.Assets.Select(a => a.GamePath));
@@ -53,11 +54,18 @@ public class LooseModsTests(GameFixture fixture)
         var zip = Path.Combine(folder, "uncapped_weapon_scaling_P.zip");
         Assert.All(installed.Files, f => Assert.False(File.Exists(f)));
 
-        var opened = await new LooseMods(scanner, FileHasher.Instance, directory.Combine("cache")).OpenAsync(zip, cancellation);
+        var opened = await CreateLoose(scanner, directory).OpenAsync(zip, cancellation);
 
         Assert.Equal(installed.Fingerprint, opened.Fingerprint);
         Assert.Equal(["/Game/Local/Data/CharacterLevelTable"], opened.Assets.Select(a => a.GamePath));
         Assert.Equal(installed.Assets.Select(a => a.ContentHash), opened.Assets.Select(a => a.ContentHash));
+    }
+
+    private LooseMods CreateLoose(GameScanner scanner, TempDirectory directory)
+    {
+        var database = new CacheDatabase(directory.Combine("cache", "cache.db"));
+        var downloads = new DownloadScanner(fixture.Retoc, fixture.Repak, null, new ModIndex(database, "jogo"), new ArchiveIndex(database), directory.Combine("cache", "tmp"));
+        return new LooseMods(scanner, downloads, FileHasher.Instance, directory.Combine("cache", "avulsos"));
     }
 
     /// <summary>Um pacote gerado de mentira, só com o que o instalador confere.</summary>

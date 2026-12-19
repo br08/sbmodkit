@@ -20,8 +20,8 @@ namespace SbModKit.Workspace;
 public sealed class SbWorkspace
 {
     private readonly ModIndex _modIndex;
+    private readonly ArchiveIndex _archiveIndex;
     private readonly GameTextStore _texts;
-    private readonly string? _downloads;
     private readonly Action<string> _notify;
     private readonly EditPlanner _editPlanner;
     private readonly MergePlanner _mergePlanner;
@@ -41,12 +41,13 @@ public sealed class SbWorkspace
         Hasher = hasher;
         CacheDirectory = cacheDirectory;
         OutputDirectory = outputDirectory;
-        _downloads = downloads;
+        DownloadsDirectory = downloads;
         _notify = notify;
         Retoc = new Retoc(tools);
         Repak = new Repak(tools);
         Loader = new AssetLoader(tools.Usmap);
         _modIndex = new ModIndex(database, build.Id);
+        _archiveIndex = new ArchiveIndex(database);
         var packages = new PackageIndexStore(database, Retoc, notify);
         Snapshots = new SnapshotStore(Path.Combine(cacheDirectory, "builds"));
         if (Snapshots.Register(build) && Snapshots.Before(build) is [{ } previous, ..])
@@ -96,6 +97,16 @@ public sealed class SbWorkspace
         var full = Path.GetFullPath(HostPath.FromUser(folder));
         if (Game.Contains(full)) throw new WorkspaceException($"\"{full}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para os pacotes.");
         OutputDirectory = full;
+    }
+
+    /// <summary>A pasta dos arquivos baixados, configurada ou achada nos lugares de costume; nula se não há. O programa só a lê.</summary>
+    public string? DownloadsDirectory { get; private set; }
+
+    public void ChangeDownloadsDirectory(string folder)
+    {
+        DownloadsDirectory = Path.GetFullPath(HostPath.FromUser(folder));
+        // A data de cada mod instalado vem do arquivo que o trouxe.
+        _inventory = null;
     }
 
     public Retoc Retoc { get; }
@@ -154,15 +165,35 @@ public sealed class SbWorkspace
     public async Task<Inventory> ScanAsync(bool refresh = false, CancellationToken cancellation = default)
     {
         if (_inventory is not null && !refresh) return _inventory;
-        return _inventory = await (await ScannerAsync(cancellation)).ScanAsync(Game, Build, _downloads, cancellation);
+        return _inventory = await (await ScannerAsync(cancellation)).ScanAsync(Game, Build, DownloadsDirectory, cancellation);
     }
 
     private async Task<GameScanner> ScannerAsync(CancellationToken cancellation) =>
-        new(Retoc, Repak, Hasher, await Vanilla.GetIndexAsync(cancellation), _modIndex);
+        new(Retoc, Repak, Hasher, await Vanilla.GetIndexAsync(cancellation), _modIndex, _archiveIndex);
+
+    private async Task<DownloadScanner> DownloadScannerAsync(CancellationToken cancellation) =>
+        new(Retoc, Repak, await Vanilla.GetIndexAsync(cancellation), _modIndex, _archiveIndex, TempRoot, _notify);
+
+    /// <summary>
+    /// O que há em cada arquivo da pasta de downloads e como cada mod dele está na instalação. Não instala nada e só lê as
+    /// duas pastas; os arquivos já olhados antes vêm do cache.
+    /// </summary>
+    /// <param name="refresh">Lê de novo a pasta do jogo.</param>
+    /// <exception cref="WorkspaceException">Não há uma pasta de downloads para olhar.</exception>
+    public async Task<DownloadReport> ScanDownloadsAsync(bool refresh = false, CancellationToken cancellation = default)
+    {
+        if (DownloadsDirectory is not { } folder) throw new WorkspaceException("Não sei onde ficam os mods que você baixa. Informe a pasta com --downloads ou na variável SBMODKIT_DOWNLOADS.");
+        if (!Directory.Exists(folder)) throw new WorkspaceException($"A pasta de downloads {folder} não existe.");
+        var inventory = await ScanAsync(refresh, cancellation);
+        var downloads = await (await DownloadScannerAsync(cancellation)).ScanAsync(folder, cancellation);
+        var ignored = Directory.EnumerateDirectories(folder).Select(d => Path.GetFileName(d) + "/").Concat(Directory.EnumerateFiles(folder).Where(f => !GameLayout.IsArchive(f)).Select(f => Path.GetFileName(f)));
+        return new DownloadReport(folder, DownloadReport.Compare(downloads, inventory), [.. ignored.Order(StringComparer.OrdinalIgnoreCase)]);
+    }
 
     /// <summary>
     /// O mod em pak que corresponde ao nome, ao ID ou a um trecho sem ambiguidade. Também aceita o
-    /// caminho de um mod que não está instalado: um zip, um arquivo do trio ou a pasta dele.
+    /// caminho de um mod que não está instalado: um arquivo baixado (zip, 7z ou rar), um arquivo do trio ou a pasta dele.
+    /// Se o arquivo baixado traz mais de um mod, o nome do que se quer vem no fim do caminho: <c>Cabelos.zip/Azul_P</c>.
     /// </summary>
     public Task<ModPackage> FindModAsync(string query, CancellationToken cancellation = default) =>
         FindAsync(query, m => m.IsMergeable, "~mods", cancellation);
@@ -178,7 +209,7 @@ public sealed class SbWorkspace
     {
         var inventory = await ScanAsync(cancellation: cancellation);
         var path = Path.GetFullPath(HostPath.FromUser(query));
-        if (File.Exists(path) || (Directory.Exists(path) && query.AsSpan().IndexOfAny('/', '\\') >= 0))
+        if (File.Exists(path) || (Directory.Exists(path) && query.AsSpan().IndexOfAny('/', '\\') >= 0) || LooseMods.SplitPath(path) is not null)
         {
             return inventory.Mods.FirstOrDefault(m => accepts(m) && m.Files.Contains(path, StringComparer.OrdinalIgnoreCase))
                 ?? await (await LooseModsAsync(cancellation)).OpenAsync(path, cancellation);
@@ -187,20 +218,30 @@ public sealed class SbWorkspace
         return found.Count switch
         {
             1 => await OpenAsync(found[0], cancellation),
-            0 => throw new WorkspaceException($"Nenhum mod em {folders} corresponde a \"{query}\". Use sbmod scan --all para ver os nomes, ou informe o caminho de um zip ou .utoc."),
+            0 => throw new WorkspaceException($"Nenhum mod em {folders} corresponde a \"{query}\". Use sbmod scan --all para ver os nomes, ou informe o caminho de um zip, 7z, rar ou .utoc."),
             _ => throw new WorkspaceException($"\"{query}\" corresponde a mais de um mod:\n" + string.Join('\n', found.Select(m => "  " + m.Id))),
         };
     }
 
     private async Task<LooseMods> LooseModsAsync(CancellationToken cancellation) =>
-        new(await ScannerAsync(cancellation), Hasher, Path.Combine(CacheDirectory, "avulsos"));
+        new(await ScannerAsync(cancellation), await DownloadScannerAsync(cancellation), Hasher, Path.Combine(CacheDirectory, "avulsos"));
 
     /// <summary>
-    /// Prepara um mod do inventário para ser comparado. Os ligados já estão prontos; um desativado tem o nome dos
-    /// arquivos alterado, e as ferramentas só o leem por uma cópia no cache.
+    /// Prepara um mod do inventário ou de um download para ser comparado. Os ligados já estão prontos. Um desativado tem o
+    /// nome dos arquivos alterado, e um baixado está compactado: as ferramentas só os leem por uma cópia no cache.
     /// </summary>
-    public async Task<ModPackage> OpenAsync(ModPackage mod, CancellationToken cancellation = default) =>
-        mod.Files.Any(GameLayout.IsDisabledName) ? await (await LooseModsAsync(cancellation)).OpenDisabledAsync(mod, cancellation) : mod;
+    public async Task<ModPackage> OpenAsync(ModPackage mod, CancellationToken cancellation = default)
+    {
+        if (GameLayout.IsArchive(mod.Folder) && File.Exists(mod.Folder)) return await (await LooseModsAsync(cancellation)).OpenArchivedAsync(mod.Folder, mod.Id, cancellation);
+        return mod.Files.Any(GameLayout.IsDisabledName) ? await (await LooseModsAsync(cancellation)).OpenDisabledAsync(mod, cancellation) : mod;
+    }
+
+    /// <summary>O mod de mesmo conteúdo dentro de um arquivo compactado; nulo se ele não está lá ou se o arquivo não pode ser lido.</summary>
+    internal async Task<ModPackage?> FindInArchiveAsync(string archive, string fingerprint, CancellationToken cancellation)
+    {
+        var download = await (await DownloadScannerAsync(cancellation)).InspectAsync(new FileInfo(archive), cancellation);
+        return download.Mods.FirstOrDefault(m => m.Fingerprint == fingerprint) is { } mod ? await OpenAsync(mod, cancellation) : null;
+    }
 
     /// <summary>O que o mod muda, em grupos explicados (§6).</summary>
     /// <param name="refresh">Recalcula mesmo que o diff já esteja no cache.</param>
@@ -370,7 +411,7 @@ public sealed class SbWorkspace
             ? BuildManifest.Load(Path.Combine(directory, BuildManifest.FileName))
             : FindPackages().FirstOrDefault(p => ModReference.Match(package, [p.Manifest.Package]) is not null)?.Manifest
                 ?? throw new WorkspaceException($"Não achei um pacote gerado pelo SBModKit em \"{package}\", em {OutputDirectory} nem em ~mods.");
-        return await new Rebaser(this, _downloads).PlanAsync(manifest, keepReversions, cancellation);
+        return await new Rebaser(this, DownloadsDirectory).PlanAsync(manifest, keepReversions, cancellation);
     }
 
     /// <summary>Planeja a instalação de um pacote gerado: ele entra e os mods que ele junta saem. Não toca em nada.</summary>
