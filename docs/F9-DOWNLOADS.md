@@ -68,7 +68,7 @@ Um mod pode ter um problema só dele num arquivo bom, como um trio incompleto ou
 
 ## Detalhes que enganam
 
-- **O `.ucas` quase nunca é extraído.** O `retoc` lista um container pelo `.utoc`; do `.ucas`, só confere o tamanho. No lugar dele vai um arquivo oco, e de 8,8 GB de mods são extraídos 4 MB. Em 2 dos 439 mods testados, o cabeçalho do container está comprimido, e aí o `.ucas` de verdade é extraído.
+- **O `.ucas` quase nunca é extraído.** O `retoc` lista um container pelo `.utoc`; do `.ucas`, só confere o tamanho. No lugar dele vai um arquivo oco, e de 8,8 GB de mods são extraídos 4 MB. Em 2 dos 439 mods testados, o cabeçalho do container está comprimido, e aí o `.ucas` de verdade é extraído. O oco não ocupa espaço no disco, nem no NTFS, onde ele precisa ser marcado como esparso.
 - **Um defeito no `.ucas` só aparece ao abrir o mod.** É a consequência do item anterior: a lista não o lê. Ao abrir o mod, cada arquivo extraído é conferido, e um danificado é recusado.
 - **O .NET não confere o CRC de um zip, nem o SharpCompress o de um zip ou 7z.** Um byte trocado sairia como conteúdo bom. O programa confere por conta própria.
 - **O SharpCompress pergunta o tamanho do arquivo a cada byte de um zip com LZMA.** No WSL, cada pergunta vai até o Windows, e abrir um mod de 30 MB levaria mais de uma hora. O leitor do programa guarda o tamanho e lê em blocos.
@@ -84,6 +84,7 @@ Na pasta de hoje, com 94 zips, 26 7z e 12 rars:
 - todos foram lidos. São 460 mods: 436 em pak, 3 Blueprints de LogicMods, 15 mods do UE4SS, 4 plugins do CPS e 2 DLLs carregadoras. Quatro arquivos não trazem nenhum mod;
 - nenhum mod em pak ficou sem a lista de assets, o que seria uma falha silenciosa das ferramentas;
 - a lista feita com o `.ucas` oco foi comparada com a do `.ucas` inteiro em 96 mods, e saiu igual em todos;
-- os 132 arquivos foram extraídos por completo, 10,6 GB, com cada arquivo conferido, e nenhum foi recusado por engano.
+- os 132 arquivos foram extraídos por completo, 10,6 GB, com cada arquivo conferido, e nenhum foi recusado por engano;
+- a linha de comando rodou no Windows e no Linux, e os mods, a situação de cada um e os assets saíram iguais. No Windows, com o cache vazio, levou 31 s, já contando a indexação do jogo.
 
 Como a pasta não tem nenhum arquivo estragado, os motivos foram testados com cópias cortadas, com bytes trocados, vazias, cifradas e divididas. Em 440 cópias com um único bit trocado, entre 7z, rar e zip com LZMA, nenhuma saiu com o conteúdo errado.
