@@ -12,7 +12,8 @@ sbmod edit all-in-one --set c115b463f2=-1,5 --out MeuMod
 sbmod edit all-in-one --off 1 --out MeuMod --replace  grava por cima de outro pacote com esse nome
 sbmod edit all-in-one                              só conserta as células malformadas do mod
 sbmod edit all-in-one --off 1 --keep-broken-json   copia essas células como estão
-sbmod edit "D:\Downloads\Mod-123.zip" --off 2      um mod que não está instalado: zip, .utoc ou pasta
+sbmod edit "D:\Downloads\Mod-123.zip" --off 2      um mod que não está instalado: zip, 7z, rar, .utoc ou pasta
+sbmod edit "D:\Downloads\Cores.7z/Azul_P" --off 2  um dos mods de um arquivo que traz vários
 ```
 
 O pacote sai em `out/<nome>/`: o trio `.utoc`/`.ucas`/`.pak` e um `manifest.json`. O nome padrão é `<mod>_edited_P`; o final `_P` é acrescentado se faltar, porque é ele que dá prioridade ao pacote. Gerar de novo com o mesmo nome passa por cima do pacote anterior, se ele for uma edição do mesmo mod. Se o nome já é de outro pacote, feito de outros mods ou de outro tipo, ou de uma pasta com arquivos que não são de um pacote, o comando recusa, e `--replace` grava por cima.
@@ -63,7 +64,6 @@ Alguns mods trazem células em que o autor fechou a lista antes da hora, e o jog
 - **Arquivos que dependem de outro mod.** Trajes costumam usar materiais de um mod "obrigatório" à parte. Ao copiar um arquivo desses, a ligação com o outro mod se perderia, então o programa recusa e explica. Dos 122 mods testados, 78 estão nesse caso; as tabelas não são afetadas.
 - **Tabela velha continua ligada por padrão.** O programa avisa quando um grupo parece ser só isso, mas quem decide é você.
 - **Ordem das linhas e propriedades da tabela.** Se um mod as muda, vale a do jogo, com aviso. Nenhum mod testado muda as propriedades de propósito.
-- **Só zip.** Arquivos `.7z` e `.rar` precisam ser extraídos antes.
 
 ## Tempo e memória
 

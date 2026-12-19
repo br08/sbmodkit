@@ -337,3 +337,23 @@ Se aparecerem as dicas de sempre e o teste 1 tiver funcionado, o problema está 
 4. Feche o jogo e apague a pasta `SBModKit_Copias` de `~mods`.
 
 Resultado: `Modo de Fotografia`
+
+## 9. A tela Downloads no Windows (F9)
+
+A tela foi testada sem janela, no Linux, com a sua pasta de downloads, que só é lida. Falta ver a janela de verdade.
+
+1. Copie de novo a pasta do programa, refeita em `out/SBModKit-win-x64`, por cima da que está no Windows, e abra `SbModKit.exe`.
+2. Abra a tela **Downloads**. Na primeira vez, a leitura leva cerca de meio minuto, com a contagem na janela. No alto da lista aparece quantos arquivos há na pasta; em 2026-12-19, eram 132.
+3. Busque `DeadEnemy`. Deve sobrar o Smooth Combat - No Slow Motion, que traz sete mods. Com todos eles em `~mods`, a marca dele é `todos instalados`.
+4. Limpe a busca, escolha o Eve-All-in-One-Mod e use **Ver o que muda**. Ele abre na tela **Mods** com os mesmos 20 grupos do teste 5, sem ter sido instalado.
+5. Volte à tela **Downloads**. Ela deve aparecer na hora, no mesmo arquivo. Faça o passo 4 com um 7z ou um rar.
+6. Feche o programa e abra-o de novo: agora a lista deve aparecer em poucos segundos.
+7. Veja no Explorador se a pasta de downloads continua com os mesmos arquivos, e nenhum a mais.
+
+| Conferência                                                                    | Resultado |
+| ------------------------------------------------------------------------------ | --------- |
+| A lista mostra todos os arquivos da pasta                                      | `____`    |
+| **Ver o que muda** abriu um mod de dentro de um zip e um de dentro de um 7z ou rar | `____`    |
+| Na segunda vez, a lista apareceu em poucos segundos                            | `____`    |
+| **Mudar a pasta…** e **Abrir a pasta** funcionaram                             | `____`    |
+| A pasta de downloads não mudou                                                 | `____`    |

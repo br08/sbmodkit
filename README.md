@@ -7,6 +7,7 @@ Dois mods que trazem a mesma tabela não funcionam juntos: o jogo usa a tabela d
 ## O que ele faz
 
 - **Inventário** dos mods instalados (paks, LogicMods, UE4SS, CPS) e dos arquivos que mais de um traz, inclusive os de LogicMods, com qual deles vale hoje em cada arquivo e quais mods não têm efeito nenhum.
+- **Downloads:** o que há em cada zip, 7z e rar baixado, antes de instalar: os mods, se já estão instalados e com que mods disputariam arquivos. Dá para comparar, editar e juntar um mod direto de dentro do arquivo.
 - **Diff explicado:** o que um mod muda, em grupos com uma explicação do efeito no jogo, como "quando o escudo zera, troca o traje da EVE".
 - **Citações quebradas:** aponta as mudanças que citam shows ou outros arquivos que não existem no jogo nem no mod. No merge, `--ignore-suspect` ou a caixa Ignorar as deixa de fora.
 - **Edição:** uma versão do mod sem alguns grupos, ou com valores trocados. O que depende do que foi desligado sai junto.
@@ -55,7 +56,8 @@ dotnet run --project src/SbModKit.Cli -- <comando>
 | Comando | O que faz |
 |---|---|
 | `scan` | Inventário dos mods, dos arquivos que mais de um traz e de qual deles vale hoje; aponta os mods sem efeito nenhum. |
-| `diff <mod>` | O que um mod muda, em grupos explicados. |
+| `downloads [arquivo]` | O que há nos arquivos baixados, com o motivo de cada um que não deu para ler; ou os mods de um deles, com os assets de cada um. |
+| `diff <mod>` | O que um mod muda, em grupos explicados. Aqui e nos comandos seguintes, o mod pode ser o caminho de um zip, 7z, rar ou `.utoc` que não está instalado; de um arquivo com vários, `Cores.zip/Azul_P` escolhe um. |
 | `conflicts [mods…]` | O que os mods disputam, qual vale hoje e o que um merge juntaria sozinho. Inclui os de LogicMods, que só são comparados pelo conteúdo. |
 | `edit <mod> --off <grupo> --set <entrada=valor>` | Gera uma versão do mod sem alguns grupos ou com valores trocados. Sem nenhum dos dois, gera o mod só com as células malformadas consertadas. |
 | `merge <mods…>` | Junta os mods num pacote, `00_Merged_P` se `--out` não der outro nome; os conflitos são decididos num `res.json` ou com `--prefer`; `--ignore-suspect <mod>` deixa de fora as mudanças suspeitas de um mod. Aqui e no `edit`, `--keep-broken-json` copia as células malformadas como estão. |
@@ -75,7 +77,7 @@ dotnet run --project src/SbModKit.Cli -- <comando>
 dotnet run --project src/SbModKit.App
 ```
 
-Telas de mods, arquivos em comum, merge e pacotes, com a mesma confirmação antes de instalar. Veja [docs/F8-INTERFACE.md](docs/F8-INTERFACE.md).
+Telas de mods, downloads, arquivos em comum, merge e pacotes, com a mesma confirmação antes de instalar. Veja [docs/F8-INTERFACE.md](docs/F8-INTERFACE.md).
 
 ## Documentação
 
@@ -92,6 +94,7 @@ Telas de mods, arquivos em comum, merge e pacotes, com a mesma confirmação ant
 | [F6-SHOWS.md](docs/F6-SHOWS.md) | Shows de skill |
 | [F7-ATUALIZACAO.md](docs/F7-ATUALIZACAO.md) | O que fazer quando o jogo é atualizado |
 | [F8-INTERFACE.md](docs/F8-INTERFACE.md) | A interface |
+| [F9-DOWNLOADS.md](docs/F9-DOWNLOADS.md) | O que há nos arquivos baixados, antes de instalar |
 | [TESTES-NO-JOGO.md](docs/TESTES-NO-JOGO.md) | O que só dá para conferir com o jogo aberto |
 
 ## Estrutura
@@ -100,7 +103,7 @@ Telas de mods, arquivos em comum, merge e pacotes, com a mesma confirmação ant
 |---|---|
 | `SbModKit.Core` | Modelo de domínio: caminhos de valor, mudanças, manifesto |
 | `SbModKit.Toolchain` | `retoc`, `repak` e UAssetAPI; nada de bytes de asset lidos à mão |
-| `SbModKit.Scanner` | Inventário da instalação |
+| `SbModKit.Scanner` | Inventário da instalação e dos arquivos baixados |
 | `SbModKit.Cache` | Cache local em SQLite |
 | `SbModKit.Diff` | Comparação valor a valor |
 | `SbModKit.Knowledge` | Grupos, explicações e citações entre tabelas, a partir de [knowledge/](knowledge) |
