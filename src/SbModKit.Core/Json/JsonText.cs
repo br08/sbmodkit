@@ -58,6 +58,25 @@ public sealed class JsonText
         }
     }
 
+    /// <summary>
+    /// Conserta uma lista que fecha antes da hora: <c>[a],[b]</c> e <c>[a], b]</c> viram <c>[a, b]</c>. O jogo descarta
+    /// uma célula assim inteira (docs/TESTES-NO-JOGO.md, teste 6). Só vale para listas de objetos, as únicas que as
+    /// tabelas usam; as de outra coisa podiam ser uma lista de listas sem os colchetes de fora.
+    /// </summary>
+    /// <returns>As partes numa lista só, no estilo da primeira; nulo se o texto não tem exatamente esse defeito.</returns>
+    public static JsonText? JoinLists(string? text)
+    {
+        if (!LooksLikeJson(text)) return null;
+        try
+        {
+            return new Parser(text!).ParseSplitList();
+        }
+        catch (JsonTextException)
+        {
+            return null;
+        }
+    }
+
     public static JsonText EmptyArray() => new("", new JsonArray(), "");
 
     /// <summary>Célula de texto: JSON válido vira <see cref="JsonCellNode"/>; o resto continua texto.</summary>
@@ -86,6 +105,30 @@ public sealed class JsonText
             var trailing = Trivia();
             if (_pos != text.Length) throw Error("há texto sobrando depois do fim do JSON");
             return new JsonText(leading, root, trailing);
+        }
+
+        /// <summary>
+        /// Uma lista e, separadas por vírgulas, mais partes dela: outras listas, ou elementos soltos até o colchete que
+        /// devia ser o único. Nulo se não é isso.
+        /// </summary>
+        public JsonText? ParseSplitList()
+        {
+            var leading = Trivia();
+            if (Peek() != '[') return null;
+            var list = ParseArray();
+            var items = list.Items.Select(i => i.Value).ToList();
+            var trailing = Trivia();
+            if (_pos == text.Length) return null;
+            while (_pos < text.Length)
+            {
+                if (text[_pos++] != ',') return null;
+                var before = Trivia();
+                items.AddRange((Peek() == '[' ? ParseArray() : ParseItems(before)).Items.Select(i => i.Value));
+                trailing = Trivia();
+            }
+            if (!items.TrueForAll(i => i is JsonObject)) return null;
+            list.SetItems(items);
+            return new JsonText(leading, list, trailing);
         }
 
         private JsonTextException Error(string message) => new($"{message} (posição {_pos})");
@@ -148,14 +191,16 @@ public sealed class JsonText
         private JsonArray ParseArray()
         {
             _pos++;
-            var result = new JsonArray();
             var before = Trivia();
-            if (Peek() == ']')
-            {
-                _pos++;
-                result.EmptyTrivia = before;
-                return result;
-            }
+            if (Peek() != ']') return ParseItems(before);
+            _pos++;
+            return new JsonArray { EmptyTrivia = before };
+        }
+
+        /// <summary>Os elementos de uma lista, até o colchete que a fecha. O que a abre já foi lido.</summary>
+        private JsonArray ParseItems(string before)
+        {
+            var result = new JsonArray();
             while (true)
             {
                 var value = ParseValue();
