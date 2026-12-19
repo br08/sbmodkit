@@ -53,6 +53,6 @@ O cache usa como chave o build do jogo, o conteúdo do mod e a versão das regra
 
 ## Avisos
 
-- **JSON malformado.** A célula é comparada como texto. O jogo provavelmente a rejeita.
+- **JSON malformado.** A célula é comparada como texto. O jogo a descarta inteira, como mostrou o teste 6 do [roteiro](TESTES-NO-JOGO.md): o golpe perde também o dano que ela dava.
 - **Linha repetida no mod.** Para o motor, vale a última.
 - **Asset que o retoc não extrai.** Só pode ser usado inteiro.

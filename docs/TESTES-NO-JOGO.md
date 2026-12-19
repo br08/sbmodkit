@@ -6,7 +6,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Nomes dos pacotes:** os dos testes 3, 4 e 7 começam com `ZZ_`, porque foram gerados antes do resultado do teste 1. Hoje o pacote de um merge começa com `00_`, já que vale o mod que vem primeiro em ordem alfabética. Nestes testes, o nome não muda nada: depois da instalação, nenhum mod ligado traz os mesmos arquivos que eles.
 
-**Para desfazer:** os testes 2 a 4 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. Nos testes 1 e 8, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
+**Para desfazer:** os testes 2 a 4, o 6 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. Nos testes 1 e 8, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
 
 ## 1. Qual mod vence quando dois trazem o mesmo arquivo (F0)
 
@@ -227,27 +227,68 @@ A pasta dos pacotes agora pode ser escolhida. Na tela **Pacotes**, use **Mudar a
 
 Resultado de **Mudar a pasta…**: `Como esperado.`
 
-## 6. Contra-ataques com JSON malformado (All-in-One e Modified Execution Damage)
+## 6. Golpes com JSON malformado (All-in-One e Modified Execution Damage)
 
-Os dois mods trazem as mesmas 4 células malformadas na `SkillResultTable`. Em todas, o autor quis acrescentar um efeito ao golpe, mas fechou a lista antes dele. No ataque depois da Esquiva Perfeita, por exemplo, o jogo tem `[{"Alias":"SkillDamage_Eve"}]`, e os mods trazem:
+Os dois mods trazem as mesmas 4 células malformadas na `SkillResultTable`. Em todas, o autor quis acrescentar um efeito ao golpe, mas fechou a lista antes dele. No primeiro golpe do Reflexo Encadeado I, por exemplo, o jogo tem `[{"Alias":"SkillDamage_Eve"}]`, e os mods trazem:
 
 ```text
 [{"Alias":"SkillDamage_Eve"}],[{"Alias":"P_Eve_SkillTree_JustParry_StaminaDamage", "CalculationValue":-10}]
 ```
 
-O começo é igual ao do jogo; o resto, que tiraria Equilíbrio do inimigo, fica fora da lista. Só o jogo diz o que ele faz com isso. Os golpes afetados são os dois ataques depois da Esquiva Perfeita (segurando o ataque fraco ou o forte), um projétil da aura de espada Beta e o quinto golpe de um ataque Burst.
+A primeira lista dá o dano, como no jogo; o resto, que tiraria Equilíbrio do inimigo, fica fora dela. Só o jogo diz o que ele faz com isso.
 
-Com o All-in-One ou o Modified Execution Damage valendo na `SkillResultTable` (veja o teste 1), faça uma Esquiva Perfeita e segure o ataque fraco; depois, repita segurando o forte:
+| Golpe com a célula malformada                | Parte do dano que vem dela             | Equilíbrio que o resto tiraria         |
+| -------------------------------------------- | -------------------------------------- | -------------------------------------- |
+| Reflexo Encadeado I, o primeiro de 6 golpes  | 10%                                    | 10 pontos                              |
+| Reflexo Encadeado II, o primeiro de 3 golpes | 33%                                    | 10 pontos, ou 2 no All-in-One          |
+| Onda de Choque, a segunda de 2 ondas         | 50%                                    | nenhum: o jogo não tem o efeito citado |
+| Tormenta, o último golpe                     | 80%, ou 20% com a Tempestade de Pulsos | nenhum: o jogo não tem o efeito citado |
 
-| O inimigo…                                    | Quer dizer                                                                                              |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| perde vida, e o Equilíbrio cai como sem o mod | o jogo lê só o começo da célula: o efeito que o autor quis acrescentar nunca funcionou, mas nada quebra |
-| perde vida e muito Equilíbrio                 | o jogo junta as partes: o golpe funciona como o autor quis                                              |
-| não perde vida                                | o jogo descarta a célula: o mod deixa esses golpes sem dano                                             |
+Primeiro resultado: `Perdem vida, mas nenhum equilíbrio.`
 
-Resultado: `____________________`
+Ele não responde à pergunta, por um erro deste roteiro, que mandava só segurar o ataque depois da Esquiva Perfeita. Isso aciona o **Reflexo I** ou o **Reflexo II**, que no jogo tiram vida, mas não Equilíbrio, e em que nenhum dos dois mods mexe: o resultado seria o mesmo sem eles. As células malformadas são as do **Reflexo Encadeado I** e **II**, que vêm em seguida, com o **Comando Especial**.
 
-Hoje o SBModKit copia essas células como estão. Com o resultado, dá para decidir se vale oferecer um conserto, que junta as partes numa lista só.
+Para refazer, compare o Modified Execution Damage como está com um pacote em que as quatro listas foram fechadas no lugar certo. Assim dá para saber também se juntar as partes funciona. Use o treinamento de habilidades: a energia é infinita, a EVE não sofre dano, e o inimigo é um Droide de Batalha com 5 pontos de Equilíbrio, que aparecem abaixo da vida e do escudo.
+
+1. Gere o pacote, se ele ainda não estiver em `out/Modified Execution Damage_edited_P/`:
+
+   ```text
+   sbmod edit "Modified Execution Damage" \
+     --set '5cf0cae079=[{"Alias":"SkillDamage_Eve"}, {"Alias":"P_Eve_SkillTree_JustParry_StaminaDamage", "CalculationValue":-10}]' \
+     --set '8880c1aa6e=[{"Alias":"SkillDamage_Eve"}, {"Alias":"P_Eve_SkillTree_JustParry_StaminaDamage", "CalculationValue":-10}]' \
+     --set 'f041be761d=[{"Alias":"DisableDeadSkill_Lurker"}, {"Alias":"SkillDamage_EveRange"}, {"Alias":"Check_Dialogue"}, {"Alias":"P_Eve_SkillTree_SwordAura_StaminaDamage", "CalculationValue":-2}]' \
+     --set '7779287824=[{"Alias":"DisableDeadSkill_Lurker"}, {"Alias":"SkillDamage_Eve"}, {"Alias":"P_Eve_SkillTree_MassiveAttack_ShieldDamage", "CalculationValue":-100}, {"Alias":"P_Eve_SkillTree_MassiveAttack_StaminaDamage", "CalculationValue":-2}]'
+   ```
+
+2. Abra o jogo com o Modified Execution Damage instalado, e sem o All-in-One. Num Acampamento, abra o menu de Habilidades, escolha o **Reflexo Encadeado I** e comece o treinamento.
+3. Faça uma Esquiva Perfeita, segure o ataque fraco até sair o Reflexo I e, logo em seguida, aperte os dois botões do Comando Especial: Y e B no controle do Xbox, △ e ○ no do PlayStation, ou as teclas que estão no menu de controles. Conte os pontos de Equilíbrio que o Droide perde nessa sequência de golpes; se perder todos, ele fica Zonzo.
+4. Faça o mesmo com o **Reflexo Encadeado II**, segurando o ataque forte em vez do fraco.
+5. Treine a **Onda de Choque**: use-a uma vez, com o Droide de vida e escudo cheios, e veja que parte da barra de vida sai. Se você já tem a Onda Infinita, que fica no lugar dela, use a **Tormenta**.
+6. Feche o jogo, ponha o pacote no lugar do mod com `sbmod install "Modified Execution Damage_edited_P"` e repita os três treinos. Se o Droide morrer com uma só Onda de Choque nas duas vezes, compare num inimigo mais resistente.
+7. Feche o jogo e desfaça com `sbmod rollback "Modified Execution Damage_edited_P"`.
+
+| O que anotar                               | Com o mod como está                                       | Com o pacote consertado                          |
+| ------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------ |
+| Equilíbrio perdido no Reflexo Encadeado I  | `nenhum`                                                  | `total`                                          |
+| Equilíbrio perdido no Reflexo Encadeado II | `nenhum`                                                  | `total`                                          |
+| Parte da vida que uma Onda de Choque tira  | `mais da metade do escudo ao todo e uma coluna por corte` | `todo o escudo ao todo e duas colunas por corte` |
+
+| Com o mod como está, comparado com o pacote                  | Quer dizer                                                                              |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| o Equilíbrio cai igual, e a Onda de Choque tira a mesma vida | o jogo junta as partes: os golpes funcionam como o autor quis, e não há o que consertar |
+| o Equilíbrio não cai, e a Onda de Choque tira a mesma vida   | o jogo lê só a primeira lista: o efeito acrescentado nunca funcionou, mas nada quebra   |
+| o Equilíbrio não cai, e a Onda de Choque tira só metade      | o jogo descarta a célula: o mod deixa esses golpes sem dano                             |
+
+Se o Equilíbrio não cair nem com o pacote, juntar as partes não traz o efeito.
+
+**Resultado:** o jogo descarta a célula malformada inteira, e fechar a lista no lugar certo conserta o golpe. Foram duas sessões de jogo com cada versão.
+
+- **Equilíbrio:** com o mod como está, nenhum ponto cai; com o pacote, caem todos. Juntar as partes funciona, e o efeito que o autor quis passa a valer.
+- **Dano:** a primeira onda da Onda de Choque é igual nas duas versões, então a diferença vem da segunda, que é a da célula malformada. Com o pacote, cada onda tira duas das quatro colunas do escudo. Com o mod como está, as duas juntas tiram pouco mais que isso: só a primeira causa dano. Elas saem com 0,2 s de diferença, e por isso parece que cada uma tira uma coluna.
+
+Então o All-in-One e o Modified Execution Damage deixam os quatro golpes mais fracos que no jogo original: cada um perde a parte do dano que está na primeira tabela deste teste. Por essa conta, o pior caso é o da Tormenta sem a Tempestade de Pulsos, que perde 80%.
+
+Hoje o SBModKit avisa que essas células estão malformadas, mas as copia como estão, na edição e no merge. Para o Modified Execution Damage, o pacote deste teste já é o conserto e pode ficar no lugar do mod. Falta decidir se o programa deve oferecer esse conserto sozinho, juntando as partes numa lista só.
 
 ## 7. Mortes que o DeadEnemy aponta para shows que não existem
 
