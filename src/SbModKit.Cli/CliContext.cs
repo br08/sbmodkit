@@ -37,7 +37,7 @@ internal static class CliContext
 
     private static readonly Option<string?> Downloads = new("--downloads")
     {
-        Description = "Pasta dos mods baixados, para datar cada mod (também SBMODKIT_DOWNLOADS).", Recursive = true, HelpName = "pasta",
+        Description = "Pasta dos mods baixados: sbmod downloads mostra o que há nela, e é por ela que cada mod ganha uma data (também SBMODKIT_DOWNLOADS).", Recursive = true, HelpName = "pasta",
     };
 
     /// <summary>Saída para scripts: JSON com acentos legíveis e enums por nome.</summary>

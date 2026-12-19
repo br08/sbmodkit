@@ -13,7 +13,7 @@ internal static class EditCommand
 
     public static Command Create()
     {
-        var mod = new Argument<string>("mod") { Description = "Nome do mod, ou o caminho de um zip ou .utoc que não está instalado." };
+        var mod = new Argument<string>("mod") { Description = "Nome do mod, ou o caminho de um zip, 7z, rar ou .utoc que não está instalado. Se o arquivo traz mais de um mod, ponha o nome dele no fim: Cabelos.zip/Azul_P." };
         var off = new Option<string[]>("--off") { Description = "Desliga um grupo, pelo número ou pelo nome que aparece no diff, ou uma mudança só, pelo código. Pode repetir.", HelpName = "grupo" };
         var set = new Option<string[]>("--set") { Description = "Troca um valor: Tabela/Linha/Campo=valor, ou o código da mudança no lugar do endereço. Pode repetir.", HelpName = "entrada=valor" };
         var name = new Option<string?>("--out") { Description = "Nome do pacote. Padrão: <mod>_edited_P.", HelpName = "nome" };
