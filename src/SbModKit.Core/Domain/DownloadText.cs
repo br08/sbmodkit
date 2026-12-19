@@ -12,6 +12,16 @@ public static class DownloadText
     /// <summary>"mod em pak", "plugin do CPS".</summary>
     public static string KindOf(ModKind kind) => NameOf(kind).One;
 
+    /// <summary>"mods em pak vão em SB\Content\Paks\~mods".</summary>
+    public static string DestinationOf(ModKind kind) => $"{NameOf(kind).Many} vão em {kind switch
+    {
+        ModKind.LogicMod => @"SB\Content\Paks\LogicMods",
+        ModKind.Ue4ssLua => @"SB\Binaries\Win64\ue4ss\Mods",
+        ModKind.CpsPlugin => @"SB\Binaries\Win64\CPS\Plugins",
+        ModKind.DllProxy => @"SB\Binaries\Win64",
+        _ => @"SB\Content\Paks\~mods",
+    }}";
+
     public static string StateOf(InstallState state) => state switch
     {
         InstallState.Installed => "instalado",

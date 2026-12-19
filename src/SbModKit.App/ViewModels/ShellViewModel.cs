@@ -132,6 +132,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         }
         GameText = $"Jogo de {_kit.GameDate:dd/MM/yyyy}";
         Pages.Add(new ModsViewModel(this, _kit));
+        Pages.Add(new DownloadsViewModel(this, _kit));
         Pages.Add(new SharedViewModel(this, _kit));
         Pages.Add(new MergeViewModel(this, _kit));
         Pages.Add(new PackagesViewModel(this, _kit));
@@ -154,6 +155,15 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         Refresh();
         if (Page is not null) await Page.ShowAsync();
         Tell($"Os pacotes novos vão para {_kit.OutputFolder}. Os que já estavam em {previous} ficam lá, e a tela Pacotes só os mostra se estiverem instalados.");
+    }
+
+    public async Task ChangeDownloadsFolderAsync()
+    {
+        if (await _platform.PickFolderAsync("Escolha a pasta dos mods que você baixa") is not { } folder) return;
+        if (!await RunAsync("Mudando a pasta dos downloads…", cancellation => _kit!.ChangeDownloadsFolderAsync(folder, cancellation))) return;
+        _platform.SaveDownloadsFolder(_kit!.DownloadsFolder!);
+        Refresh();
+        if (Page is not null) await Page.ShowAsync();
     }
 
     [RelayCommand]
@@ -245,12 +255,26 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             mod = await _kit!.OpenAsync(path, cancellation);
             // Escolher um arquivo que já está instalado só mostra o mod que está lá.
-            if (mod.Enabled) return;
-            _looseMods.RemoveAll(m => m.Id == mod.Id);
-            _looseMods.Insert(0, mod);
-            Refresh();
+            if (!mod.Enabled) AddLoose(mod);
         });
         return mod;
+    }
+
+    private void AddLoose(ModPackage mod)
+    {
+        _looseMods.RemoveAll(m => m.Id == mod.Id);
+        _looseMods.Insert(0, mod);
+        // Só estas duas telas os mostram; as outras continuam como estão.
+        PageOf<ModsViewModel>().Invalidate();
+        PageOf<MergeViewModel>().Invalidate();
+    }
+
+    public Task ShowModAsync(ModPackage mod)
+    {
+        if (mod.EnabledSource == ModPackage.NotInstalled) AddLoose(mod);
+        var mods = PageOf<ModsViewModel>();
+        Page = mods;
+        return mods.SelectAsync(mod);
     }
 
     public async Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null)

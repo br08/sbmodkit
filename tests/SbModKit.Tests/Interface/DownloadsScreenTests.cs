@@ -1,0 +1,257 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using Avalonia.Styling;
+using SbModKit.App.ViewModels;
+using SbModKit.Core.Domain;
+
+namespace SbModKit.Tests.Interface;
+
+/// <summary>A tela dos arquivos baixados, com downloads inventados, parecidos com os de verdade.</summary>
+public class DownloadsScreenTests
+{
+    private const string Hair = "/Game/Art/Character/PC/00_HR/EVE_HR_11/Materials/MI_EVE_HR_11_TypeA";
+
+    private static readonly ModPackage Orange = Hairs("Orange");
+
+    private static FakeKit Kit()
+    {
+        var kit = new FakeKit();
+        var dead = Samples.Mod("Smooth Combat/DeadEnemy_NoSlowMo_P", "/Game/Local/Data/CharacterDeadTable");
+        var shield = Samples.Mod("ESE-Shield/ESE-Shield_P", Samples.Effects);
+        kit.Mods.AddRange([dead, shield, Samples.Mod("AiO/Eve-All-in-One-Mod_P", Samples.Effects, Samples.Skills) with { Fingerprint = "versão antiga" }, Orange]);
+        kit.Downloads.AddRange(
+        [
+            Samples.Download(
+                "Smooth Combat - No Slow Motion-3115-1-1-1779743574.zip", 5,
+                dead with { Id = "DeadEnemy_NoSlowMo_P" }, Samples.Mod("BetaBurst_NoSlowMo_P", "/Game/Art/Show/CH_P_EVE_01/Skill/P_Eve_Sword_Beta_ChainStab1_Ex")),
+            Samples.Download("Eve All-in-One Mod-1234-1-3-1775820800.7z", 18, Samples.Mod("Eve-All-in-One-Mod_P", Samples.Effects, Samples.Skills)),
+            Samples.Download("Kasim's Signature Hair Colors-578-1-0-1750412901.zip", 6, [.. new[] { "Blue", "Green", "Purple", "Red" }.Select(Hairs), Orange]) with
+            {
+                Others = [new ArchivedFile("Colors/Blue/pic.png", 1_250_000, null), new ArchivedFile("Extra v2.0", 125_730_065, null) { IsArchive = true }],
+            },
+            Samples.Download("Luz 3972 4 2026-10-17T18-42Z GexC8iZpo.zip", 7, Samples.Script("Luz") with { Files = ["main.lua", "config.lua"] }),
+            Samples.Download("StellarTool-0.6.10.zip", 4) with { Note = "é um programa (StellarTool.exe).", Others = [new ArchivedFile("StellarTool.exe", 4_495_872, null)] },
+            Samples.Download("Cortado-9-1-0-1755820800.rar", 3) with { Problem = "está incompleto ou corrompido. Baixe-o de novo." },
+        ]);
+        kit.Ignored.AddRange(["baixando.zip.crdownload", "Extraídos/"]);
+        return kit;
+    }
+
+    private static ModPackage Hairs(string color) => Samples.Mod($"Kasim's Signature Colors/{color}/KasimSignature{color}_P") with
+    {
+        Fingerprint = "f-" + color,
+        Assets = [new ProvidedAsset(Hair, "x", 3, "MaterialInstanceConstant", true, 1000, false)],
+    };
+
+    private static async Task<(ShellViewModel Shell, DownloadsViewModel Downloads, FakeKit Kit, FakePlatform Platform)> OpenAsync(FakeKit? kit = null)
+    {
+        kit ??= Kit();
+        var platform = new FakePlatform(_ => kit);
+        var shell = new ShellViewModel(platform);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        await downloads.ShowAsync();
+        return (shell, downloads, kit, platform);
+    }
+
+    [AvaloniaFact]
+    public async Task Mostra_o_que_ha_em_cada_arquivo_baixado()
+    {
+        var kit = Kit();
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        screen.Pump();
+        // Só quem abre a tela espera pela leitura dos downloads.
+        Assert.Empty(kit.DownloadScans);
+
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadsViewModel));
+        var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
+        Assert.Equal([false], kit.DownloadScans);
+        Assert.Equal("6 arquivos em /baixados; 1 não instalado; 1 que não deu para ler", downloads.Summary);
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadItem { Title: "Kasim's Signature Hair Colors" }));
+        Assert.Equal("Kasim's Signature Hair Colors", downloads.Detail?.Item.Title);
+        var blue = downloads.Detail!.Mods.Single(m => m.Name == "KasimSignatureBlue_P");
+        screen.Click(screen.Find<ToggleButton>(b => b.DataContext == blue));
+        Assert.True(blue.IsOpen);
+        screen.Save("10-downloads");
+
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadItem { Title: "Cortado" }));
+        screen.Save("10b-downloads-que-nao-deu-para-ler");
+        screen.AssertNoBindingErrors();
+    }
+
+    [Fact]
+    public async Task Os_mais_novos_vem_primeiro_com_a_situacao_de_cada_um()
+    {
+        var (_, downloads, _, _) = await OpenAsync();
+
+        Assert.Equal(
+            [
+                ("Eve All-in-One Mod", "instalado com outro conteúdo", true), ("Luz", null, false), ("Kasim's Signature Hair Colors", "1 de 5 instalado", true),
+                ("Smooth Combat - No Slow Motion", "1 de 2 instalado", false), ("StellarTool-0.6.10", "sem mods", false), ("Cortado", null, false),
+            ],
+            downloads.Items.Select(d => (d.Title, d.State, d.HasRivals)));
+        Assert.Equal("5 mods em pak · de 20/06/2025 · 1,8 MB", downloads.Items[2].Subtitle);
+        Assert.Equal("O programa não olhou, porque não são zip, 7z nem rar: baixando.zip.crdownload, Extraídos/", downloads.Ignored);
+    }
+
+    [Fact]
+    public async Task O_detalhe_diz_o_que_cada_mod_disputa()
+    {
+        var (_, downloads, _, _) = await OpenAsync();
+
+        downloads.Selected = downloads.Items.Single(d => d.Title == "Eve All-in-One Mod");
+        var aio = Assert.Single(downloads.Detail!.Mods);
+        Assert.Equal("O Eve-All-in-One-Mod_P que está instalado tem outro conteúdo: é outra versão, ou é esta com algum arquivo mudado.", aio.Difference);
+        // A versão antiga dele não conta: esta a substituiria.
+        Assert.Equal("1 arquivo em comum com o ESE-Shield_P, que está ligado.", aio.Rivals);
+        // Com um mod só, a situação está no cartão dele.
+        Assert.Equal((null, "instalado com outro conteúdo"), (downloads.Detail.State, aio.State));
+        Assert.Equal(@"Para instalar à mão: mods em pak vão em SB\Content\Paks\~mods.", downloads.Detail.Destinations);
+
+        downloads.Selected = downloads.Items.Single(d => d.Title.StartsWith("Kasim", StringComparison.Ordinal));
+        var detail = downloads.Detail!;
+        Assert.Equal("1 de 5 instalado.", detail.State);
+        Assert.Equal("1,8 MB · publicado em 20/06/2025 · baixado em 06/12/2026 · mod 578 do Nexus", detail.Facts);
+        var blue = detail.Mods.Single(m => m.Name == "KasimSignatureBlue_P");
+        Assert.Equal("1 arquivo em comum com o KasimSignatureOrange_P, que está ligado.", blue.Rivals);
+        Assert.Equal("Neste download, KasimSignatureGreen_P, KasimSignatureOrange_P, KasimSignaturePurple_P e mais 1 também trazem arquivos dele.", blue.Siblings);
+        var orange = detail.Mods.Single(m => m.Name == "KasimSignatureOrange_P");
+        Assert.Equal(("instalado", null), (orange.State, orange.Rivals));
+        Assert.Equal("Extra v2.0 é outro arquivo compactado, e o programa não olhou o que há dentro dele. Para ver, extraia-o para a pasta de downloads.", detail.Inner);
+        Assert.Equal("Outros arquivos, que não são parte de nenhum mod (2)", detail.OthersHeader);
+
+        downloads.Selected = downloads.Items.Single(d => d.Title == "Luz");
+        var script = Assert.Single(downloads.Detail!.Mods);
+        Assert.Equal((false, "2 arquivos", "main.lua\nconfig.lua"), (script.CanShow, script.FilesHeader, script.FilesText));
+        Assert.Equal(@"Para instalar à mão: mods do UE4SS vão em SB\Binaries\Win64\ue4ss\Mods.", downloads.Detail.Destinations);
+
+        downloads.Selected = downloads.Items.Single(d => d.Title == "StellarTool-0.6.10");
+        Assert.Equal(("Não traz nenhum mod: é um programa (StellarTool.exe).", "Arquivos dentro dele (1)", null), (downloads.Detail!.Note, downloads.Detail.OthersHeader, downloads.Detail.State));
+        downloads.Selected = downloads.Items.Single(d => d.Title == "Cortado");
+        Assert.Equal("Não deu para ler: está incompleto ou corrompido. Baixe-o de novo.", downloads.Detail!.Problem);
+    }
+
+    [Fact]
+    public async Task Busca_pelo_nome_do_mod_que_esta_dentro_e_filtra_pela_situacao()
+    {
+        var (_, downloads, _, _) = await OpenAsync();
+        downloads.Selected = downloads.Items.Single(d => d.Title == "Luz");
+        var detail = downloads.Detail;
+
+        downloads.Query = "deadenemy";
+        Assert.Equal(["Smooth Combat - No Slow Motion"], downloads.Items.Select(d => d.Title));
+        // O que está aberto continua aberto.
+        Assert.Same(detail, downloads.Detail);
+        downloads.Query = "";
+        Assert.Equal("Luz", downloads.Selected?.Title);
+
+        Assert.Equal(["Luz"], In(1));
+        Assert.Equal(["Eve All-in-One Mod", "Kasim's Signature Hair Colors", "Smooth Combat - No Slow Motion"], In(2));
+        Assert.Empty(In(3));
+        Assert.Equal(["Eve All-in-One Mod", "Kasim's Signature Hair Colors"], In(4));
+        Assert.Equal(["StellarTool-0.6.10", "Cortado"], In(5));
+
+        IEnumerable<string> In(int filter)
+        {
+            downloads.Filter = filter;
+            return [.. downloads.Items.Select(d => d.Title)];
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Ver_o_que_muda_abre_o_mod_na_tela_de_mods()
+    {
+        var kit = Kit();
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        screen.Pump();
+        downloads.Selected = downloads.Items.Single(d => d.Title == "Smooth Combat - No Slow Motion");
+        screen.Pump();
+
+        screen.Click(screen.All<Button>(b => b.Content is "Ver o que muda").Single(b => b.DataContext is DownloadedModItem { Name: "BetaBurst_NoSlowMo_P" }));
+
+        var mods = Assert.IsType<ModsViewModel>(shell.Page);
+        Assert.Equal(("BetaBurst_NoSlowMo_P", "/baixados/Smooth Combat - No Slow Motion-3115-1-1-1779743574.zip"), (mods.Selected!.Name, mods.Selected.Mod.Folder));
+        Assert.Equal("BetaBurst_NoSlowMo_P", mods.Detail!.Item.Name);
+        Assert.Single(shell.LooseMods);
+        screen.Save("10c-downloads-ver-o-que-muda");
+
+        // Um que já está instalado é mostrado onde está, e não como um avulso. E voltar não lê a pasta de novo.
+        shell.Page = downloads;
+        screen.Pump();
+        screen.Click(screen.All<Button>(b => b.Content is "Ver o que muda").Single(b => b.DataContext is DownloadedModItem { Name: "DeadEnemy_NoSlowMo_P" }));
+        Assert.Equal("Smooth Combat/DeadEnemy_NoSlowMo_P", mods.Selected!.Mod.Id);
+        Assert.Single(shell.LooseMods);
+        Assert.Equal([false], kit.DownloadScans);
+        screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task Sem_saber_onde_ficam_os_downloads_pede_a_pasta_e_a_guarda()
+    {
+        var kit = Kit();
+        kit.DownloadsFolder = null;
+        var platform = new FakePlatform(_ => kit) { PickedFolder = "/meus/downloads" };
+        var shell = new ShellViewModel(platform);
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        screen.Pump();
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadsViewModel));
+        var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
+        Assert.True(downloads.NeedsFolder);
+        Assert.Empty(kit.DownloadScans);
+        screen.Save("10d-downloads-sem-pasta");
+
+        screen.Click(screen.Button("Escolher a pasta…"));
+
+        Assert.False(downloads.NeedsFolder);
+        Assert.Equal(["/meus/downloads"], platform.SavedDownloads);
+        Assert.Equal(6, downloads.Items.Count);
+        Assert.StartsWith("6 arquivos em /meus/downloads", downloads.Summary);
+        screen.AssertNoBindingErrors();
+    }
+
+    [Fact]
+    public async Task Olhar_de_novo_continua_no_mesmo_download_com_a_situacao_de_agora()
+    {
+        var (_, downloads, kit, _) = await OpenAsync();
+        downloads.Selected = downloads.Items.Single(d => d.Title == "Smooth Combat - No Slow Motion");
+        kit.Mods.Add(Samples.Mod("Smooth Combat/BetaBurst_NoSlowMo_P") with { Fingerprint = "f-BetaBurst_NoSlowMo_P" });
+
+        await downloads.ReloadCommand.ExecuteAsync(null);
+
+        Assert.Equal([false, true], kit.DownloadScans);
+        Assert.Equal(("Todos instalados.", null), (downloads.Detail!.State, downloads.Detail.Destinations));
+        Assert.Equal("Smooth Combat - No Slow Motion", downloads.Selected?.Title);
+    }
+
+    [AvaloniaFact]
+    public async Task No_tema_escuro()
+    {
+        Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
+        try
+        {
+            var shell = new ShellViewModel(new FakePlatform(_ => Kit()));
+            using var screen = new Screen(shell);
+            await shell.StartAsync();
+            var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+            shell.Page = downloads;
+            screen.Pump();
+            downloads.Selected = downloads.Items[0];
+            screen.Save("9-escuro-downloads");
+            screen.AssertNoBindingErrors();
+        }
+        finally
+        {
+            Application.Current.RequestedThemeVariant = ThemeVariant.Default;
+        }
+    }
+}

@@ -9,6 +9,7 @@
         WindowStartupLocation="CenterScreen">
   <Window.DataTemplates>
     <DataTemplate DataType="vm:ModsViewModel"><v:ModsView /></DataTemplate>
+    <DataTemplate DataType="vm:DownloadsViewModel"><v:DownloadsView /></DataTemplate>
     <DataTemplate DataType="vm:SharedViewModel"><v:SharedView /></DataTemplate>
     <DataTemplate DataType="vm:MergeViewModel"><v:MergeView /></DataTemplate>
     <DataTemplate DataType="vm:PackagesViewModel"><v:PackagesView /></DataTemplate>
@@ -25,6 +26,9 @@
             <ListBox.DataTemplates>
               <DataTemplate DataType="vm:ModsViewModel">
                 <StackPanel Orientation="Horizontal" Spacing="12"><PathIcon Data="{StaticResource ModsIcon}" Width="16" Height="16" /><TextBlock Text="{Binding Title}" /></StackPanel>
+              </DataTemplate>
+              <DataTemplate DataType="vm:DownloadsViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="12"><PathIcon Data="{StaticResource DownloadsIcon}" Width="16" Height="16" /><TextBlock Text="{Binding Title}" /></StackPanel>
               </DataTemplate>
               <DataTemplate DataType="vm:SharedViewModel">
                 <StackPanel Orientation="Horizontal" Spacing="12"><PathIcon Data="{StaticResource SharedIcon}" Width="16" Height="16" /><TextBlock Text="{Binding Title}" /></StackPanel>

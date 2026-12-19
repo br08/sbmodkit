@@ -6,6 +6,7 @@ using SbModKit.Core.Values;
 using SbModKit.Install;
 using SbModKit.Knowledge.Grouping;
 using SbModKit.Merge;
+using SbModKit.Scanner;
 using SbModKit.Workspace;
 
 namespace SbModKit.Tests.Interface;
@@ -36,6 +37,21 @@ internal static class Samples
     };
 
     public static ModPackage Script(string id) => Mod(id) with { Kind = ModKind.Ue4ssLua, Files = [], Assets = [] };
+
+    /// <summary>Um arquivo baixado com estes mods, como se fossem dele.</summary>
+    public static Download Download(string fileName, int day, params ModPackage[] mods)
+    {
+        var archive = ArchiveCatalog.Describe(fileName);
+        return new Download
+        {
+            File = "/baixados/" + fileName,
+            Size = 1_930_372,
+            SavedAt = new DateTimeOffset(2026, 12, day, 12, 0, 0, TimeSpan.Zero),
+            Title = ArchiveCatalog.TitleOf(fileName),
+            Archive = archive,
+            Mods = [.. mods.Select(m => m with { Folder = "/baixados/" + fileName, Enabled = false, EnabledSource = ModPackage.NotInstalled, Archive = archive, Files = [.. m.Files.Select(f => f.StartsWith('/') ? m.Id + Path.GetExtension(f) : f)] })],
+        };
+    }
 
     public static Change Set(string table, string row, string field, object vanilla, object value) => new()
     {

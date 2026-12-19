@@ -14,13 +14,16 @@ public interface IPlatform
     /// <summary>Guarda a pasta dos pacotes gerados, para as próximas vezes.</summary>
     void SaveOutputFolder(string folder);
 
+    /// <summary>Guarda a pasta dos arquivos baixados, para as próximas vezes.</summary>
+    void SaveDownloadsFolder(string folder);
+
     /// <summary>Como desativar os mods que saem numa instalação: a última escolha, que fica guardada.</summary>
     DisableMethod DisableMethod { get; set; }
 
     /// <returns>Nulo se o usuário desistiu.</returns>
     Task<string?> PickFolderAsync(string title);
 
-    /// <summary>Um mod baixado: o zip, ou um dos arquivos dele.</summary>
+    /// <summary>Um mod baixado: o zip, 7z ou rar, ou um dos arquivos dele.</summary>
     /// <returns>Nulo se o usuário desistiu.</returns>
     Task<string?> PickModAsync();
 

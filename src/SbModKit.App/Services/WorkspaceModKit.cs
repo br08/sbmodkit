@@ -29,6 +29,18 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
         },
         cancellation);
 
+    public string? DownloadsFolder => workspace.DownloadsDirectory;
+
+    public Task ChangeDownloadsFolderAsync(string folder, CancellationToken cancellation) => RunAsync(
+        () =>
+        {
+            workspace.ChangeDownloadsDirectory(folder);
+            return Task.FromResult(true);
+        },
+        cancellation);
+
+    public Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation) => RunAsync(() => workspace.ScanDownloadsAsync(refresh, cancellation), cancellation);
+
     public Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation) => RunAsync(() => workspace.ScanAsync(refresh, cancellation), cancellation);
 
     public Task<ModPackage> OpenAsync(string path, CancellationToken cancellation) => RunAsync(() => workspace.FindModAsync(path, cancellation), cancellation);

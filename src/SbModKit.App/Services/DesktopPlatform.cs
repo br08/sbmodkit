@@ -22,6 +22,8 @@ internal sealed class DesktopPlatform(Func<TopLevel> window) : IPlatform
 
     public void SaveOutputFolder(string folder) => WorkspaceOptions.SaveOutput(folder);
 
+    public void SaveDownloadsFolder(string folder) => WorkspaceOptions.SaveDownloads(folder);
+
     public DisableMethod DisableMethod
     {
         get => WorkspaceOptions.SavedDisableMethod;
@@ -39,7 +41,7 @@ internal sealed class DesktopPlatform(Func<TopLevel> window) : IPlatform
         var picked = await window().StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Escolha um mod",
-            FileTypeFilter = [new FilePickerFileType("Mods (.zip, .utoc, .pak)") { Patterns = ["*.zip", "*.utoc", "*.pak"] }],
+            FileTypeFilter = [new FilePickerFileType("Mods (.zip, .7z, .rar, .utoc, .pak)") { Patterns = ["*.zip", "*.7z", "*.rar", "*.utoc", "*.pak"] }],
         });
         return picked.Count == 0 ? null : picked[0].TryGetLocalPath();
     }
