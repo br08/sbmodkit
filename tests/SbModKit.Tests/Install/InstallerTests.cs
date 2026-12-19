@@ -276,6 +276,104 @@ public sealed class InstallerTests : IDisposable
     }
 
     /// <summary>
+    /// O que se viu no teste 6 no jogo: a instalação levava o mod para ~mods_disabled e deixava a pasta dele vazia em
+    /// ~mods, com cara de mod instalado.
+    /// </summary>
+    [Fact]
+    public async Task Instalar_tira_a_pasta_que_o_mod_deixou_vazia_e_desfazer_a_devolve()
+    {
+        var alone = AddMod("Grupo/Sozinho/So_P", "so");
+        var files = Snapshot();
+        var folders = Folders();
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, _first, alone);
+        // A Pasta A fica: o leia-me do autor está nela.
+        Assert.Equal(new[] { "~mods/Grupo", "~mods/Grupo/Sozinho" }, Relative(plan.EmptyFolders));
+        Assert.Contains("desfazer a instalação as cria de novo", plan.FoldersPromise);
+        Assert.Equal(folders, Folders());
+
+        var record = _installer.Execute(plan, plan.Code);
+
+        Assert.False(Directory.Exists(Path.Combine(_game.Mods, "Grupo")));
+        Assert.Equal("do autor", Snapshot()["~mods/Pasta A/leia-me.txt"]);
+        Assert.Empty(EmptyFolders());
+        _installer.Rollback(record, _installer.PlanRollback(record).Code);
+
+        Assert.Equal(files, Snapshot());
+        Assert.Equal(folders, Folders());
+    }
+
+    [Theory]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task A_pasta_em_que_o_mod_desativado_continua_nao_sai(DisableMethod method)
+    {
+        var alone = AddMod("Sozinho/So_P", "so");
+        var plan = await PlanAsync(CreatePackage("v1"), method, alone);
+        Assert.Empty(plan.EmptyFolders);
+        Assert.Null(plan.FoldersPromise);
+
+        _installer.Execute(plan, plan.Code);
+
+        Assert.NotEmpty(Directory.GetFiles(alone.Folder));
+    }
+
+    [Fact]
+    public async Task Instalar_so_tira_as_pastas_que_os_mods_esvaziaram()
+    {
+        var leaving = AddMod("Grupo/Sai/Sai_P", "sai");
+        AddMod("Grupo/Fica/Outro_P", "outro");
+        // Uma pasta vazia que já era do usuário não é da instalação, nem a que a contém fica vazia.
+        var nested = AddMod("Com subpasta/Sai_P", "sai também");
+        var own = Directory.CreateDirectory(Path.Combine(nested.Folder, "do usuário")).FullName;
+        var noted = AddMod("Com nota/Sai_P", "sai depois");
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, leaving, nested, noted);
+        Assert.Equal(new[] { "~mods/Com nota", "~mods/Grupo/Sai" }, Relative(plan.EmptyFolders));
+        // Posto ali depois do plano.
+        File.WriteAllText(Path.Combine(noted.Folder, "nota.txt"), "do usuário");
+
+        _installer.Execute(plan, plan.Code);
+
+        Assert.False(Directory.Exists(leaving.Folder));
+        Assert.Equal("outro.pak", Snapshot()["~mods/Grupo/Fica/Outro_P.pak"]);
+        Assert.True(Directory.Exists(own));
+        Assert.Equal("do usuário", Snapshot()["~mods/Com nota/nota.txt"]);
+    }
+
+    [Fact]
+    public async Task Um_atalho_para_outra_pasta_nao_sai_de_mods()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Criar um atalho de pasta exige permissão no Windows.");
+        // Quem guarda os mods em outro disco liga a pasta deles a ~mods. Sem o atalho, desfazer criaria uma pasta comum.
+        var elsewhere = Directory.CreateDirectory(_root.Combine("outro disco")).FullName;
+        var link = Path.Combine(_game.Mods, "Ligada");
+        Directory.CreateSymbolicLink(link, elsewhere);
+        var linked = AddMod("Ligada/So_P", "so");
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, linked);
+        Assert.Empty(plan.EmptyFolders);
+
+        var record = _installer.Execute(plan, plan.Code);
+        Assert.Equal(elsewhere, new DirectoryInfo(link).LinkTarget);
+        _installer.Rollback(record, _installer.PlanRollback(record).Code);
+
+        Assert.Equal("so.pak", File.ReadAllText(Path.Combine(elsewhere, "So_P.pak")));
+    }
+
+    [Fact]
+    public async Task Instalacao_que_falha_deixa_a_pasta_do_mod_onde_estava()
+    {
+        var alone = AddMod("Sozinho/So_P", "so");
+        var folders = Folders();
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, DisableMethod.Move, alone);
+        // Some depois do plano feito: o mod já foi tirado quando a cópia falha.
+        File.Move(Path.Combine(package, Package + ".ucas"), Path.Combine(package, "sumiu"));
+
+        Assert.Contains("falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Execute(plan, plan.Code); }).Message);
+
+        Assert.Equal(folders, Folders());
+    }
+
+    /// <summary>
     /// No Linux e no WSL, um arquivo que não podia sair do lugar, como com o jogo aberto, ficava também no destino: um mod
     /// ligado ganhava uma cópia em ~mods_disabled.
     /// </summary>
@@ -289,6 +387,24 @@ public sealed class InstallerTests : IDisposable
 
         WhileStuck(stuck.Folder, "So_P.pak", () =>
             Assert.Contains("falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Execute(plan, plan.Code); }).Message));
+
+        Assert.Equal(files, Snapshot());
+        Assert.Equal(folders, Folders());
+    }
+
+    [Fact]
+    public async Task Desfazer_que_falha_nao_deixa_vazia_a_pasta_do_mod_que_ia_voltar()
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "Com privilégio de administrador, a pasta protegida não impede nada.");
+        var alone = AddMod("Sozinho/So_P", "so");
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, alone, _second);
+        var record = _installer.Execute(plan, plan.Code);
+        var (files, folders) = (Snapshot(), Folders());
+        var undo = _installer.PlanRollback(record);
+
+        // O Dois_P volta, e o So_P não sai de ~mods_disabled.
+        WhileStuck(Path.Combine(_game.DisabledMods, "Sozinho"), "So_P.pak.disabled", () =>
+            Assert.Contains("nada mudou", Assert.Throws<InstallException>(() => { _installer.Rollback(record, undo.Code); }).Message));
 
         Assert.Equal(files, Snapshot());
         Assert.Equal(folders, Folders());

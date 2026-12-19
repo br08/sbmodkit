@@ -341,7 +341,7 @@ public sealed partial class InstallViewModel : ObservableObject
             : plan.Method == DisableMethod.Rename
                 ? $"{nothing}: o que sai fica em ~mods, com {GameLayout.DisabledSuffix} no nome, e a tela Pacotes desfaz a instalação."
                 : $"{nothing}: o que sai de ~mods vai para ~mods_disabled, e a tela Pacotes desfaz a instalação.");
-        return plan.EmptyFolders.Count == 0 ? promise : $"{promise} Saem também as pastas vazias que a instalação criou.";
+        return plan.FoldersPromise is { } folders ? $"{promise} {folders}" : promise;
     }
 
     /// <summary>Numa reinstalação, a promessa vale para tudo fora a versão anterior do pacote, que é dita antes.</summary>

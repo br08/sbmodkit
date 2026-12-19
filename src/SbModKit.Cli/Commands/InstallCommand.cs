@@ -60,6 +60,7 @@ internal static class InstallCommand
             workspace.Installer.Execute(preview.Plan, preview.Plan.Code);
             AnsiConsole.MarkupLine("[green]Instalado.[/] Para desfazer:");
             CliContext.WriteUnwrapped("  " + Installer.RollbackCommand(preview.Plan.Package));
+            PrintKept(preview.Plan.EmptyFolders.Where(Directory.Exists), workspace.Game.Paks);
             return CliContext.Ok;
         });
         return command;
@@ -105,8 +106,7 @@ internal static class InstallCommand
             if (!IsConfirmed(parse, plan)) return Task.FromResult(CliContext.NeedsDecision);
             var result = workspace.Installer.Rollback(path, plan.Code, plan.PackageFiles.Count > 0, backupFolder);
             AnsiConsole.MarkupLine("[green]Desfeito.[/]");
-            var kept = plan.EmptyFolders.Except(result.RemovedFolders, StringComparer.OrdinalIgnoreCase).Select(f => Path.GetRelativePath(workspace.Game.Paks, f)).ToList();
-            if (kept.Count > 0) AnsiConsole.MarkupLineInterpolated($"[grey]Estas pastas ficaram, porque não estavam vazias ou não puderam sair; elas não atrapalham o jogo: {string.Join(", ", kept)}[/]");
+            PrintKept(plan.EmptyFolders.Except(result.RemovedFolders, StringComparer.OrdinalIgnoreCase), workspace.Game.Paks);
             if (result.UndeletedFiles.Count > 0)
             {
                 AnsiConsole.MarkupLineInterpolated($"[yellow]Não consegui apagar estes arquivos, que mudaram depois do plano ou estão em uso; o jogo não os lê, e você pode apagá-los à mão:[/]");
@@ -164,12 +164,26 @@ internal static class InstallCommand
         if (plan.EmptyFolders.Count > 0)
         {
             var folders = string.Join(", ", plan.EmptyFolders.Select(f => Path.GetRelativePath(paks, f)));
-            AnsiConsole.MarkupLineInterpolated($"  {"tira",-8} {(plan.EmptyFolders.Count == 1 ? "a pasta vazia" : $"as {plan.EmptyFolders.Count} pastas vazias")} que a instalação criou: {folders}");
+            var which = (plan.IsUndo, plan.EmptyFolders.Count) switch
+            {
+                (true, 1) => "a pasta vazia que a instalação criou",
+                (true, var count) => $"as {count} pastas vazias que a instalação criou",
+                (false, 1) => "a pasta que fica vazia",
+                (false, var count) => $"as {count} pastas que ficam vazias",
+            };
+            AnsiConsole.MarkupLineInterpolated($"  {"tira",-8} {which}: {folders}");
         }
         if (plan.PackageFiles.Count > 0)
         {
             AnsiConsole.MarkupLineInterpolated($"  {"apaga",-8} [bold]{plan.Package}[/] da pasta de saída ({plan.PackageFiles.Count} arquivos): {plan.PackageFolder}");
         }
+    }
+
+    /// <summary>As pastas que o plano ia tirar e que continuam lá, se houver.</summary>
+    private static void PrintKept(IEnumerable<string> folders, string paks)
+    {
+        var kept = folders.Select(f => Path.GetRelativePath(paks, f)).ToList();
+        if (kept.Count > 0) AnsiConsole.MarkupLineInterpolated($"[grey]Estas pastas ficaram, porque não estavam vazias ou não puderam sair; elas não atrapalham o jogo: {string.Join(", ", kept)}[/]");
     }
 
     /// <summary>O que acontece com o que sai, conforme o método.</summary>
@@ -182,7 +196,7 @@ internal static class InstallCommand
             : plan.Method == DisableMethod.Rename
                 ? $"{nothing}: o que sai fica onde está, com {GameLayout.DisabledSuffix} no nome."
                 : $"{nothing}: o que sai vai para ~mods_disabled.");
-        return plan.EmptyFolders.Count == 0 ? promise : $"{promise} Saem também as pastas vazias que a instalação criou.";
+        return plan.FoldersPromise is { } folders ? $"{promise} {folders}" : promise;
     }
 
     /// <summary>Numa reinstalação, a promessa vale para tudo fora a versão anterior do pacote, que é dita antes.</summary>

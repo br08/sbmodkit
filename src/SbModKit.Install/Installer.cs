@@ -12,10 +12,11 @@ namespace SbModKit.Install;
 /// <c>~mods_disabled</c>, ganha <c>.disabled</c> no nome ou vira um zip, conforme o <see cref="DisableMethod"/>.
 /// <c>~mods_disabled</c> é só para mods desativados: nada mais vai para lá. As exceções ao "nunca apagar" foram pedidas
 /// pelo usuário. A do zip: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que
-/// todos os arquivos dele estão de volta, conferidos. A das pastas que a própria instalação criou: ao desfazer, saem as
-/// que ficaram vazias. A do pacote: ao desfazer, a cópia instalada é apagada, e, numa reinstalação, a versão anterior
-/// também, porque reinstalar não é desativar. Nos dois casos, o usuário pode mandar antes uma cópia para uma pasta que
-/// escolher, e o plano avisa quando não há outra igual. A pedido, o pacote sai também da pasta de saída.
+/// todos os arquivos dele estão de volta, conferidos. A das pastas que ficaram vazias: ao instalar, saem as dos mods que
+/// saíram de <c>~mods</c>, e desfazer as cria de novo; ao desfazer, as que a própria instalação criou. A do pacote: ao
+/// desfazer, a cópia instalada é apagada, e, numa reinstalação, a versão anterior também, porque reinstalar não é
+/// desativar. Nos dois casos, o usuário pode mandar antes uma cópia para uma pasta que escolher, e o plano avisa quando
+/// não há outra igual. A pedido, o pacote sai também da pasta de saída.
 /// </summary>
 /// <param name="recordsFolder">Onde ficam os registros das instalações, fora da pasta do jogo.</param>
 public sealed class Installer(GameLayout game, IFileHasher hasher, string recordsFolder)
@@ -84,7 +85,7 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
         steps.AddRange(files.OrderBy(f => f.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)).Select(f => new InstallStep(StepKind.Copy, manifest.Package, Path.Combine(packageDirectory, f), Path.Combine(folder, f), hashes[f])));
         return new InstallPlan
         {
-            Package = manifest.Package, Steps = steps, Disabled = [.. disable.Select(m => m.Id)], Method = method,
+            Package = manifest.Package, Steps = steps, Disabled = [.. disable.Select(m => m.Id)], Method = method, EmptyFolders = WillBeEmpty(FoldersLeftBy(steps), steps),
             UniqueFiles = unique, BackupFolder = backup is null ? null : Path.GetFullPath(backupFolder!), BackupDirectory = backup,
             IsSameVersion = installed.Where(f => IsForGame(f.File)).Select(f => $"{Path.GetFileName(f.File).ToUpperInvariant()}|{f.Hash}").ToHashSet().SetEquals(manifest.Outputs.Select(o => $"{o.Name.ToUpperInvariant()}|{o.Sha256}")),
         };
@@ -182,8 +183,10 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
             RemoveIfEmpty(plan.BackupDirectory);
             throw new InstallException($"A instalação falhou e foi desfeita: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
         }
-        // Só agora sai de vez a versão anterior do pacote, que até aqui estava escondida.
+        // Só agora sai de vez a versão anterior do pacote, que até aqui estava escondida, e saem as pastas que os mods
+        // deixaram vazias: até aqui, uma falha ainda os traria de volta para elas.
         FinishDeletes(plan.Steps);
+        RemoveEmptyFolders(plan.EmptyFolders);
         (record with { FinishedAt = DateTimeOffset.Now }).Save(path);
         return path;
     }
@@ -235,6 +238,8 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     {
         var plan = PlanRollback(recordPath, deletePackage, backupFolder);
         if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
+        // A pasta de um mod que volta, se a instalação a tirou.
+        var created = FoldersCreatedBy(plan.Steps);
         var done = new Stack<Action>();
         try
         {
@@ -250,6 +255,7 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
             {
                 throw new InstallException($"Não consegui desfazer a instalação ({e.Message}) nem voltar ao que era antes ({again.Message}). Feche o jogo e tente desfazer de novo.", e);
             }
+            RemoveEmptyFolders(created);
             RemoveIfEmpty(plan.BackupDirectory);
             throw new InstallException($"Não consegui desfazer a instalação, e nada mudou: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
         }
@@ -550,28 +556,31 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// <c>~mods_disabled</c> e o que está dentro dela. É calculado antes do primeiro passo, então uma pasta que já existia
     /// nunca entra.
     /// </summary>
-    private List<string> FoldersCreatedBy(IReadOnlyList<InstallStep> steps)
+    private List<string> FoldersCreatedBy(IReadOnlyList<InstallStep> steps) =>
+        [.. steps.SelectMany(s => FoldersOf(s.Target).TakeWhile(f => !Directory.Exists(f))).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    /// As pastas de onde os passos tiram arquivos, e as que as contêm. Um atalho para outra pasta fica de fora: ao
+    /// desfazer, ele não voltaria, e no lugar dele seria criada uma pasta comum.
+    /// </summary>
+    private List<string> FoldersLeftBy(IReadOnlyList<InstallStep> steps) =>
+        [.. steps.SelectMany(s => FoldersOf(s.Source)).Distinct(StringComparer.OrdinalIgnoreCase).Where(f => new DirectoryInfo(f).LinkTarget is null)];
+
+    /// <summary>As pastas em que um arquivo está, da mais funda para a mais rasa, só as que podem sair.</summary>
+    private IEnumerable<string> FoldersOf(string file)
     {
-        var missing = new List<string>();
-        foreach (var step in steps)
-        {
-            for (var folder = Path.GetDirectoryName(step.Target); folder is not null && IsRemovable(folder) && !Directory.Exists(folder); folder = Path.GetDirectoryName(folder))
-            {
-                if (!missing.Contains(folder, StringComparer.OrdinalIgnoreCase)) missing.Add(folder);
-            }
-        }
-        return missing;
+        for (var folder = Path.GetDirectoryName(file); folder is not null && IsRemovable(folder); folder = Path.GetDirectoryName(folder)) yield return folder;
     }
 
     /// <summary>
-    /// As pastas criadas pela instalação que vão ficar vazias depois dos passos: tudo o que está nelas sai, nada entra,
-    /// e cada subpasta também vai ficar vazia.
+    /// Das pastas dadas, as que vão ficar vazias depois dos passos: tudo o que está nelas sai, nada entra, e cada subpasta
+    /// também vai ficar vazia.
     /// </summary>
-    private List<string> WillBeEmpty(IReadOnlyList<string>? created, IReadOnlyList<InstallStep> steps)
+    private List<string> WillBeEmpty(IReadOnlyList<string>? folders, IReadOnlyList<InstallStep> steps)
     {
         var leaving = steps.Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var empty = new List<string>();
-        foreach (var folder in Deepest(created))
+        foreach (var folder in Deepest(folders))
         {
             if (!Directory.Exists(folder)) continue;
             var staying = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Where(f => !leaving.Contains(f));
@@ -584,14 +593,14 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     }
 
     /// <summary>
-    /// Tira as pastas que a instalação criou e que estão vazias, da mais funda para a mais rasa. Uma pasta com qualquer
-    /// coisa dentro fica. Uma pasta que não sai não desfaz o que já foi feito: ela só fica onde está, sem atrapalhar o jogo.
+    /// Das pastas dadas, tira as que estão vazias, da mais funda para a mais rasa. Uma pasta com qualquer coisa dentro
+    /// fica. Uma pasta que não sai não desfaz o que já foi feito: ela só fica onde está, sem atrapalhar o jogo.
     /// </summary>
     /// <returns>As pastas que saíram.</returns>
-    private List<string> RemoveEmptyFolders(IReadOnlyList<string>? created)
+    private List<string> RemoveEmptyFolders(IReadOnlyList<string>? folders)
     {
         var removed = new List<string>();
-        foreach (var folder in Deepest(created))
+        foreach (var folder in Deepest(folders))
         {
             if (!Directory.Exists(folder) || Directory.EnumerateFileSystemEntries(folder).Any()) continue;
             try

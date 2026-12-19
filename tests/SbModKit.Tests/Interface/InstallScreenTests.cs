@@ -164,6 +164,20 @@ public class InstallScreenTests
     }
 
     [Fact]
+    public void Instalar_mostra_as_pastas_que_ficam_vazias()
+    {
+        var dialog = new InstallViewModel("Instalar no jogo", "Instalar", "/jogo", _ => Task.CompletedTask, () => { }) { MethodChanged = () => Task.CompletedTask };
+        var plan = Samples.InstallPlan("ZZ_Merged_P", Samples.Mod("A_P")) with { EmptyFolders = ["/jogo/SB/Content/Paks/~mods/Pasta do A"] };
+
+        dialog.Show(plan);
+
+        Assert.Equal($"Ver cada arquivo ({plan.Steps.Count}) e cada pasta (1)", dialog.FilesHeader);
+        Assert.Equal("tira a pasta vazia SB/Content/Paks/~mods/Pasta do A", dialog.FilesText.Split('\n')[^1]);
+        Assert.StartsWith("Nenhum arquivo é apagado: o que sai de ~mods vai para ~mods_disabled", dialog.Promise);
+        Assert.EndsWith("Saem também as pastas que ficam vazias em ~mods; desfazer a instalação as cria de novo.", dialog.Promise);
+    }
+
+    [Fact]
     public async Task Desfazer_mostra_as_pastas_vazias_que_saem()
     {
         var (shell, kit, _) = await OpenAsync();
