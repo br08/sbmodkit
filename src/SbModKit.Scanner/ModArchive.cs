@@ -177,17 +177,14 @@ public static class ModArchive
         return null;
     }
 
-    private static ZipArchive OpenZip(string file)
+    private static ZipArchive OpenZip(string file) => Open(file, stream =>
     {
-        var zip = new ZipArchive(new ArchiveStream(file));
-        if (!zip.Entries.Any(e => e.IsEncrypted)) return zip;
-        zip.Dispose();
-        throw Protected(file);
-    }
+        var zip = new ZipArchive(stream);
+        return zip.Entries.Any(e => e.IsEncrypted) ? throw Protected(file) : zip;
+    });
 
-    private static IArchive Open(string file, Format format)
+    private static IArchive Open(string file, Format format) => Open(file, stream =>
     {
-        var stream = new ArchiveStream(file);
         // Os nomes de um zip são lidos como o .NET os lê: a extração tem de achar os mesmos que a lista mostrou.
         var options = new ReaderOptions { ArchiveEncoding = new ArchiveEncoding { Default = Encoding.UTF8 } };
         var archive = format switch
@@ -196,15 +193,25 @@ public static class ModArchive
             Format.Rar => RarArchive.OpenArchive(stream, options),
             _ => ArchiveFactory.OpenArchive(stream, options),
         };
+        if (archive.Entries.Any(e => e.IsEncrypted)) throw Protected(file);
+        if (!archive.IsComplete) throw new ModArchiveException(file, "é uma parte de um arquivo dividido, e o programa não junta as partes. Extraia-o com o 7-Zip ou o WinRAR.");
+        return archive;
+    });
+
+    /// <summary>
+    /// Se não der certo, solta o arquivo na hora: no Windows, quem vê que o download está estragado não conseguiria apagá-lo
+    /// enquanto o programa o segurasse.
+    /// </summary>
+    private static T Open<T>(string file, Func<ArchiveStream, T> open)
+    {
+        var stream = new ArchiveStream(file);
         try
         {
-            if (archive.Entries.Any(e => e.IsEncrypted)) throw Protected(file);
-            if (!archive.IsComplete) throw new ModArchiveException(file, "é uma parte de um arquivo dividido, e o programa não junta as partes. Extraia-o com o 7-Zip ou o WinRAR.");
-            return archive;
+            return open(stream);
         }
         catch
         {
-            archive.Dispose();
+            stream.Dispose();
             throw;
         }
     }

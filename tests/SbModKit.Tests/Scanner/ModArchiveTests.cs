@@ -57,6 +57,38 @@ public sealed class ModArchiveTests : IDisposable
         Assert.Equal("está incompleto ou corrompido. Baixe-o de novo.", Assert.Throws<ModArchiveException>(() => ModArchive.List(file)).Reason);
     }
 
+    [Theory]
+    [MemberData(nameof(Formats))]
+    public void O_arquivo_fica_livre_assim_que_a_leitura_termina_ou_falha(string format)
+    {
+        var good = File.ReadAllBytes(Archives.Write(_root.Combine("bom"), format, Archives.Sample));
+        var damaged = (byte[])good.Clone();
+        damaged[good.Length / 2] ^= 1;
+        foreach (var content in new[] { good, damaged, good[..(good.Length * 9 / 10)], good[..100], Archives.Rar(Archives.Sample, isPart: true) })
+        {
+            var file = _root.Combine("Mod.zip");
+            File.WriteAllBytes(file, content);
+
+            Attempt(() => ModArchive.List(file));
+            Attempt(() => Extract(file, _ => true));
+
+            // Sozinho com o arquivo, como quem vai apagá-lo: com ele ainda aberto em algum lugar, isto falharia.
+            File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
+        }
+
+        static void Attempt(Action read)
+        {
+            try
+            {
+                read();
+            }
+            catch (ModArchiveException)
+            {
+                // Alguns estão estragados de propósito.
+            }
+        }
+    }
+
     [Fact]
     public void Cada_motivo_diz_o_que_aconteceu()
     {
