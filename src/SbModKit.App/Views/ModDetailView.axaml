@@ -66,6 +66,12 @@
           </StackPanel>
         </Border>
 
+        <ContentControl Content="{Binding Fixes}" IsVisible="{Binding Fixes, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <ContentControl.DataTemplates>
+            <DataTemplate DataType="vm:FixedCellsViewModel"><v:FixedCellsView /></DataTemplate>
+          </ContentControl.DataTemplates>
+        </ContentControl>
+
         <ItemsControl ItemsSource="{Binding Groups}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:GroupViewModel">

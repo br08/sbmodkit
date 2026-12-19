@@ -31,6 +31,9 @@ public static class ChangeText
         return changes.All(c => c.Suspicion!.IsMissingShow) ? "cita um show que não existe" : "cita um arquivo que não existe";
     }
 
+    /// <summary>Aviso de uma célula malformada que o usuário preferiu não consertar.</summary>
+    public static string NotFixed(FixedCell cell) => $"{Address(cell.Path)}: a lista fecha antes da hora, e a célula não foi consertada. O jogo a descarta inteira.";
+
     /// <summary>O valor antes e depois, por exemplo <c>1.5 → 4</c>.</summary>
     public static string Values(Change change, int width = 120) => change switch
     {

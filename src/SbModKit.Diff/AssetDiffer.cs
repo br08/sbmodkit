@@ -8,7 +8,7 @@ namespace SbModKit.Diff;
 public sealed class AssetDiffer(ArrayRules rules)
 {
     /// <summary>Aumentar sempre que o resultado do diff mudar, para invalidar o que está em cache.</summary>
-    public const int EngineVersion = 5;
+    public const int EngineVersion = 6;
 
     /// <summary>Identifica motor e regras; diffs com versões diferentes não são comparáveis.</summary>
     public string Version => $"{EngineVersion}-{rules.Version}";

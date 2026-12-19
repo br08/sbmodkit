@@ -53,6 +53,9 @@ public enum AssetOrigin
     LooseFile,
 }
 
+/// <summary>Uma célula que um mod traz malformada e que o pacote traz consertada.</summary>
+public sealed record ManifestFix(EntryPath Path, string Mod);
+
 /// <param name="Mods">Mods de que saiu alguma mudança.</param>
 /// <param name="Changes">Entradas diferentes das do jogo.</param>
 public sealed record ManifestAsset(string GamePath, AssetOrigin Origin, IReadOnlyList<string> Mods, int Changes);
@@ -99,6 +102,12 @@ public sealed record BuildManifest
 
     /// <summary>Mods cujas mudanças suspeitas foram deixadas de lado. Vale também para as que aparecerem ao refazer o pacote.</summary>
     public IReadOnlyList<string> IgnoreSuspect { get; init; } = [];
+
+    /// <summary>As células malformadas foram copiadas como estão nos mods, a pedido do usuário. Vale também ao refazer o pacote.</summary>
+    public bool KeepBrokenJson { get; init; }
+
+    /// <summary>O que foi consertado. É só para quem lê o arquivo: ao refazer o pacote, o conserto é feito de novo.</summary>
+    public IReadOnlyList<ManifestFix> FixedCells { get; init; } = [];
 
     public required IReadOnlyList<ManifestAsset> Assets { get; init; }
 

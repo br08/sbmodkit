@@ -59,6 +59,7 @@ internal static class MergeFlow
             [.. plan.Request.Mods.Where(m => m.Assets.Any(a => a.GamePath.Equals(path, StringComparison.OrdinalIgnoreCase))).Select(m => m.Id)],
             new MergeOutcome([.. outcome.Accepted.Where(a => a.Change.Path.Asset.Equals(path, StringComparison.OrdinalIgnoreCase))], [.. outcome.Conflicts.Where(c => c.Path.Asset.Equals(path, StringComparison.OrdinalIgnoreCase))]))));
         if (plan.Ignored.Count > 0) AnsiConsole.MarkupLineInterpolated($"  [grey]{MergeReport.Count(plan.Ignored.Count, "mudança ignorada", "mudanças ignoradas")}: {Ignored(plan.Ignored)}[/]");
+        FixReport.Print(plan.FixedCells.Select(f => ((string?)f.Mod, f.Cell)));
         foreach (var warning in plan.Warnings) AnsiConsole.MarkupLineInterpolated($"[red]![/] {warning}");
         if (outcome.Conflicts.Count == 0) return;
         AnsiConsole.WriteLine();

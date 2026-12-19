@@ -20,6 +20,10 @@ internal sealed record PackagePlan
     public required IReadOnlyList<Decision> Decisions { get; init; }
 
     public IReadOnlyList<string> IgnoreSuspect { get; init; } = [];
+
+    public bool KeepBrokenJson { get; init; }
+
+    public IReadOnlyList<ManifestFix> FixedCells { get; init; } = [];
 }
 
 /// <summary>Gera o pacote de um plano e o grava junto com o manifesto.</summary>

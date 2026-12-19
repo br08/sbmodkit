@@ -85,9 +85,32 @@ public sealed class ModDiffer(
     private async Task<AssetDiff> CompareAsync(string gamePath, string vanillaFile, string modFile, CancellationToken cancellation)
     {
         var assets = await Task.WhenAll(Task.Run(() => loader.Load(vanillaFile), cancellation), Task.Run(() => loader.Load(modFile), cancellation));
-        var diff = differ.Compare(gamePath, AssetTreeReader.Read(assets[0]), AssetTreeReader.Read(assets[1]));
+        var diff = Compare(differ, gamePath, assets[0], assets[1]);
         foreach (var asset in assets) asset.ReleaseRows();
         return diff;
+    }
+
+    /// <summary>
+    /// Compara o arquivo do mod com o do jogo, já com as listas que fecham antes da hora consertadas. Assim elas são
+    /// comparadas e juntadas elemento a elemento, como qualquer outra.
+    /// </summary>
+    /// <param name="mod">O arquivo do mod, na memória; as células consertadas são trocadas nele.</param>
+    internal static AssetDiff Compare(AssetDiffer differ, string gamePath, LoadedAsset vanilla, LoadedAsset mod)
+    {
+        var lists = SplitListFixer.Fix(mod, vanilla);
+        var game = AssetTreeReader.Read(vanilla);
+        var diff = differ.Compare(gamePath, game, AssetTreeReader.Read(mod));
+        // Um arquivo que só pode ser usado inteiro é copiado do mod como está.
+        return lists.Count == 0 || diff.Kind != AssetDiffKind.Values ? diff : diff with { FixedCells = [.. lists.Select(Describe)] };
+
+        FixedCell Describe(FixedList list)
+        {
+            var row = new EntryPath(gamePath, EntryPath.TableExport, list.Row);
+            var cell = row.WithField(ValuePath.Of(PathSegment.Field(list.Column)));
+            return new FixedCell(cell, list.Original.Text, list.Text, list.OriginalRow is { } original
+                ? diff.Changes.First(c => c.Path.Equals(row)) with { Value = original }
+                : new Change { Path = cell, Kind = ChangeKind.Modified, Vanilla = game.Table![list.Row]![list.Column] ?? DefaultNode.Instance, Value = list.Original });
+        }
     }
 
     /// <summary>Tabelas e arquivos de dados do jogo são comparados por dentro; o resto conta como arquivo inteiro.</summary>

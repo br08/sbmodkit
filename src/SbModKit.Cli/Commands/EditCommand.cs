@@ -19,16 +19,18 @@ internal static class EditCommand
         var name = new Option<string?>("--out") { Description = "Nome do pacote. Padrão: <mod>_edited_P.", HelpName = "nome" };
         var dryRun = new Option<bool>("--dry-run") { Description = "Só mostra o que seria feito." };
         var replace = new Option<bool>("--replace") { Description = "Grava por cima de um pacote com o mesmo nome feito de outros mods, ou de outro tipo, ou de uma cópia que você guardou ali. Sem isto, o comando recusa." };
-        var command = new Command("edit", "Gera uma versão do mod sem alguns grupos de mudanças ou com valores trocados. O mod original não é tocado.") { mod, off, set, name, dryRun, replace };
+        var keepBroken = FixReport.CreateOption();
+        var command = new Command("edit", "Gera uma versão do mod sem alguns grupos de mudanças ou com valores trocados. Células de JSON malformado saem consertadas. O mod original não é tocado.") { mod, off, set, keepBroken, name, dryRun, replace };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
-            var request = new EditRequest { Off = parse.GetValue(off) ?? [], Set = parse.GetValue(set) ?? [] };
-            if (request.Off.Count == 0 && request.Set.Count == 0)
+            var request = new EditRequest { Off = parse.GetValue(off) ?? [], Set = parse.GetValue(set) ?? [], KeepBrokenJson = parse.GetValue(keepBroken) };
+            var package = await workspace.FindModAsync(parse.GetRequiredValue(mod), cancellation);
+            // Sem pedir nada, ainda dá para gerar o mod só com as células malformadas consertadas.
+            if (request.Off.Count == 0 && request.Set.Count == 0 && (request.KeepBrokenJson || !(await workspace.Differ.DiffAsync(package, cancellation: cancellation)).FixedCells.Any()))
             {
                 AnsiConsole.MarkupLine("Diga o que mudar com [bold]--off[/] ou [bold]--set[/]. Os grupos do mod aparecem em [bold]sbmod diff[/].");
                 return CliContext.NeedsDecision;
             }
-            var package = await workspace.FindModAsync(parse.GetRequiredValue(mod), cancellation);
             var plan = await workspace.PlanEditAsync(package, request, cancellation);
             Print(plan);
             if (parse.GetValue(dryRun)) return CliContext.Ok;
@@ -53,6 +55,7 @@ internal static class EditCommand
     public static void Print(EditPlan plan)
     {
         AnsiConsole.MarkupLineInterpolated($"[bold]{plan.Mod.Id}[/]");
+        FixReport.Print(plan.FixedCells.Select(f => ((string?)null, f)));
         if (plan.Off.Count > 0)
         {
             AnsiConsole.MarkupLine("Desligado:");

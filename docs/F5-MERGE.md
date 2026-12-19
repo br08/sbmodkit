@@ -11,6 +11,7 @@ sbmod merge A B C --resolutions res.json             com as decisões num arquiv
 sbmod merge A B C --prefer B                         nos conflitos, vale o B
 sbmod merge A B --out Antigo_P --replace             grava por cima de outro pacote, ou de uma cópia guardada, com esse nome
 sbmod merge A B C --ignore-suspect A                 ignora o que em A parece ser só tabela velha
+sbmod merge A B C --keep-broken-json                 copia as células malformadas como estão nos mods
 sbmod install 00_Merged_P                            mostra o plano e pede confirmação
 sbmod install 00_Merged_P --disable OutroMod
 sbmod install 00_Merged_P --disable-method zip       os mods que saem viram zips
@@ -39,6 +40,8 @@ Dois mods mudarem o mesmo arquivo, ou a mesma linha, não é conflito. Conflito 
 | mexe num campo de um JSON | mexe em outro campo do mesmo JSON | junta sozinho |
 | troca uma textura | troca a mesma por outra | conflito no arquivo |
 | troca uma textura | troca pela mesma textura | junta sozinho |
+
+As células em que o autor de um mod fechou a lista antes da hora entram consertadas ([F2](F2-DIFF.md#avisos)), e o relatório mostra cada uma, com o nome do mod. Por isso elas também se juntam item a item: o All-in-One e o Modified Execution Damage trazem as mesmas 4, e nelas só um valor fica em disputa, em vez de células inteiras de texto.
 
 Num array em que a mesma chave aparece duas vezes, o que distingue os repetidos é a posição. Se os mods não concordam sobre quais entram, saem ou mudam de lugar, o conflito é nessa parte da lista.
 

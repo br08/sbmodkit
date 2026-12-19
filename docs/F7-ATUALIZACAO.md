@@ -35,6 +35,7 @@ Uma mudança também vira suspeita, com a marca **cita um show que não existe**
 `rebase` lê o `manifest.json` do pacote, acha os mods de que ele foi feito e repete as decisões sobre a versão atual do jogo.
 
 - **Os mods** são procurados em `~mods`, em `~mods_disabled`, na pasta de saída e na de downloads, pelo conteúdo. Um mod que a instalação compactou, ou que você desativou compactando, também é achado: o programa abre os zips de `~mods` e `~mods_disabled` com o nome dele (`Nome_P.zip` ou `Nome_P (2).zip`). Se um deles foi atualizado, o programa usa o novo e avisa.
+- **As células malformadas** são consertadas ([F2](F2-DIFF.md#avisos)), também nos pacotes feitos antes de o programa fazer isso. Se o pacote foi gerado com `--keep-broken-json`, elas continuam como estão no mod; uma que estava desligada continua desligada.
 - **As decisões** são reaproveitadas pelo endereço do valor. As que não têm mais a que se aplicar são listadas. Um conflito novo, que o manifesto não responde, é perguntado como num merge.
 - **O que só desfaria a atualização fica de fora**, com a lista do que saiu. Para manter, use `--keep-reversions`.
 

@@ -239,6 +239,8 @@ public sealed class SbWorkspace
                 Inputs = [plan.Mod],
                 Accepted = [.. plan.Accepted.Select(c => (c, (IReadOnlyList<ModPackage>)(fromMod.Contains(c) ? [plan.Mod] : [])))],
                 Decisions = plan.Decisions,
+                KeepBrokenJson = plan.KeepBrokenJson,
+                FixedCells = [.. plan.FixedCells.Select(f => new ManifestFix(f.Path, plan.Mod.Id))],
             },
             replace,
             cancellation);
@@ -289,9 +291,12 @@ public sealed class SbWorkspace
         return _mergePlanner.Plan(request, diffs);
     }
 
-    /// <summary>Compara de novo os mesmos mods, sem lê-los outra vez, com outra escolha sobre as mudanças suspeitas.</summary>
-    public MergePlan ReplanMerge(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect) =>
-        _mergePlanner.Plan(plan.Request with { IgnoreSuspect = ignoreSuspect }, plan.Diffs);
+    /// <summary>
+    /// Compara de novo os mesmos mods, sem lê-los outra vez, com outra escolha sobre as mudanças suspeitas ou sobre as
+    /// células malformadas.
+    /// </summary>
+    public MergePlan ReplanMerge(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, bool keepBrokenJson) =>
+        _mergePlanner.Plan(plan.Request with { IgnoreSuspect = ignoreSuspect, KeepBrokenJson = keepBrokenJson }, plan.Diffs);
 
     /// <summary>Aplica as decisões e mostra o que elas obrigam a desfazer. Ainda não gera nada.</summary>
     /// <param name="choices">Uma para cada conflito do plano, pelo código dele.</param>
@@ -314,6 +319,8 @@ public sealed class SbWorkspace
                 Accepted = [.. merge.Accepted.Select(a => (a.Change, (IReadOnlyList<ModPackage>)[.. a.Mods.Select(id => mods[id])]))],
                 Decisions = merge.Decisions,
                 IgnoreSuspect = [.. merge.Plan.Request.IgnoreSuspect],
+                KeepBrokenJson = merge.Plan.Request.KeepBrokenJson,
+                FixedCells = [.. merge.FixedCells.Select(f => new ManifestFix(f.Cell.Path, f.Mod))],
             },
             replace,
             cancellation);
@@ -417,6 +424,8 @@ public sealed class SbWorkspace
             Inputs = [],
             Decisions = [],
             IgnoreSuspect = plan.IgnoreSuspect,
+            KeepBrokenJson = plan.KeepBrokenJson,
+            FixedCells = plan.FixedCells,
             Assets = [],
             Outputs = [],
         };

@@ -11,6 +11,7 @@ Dois mods que trazem a mesma tabela não funcionam juntos: o jogo usa a tabela d
 - **Citações quebradas:** aponta as mudanças que citam shows ou outros arquivos que não existem no jogo nem no mod. No merge, `--ignore-suspect` ou a caixa Ignorar as deixa de fora.
 - **Edição:** uma versão do mod sem alguns grupos, ou com valores trocados. O que depende do que foi desligado sai junto.
 - **Merge** valor a valor de tabelas e shows de skill, com os conflitos para decidir.
+- **Conserto de células malformadas:** em alguns mods, o autor fechou uma lista antes da hora, e o jogo descarta a célula inteira; um golpe perde até o dano que ela dava. Na edição e no merge, essas células saem consertadas, e o programa mostra cada uma antes de gerar o pacote.
 - **Atualização do jogo:** aponta o que num mod é só tabela velha e refaz os pacotes com as mesmas decisões.
 - **Instalação** com plano, confirmação e desfazer. Os mods que saem vão para `~mods_disabled`, ganham `.disabled` no nome ou viram um zip, como você escolher.
 
@@ -27,7 +28,6 @@ Dois mods que trazem a mesma tabela não funcionam juntos: o jogo usa a tabela d
 
 - **Nem sempre o programa sabe qual mod vale.** Quando dois mods trazem o mesmo arquivo, o jogo usa o do mod que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo. O teste no jogo que mostrou isso usou só letras e algarismos, em mods de `~mods` com o final `_P`. Nos outros casos, o programa diz que não dá para saber qual vale, e por quê: nomes que diferem num `_`, num acento ou em outro caractere especial; uma pasta cujo nome é o começo do de outra; paks com número antes do `_P`, sem o `_P` ou sem container; mods de `LogicMods`; e arquivos que ficam no `.pak`, fora do container. Para resolver, falta um teste no jogo como o 1 do [roteiro](docs/TESTES-NO-JOGO.md), com nomes que diferem nesses pontos. Os detalhes estão em [F0-FERRAMENTAS.md](docs/F0-FERRAMENTAS.md).
 - **Câmera lenta na morte das VIP Guard.** No teste 3 do [roteiro](docs/TESTES-NO-JOGO.md), com o RemoveSlowMotion e o DeadEnemy juntos num pacote, as guerreiras que a EVE enfrenta depois dos créditos do final em que se une ao Adam morreram com câmera lenta pela espada, em pé, embora o pacote dê a essa morte o mesmo show sem câmera lenta que dá à dos outros inimigos. A causa ainda não se sabe; o teste será refeito quando o save chegar de novo a essa luta.
-- **JSON malformado é copiado como está.** Alguns mods trazem células em que o autor fechou uma lista antes da hora, como 4 da `SkillResultTable` no All-in-One e no Modified Execution Damage. O jogo descarta a célula inteira, e o golpe perde até o dano que ela dava, como mostrou o teste 6 do [roteiro](docs/TESTES-NO-JOGO.md). O programa avisa, mas na edição e no merge não a conserta. Para consertar uma, digite o JSON certo com `sbmod edit --set`.
 
 ## Requisitos
 
@@ -57,8 +57,8 @@ dotnet run --project src/SbModKit.Cli -- <comando>
 | `scan` | Inventário dos mods, dos arquivos que mais de um traz e de qual deles vale hoje; aponta os mods sem efeito nenhum. |
 | `diff <mod>` | O que um mod muda, em grupos explicados. |
 | `conflicts [mods…]` | O que os mods disputam, qual vale hoje e o que um merge juntaria sozinho. Inclui os de LogicMods, que só são comparados pelo conteúdo. |
-| `edit <mod> --off <grupo> --set <entrada=valor>` | Gera uma versão do mod sem alguns grupos ou com valores trocados. |
-| `merge <mods…>` | Junta os mods num pacote, `00_Merged_P` se `--out` não der outro nome; os conflitos são decididos num `res.json` ou com `--prefer`; `--ignore-suspect <mod>` deixa de fora as mudanças suspeitas de um mod. |
+| `edit <mod> --off <grupo> --set <entrada=valor>` | Gera uma versão do mod sem alguns grupos ou com valores trocados. Sem nenhum dos dois, gera o mod só com as células malformadas consertadas. |
+| `merge <mods…>` | Junta os mods num pacote, `00_Merged_P` se `--out` não der outro nome; os conflitos são decididos num `res.json` ou com `--prefer`; `--ignore-suspect <mod>` deixa de fora as mudanças suspeitas de um mod. Aqui e no `edit`, `--keep-broken-json` copia as células malformadas como estão. |
 | `rebase [pacote]` | Lista os pacotes que precisam ser refeitos ou refaz um para a versão atual do jogo. |
 | `install <pacote>` | Mostra o plano e, confirmado, instala. `--disable-method move\|rename\|zip` diz como os mods que saem deixam de valer (padrão: `move`). |
 | `rollback [pacote]` | Lista as instalações feitas ou desfaz a mais recente de um pacote; também aceita o caminho do registro. |

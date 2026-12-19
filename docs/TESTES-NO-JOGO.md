@@ -152,7 +152,7 @@ A interface foi testada sem janela, no Linux. Este teste confere a janela de ver
 
 1. Gere a pasta do programa: `dotnet publish src/SbModKit.App -c Release -r win-x64 --self-contained -o out/SBModKit-win-x64` e copie `tools/` para dentro dela. Se a pasta já existir em `out/`, use-a.
 2. Copie `SBModKit-win-x64` para uma pasta do Windows **fora da pasta do jogo**, por exemplo `D:\Modding\SBModKit`, e abra `SbModKit.exe`. A primeira abertura demora alguns minutos.
-3. Na tela **Mods**, clique em `Eve-All-in-One-Mod_P` na lista da esquerda. Não confunda com as duas cópias `Eve-All-in-One-Mod_edited_P`, que aparecem como desligadas. À direita aparecem os 19 grupos de mudanças do mod, cada um num cartão com uma chave **Ligado** ao lado do título. Desligue alguns grupos: a chave passa a dizer **Desligado**, o cartão fica mais apagado e o resumo no rodapé conta as mudanças desligadas. **Desfazer tudo** religa todos.
+3. Na tela **Mods**, clique em `Eve-All-in-One-Mod_P` na lista da esquerda. Não confunda com as duas cópias `Eve-All-in-One-Mod_edited_P`, que aparecem como desligadas. À direita aparecem os 20 grupos de mudanças do mod, cada um num cartão com uma chave **Ligado** ao lado do título. Desligue alguns grupos: a chave passa a dizer **Desligado**, o cartão fica mais apagado e o resumo no rodapé conta as mudanças desligadas. **Desfazer tudo** religa todos.
 
    O quadro **Isso também desfaz** não deve aparecer neste mod. Ele fica no alto da lista, em amarelo, e só surge quando desligar um grupo obriga a tirar mudanças de outro grupo que dependem dele. O programa já põe no mesmo grupo as mudanças que dependem umas das outras, e nenhum dos mods instalados hoje tem esse caso. O passo seguinte usa um mod feito para mostrar o quadro.
 
@@ -250,16 +250,7 @@ Ele não responde à pergunta, por um erro deste roteiro, que mandava só segura
 
 Para refazer, compare o Modified Execution Damage como está com um pacote em que as quatro listas foram fechadas no lugar certo. Assim dá para saber também se juntar as partes funciona. Use o treinamento de habilidades: a energia é infinita, a EVE não sofre dano, e o inimigo é um Droide de Batalha com 5 pontos de Equilíbrio, que aparecem abaixo da vida e do escudo.
 
-1. Gere o pacote, se ele ainda não estiver em `out/Modified Execution Damage_edited_P/`:
-
-   ```text
-   sbmod edit "Modified Execution Damage" \
-     --set '5cf0cae079=[{"Alias":"SkillDamage_Eve"}, {"Alias":"P_Eve_SkillTree_JustParry_StaminaDamage", "CalculationValue":-10}]' \
-     --set '8880c1aa6e=[{"Alias":"SkillDamage_Eve"}, {"Alias":"P_Eve_SkillTree_JustParry_StaminaDamage", "CalculationValue":-10}]' \
-     --set 'f041be761d=[{"Alias":"DisableDeadSkill_Lurker"}, {"Alias":"SkillDamage_EveRange"}, {"Alias":"Check_Dialogue"}, {"Alias":"P_Eve_SkillTree_SwordAura_StaminaDamage", "CalculationValue":-2}]' \
-     --set '7779287824=[{"Alias":"DisableDeadSkill_Lurker"}, {"Alias":"SkillDamage_Eve"}, {"Alias":"P_Eve_SkillTree_MassiveAttack_ShieldDamage", "CalculationValue":-100}, {"Alias":"P_Eve_SkillTree_MassiveAttack_StaminaDamage", "CalculationValue":-2}]'
-   ```
-
+1. Gere o pacote, se ele ainda não estiver em `out/Modified Execution Damage_edited_P/`: `sbmod edit "Modified Execution Damage"`. No teste, as quatro listas foram digitadas com `--set`; hoje o programa as conserta sozinho, e o pacote sai igual.
 2. Abra o jogo com o Modified Execution Damage instalado, e sem o All-in-One. Num Acampamento, abra o menu de Habilidades, escolha o **Reflexo Encadeado I** e comece o treinamento.
 3. Faça uma Esquiva Perfeita, segure o ataque fraco até sair o Reflexo I e, logo em seguida, aperte os dois botões do Comando Especial: Y e B no controle do Xbox, △ e ○ no do PlayStation, ou as teclas que estão no menu de controles. Conte os pontos de Equilíbrio que o Droide perde nessa sequência de golpes; se perder todos, ele fica Zonzo.
 4. Faça o mesmo com o **Reflexo Encadeado II**, segurando o ataque forte em vez do fraco.
@@ -288,7 +279,7 @@ Se o Equilíbrio não cair nem com o pacote, juntar as partes não traz o efeito
 
 Então o All-in-One e o Modified Execution Damage deixam os quatro golpes mais fracos que no jogo original: cada um perde a parte do dano que está na primeira tabela deste teste. Por essa conta, o pior caso é o da Tormenta sem a Tempestade de Pulsos, que perde 80%.
 
-Hoje o SBModKit avisa que essas células estão malformadas, mas as copia como estão, na edição e no merge. Para o Modified Execution Damage, o pacote deste teste já é o conserto e pode ficar no lugar do mod. Falta decidir se o programa deve oferecer esse conserto sozinho, juntando as partes numa lista só.
+Com esse resultado, o SBModKit passou a consertar essas células sozinho, na edição e no merge. O pacote que ele gera para o Modified Execution Damage é idêntico, byte a byte, ao deste teste, então não é preciso repeti-lo. O pacote pode ficar no lugar do mod.
 
 Neste teste você notou também que instalar o pacote deixava a pasta do mod original vazia em `~mods`. O programa só tirava as pastas que ele mesmo tinha criado. Agora a pasta que um mod deixa vazia sai junto, e o `rollback` a cria de novo.
 

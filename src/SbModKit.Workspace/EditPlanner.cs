@@ -1,5 +1,6 @@
 using SbModKit.Core;
 using SbModKit.Core.Domain;
+using SbModKit.Diff;
 using SbModKit.Edit;
 using SbModKit.Knowledge;
 using SbModKit.Knowledge.Grouping;
@@ -11,20 +12,37 @@ namespace SbModKit.Workspace;
 internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, CustomValueApplier customValues)
 {
     /// <param name="diff">Diff recém-calculado: é de onde os valores são copiados.</param>
+    /// <param name="groups">Os grupos desse diff.</param>
     public async Task<EditPlan> PlanAsync(ModPackage mod, ModDiff diff, IReadOnlyList<ChangeGroup> groups, EditRequest request, CancellationToken cancellation)
     {
+        // Os números, nomes e códigos do pedido são os que o diff e a janela mostram, sempre com as células malformadas
+        // consertadas. Só o manifesto de um pacote feito sem o conserto aponta a célula inteira.
+        List<Change> known = request.KeepBrokenJson ? [.. diff.Changes, .. diff.FixedCells.Select(f => f.AsIs)] : [.. diff.Changes];
+        var byId = known.ToLookup(c => c.Id, StringComparer.OrdinalIgnoreCase);
+        IReadOnlyList<Change> off = [.. request.Off.SelectMany(query => byId[query.Trim()] is var single && single.Any() ? single : groups.Pick(query).Changes).Distinct()];
+        var tables = (await vanilla.GetIndexAsync(cancellation)).FindUnder(GamePath.TablesFolder);
+        var query = new EntryQuery(known, tables);
+        var custom = request.Set.Select(query.ParseAssignment).ToList();
+        var cells = diff.FixedCells.ToList();
+        if (request.KeepBrokenJson)
+        {
+            if (custom.FirstOrDefault(v => cells.Any(f => f.Path.Contains(v.Path))) is { } inside)
+            {
+                throw new EditException($"{ChangeText.Address(inside.Path)}: a célula vai como está no mod, malformada, e não dá para trocar um valor dentro dela. Deixe o programa consertá-la ou desista de trocar este valor.");
+            }
+            off = AsInMod(off, cells);
+            groups = [.. groups.Select(g => g with { Changes = AsInMod(g.Changes, cells) })];
+            diff = diff.WithBrokenCells();
+        }
+
         var changes = diff.Changes.ToList();
-        var byId = changes.ToLookup(c => c.Id, StringComparer.OrdinalIgnoreCase);
-        var off = request.Off.SelectMany(query => byId[query.Trim()] is var single && single.Any() ? single : groups.Pick(query).Changes).Distinct().ToList();
         var ignored = changes.Except(off).Where(c => request.Reversions.Covers(c)).ToList();
         List<Change> rejected = [.. off, .. ignored];
         var dependents = new DependencyResolver(knowledge.References).FindDependents([.. changes.Except(rejected)], rejected, keepListsWhole: true);
         var kept = changes.Except(rejected).Except(dependents.Select(d => d.Change)).ToList();
-
-        var tables = (await vanilla.GetIndexAsync(cancellation)).FindUnder(GamePath.TablesFolder);
-        var query = new EntryQuery(changes, tables);
-        var custom = request.Set.Select(query.ParseAssignment).ToList();
         var accepted = await customValues.ApplyAsync(kept, custom, cancellation);
+        // Uma célula digitada inteira vale como foi digitada.
+        var used = cells.Where(f => accepted.Any(c => f.IsTouchedBy(c.Path)) && !custom.Any(v => v.Path.Equals(f.Path))).ToList();
 
         return new EditPlan
         {
@@ -36,9 +54,18 @@ internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, 
             Dependents = dependents,
             Custom = custom,
             Accepted = accepted,
-            Warnings = [.. WarningsOf(diff, groups, accepted)],
+            FixedCells = request.KeepBrokenJson ? [] : used,
+            KeepBrokenJson = request.KeepBrokenJson,
+            Warnings = [.. request.KeepBrokenJson ? used.Select(ChangeText.NotFixed) : [], .. WarningsOf(diff, groups, accepted)],
         };
     }
+
+    /// <summary>
+    /// As mesmas mudanças, com as células malformadas como estão no mod: cada uma é uma mudança só, no lugar das partes. Se
+    /// as partes estão em grupos diferentes, a célula fica em todos eles.
+    /// </summary>
+    private static IReadOnlyList<Change> AsInMod(IEnumerable<Change> changes, IReadOnlyList<FixedCell> cells) =>
+        [.. changes.Select(c => cells.FirstOrDefault(f => f.IsTouchedBy(c.Path))?.AsIs ?? c).Distinct()];
 
     private IEnumerable<string> WarningsOf(ModDiff diff, IReadOnlyList<ChangeGroup> groups, IEnumerable<Change> kept)
     {

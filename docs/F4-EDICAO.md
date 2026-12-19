@@ -10,6 +10,8 @@ sbmod edit all-in-one --off 1 --dry-run            mostra o que seria feito, sem
 sbmod edit all-in-one --set "EffectTable/SkillDamage_EveLink/CalculationValue=-1,5"
 sbmod edit all-in-one --set c115b463f2=-1,5 --out MeuMod
 sbmod edit all-in-one --off 1 --out MeuMod --replace  grava por cima de outro pacote com esse nome
+sbmod edit all-in-one                              só conserta as células malformadas do mod
+sbmod edit all-in-one --off 1 --keep-broken-json   copia essas células como estão
 sbmod edit "D:\Downloads\Mod-123.zip" --off 2      um mod que não está instalado: zip, .utoc ou pasta
 ```
 
@@ -37,6 +39,12 @@ Desligar uma mudança pode obrigar a desfazer outras. O programa calcula isso e 
 - **Linha que volta a ser citada.** Se o mod tirava uma linha e desfazer a mudança traz de volta uma citação a ela, a linha também volta.
 - **Elementos repetidos.** Numa lista em que a mesma chave aparece duas vezes, as mudanças são ligadas e desligadas juntas, porque o que distingue os repetidos é a posição.
 
+## Células malformadas
+
+Alguns mods trazem células em que o autor fechou a lista antes da hora, e o jogo descarta uma célula assim inteira ([F2](F2-DIFF.md#avisos)). No pacote, elas saem consertadas, com as partes numa lista só, e o programa mostra cada uma antes de gerar. Se o mod tem alguma, `sbmod edit <mod>` sem `--off` nem `--set` já serve: gera o mod igual, só com o conserto.
+
+`--keep-broken-json` copia essas células como estão no mod. Os números dos grupos e os códigos continuam os que o `diff` mostra, mas uma célula assim vai inteira ou não vai: desligar uma das mudanças dela a deixa toda como no jogo, e trocar só um valor lá dentro é recusado. Uma célula digitada inteira com `--set` vale como foi digitada, com ou sem o conserto.
+
 ## Trocar um valor
 
 `--set` aceita o código da mudança ou o endereço `Tabela/Linha/Campo`. O campo se escreve como no diff, inclusive dentro de JSON: `ResultTargetCommonEffect[Alias=SkillDamage_Eve].CalculationValue`. Vale para qualquer tabela do jogo, mesmo uma em que o mod não mexe.
@@ -48,7 +56,7 @@ Desligar uma mudança pode obrigar a desfazer outras. O programa calcula isso e 
 
 ## O manifesto
 
-`manifest.json` registra o que é preciso para refazer o pacote: os mods de entrada com o SHA-256 de cada arquivo, o build do jogo, as decisões (o que foi desligado, por quê, e os valores digitados), a versão das ferramentas e das regras e o SHA-256 do que saiu. O mesmo pedido gera sempre os mesmos bytes.
+`manifest.json` registra o que é preciso para refazer o pacote: os mods de entrada com o SHA-256 de cada arquivo, o build do jogo, as decisões (o que foi desligado, por quê, e os valores digitados), as células consertadas, a versão das ferramentas e das regras e o SHA-256 do que saiu. O mesmo pedido gera sempre os mesmos bytes.
 
 ## Limites
 

@@ -91,6 +91,20 @@ public enum AssetDiffKind
     New,
 }
 
+/// <summary>
+/// Uma célula em que o autor do mod fechou a lista antes da hora. O jogo descarta uma célula assim inteira
+/// (docs/TESTES-NO-JOGO.md, teste 6); no diff, as partes dela já são uma lista só.
+/// </summary>
+/// <param name="Path">A célula.</param>
+/// <param name="Original">Como ela está no mod.</param>
+/// <param name="Text">Como ela fica.</param>
+/// <param name="AsIs">A mudança que a deixa como está no mod: só ela, ou a linha inteira, se o jogo não tem a linha.</param>
+public sealed record FixedCell(EntryPath Path, string Original, string Text, Change AsIs)
+{
+    /// <summary>A entrada é esta célula, algo dentro dela ou a linha nova em que ela está.</summary>
+    public bool IsTouchedBy(EntryPath entry) => Path.Equals(entry) || Path.Contains(entry) || entry.Contains(Path);
+}
+
 /// <summary>Diferenças de um asset do mod em relação ao vanilla atual.</summary>
 public sealed record AssetDiff
 {
@@ -104,6 +118,21 @@ public sealed record AssetDiff
     public IReadOnlyList<Change> Changes { get; init; } = [];
 
     public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    /// <summary>As células que o mod traz malformadas e que <see cref="Changes"/> já traz consertadas.</summary>
+    public IReadOnlyList<FixedCell> FixedCells { get; init; } = [];
+
+    /// <summary>O mesmo diff, com essas células como estão no mod.</summary>
+    public AssetDiff WithBrokenCells()
+    {
+        if (FixedCells.Count == 0) return this;
+        var asIs = FixedCells.Select(f => f.AsIs).DistinctBy(c => c.Path).ToList();
+        return this with
+        {
+            Changes = [.. Changes.Where(c => !asIs.Any(a => a.Path.Equals(c.Path) || a.Path.Contains(c.Path))), .. asIs],
+            FixedCells = [],
+        };
+    }
 }
 
 /// <summary>Tudo o que um mod muda em relação ao vanilla de um build.</summary>
@@ -119,4 +148,11 @@ public sealed record ModDiff
 
     [JsonIgnore]
     public IEnumerable<Change> Changes => Assets.SelectMany(a => a.Changes);
+
+    /// <summary>As células malformadas que <see cref="Changes"/> já traz consertadas.</summary>
+    [JsonIgnore]
+    public IEnumerable<FixedCell> FixedCells => Assets.SelectMany(a => a.FixedCells);
+
+    /// <summary>O mesmo diff, com essas células como estão no mod.</summary>
+    public ModDiff WithBrokenCells() => FixedCells.Any() ? this with { Assets = [.. Assets.Select(a => a.WithBrokenCells())] } : this;
 }

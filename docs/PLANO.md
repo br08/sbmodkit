@@ -186,6 +186,7 @@ Como funciona:
 Regras de serialização para não corromper:
 - **JSON embutido só é reserializado se aquela string mudou**; nos demais casos a string original é mantida byte a byte. Ao reserializar, manter o estilo original (separadores, espaços, ordem das chaves).
 - **FNames novos** (linhas ou aliases novos) entram no NameMap antes de salvar.
+- **Lista que fecha antes da hora** (`[a],[b]` ou `[a], b]`): o jogo descarta a célula inteira (teste 6 do [roteiro](TESTES-NO-JOGO.md)). As partes viram uma lista só antes da comparação, e a célula é comparada e mesclada por elemento, como qualquer outra. O usuário vê cada uma antes de gerar o pacote e pode pedir que elas vão como estão no mod.
 
 **Conflitos falsos causados por tabela velha.** Se o mod A foi feito numa versão antiga do jogo, o diff dele "muda" campos que só estão desatualizados. Se o mod B muda um desses campos, aparece um conflito que não é real. Tratamento:
 - a mudança de A recebe a marca de suspeita (§5);
