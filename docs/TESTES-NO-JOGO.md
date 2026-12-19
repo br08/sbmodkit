@@ -99,7 +99,7 @@ A câmera lenta da investida não vem do pacote. A Investida, em que a EVE salta
 
 Como você reconheceu o `M_VipGuard`, e com que arma ele morreu: `Pesquisei e descobri que são as guerreiras que a Eve enfrenta após a cena pós créditos do final secreto, quando se escolhe se unir ao Adam. São várias que aparecem pra você enfrentar. Usei a espada mesmo, em pé. Não sei se dá pra usar a arma de fogo, e agora não dá mais pra testar isso porque eu voltei o save para um bem distante dessa luta. Deixe como problema conhecido, e quando eu voltar pra essa parte aviso pra refazer o teste.`
 
-**Problema conhecido:** as VIP Guard morreram com câmera lenta pela espada, em pé, ao contrário dos outros inimigos. Elas são mesmo o `M_VipGuard`: ele só aparece em `Nest_EndingVipGuard`, um grupo de inimigos do final, no Ninho. No pacote, a morte em pé dele usa o mesmo show sem câmera lenta que a de dezenas de outros inimigos, e esses morreram pela espada sem câmera lenta. A câmera lenta deve vir de outro lugar: da própria luta, do golpe que as matou, como na investida, ou de uma das três mortes dele que ficaram como no jogo, as das colunas Custom1, Custom7 e Custom8, que estão entre as 291 e que não se sabe que golpe aciona. A falta da recompensa não diz nada: a espera de 5 s só vale para a morte pela arma de fogo.
+**Problema conhecido:** as VIP Guard morreram com câmera lenta pela espada, em pé, ao contrário dos outros inimigos. Elas são mesmo o `M_VipGuard`: ele só aparece em `Nest_EndingVipGuard`, um grupo de inimigos do final, no Ninho. No pacote, a morte em pé dele usa o mesmo show sem câmera lenta que a de dezenas de outros inimigos, e esses morreram pela espada sem câmera lenta. A câmera lenta deve vir de outro lugar: da própria luta ou do golpe que as matou, como na investida. As três mortes dele que ficaram como no jogo, as das colunas Custom1, Custom7 e Custom8, não a explicam: são as causadas por lasers e fogo do cenário e pelo conteúdo do NIKKE (veja o teste 7). A falta da recompensa não diz nada: a espera de 5 s só vale para a morte pela arma de fogo.
 
 Quando o save chegar de novo a essa luta, refaça esta parte: anote o golpe de cada morte e se a câmera lenta aparece em todas ou só na última da luta, e mate uma VIP Guard com a arma de fogo, se der.
 
@@ -308,13 +308,29 @@ O SBModKit aponta essas mudanças num grupo próprio do DeadEnemy, e o merge pod
 
 | Inimigo                          | Com as 291 (este pacote) | Sem elas (pacote do teste 3) |
 | -------------------------------- | ------------------------ | ---------------------------- |
-| Kokeshi                          | `____`                   | `____`                       |
-| Grilo Vomitador                  | `____`                   | `____`                       |
-| Observador ou Espinhudo da praia | `____`                   | `____`                       |
+| Kokeshi                          | `normal`                 | `normal`                     |
+| Grilo Vomitador                  | `normal`                 | `normal`                     |
+| Observador ou Espinhudo da praia | `normal`                 | `normal`                     |
 
-As mortes das colunas Custom1, Custom7 e Custom8 são as que mais aparecem na tabela, mas não se sabe que golpe as aciona, então são difíceis de provocar de propósito.
+**Resultado:** o jogo aceita a falta do show. Os inimigos morrem normalmente, e ele não travou nem fechou. Foram quatro sessões de jogo com as 291, uma delas de mais de uma hora, e uma sem elas.
 
-Se as mortes saírem normais com as 291, o jogo trata bem a falta do show, e deixá-las de fora só traz de volta a câmera lenta nessas mortes. Se saírem estranhas, o melhor é deixá-las sempre de fora, como fazem os pacotes dos testes 3 e 4.
+- **Kokeshi:** é quem responde à pergunta. Com as 291, qualquer morte dele cita um show que não existe, seja pela espada, pela arma de fogo ou por explosão.
+- **Grilo Vomitador:** quando é a EVE que o mata, só usa uma dessas células se explodir ao morrer, e a tabela dá a isso 50% de chance.
+- **Observador e Espinhudo:** esta linha não conta, por um erro deste roteiro. As variantes da praia só aparecem na Descida Estelar, o começo do jogo, que não tem acampamento para onde viajar, e o roteiro não dizia isso. Pelos registros das sessões, os que morreram foram os comuns, no Grande Deserto e nas Terras Áridas, e as mortes deles pela espada e pela arma de fogo são iguais nos dois pacotes. Não é preciso refazer: o caso das variantes é o mesmo do Kokeshi.
+
+No lugar do show que falta, o jogo deve usar o show padrão que cada inimigo tem na mesma linha da tabela, na coluna `DefaultDeadShowArray`. É o show que derruba o corpo e toca o som e o efeito da morte, então algum tocou. Nenhum dos dois mods mexe nessa coluna, e o próprio jogo parece contar com ela onde deixa as outras vazias, como na morte do Grilo Vomitador no ar.
+
+As tabelas dizem também o que aciona as três colunas que mais aparecem entre as 291, o que este roteiro dava como desconhecido. Fora do conteúdo do NIKKE, nenhuma delas depende de um golpe da EVE:
+
+| Coluna  | Das 291 | O que aciona                                          | Câmera lenta no show do jogo             |
+| ------- | ------- | ----------------------------------------------------- | ---------------------------------------- |
+| Custom7 | 89      | zonas de fogo do cenário                              | 0,3 s a 60% da velocidade                |
+| Custom8 | 80      | o conteúdo do NIKKE e a armadilha de areia do deserto | nenhuma                                  |
+| Custom1 | 71      | lasers do cenário                                     | 0,25 s a 15% da velocidade, em 69 das 71 |
+
+O melhor continua sendo deixar as 291 de fora, como fazem os pacotes dos testes 3 e 4. Só 159 delas trocam um show que tem câmera lenta no jogo, sempre breve, e 158 dessas são mortes por fogo ou laser do cenário. Nas outras 132, não havia câmera lenta para tirar. E, se o jogo usa mesmo o show padrão, as 291 pouco ajudam: ele também tem câmera lenta em 136 dos 159 casos, e em 65 dos outros 132 o mod acaba pondo câmera lenta onde não havia.
+
+O pacote do teste 3, o último instalado, pode continuar no jogo: com ele valem os dois mods, sem as 291.
 
 ## 8. Qual cópia o jogo lê: a do .ucas ou a do .pak (F0)
 

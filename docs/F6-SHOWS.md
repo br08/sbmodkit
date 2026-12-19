@@ -62,6 +62,8 @@ Nos 123 mods ligados desta instalação, só o DeadEnemy cita shows que não exi
 
 As outras 865 mudanças do DeadEnemy apontam para shows que existem. No merge, ignorar as suspeitas do DeadEnemy tira as 291 e mantém as 865.
 
+O jogo aceita a falta de um show de morte: no teste 7 do [roteiro](TESTES-NO-JOGO.md), os inimigos morreram normalmente, sem travar o jogo. Ele deve usar o show padrão do inimigo, da coluna `DefaultDeadShowArray`. Mesmo assim, é melhor ignorar as 291: com elas o jogo não toca o show certo, e em 132 ele nem tinha câmera lenta para tirar. Das outras 159, 158 são mortes por fogo ou laser do cenário, com uma câmera lenta de até 0,3 s.
+
 ## Estado
 
 O plano marca esta fase como experimental. O que foi verificado sem o jogo:
