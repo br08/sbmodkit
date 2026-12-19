@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.IO.Compression;
 using System.Text.RegularExpressions;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
@@ -12,26 +11,21 @@ namespace SbModKit.Scanner;
 /// </summary>
 public sealed partial class ArchiveCatalog
 {
-    private static readonly string[] Extensions = [".zip", ".7z", ".rar"];
-
     private readonly Dictionary<(string Name, long Size), List<SourceArchive>> _byContent = [];
     private readonly List<(string Key, SourceArchive Archive)> _byTitle = [];
 
     public static ArchiveCatalog Empty { get; } = new();
 
-    public static ArchiveCatalog Load(string? directory)
+    /// <param name="known">O que já se leu de cada arquivo; sem ele, todos são abertos.</param>
+    public static ArchiveCatalog Load(string? directory, IArchiveIndex? known = null)
     {
         if (directory is null || !Directory.Exists(directory)) return Empty;
         var catalog = new ArchiveCatalog();
-        var files = Directory.EnumerateFiles(directory)
-            .Where(f => Extensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
-            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        var read = files.AsParallel().AsOrdered().Select(f => (File: f, Entries: ReadEntries(f))).ToList();
-        foreach (var (file, entries) in read)
+        foreach (var (file, content) in FilesIn(directory).AsParallel().AsOrdered().Select(f => (File: f, Content: Read(f, known))).ToList())
         {
-            var archive = Describe(Path.GetFileName(file), entries.Count > 0 ? entries.Max(e => e.Date) : null);
-            catalog._byTitle.Add((Simplify(Title(archive.FileName)), archive));
+            var entries = content.Files;
+            var archive = Describe(file.Name, DateOf(entries));
+            catalog._byTitle.Add((Simplify(TitleOf(archive.FileName)), archive));
             foreach (var entry in entries)
             {
                 var key = (entry.Name.ToLowerInvariant(), entry.Size);
@@ -42,10 +36,37 @@ public sealed partial class ArchiveCatalog
         return catalog;
     }
 
+    /// <summary>Os arquivos compactados da pasta, sem os das subpastas.</summary>
+    internal static List<FileInfo> FilesIn(string directory) =>
+        [.. new DirectoryInfo(directory).EnumerateFiles().Where(f => GameLayout.IsArchive(f.Name)).OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase)];
+
     /// <summary>
-    /// Procura primeiro pelo conteúdo (nome e tamanho exatos dentro do zip) e só então pelo título.
-    /// O .NET não lê .7z e .rar, então para esses só existe o título.
+    /// O que há no arquivo. Um que não pôde ser lido, como um download incompleto, fica sem arquivos e com o motivo.
     /// </summary>
+    internal static ArchiveContent Read(FileInfo file, IArchiveIndex? known)
+    {
+        if (known?.Find(file) is { } saved) return saved;
+        ArchiveContent content;
+        try
+        {
+            content = new ArchiveContent { Files = ModArchive.List(file.FullName) };
+        }
+        catch (ModArchiveException e)
+        {
+            content = new ArchiveContent { Files = [], Problem = e.Reason };
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Pode ser só por agora, como um download em andamento: não fica guardado.
+            return new ArchiveContent { Files = [], Problem = e.Message };
+        }
+        known?.Save(file, content);
+        return content;
+    }
+
+    internal static DateTimeOffset? DateOf(IReadOnlyList<ArchivedFile> files) => files.Max(f => f.Date);
+
+    /// <summary>Procura primeiro pelo conteúdo, o nome e o tamanho exatos dentro do arquivo baixado, e só então pelo título.</summary>
     public SourceArchive? Match(IReadOnlyList<FileInfo> modFiles, string modName, string modFolder)
     {
         var main = modFiles.FirstOrDefault(f => GameLayout.ActiveName(f.Name).EndsWith(".ucas", StringComparison.OrdinalIgnoreCase)) ?? modFiles.FirstOrDefault();
@@ -84,29 +105,15 @@ public sealed partial class ArchiveCatalog
         return new SourceArchive(fileName, fallback, null);
     }
 
-    private static string Title(string fileName)
+    /// <summary>O nome do arquivo sem o número, a versão e a data que o Nexus acrescenta.</summary>
+    public static string TitleOf(string fileName)
     {
         var stem = Path.GetFileNameWithoutExtension(fileName);
         if (ClassicPattern().Match(stem) is { Success: true } classic) return classic.Groups["title"].Value;
         return IsoPattern().Match(stem) is { Success: true } iso ? iso.Groups["title"].Value : stem;
     }
 
-    private static string Simplify(string text) => string.Concat(text.Where(char.IsLetterOrDigit)).ToLowerInvariant();
-
-    private static IReadOnlyList<(string Name, long Size, DateTimeOffset Date)> ReadEntries(string file)
-    {
-        if (!file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) return [];
-        try
-        {
-            using var zip = ZipFile.OpenRead(file);
-            return [.. zip.Entries.Where(e => e.Name.Length > 0).Select(e => (e.Name, e.Length, e.LastWriteTime))];
-        }
-        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
-        {
-            // Download incompleto ou zip com formato fora do padrão: fica só o nome do arquivo.
-            return [];
-        }
-    }
+    internal static string Simplify(string text) => string.Concat(text.Where(char.IsLetterOrDigit)).ToLowerInvariant();
 
     // Nome-<id>-<versão>-<unix>
     [GeneratedRegex(@"^(?<title>.+?)-(?<id>\d{1,6})-.*?(?<time>1\d{9})$")]

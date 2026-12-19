@@ -40,7 +40,12 @@ public sealed class ModDiffer(
 
     private async Task<ModDiff> CompareAsync(ModPackage mod, CancellationToken cancellation)
     {
-        if (!mod.IsMergeable) throw new WorkspaceException($"{mod.Id} não é um mod em pak; não há o que comparar com o vanilla.");
+        if (!mod.IsMergeable)
+        {
+            throw new WorkspaceException(mod.Kind == ModKind.LogicMod
+                ? $"{mod.Id} foi feito para LogicMods: traz Blueprints que o UE4SS carrega, e não há valores do jogo para comparar."
+                : $"{mod.Id} não é um mod em pak; não há o que comparar com o vanilla.");
+        }
 
         var comparable = mod.Assets.Where(CanCompare).ToList();
         var packages = await vanilla.GetIndexAsync(cancellation);

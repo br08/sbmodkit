@@ -93,10 +93,15 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
     [RelayCommand]
     private async Task OpenFileAsync()
     {
-        if (await Shell.OpenModAsync() is not { } mod) return;
+        if (await Shell.OpenModAsync() is { } mod) await SelectAsync(mod);
+    }
+
+    /// <summary>Escolhe um mod da lista, instalado ou não, e mostra o que ele muda.</summary>
+    public async Task SelectAsync(ModPackage mod)
+    {
         Query = "";
         Filter = 0;
         await ShowAsync();
-        Selected = Items.FirstOrDefault(i => ReferenceEquals(i.Mod, mod));
+        Selected = Items.FirstOrDefault(i => ModItem.KeyOf(i.Mod) == ModItem.KeyOf(mod));
     }
 }

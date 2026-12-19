@@ -242,6 +242,7 @@ knowledge/              tables.yaml, tags.yaml
 
 ```text
 sbmod scan                         # inventário + matriz de sobreposição de assets
+sbmod downloads [arquivo]          # o que há nos arquivos baixados, antes de instalar
 sbmod vanilla build                # extrai e indexa o vanilla do build atual no cache
 sbmod diff <mod>                   # mudanças do mod vs vanilla, agrupadas e explicadas
 sbmod diff <mod> --raw             # campo a campo, sem agrupamento
@@ -314,7 +315,8 @@ Cada fase só termina quando os critérios de aceite passam.
 - Escolher Avalonia ou WPF aqui, com o domínio já estável.
 
 ### F9 — Extras (backlog)
-- Inspecionar zips/rars/7z de `D:\Modding\Stellar Blade\Downloads` **antes** de instalar.
+- Inspecionar zips/rars/7z de `D:\Modding\Stellar Blade\Downloads` **antes** de instalar. **Feito** ([F9-DOWNLOADS.md](F9-DOWNLOADS.md)).
+  - **Aceite**: listar tudo o que há na pasta, sem instalar nem alterar nada, com um motivo claro para cada arquivo que não puder ser lido.
 - Perfis de mods (conjuntos ativáveis).
 - Descrições por LLM (§6.5).
 - Leitura de configs Lua do UE4SS para o inventário.

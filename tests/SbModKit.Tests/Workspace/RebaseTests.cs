@@ -95,6 +95,26 @@ public sealed class RebaseTests(GameFixture fixture) : IDisposable
     }
 
     [Fact]
+    public async Task Mod_que_veio_num_7z_com_outros_e_achado_pelo_conteudo()
+    {
+        var (workspace, _) = await SimulateUpdateAsync(hasSnapshot: false);
+        await AddModAsync(workspace, "ModA_P", fromOldVersion: false, rows => Set(rows, 20, "StatValue1", 9999));
+        await AddModAsync(workspace, "ModB_P", fromOldVersion: false, rows => Set(rows, 21, "StatValue1", 8888));
+        // Nos downloads, só resta um 7z com os dois.
+        foreach (var zip in Directory.GetFiles(_root.Combine("mods"))) File.Delete(zip);
+        var files = Directory.GetFiles(_root.Combine("soltos"), "*", SearchOption.AllDirectories).Select(f => (Path.GetRelativePath(_root.Combine("soltos"), f).Replace('\\', '/'), File.ReadAllBytes(f))).ToArray();
+        var pack = Archives.Write(_root.Combine("mods", "Pacote-12-1-0-1755820800.7z"), "7z", files);
+        var mod = await workspace.FindModAsync(Path.Combine(pack, "ModB_P"), Cancellation);
+        var built = await workspace.BuildEditAsync(await workspace.PlanEditAsync(mod, new EditRequest(), Cancellation), "DoPacote_P", cancellation: Cancellation);
+        Assert.Equal(("ModB_P/ModB_P", "Pacote-12-1-0-1755820800.7z"), (built.Manifest.Inputs[0].Mod, built.Manifest.Inputs[0].Archive));
+
+        var rebase = await workspace.PlanRebaseAsync("DoPacote_P", cancellation: Cancellation);
+
+        Assert.Equal(mod.Fingerprint, rebase.Edit!.Mod.Fingerprint);
+        Assert.Equal("8888", Assert.Single(rebase.Edit.Accepted).Value!.ToDisplay());
+    }
+
+    [Fact]
     public async Task Mod_que_sumiu_e_citado_pelo_nome()
     {
         var (workspace, _) = await SimulateUpdateAsync(hasSnapshot: false);

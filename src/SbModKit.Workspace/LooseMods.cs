@@ -1,4 +1,5 @@
-using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Scanner;
@@ -6,27 +7,47 @@ using SbModKit.Toolchain;
 
 namespace SbModKit.Workspace;
 
-/// <summary>Mods que não estão instalados: um zip baixado ou um trio em qualquer outra pasta. Só lê o original.</summary>
-internal sealed class LooseMods(GameScanner scanner, IFileHasher hasher, string storeDirectory)
+/// <summary>Mods que não estão instalados: um arquivo baixado (zip, 7z ou rar) ou um trio em qualquer outra pasta. Só lê o original.</summary>
+internal sealed class LooseMods(GameScanner scanner, DownloadScanner downloads, IFileHasher hasher, string storeDirectory)
 {
-    private static readonly string[] ContainerExtensions = [".utoc", ".ucas", ".pak"];
-
-    /// <param name="path">Um zip, um arquivo do trio ou a pasta em que ele está.</param>
+    /// <param name="path">
+    /// Um arquivo baixado, um arquivo do trio ou a pasta em que ele está. Se o arquivo baixado traz mais de um mod, o nome
+    /// do que se quer vem no fim: <c>Cabelos.zip/Azul_P</c>.
+    /// </param>
     public async Task<ModPackage> OpenAsync(string path, CancellationToken cancellation)
     {
-        var extension = Path.GetExtension(path).ToLowerInvariant();
         if (Directory.Exists(path)) return Single(path, await ScanAsync(path, cancellation));
-        if (extension == ".zip")
+        if (SplitPath(path) is var (archive, wanted)) return await OpenArchivedAsync(archive, wanted, cancellation);
+        if (Path.GetExtension(path).ToLowerInvariant() is not (".utoc" or ".ucas" or ".pak"))
         {
-            var mod = Single(path, await ScanAsync(await ExtractAsync(path, cancellation), cancellation));
-            return mod with { Archive = ArchiveCatalog.Describe(Path.GetFileName(path)) };
-        }
-        if (!ContainerExtensions.Contains(extension))
-        {
-            throw new WorkspaceException($"Não sei abrir \"{path}\". Informe um .zip, um dos arquivos do mod (.utoc, .ucas, .pak) ou a pasta dele.");
+            throw new WorkspaceException($"Não sei abrir \"{path}\". Informe um zip, 7z ou rar, um dos arquivos do mod (.utoc, .ucas, .pak) ou a pasta dele.");
         }
         var name = Path.GetFileNameWithoutExtension(path);
         return Single(path, [.. (await ScanAsync(Path.GetDirectoryName(path)!, cancellation)).Where(m => m.Id.Equals(name, StringComparison.OrdinalIgnoreCase))]);
+    }
+
+    /// <summary>Separa o arquivo baixado do mod pedido; nulo se o caminho não passa por um zip, 7z ou rar que exista.</summary>
+    public static (string Archive, string? Mod)? SplitPath(string path)
+    {
+        for (var at = path; !string.IsNullOrEmpty(at); at = Path.GetDirectoryName(at))
+        {
+            if (GameLayout.IsArchive(at) && File.Exists(at)) return (at, at.Length == path.Length ? null : path[(at.Length + 1)..].Replace('\\', '/'));
+        }
+        return null;
+    }
+
+    /// <summary>Extrai para o cache um mod de um arquivo baixado, e só ele.</summary>
+    /// <param name="wanted">O ID ou o nome do mod; nulo se o arquivo só traz um.</param>
+    public async Task<ModPackage> OpenArchivedAsync(string archive, string? wanted, CancellationToken cancellation)
+    {
+        var download = await downloads.InspectAsync(new FileInfo(archive), cancellation);
+        var mod = Choose(download, wanted);
+        var key = (await hasher.Sha256Async(archive, cancellation))[..16];
+        if (download.Mods.Count(IsPak) > 1) key += "-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(mod.Id)))[..8];
+        var opened = Single(archive, await ScanAsync(await ExtractAsync(archive, mod, Path.Combine(storeDirectory, key), cancellation), cancellation));
+        // Quem compactou um mod desativado guardou os arquivos com o final que os desativa.
+        if (opened.Files.Any(GameLayout.IsDisabledName)) opened = await OpenDisabledAsync(opened, cancellation);
+        return opened with { Id = mod.Id, Kind = mod.Kind, Archive = mod.Archive };
     }
 
     /// <summary>
@@ -47,37 +68,48 @@ internal sealed class LooseMods(GameScanner scanner, IFileHasher hasher, string 
     }
 
     private async Task<IReadOnlyList<ModPackage>> ScanAsync(string folder, CancellationToken cancellation) =>
-        [.. (await scanner.ScanFolderAsync(folder, cancellation)).Select(m => m with { Enabled = false, EnabledSource = "fora da instalação" })];
+        [.. (await scanner.ScanFolderAsync(folder, cancellation)).Select(m => m with { Enabled = false, EnabledSource = ModPackage.NotInstalled })];
 
     private static ModPackage Single(string path, IReadOnlyList<ModPackage> found) => found.Count switch
     {
         1 => found[0],
         0 => throw new WorkspaceException($"Não achei nenhum mod em \"{path}\"."),
-        _ => throw new WorkspaceException($"Há mais de um mod em \"{path}\". Extraia o que você quer e informe o .utoc dele:\n" + string.Join('\n', found.Select(m => "  " + m.Id))),
+        _ => throw new WorkspaceException($"Há mais de um mod em \"{path}\". Informe o .utoc do que você quer:\n" + Names(found)),
     };
 
-    private async Task<string> ExtractAsync(string zip, CancellationToken cancellation)
+    private static ModPackage Choose(Download download, string? wanted)
     {
-        var target = Path.Combine(storeDirectory, (await hasher.Sha256Async(zip, cancellation))[..16]);
-        if (Directory.Exists(target)) return target;
-
-        using var staging = new TempDirectory(storeDirectory, "extraindo");
-        await using var archive = await ZipFile.OpenReadAsync(zip, cancellation);
-        foreach (var entry in archive.Entries.Where(e => ContainerExtensions.Contains(Path.GetExtension(e.Name), StringComparer.OrdinalIgnoreCase)))
+        if (download.Problem is { } problem) throw new WorkspaceException($"Não consegui ler \"{download.File}\": {problem}");
+        var mods = download.Mods.Where(IsPak).ToList();
+        if (mods.Count == 0)
         {
-            var file = Path.GetFullPath(staging.Combine(entry.FullName));
-            // Um zip pode trazer caminhos com "..", que sairiam da pasta.
-            if (!file.StartsWith(staging.Path + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new WorkspaceException($"\"{zip}\" tem um caminho suspeito: {entry.FullName}.");
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            await entry.ExtractToFileAsync(file, cancellation);
+            throw new WorkspaceException($"Não achei nenhum mod em pak em \"{download.File}\": " + (download.Note ?? $"só há {string.Join(", ", download.Mods.Select(m => m.Name))}, e o programa não compara o que esses mods fazem."));
         }
+        var found = wanted is null ? mods : Inventory.Find(mods, wanted);
+        return found.Count switch
+        {
+            1 => found[0],
+            0 => throw new WorkspaceException($"Não há nenhum mod \"{wanted}\" em \"{download.File}\". Os que há são:\n" + Names(mods)),
+            _ => throw new WorkspaceException($"Há mais de um mod em \"{download.File}\". Na janela, escolha um na tela Downloads. Na linha de comando, ponha o nome dele no fim do caminho, como em \"{Path.GetFileName(download.File)}/{found[0].Name}\":\n" + Names(found)),
+        };
+    }
+
+    private static bool IsPak(ModPackage mod) => mod.IsMergeable || mod.Kind == ModKind.LogicMod;
+
+    private static string Names(IEnumerable<ModPackage> mods) => string.Join('\n', mods.Select(m => "  " + m.Id));
+
+    private async Task<string> ExtractAsync(string archive, ModPackage mod, string target, CancellationToken cancellation)
+    {
+        if (Directory.Exists(target)) return target;
+        using var staging = new TempDirectory(storeDirectory, "extraindo");
+        await Task.Run(() => ModArchive.Extract(archive, staging.Path, f => mod.Files.Contains(f.Path, StringComparer.Ordinal), cancellation), cancellation);
         try
         {
             Directory.Move(staging.Path, target);
         }
         catch (IOException) when (Directory.Exists(target))
         {
-            // Outra execução extraiu o mesmo zip enquanto isso.
+            // Outra execução extraiu o mesmo mod enquanto isso.
         }
         return target;
     }

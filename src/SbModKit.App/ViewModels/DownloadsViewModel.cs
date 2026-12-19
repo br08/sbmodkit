@@ -1,0 +1,230 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SbModKit.App.Services;
+using SbModKit.Core.Domain;
+
+namespace SbModKit.App.ViewModels;
+
+/// <summary>Um arquivo baixado numa lista.</summary>
+public sealed record DownloadItem(InspectedDownload Inspected)
+{
+    private Download Download => Inspected.Download;
+
+    public string Title => Download.Title;
+
+    public string FileName => Path.GetFileName(Download.File);
+
+    public string Subtitle => string.Join(" · ", new[]
+    {
+        Inspected.Mods.Count > 0 ? DownloadText.ContentsOf(Inspected) : null,
+        Download.Archive.PublishedAt is { } date ? $"de {date:dd/MM/yyyy}" : null,
+        DownloadText.SizeOf(Download.Size),
+    }.OfType<string>());
+
+    /// <summary>A situação, curta o bastante para a lista; nula se não há nada instalado.</summary>
+    public string? State => Inspected.Status switch
+    {
+        DownloadStatus.Installed => DownloadText.StateOf(Inspected),
+        DownloadStatus.Partial when Inspected.Mods.Count(m => m.IsInstalled) is > 0 and var installed => $"{installed} de {Inspected.Mods.Count} {(installed == 1 ? "instalado" : "instalados")}",
+        DownloadStatus.Partial => "instalado com outro conteúdo",
+        DownloadStatus.NoMods => "sem mods",
+        _ => null,
+    };
+
+    public bool HasRivals => Inspected.Rivals.Count > 0;
+
+    public bool IsUnreadable => Inspected.Status == DownloadStatus.Unreadable;
+
+    /// <summary>O trecho está no nome do download ou no de um dos mods dele.</summary>
+    public bool Matches(string query) =>
+        FileName.Contains(query, StringComparison.OrdinalIgnoreCase) || Inspected.Mods.Any(m => m.Mod.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>Um dos mods de um arquivo baixado.</summary>
+public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspected) : ObservableObject
+{
+    private readonly ModPackage _mod = inspected.Mod;
+
+    public string Name => _mod.Name;
+
+    /// <summary>O caminho dentro do arquivo, que distingue dois mods de mesmo nome; nulo se não diz mais que o nome.</summary>
+    public string? Location => _mod.Id.Contains('/') ? _mod.Id : null;
+
+    public string Summary => string.Join(" · ", new[] { new ModItem(_mod).Kind, _mod.Detail }.OfType<string>());
+
+    public string State => DownloadText.StateOf(inspected.State);
+
+    /// <summary>Há na instalação um mod com este nome, mas não é este.</summary>
+    public bool IsDifferent => inspected.State == InstallState.Different;
+
+    public string? Difference => IsDifferent ? $"O {inspected.Installed!.Name} que está instalado tem outro conteúdo: é outra versão, ou é esta com algum arquivo mudado." : null;
+
+    /// <summary>Os mods ligados que trazem algum dos arquivos dele, um por linha; nulo se não há nenhum.</summary>
+    public string? Rivals => inspected.Rivals.Count == 0 ? null
+        : string.Join('\n', inspected.Rivals.Select(r => $"{Counted.Of(r.Count, "arquivo", "arquivos")} em comum com o {r.Mod.Name}, que está ligado."));
+
+    public string? Siblings => inspected.Siblings.Count == 0 ? null
+        : $"Neste download, {DownloadText.NamesOf(inspected.Siblings)} também {(inspected.Siblings.Count == 1 ? "traz" : "trazem")} arquivos dele.";
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    /// <summary>De um mod em pak, o que importa são os arquivos do jogo que ele traz; dos outros, os próprios arquivos.</summary>
+    private IReadOnlyList<string> Files => _mod.Assets.Count > 0 ? [.. _mod.Assets.Select(a => $"{a.GamePath}  ·  {a.AssetClass}").Order(StringComparer.OrdinalIgnoreCase)] : _mod.Files;
+
+    public string FilesHeader => Counted.Of(_mod.Assets.Count > 0 ? _mod.Assets.Count : _mod.Files.Count, "arquivo", "arquivos");
+
+    public string FilesText => string.Join('\n', Files);
+
+    /// <summary>Dá para comparar com o jogo e gerar uma versão editada dele.</summary>
+    public bool CanShow => _mod.IsMergeable;
+
+    /// <summary>Um que já está instalado é mostrado onde está, com o que vale hoje em cada arquivo dele.</summary>
+    [RelayCommand]
+    private Task ShowAsync() => shell.ShowModAsync(inspected.IsInstalled ? inspected.Installed! : _mod);
+}
+
+/// <summary>O que há dentro de um arquivo baixado.</summary>
+public sealed class DownloadDetailViewModel(IShell shell, DownloadItem item)
+{
+    public DownloadItem Item { get; } = item;
+
+    private Download Download => Item.Inspected.Download;
+
+    public string Facts => string.Join(" · ", new[]
+    {
+        DownloadText.SizeOf(Download.Size),
+        Download.Archive.PublishedAt is { } published ? $"publicado em {published:dd/MM/yyyy}" : null,
+        $"baixado em {Download.SavedAt.ToLocalTime():dd/MM/yyyy}",
+        Download.Archive.NexusId is { } id ? $"mod {id} do Nexus" : null,
+    }.OfType<string>());
+
+    /// <summary>"Nenhum instalado."; nulo se não há mais de um mod: a situação de um só já está no cartão dele.</summary>
+    public string? State => Item.Inspected.Mods.Count > 1 && DownloadText.StateOf(Item.Inspected) is var state ? $"{char.ToUpperInvariant(state[0])}{state[1..]}." : null;
+
+    /// <summary>
+    /// Onde pôr à mão o que ainda não está instalado, porque o programa só instala os pacotes que ele gera; nulo se já está
+    /// tudo lá.
+    /// </summary>
+    public string? Destinations => Item.Inspected.Mods.Where(m => !m.IsInstalled).Select(m => m.Mod.Kind).Distinct().Select(k => DownloadText.DestinationOf(k)).Distinct().ToList() is { Count: > 0 } places
+        ? $"Para instalar à mão: {string.Join("; ", places)}."
+        : null;
+
+    public string? Problem => Download.Problem is { } problem ? $"Não deu para ler: {problem}" : null;
+
+    public string? Note => Download.Note is { } note ? $"Não traz nenhum mod: {note}" : null;
+
+    /// <summary>O que a disputa por um arquivo quer dizer; nulo se nenhum mod dele disputa nada.</summary>
+    public string? RivalsNote => Item.HasRivals
+        ? "Em cada arquivo em comum, o jogo usa só a versão de um dos mods: a do que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo."
+        : null;
+
+    public IReadOnlyList<DownloadedModItem> Mods { get; } = [.. item.Inspected.Mods.Select(m => new DownloadedModItem(shell, m))];
+
+    /// <summary>Outro arquivo compactado dentro deste; nulo se não há, ou se a <see cref="Note"/> já fala dele.</summary>
+    public string? Inner => Mods.Count > 0 && Download.Others.FirstOrDefault(f => f.IsArchive) is { } inner
+        ? $"{inner.Name} é outro arquivo compactado, e o programa não olhou o que há dentro dele. Para ver, extraia-o para a pasta de downloads."
+        : null;
+
+    public bool HasOthers => Download.Others.Count > 0;
+
+    public string OthersHeader => Mods.Count == 0 ? $"Arquivos dentro dele ({Download.Others.Count})" : $"Outros arquivos, que não são parte de nenhum mod ({Download.Others.Count})";
+
+    public string OthersText => string.Join('\n', Download.Others.Select(f => $"{f.Path}  ·  {DownloadText.SizeOf(f.Size)}"));
+}
+
+/// <summary>O que há em cada arquivo baixado, antes de instalar.</summary>
+public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
+{
+    private List<DownloadItem> _all = [];
+
+    public override string Title => "Downloads";
+
+    public IReadOnlyList<string> Filters { get; } =
+        ["Todos", "Não instalados", "Instalados em parte, ou com outro conteúdo", "Instalados", "Com arquivos que um mod ligado também traz", "Sem mods, ou que não deu para ler"];
+
+    [ObservableProperty]
+    public partial int Filter { get; set; }
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = "";
+
+    public ObservableCollection<DownloadItem> Items { get; } = [];
+
+    [ObservableProperty]
+    public partial DownloadItem? Selected { get; set; }
+
+    /// <summary>O download aberto. Continua na tela quando um filtro o tira da lista.</summary>
+    [ObservableProperty]
+    public partial DownloadDetailViewModel? Detail { get; set; }
+
+    [ObservableProperty]
+    public partial string Summary { get; set; } = "";
+
+    /// <summary>O que há na pasta e não é um arquivo compactado; nulo se não há nada.</summary>
+    [ObservableProperty]
+    public partial string? Ignored { get; set; }
+
+    /// <summary>Não se sabe onde ficam os downloads: o usuário tem de dizer.</summary>
+    [ObservableProperty]
+    public partial bool NeedsFolder { get; set; }
+
+    protected override Task<bool> LoadAsync(bool refresh)
+    {
+        NeedsFolder = Kit.DownloadsFolder is null;
+        if (NeedsFolder)
+        {
+            Show(new DownloadReport("", [], []));
+            return Task.FromResult(true);
+        }
+        return Shell.RunAsync("Olhando dentro dos arquivos baixados…", async cancellation => Show(await Kit.FindDownloadsAsync(refresh, cancellation)));
+    }
+
+    private void Show(DownloadReport report)
+    {
+        // Quem acabou de baixar algo quer ver isso primeiro.
+        _all = [.. report.Downloads.OrderByDescending(d => d.Download.SavedAt).ThenBy(d => d.Download.Title, StringComparer.OrdinalIgnoreCase).Select(d => new DownloadItem(d))];
+        var absent = _all.Count(d => d.Inspected.Status == DownloadStatus.Absent);
+        var unreadable = _all.Count(d => d.IsUnreadable);
+        Summary = NeedsFolder ? "" : $"{Counted.Of(_all.Count, "arquivo", "arquivos")} em {report.Folder}"
+            + (absent == 0 ? "" : $"; {Counted.Of(absent, "não instalado", "não instalados")}")
+            + (unreadable == 0 ? "" : $"; {unreadable} que não deu para ler");
+        Ignored = report.Ignored.Count == 0 ? null : $"O programa não olhou, porque não são zip, 7z nem rar: {string.Join(", ", report.Ignored)}";
+        var open = _all.Find(d => d.FileName == Detail?.Item.FileName);
+        Detail = open is null ? null : new DownloadDetailViewModel(Shell, open);
+        Apply();
+    }
+
+    partial void OnQueryChanged(string value) => Apply();
+
+    partial void OnFilterChanged(int value) => Apply();
+
+    private void Apply()
+    {
+        Items.Clear();
+        foreach (var item in _all.Where(d => d.Matches(Query.Trim()) && IsIn(d))) Items.Add(item);
+        Selected = Items.FirstOrDefault(d => d == Detail?.Item);
+    }
+
+    private bool IsIn(DownloadItem item) => (Filter, item.Inspected.Status) switch
+    {
+        (1, var status) => status == DownloadStatus.Absent,
+        (2, var status) => status == DownloadStatus.Partial,
+        (3, var status) => status == DownloadStatus.Installed,
+        (4, _) => item.HasRivals,
+        (5, var status) => status is DownloadStatus.NoMods or DownloadStatus.Unreadable,
+        _ => true,
+    };
+
+    partial void OnSelectedChanged(DownloadItem? value)
+    {
+        if (value is not null && value != Detail?.Item) Detail = new DownloadDetailViewModel(Shell, value);
+    }
+
+    [RelayCommand]
+    private Task ShowFolderAsync() => Shell.ShowFolderAsync(Kit.DownloadsFolder!);
+
+    [RelayCommand]
+    private Task ChangeFolderAsync() => Shell.ChangeDownloadsFolderAsync();
+}

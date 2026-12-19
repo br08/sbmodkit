@@ -25,6 +25,28 @@ internal class FakeKit : IModKit
         return Task.CompletedTask;
     }
 
+    public string? DownloadsFolder { get; set; } = "/baixados";
+
+    public List<Download> Downloads { get; } = [];
+
+    /// <summary>O que há na pasta de downloads e não é um arquivo compactado.</summary>
+    public List<string> Ignored { get; } = [];
+
+    /// <summary>Se cada leitura dos downloads pedida lê de novo também a pasta do jogo.</summary>
+    public List<bool> DownloadScans { get; } = [];
+
+    public Task ChangeDownloadsFolderAsync(string folder, CancellationToken cancellation)
+    {
+        DownloadsFolder = folder;
+        return Task.CompletedTask;
+    }
+
+    public Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation)
+    {
+        DownloadScans.Add(refresh);
+        return Task.FromResult(new DownloadReport(DownloadsFolder!, DownloadReport.Compare(Downloads, Samples.Inventory([.. Mods])), [.. Ignored]));
+    }
+
     public List<ModPackage> Mods { get; } = [];
 
     public Dictionary<string, GroupedDiff> Diffs { get; } = [];
@@ -266,6 +288,10 @@ internal sealed class FakePlatform(Func<string?, IModKit> open) : IPlatform
     }
 
     public void SaveGameFolder(string folder) => Saved.Add(folder);
+
+    public List<string> SavedDownloads { get; } = [];
+
+    public void SaveDownloadsFolder(string folder) => SavedDownloads.Add(folder);
 
     public List<string> SavedOutput { get; } = [];
 

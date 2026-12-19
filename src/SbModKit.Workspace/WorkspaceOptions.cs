@@ -25,7 +25,7 @@ public sealed record WorkspaceOptions
     [JsonIgnore]
     public string? DefaultOutput { get; init; }
 
-    /// <summary>Pasta dos arquivos baixados, usada para descobrir a data de cada mod.</summary>
+    /// <summary>Pasta dos arquivos baixados: o programa mostra o que há neles e descobre por eles a data de cada mod. Só a lê.</summary>
     public string? Downloads { get; init; }
 
     /// <summary>Como a interface desativa os mods que saem numa instalação: a última escolha do usuário.</summary>
@@ -65,6 +65,9 @@ public sealed record WorkspaceOptions
     /// receber --out-dir nem SBMODKIT_OUT.
     /// </summary>
     public static void SaveOutput(string folder) => Save(o => o with { Output = folder });
+
+    /// <summary>Guarda a pasta dos arquivos baixados, sem mexer nas outras configurações. A linha de comando também a usa.</summary>
+    public static void SaveDownloads(string folder) => Save(o => o with { Downloads = folder });
 
     /// <summary>Guarda como desativar os mods que saem, sem mexer nas outras configurações.</summary>
     public static void SaveDisableMethod(DisableMethod method) => Save(o => o with { DisableMethod = method });

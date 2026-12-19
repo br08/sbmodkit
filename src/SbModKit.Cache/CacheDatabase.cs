@@ -71,6 +71,21 @@ public sealed class CacheDatabase
         CREATE TABLE caller_graph (graph TEXT PRIMARY KEY) WITHOUT ROWID;
         """;
 
+    /// <summary>
+    /// Tabelas que vieram depois e não mudam as outras. Criadas assim, dispensam uma versão nova do esquema, que apagaria o
+    /// cache e faria o programa indexar o jogo de novo, o que leva minutos.
+    /// </summary>
+    private const string Additions = """
+        -- O que há em cada arquivo baixado.
+        CREATE TABLE IF NOT EXISTS archive (
+            path    TEXT PRIMARY KEY,
+            size    INTEGER NOT NULL,
+            mtime   INTEGER NOT NULL,
+            reader  INTEGER NOT NULL,
+            content TEXT NOT NULL
+        ) WITHOUT ROWID;
+        """;
+
     private readonly string _connectionString;
 
     public CacheDatabase(string path)
@@ -86,6 +101,7 @@ public sealed class CacheDatabase
         using var connection = Open();
         Execute(connection, "PRAGMA journal_mode = WAL");
         EnsureSchema(connection);
+        Execute(connection, Additions);
     }
 
     internal SqliteConnection Open()

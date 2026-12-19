@@ -22,6 +22,16 @@ public interface IModKit
     /// <summary>Passa a gravar os pacotes em outra pasta, fora da pasta do jogo.</summary>
     Task ChangeOutputFolderAsync(string folder, CancellationToken cancellation);
 
+    /// <summary>A pasta dos arquivos baixados, que o programa só lê; nula se não se sabe qual é.</summary>
+    string? DownloadsFolder { get; }
+
+    /// <summary>Passa a olhar os arquivos baixados de outra pasta.</summary>
+    Task ChangeDownloadsFolderAsync(string folder, CancellationToken cancellation);
+
+    /// <summary>O que há em cada arquivo baixado e como cada mod dele está na instalação.</summary>
+    /// <param name="refresh">Lê de novo a pasta do jogo.</param>
+    Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation);
+
     Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation);
 
     /// <summary>Abre um mod que não está instalado.</summary>

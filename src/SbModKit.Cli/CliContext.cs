@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -37,17 +38,27 @@ internal static class CliContext
 
     private static readonly Option<string?> Downloads = new("--downloads")
     {
-        Description = "Pasta dos mods baixados, para datar cada mod (também SBMODKIT_DOWNLOADS).", Recursive = true, HelpName = "pasta",
+        Description = "Pasta dos mods baixados: sbmod downloads mostra o que há nela, e é por ela que cada mod ganha uma data (também SBMODKIT_DOWNLOADS).", Recursive = true, HelpName = "pasta",
     };
 
     /// <summary>Saída para scripts: JSON com acentos legíveis e enums por nome.</summary>
-    public static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web)
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerOptions.Web)
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         Converters = { new JsonStringEnumConverter() },
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
+
+    /// <summary>O mesmo, só com ASCII: <c>é</c> sai como <c>\u00E9</c>.</summary>
+    private static readonly JsonSerializerOptions AsciiJson = new(Json) { Encoder = JavaScriptEncoder.Default };
+
+    /// <summary>
+    /// Imprime em JSON. No console do Windows, a codificação costuma ser uma em que faltam caracteres, e eles se perderiam;
+    /// escritos em ASCII, chegam inteiros a qualquer leitor de JSON.
+    /// </summary>
+    public static void WriteJson(object value) =>
+        Console.WriteLine(JsonSerializer.Serialize(value, Console.OutputEncoding.CodePage == Encoding.UTF8.CodePage ? Json : AsciiJson));
 
     public static void AddGlobalOptions(RootCommand root)
     {

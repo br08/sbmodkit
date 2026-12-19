@@ -19,12 +19,15 @@ public interface IShell
 
     Task ShowFolderAsync(string folder);
 
-    /// <summary>Mods que o usuário abriu de um zip ou de uma pasta, sem estarem instalados.</summary>
+    /// <summary>Mods que o usuário abriu de um arquivo baixado ou de uma pasta, sem estarem instalados.</summary>
     IReadOnlyList<ModPackage> LooseMods { get; }
 
     /// <summary>Pede um arquivo ao usuário e o acrescenta a <see cref="LooseMods"/>.</summary>
     /// <returns>Nulo se ele desistiu ou se o arquivo não é um mod.</returns>
     Task<ModPackage?> OpenModAsync();
+
+    /// <summary>Abre a tela de mods neste mod, com o que ele muda. Um de um download entra em <see cref="LooseMods"/>.</summary>
+    Task ShowModAsync(ModPackage mod);
 
     /// <summary>Mostra o plano de instalação de um pacote e, se o usuário confirmar, o executa.</summary>
     /// <param name="notes">O que o usuário deve saber sobre o pacote antes de instalar.</param>
@@ -41,6 +44,9 @@ public interface IShell
 
     /// <summary>Pede ao usuário outra pasta para os pacotes gerados e passa a usá-la.</summary>
     Task ChangeOutputFolderAsync();
+
+    /// <summary>Pede ao usuário a pasta dos arquivos baixados e passa a olhá-la.</summary>
+    Task ChangeDownloadsFolderAsync();
 
     /// <summary>Os arquivos da pasta de saída ou da pasta do jogo mudaram.</summary>
     void Refresh();

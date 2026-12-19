@@ -10,7 +10,7 @@ internal static class MergeCommand
 {
     public static Command Create()
     {
-        var mods = new Argument<string[]>("mods") { Description = "Mods a juntar: nomes, ou caminhos de zip ou .utoc que não estão instalados.", Arity = ArgumentArity.OneOrMore };
+        var mods = new Argument<string[]>("mods") { Description = "Mods a juntar: nomes, ou caminhos de um zip, 7z, rar ou .utoc que não estão instalados. Se o arquivo traz mais de um mod, ponha o nome dele no fim: Cabelos.zip/Azul_P.", Arity = ArgumentArity.OneOrMore };
         var name = new Option<string>("--out")
         {
             Description = $"Nome do pacote. O padrão, {PackageName.DefaultMerge}, vem antes dos outros mods em ordem alfabética, e por isso o pacote vale nos arquivos que eles também trazem.",

@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using SbModKit.App.Services;
 using SbModKit.App.ViewModels;
+using SbModKit.Core.Domain;
 using SbModKit.Tests.Support;
 using SbModKit.Toolchain;
 using SbModKit.Toolchain.Probes;
@@ -107,6 +108,39 @@ public class RealScreenTests(GameFixture fixture)
 
         detail.Groups.Single(g => g.Title == DependencyProbe.ChangedRow).IsOn = true;
         Assert.False(detail.HasDependents);
+    }
+
+    [AvaloniaFact]
+    public async Task Os_downloads_de_verdade_e_um_mod_aberto_de_dentro_de_um_deles()
+    {
+        var workspace = await fixture.OpenWorkspaceAsync();
+        Assert.SkipWhen(workspace.DownloadsDirectory is null, "Não há uma pasta de downloads de mods.");
+        using var kit = new WorkspaceModKit(workspace);
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        await downloads.ShowAsync();
+        Assert.Null(shell.Notice);
+        downloads.Selected = downloads.Items.MaxBy(d => d.Inspected.Mods.Count);
+        screen.Save("real-6-downloads");
+
+        // Um que muda tabelas e ainda não está instalado, como o All-in-One sem o pacote editado.
+        var (item, mod) = downloads.Items.SelectMany(d => d.Inspected.Mods, (d, m) => (d, m.Mod)).FirstOrDefault(x => x.Mod.IsMergeable && x.Mod.Assets.Any(a => a.AssetClass == "DataTable")
+            && x.d.Inspected.Mods.Single(m => ReferenceEquals(m.Mod, x.Mod)).State == InstallState.Absent);
+        Assert.SkipWhen(mod is null, "Nenhum download traz um mod de tabelas que não esteja instalado.");
+        downloads.Selected = item;
+        screen.Save("real-7-download-de-tabelas");
+        await downloads.Detail!.Mods.Single(m => m.Location == mod.Id || m.Name == mod.Name).ShowCommand.ExecuteAsync(null);
+
+        var detail = Assert.IsType<ModsViewModel>(shell.Page).Detail!;
+        Assert.Equal(mod.Fingerprint, detail.Item.Mod.Fingerprint);
+        await UntilAsync(() => !detail.IsLoading);
+        Assert.Null(detail.Error);
+        Assert.NotEmpty(detail.Groups);
+        screen.Save("real-8-mod-de-um-download");
+        screen.AssertNoBindingErrors();
     }
 
     /// <summary>Deixa a interface trabalhar até a condição valer, o que inclui o que roda fora dela.</summary>

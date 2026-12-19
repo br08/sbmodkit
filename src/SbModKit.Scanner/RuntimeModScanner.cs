@@ -16,7 +16,8 @@ internal sealed class RuntimeModScanner(IFileHasher hasher)
         "ConsoleEnablerMod", "EventViewerMod", "jsbLuaProfilerMod", "Keybinds", "KismetDebuggerMod", "LineTraceMod", "SplitScreenMod",
     };
 
-    private static readonly string[] ProxyNames =
+    /// <summary>DLLs do Windows que o jogo carrega da pasta dele, se houver uma com o mesmo nome ali.</summary>
+    public static IReadOnlyList<string> ProxyNames { get; } =
     [
         "dwmapi.dll", "winmm.dll", "version.dll", "dxgi.dll", "d3d11.dll", "d3d12.dll", "dinput8.dll", "dsound.dll",
         "winhttp.dll", "wininet.dll", "xinput1_3.dll", "xinput1_4.dll", "xinput9_1_0.dll",
@@ -38,17 +39,22 @@ internal sealed class RuntimeModScanner(IFileHasher hasher)
         foreach (var name in ProxyNames)
         {
             var file = Path.Combine(game.Binaries, name);
-            if (File.Exists(file)) mods.Add(await SingleFileAsync(file, ModKind.DllProxy, "dll/", Loader(game, name), cancellation));
+            if (File.Exists(file)) mods.Add(await SingleFileAsync(file, ModKind.DllProxy, "dll/", LoaderOf(name, f => File.Exists(Path.Combine(game.Binaries, f))), cancellation));
         }
         return (mods, warnings);
     }
 
-    private static string? Loader(GameLayout game, string dll)
+    /// <summary>O que a DLL carrega, se for a de um dos carregadores conhecidos.</summary>
+    /// <param name="exists">Diz se há um arquivo, pelo caminho a partir da pasta da DLL.</param>
+    public static string? LoaderOf(string dll, Func<string, bool> exists) => dll.ToLowerInvariant() switch
     {
-        if (dll == "dwmapi.dll" && File.Exists(Path.Combine(game.Binaries, "ue4ss", "UE4SS.dll"))) return "carregador do UE4SS";
-        if (dll == "winmm.dll" && File.Exists(Path.Combine(game.Binaries, "CPS", "CPS.dll"))) return "carregador do CPS";
-        return null;
-    }
+        "dwmapi.dll" when exists("ue4ss/UE4SS.dll") => "carregador do UE4SS",
+        "winmm.dll" when exists("CPS/CPS.dll") => "carregador do CPS",
+        _ => null,
+    };
+
+    /// <summary>De onde vem um mod do UE4SS, ou do que ele é feito; nulo se é um script comum.</summary>
+    public static string? DescribeUe4ss(string name, bool hasDlls) => BundledUe4ss.Contains(name) ? "vem com o UE4SS" : hasDlls ? "mod em C++" : null;
 
     private async Task<ModPackage> SingleFileAsync(string file, ModKind kind, string prefix, string? detail, CancellationToken cancellation) => new()
     {
@@ -89,10 +95,10 @@ internal sealed class RuntimeModScanner(IFileHasher hasher)
                 Folder = folder,
                 Kind = ModKind.Ue4ssLua,
                 Files = files,
-                Fingerprint = await FingerprintAsync(folder, files, cancellation),
+                Fingerprint = await FingerprintAsync(files.Select(f => (Path.GetRelativePath(folder, f), f)), cancellation),
                 Enabled = forced || (inText ?? inJson ?? false),
                 EnabledSource = forced ? "enabled.txt" : inText is not null ? "mods.txt" : inJson is not null ? "mods.json" : "não está em mods.txt",
-                Detail = BundledUe4ss.Contains(name) ? "vem com o UE4SS" : Directory.Exists(Path.Combine(folder, "dlls")) ? "mod em C++" : null,
+                Detail = DescribeUe4ss(name, Directory.Exists(Path.Combine(folder, "dlls"))),
             };
         }
     }
@@ -133,12 +139,14 @@ internal sealed class RuntimeModScanner(IFileHasher hasher)
         return result;
     }
 
-    private static async Task<string> FingerprintAsync(string folder, IReadOnlyList<string> files, CancellationToken cancellation)
+    /// <summary>A mesma para o mod instalado e para o que está num download: depende só dos caminhos e do conteúdo.</summary>
+    /// <param name="files">Cada arquivo do mod: o caminho a partir da pasta dele e onde ler o conteúdo.</param>
+    public static async Task<string> FingerprintAsync(IEnumerable<(string Path, string File)> files, CancellationToken cancellation)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var file in files)
+        foreach (var (path, file) in files.Select(f => (Path: f.Path.Replace('\\', '/'), f.File)).OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase))
         {
-            hash.AppendData(Encoding.UTF8.GetBytes(Path.GetRelativePath(folder, file).Replace('\\', '/') + "\n"));
+            hash.AppendData(Encoding.UTF8.GetBytes(path + "\n"));
             hash.AppendData(await File.ReadAllBytesAsync(file, cancellation));
         }
         return Convert.ToHexStringLower(hash.GetHashAndReset());

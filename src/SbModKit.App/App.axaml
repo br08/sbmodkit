@@ -43,6 +43,7 @@
       </ResourceDictionary.ThemeDictionaries>
 
       <StreamGeometry x:Key="ModsIcon">M3,4 H21 V8 H3 Z M3,10 H21 V14 H3 Z M3,16 H21 V20 H3 Z</StreamGeometry>
+      <StreamGeometry x:Key="DownloadsIcon">M10.5,3 H13.5 V11 H18 L12,17 L6,11 H10.5 Z M4,18.5 H20 V21 H4 Z</StreamGeometry>
       <StreamGeometry x:Key="SharedIcon">M3,3 H15 V7 H21 V21 H9 V15 H3 Z M11,15 V19 H19 V9 H15 V15 Z</StreamGeometry>
       <StreamGeometry x:Key="MergeIcon">M3,4 H8 L13,10.5 H16 V7 L22,12 L16,17 V13.5 H13 L8,20 H3 V17 H6.5 L10.3,12 L6.5,7 H3 Z</StreamGeometry>
       <StreamGeometry x:Key="PackagesIcon">M3,7 L12,2.5 L21,7 V17 L12,21.5 L3,17 Z M5,9.6 V15.8 L11,18.8 V12.6 Z M19,9.6 L13,12.6 V18.8 L19,15.8 Z</StreamGeometry>

@@ -43,7 +43,8 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
         IsOff ? $"desligado ({Mod.EnabledSource})" : null,
     }.OfType<string>());
 
-    private string Kind => Mod.Kind switch
+    /// <summary>O que o mod é, pelo que ele traz: "Tabelas", "Script (UE4SS)".</summary>
+    public string Kind => Mod.Kind switch
     {
         ModKind.Zen or ModKind.LegacyPak when Mod.Assets.Any(IsTable) => "Tabelas",
         ModKind.Zen or ModKind.LegacyPak when Mod.Assets.Any(IsShow) => "Shows de skill",

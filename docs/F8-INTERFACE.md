@@ -1,6 +1,6 @@
 # F8: a interface
 
-A interface faz o mesmo que a linha de comando, numa janela só, com quatro telas: **Mods**, **Arquivos em comum**, **Juntar mods** e **Pacotes**. Ela usa o mesmo workspace, então os pacotes, as regras de merge e as verificações são os mesmos.
+A interface faz o mesmo que a linha de comando, numa janela só, com cinco telas: **Mods**, **Downloads**, **Arquivos em comum**, **Juntar mods** e **Pacotes**. Ela usa o mesmo workspace, então os pacotes, as regras de merge e as verificações são os mesmos.
 
 Nada vai para a pasta do jogo sem você ver o que muda, marcar que o jogo está fechado e confirmar.
 
@@ -27,7 +27,7 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 
 ### Mods
 
-À esquerda, todos os mods instalados, com busca e filtros: os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz, os que hoje não têm efeito nenhum e os que têm avisos. Um mod em que todos os arquivos perdem para outros mods ligados leva a marca **sem efeito hoje**. **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip ou de um dos arquivos dele.
+À esquerda, todos os mods instalados, com busca e filtros: os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz, os que hoje não têm efeito nenhum e os que têm avisos. Um mod em que todos os arquivos perdem para outros mods ligados leva a marca **sem efeito hoje**. **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip, 7z ou rar, ou de um dos arquivos dele.
 
 À direita, o que o mod escolhido muda. Abaixo do nome, uma linha diz em quantos arquivos dele vale outro mod, e qual. As mudanças aparecem nos mesmos grupos do `sbmod diff`:
 
@@ -39,6 +39,16 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 Embaixo, o resumo do que vai para o pacote, o nome dele e **Gerar pacote**. Se o nome já é de outro pacote, feito de outros mods ou de outro tipo, ou de uma cópia que você guardou na pasta dos pacotes, a tela diz o que está lá, e só gera depois de marcar **Substituir o que está lá**; o aceite vale só para aquele nome. O pacote é gerado e conferido como no `sbmod edit`, e em seguida aparece a confirmação de instalação, que pode ser deixada para depois.
 
 Mods de UE4SS, plugins do CPS e DLLs aparecem na lista para constar. O programa não compara nem edita o que eles fazem.
+
+### Downloads
+
+O que há em cada arquivo baixado, antes de instalar ([F9](F9-DOWNLOADS.md)). A pasta só é lida. Na primeira vez, a leitura leva uns 30 s, com o andamento na janela; depois, só os arquivos novos são abertos.
+
+À esquerda, os arquivos, do mais novo para o mais antigo, com a situação de cada um. A busca procura também nos nomes dos mods que estão dentro. Os filtros separam os não instalados, os instalados em parte ou com outro conteúdo, os instalados, os que trazem arquivos que um mod ligado também traz e os que não têm mods ou não deu para ler. O que há na pasta e não é zip, 7z nem rar aparece embaixo da lista.
+
+À direita, um cartão por mod, com a situação dele, os arquivos que traz e com que mods ligados os disputaria. **Ver o que muda** abre o mod na tela **Mods**, de dentro do arquivo, e de lá dá para editá-lo ou juntá-lo; um que já está instalado é mostrado onde está. Uma linha no alto diz em que pasta do jogo vai cada tipo de mod, porque o programa só instala os pacotes que ele gera.
+
+Se o programa não acha a pasta dos downloads, a tela pede que você a escolha. **Mudar a pasta…** troca por outra. A escolha fica no `settings.json` e vale também para a linha de comando.
 
 ### Arquivos em comum
 
@@ -82,6 +92,7 @@ Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma ca
 |---|---|
 | Pacotes gerados | `Documentos\SBModKit`, ou a pasta escolhida em **Mudar a pasta…**; a linha de comando usa `./out`. A escolha fica em `output`, no `settings.json`, e vale também para a linha de comando, como `SBMODKIT_OUT`. |
 | Cache | `%LOCALAPPDATA%\SbModKit` |
+| Downloads | a pasta escolhida em **Mudar a pasta…**, na tela **Downloads**, ou `Modding\Stellar Blade\Downloads` em alguma das unidades. O programa só a lê. A escolha fica em `downloads`, no `settings.json`. |
 | Configurações | `%APPDATA%\SbModKit\settings.json` |
 | Registros das instalações | `%APPDATA%\SbModKit\instalacoes`. Os das versões anteriores, em `~mods_disabled`, continuam sendo lidos. |
 | Erros que o programa não soube explicar | `%LOCALAPPDATA%\SbModKit\erros.log`. A janela mostra a mensagem e o caminho do arquivo, e continua aberta. |
@@ -96,6 +107,7 @@ Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma ca
 
 - **Modelos das telas:** busca e filtros sem perder o mod aberto, o que sai junto ao desligar um grupo, o pedido de edição que vai para o workspace, as decisões de um merge (inclusive valor digitado e refazer a comparação), a confirmação de instalação e de desfazer, erros e cancelamento. Tudo com um kit falso, sem o jogo.
 - **Telas desenhadas:** o Avalonia.Headless desenha cada tela com Skia, sem abrir janela. Os testes clicam como o mouse, conferem que nenhum binding falha e salvam uma imagem de cada tela, no tema claro e no escuro. Foi assim que apareceram dois defeitos: o estilo que esconde as telas inativas valia também para as listas de dentro delas, e o Avalonia apagava o `_` de nomes como `ESE-Shield_P` em botões e caixas de marcar.
-- **Com o jogo de verdade:** um teste de integração percorre as telas com os mods instalados, desliga a troca de traje do All-in-One, gera o pacote na pasta de saída dos testes e para na confirmação, sem instalar. A confirmação lista o All-in-One saindo e o ESE-Shield e o Modified Execution Damage como mods que continuariam disputando arquivos com o pacote.
+- **Com o jogo de verdade:** um teste de integração percorre as telas com os mods instalados, desliga a troca de traje do All-in-One, gera o pacote na pasta de saída dos testes e para na confirmação, sem instalar. A confirmação lista o All-in-One saindo e o ESE-Shield e o Modified Execution Damage como mods que continuariam disputando arquivos com o pacote. Outro abre a tela **Downloads** com a pasta de verdade, escolhe um mod de tabelas que não está instalado e o compara com o jogo, de dentro do arquivo.
+- **No Windows:** a janela de verdade e o que depende do sistema, como escolher arquivos e abrir pastas, foram conferidos nos testes 5 e 9 do [roteiro](TESTES-NO-JOGO.md).
 
-**Não testado:** a janela de verdade, no Windows ou num Linux com tela, e o que depende do sistema: escolher arquivos e abrir pastas. O [roteiro de testes no jogo](TESTES-NO-JOGO.md) tem um item para isso.
+**Não testado:** a janela num Linux com tela.

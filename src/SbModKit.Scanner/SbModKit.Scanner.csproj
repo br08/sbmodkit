@@ -3,4 +3,7 @@
     <ProjectReference Include="../SbModKit.Core/SbModKit.Core.csproj" />
     <ProjectReference Include="../SbModKit.Toolchain/SbModKit.Toolchain.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SharpCompress" />
+  </ItemGroup>
 </Project>
