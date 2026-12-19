@@ -130,7 +130,6 @@ public sealed record AssetDiff
         return this with
         {
             Changes = [.. Changes.Where(c => !asIs.Any(a => a.Path.Equals(c.Path) || a.Path.Contains(c.Path))), .. asIs],
-            Warnings = [.. Warnings, .. FixedCells.Select(f => $"{f.Path.Local}: a lista fecha antes da hora, e a célula vai como está no mod. O jogo a descarta inteira.")],
             FixedCells = [],
         };
     }

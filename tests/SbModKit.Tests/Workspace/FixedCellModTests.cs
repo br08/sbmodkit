@@ -1,5 +1,8 @@
 using SbModKit.Core.Domain;
 using SbModKit.Core.Values;
+using SbModKit.Diff;
+using SbModKit.Edit;
+using SbModKit.Knowledge.Grouping;
 using SbModKit.Merge;
 using SbModKit.Tests.Support;
 using SbModKit.Workspace;
@@ -16,6 +19,7 @@ public class FixedCellModTests(GameFixture fixture)
     private const string Skills = "/Game/Local/Data/SkillResultTable";
     private const string Light = "P_Eve_Sword_JustEvade_LightAttackCombo1_1_Hit1";
     private const string Strong = "P_Eve_Sword_JustEvade_StrongAttackCombo1_1_Hit1";
+    private const string Burst = "P_Eve_Sword_Burst_MassiveAttack2_1_Hit5";
 
     /// <summary>As células como foram digitadas para o teste 6 no jogo, que mostrou que assim elas valem (docs/TESTES-NO-JOGO.md).</summary>
     private static readonly string[] TestedInGame =
@@ -61,13 +65,59 @@ public class FixedCellModTests(GameFixture fixture)
         var built = await workspace.BuildEditAsync(plan, "TesteComoEsta", cancellation: Cancellation);
 
         Assert.Empty(plan.FixedCells);
-        Assert.Equal(4, plan.Warnings.Count(w => w.Contains("fecha antes da hora")));
+        // A desligada fica como no jogo, e não há o que avisar sobre ela.
+        Assert.Equal(diff.FixedCells.Where(f => f.Path.Row != Light).Select(ChangeText.NotFixed), plan.Warnings);
         Assert.True(built.Manifest.KeepBrokenJson);
         Assert.Empty(built.Manifest.FixedCells);
         var result = await ReadAsync(workspace, built);
         Assert.DoesNotContain(result.Changes, c => c.Path.Row == Light);
         // O pacote continua com as outras três malformadas, letra por letra.
         Assert.Equal(diff.FixedCells.Where(f => f.Path.Row != Light).Select(f => (f.Path, f.Original)), result.FixedCells.Select(f => (f.Path, f.Original)));
+
+        // Refeito, ele respeita a mesma escolha, e a célula desligada continua desligada.
+        var rebase = await workspace.PlanRebaseAsync(built.Directory, cancellation: Cancellation);
+        Assert.True(rebase.Edit!.KeepBrokenJson);
+        Assert.Empty(rebase.Unused);
+        Assert.Equal(plan.Off.Select(c => c.Path), rebase.Edit.Off.Select(c => c.Path));
+        Assert.Equal(plan.Accepted.Select(c => c.Path), rebase.Edit.Accepted.Select(c => c.Path));
+    }
+
+    /// <summary>
+    /// O usuário escolhe pelo que o diff mostra. Sem o conserto, a célula é uma mudança só, e o grupo que tinha uma das
+    /// partes dela não pode sumir nem empurrar os números dos seguintes.
+    /// </summary>
+    [Fact]
+    public async Task Sem_o_conserto_os_grupos_continuam_com_os_numeros_do_diff()
+    {
+        var mod = await fixture.RequireModAsync(AllInOne);
+        var workspace = await fixture.OpenWorkspaceAsync();
+        var groups = (await workspace.GroupAsync(mod, cancellation: Cancellation)).Groups;
+        var shields = groups.IndexOf(groups.Pick("Dano das habilidades em escudos"));
+        Assert.True(shields < groups.Count - 1);
+
+        var plan = await workspace.PlanEditAsync(mod, new EditRequest { Off = [$"{shields + 1}"], KeepBrokenJson = true }, Cancellation);
+
+        Assert.Equal(groups.Select(g => g.Title), plan.Groups.Select(g => g.Title));
+        var off = Assert.Single(plan.Off);
+        Assert.Equal((Burst, "ResultTargetCommonEffect"), (off.Path.Row, off.Path.Field.ToString()));
+        Assert.Contains(off, plan.Groups[shields].Changes);
+        Assert.Equal(plan.Diff.Changes.Where(c => c != off), plan.Accepted);
+    }
+
+    [Fact]
+    public async Task Sem_o_conserto_nao_da_para_trocar_um_valor_dentro_da_celula()
+    {
+        var mod = await fixture.RequireModAsync(Med);
+        var workspace = await fixture.OpenWorkspaceAsync();
+        var shield = Assert.Single((await workspace.Differ.DiffAsync(mod, cancellation: Cancellation)).Changes, c => c.Path.Row == Burst && c.Kind == ChangeKind.Modified);
+        var request = new EditRequest { Set = [$"{shield.Id}=-150"] };
+
+        var fixedPlan = await workspace.PlanEditAsync(mod, request, Cancellation);
+        Assert.Equal("-150", Assert.Single(fixedPlan.Accepted, c => c.Path.Equals(shield.Path)).Value!.ToDisplay());
+
+        // O código é um dos que o diff mostra: a recusa tem de dizer o motivo, e não que ele não existe.
+        var error = await Assert.ThrowsAsync<EditException>(() => workspace.PlanEditAsync(mod, request with { KeepBrokenJson = true }, Cancellation));
+        Assert.StartsWith($"{ChangeText.Address(shield.Path)}: a célula vai como está no mod", error.Message);
     }
 
     [Fact]
@@ -87,7 +137,7 @@ public class FixedCellModTests(GameFixture fixture)
         // Com a chave desligada, sem ler os mods de novo, a disputa é entre as células inteiras.
         var broken = workspace.ReplanMerge(plan, [], keepBrokenJson: true);
         Assert.Empty(broken.FixedCells);
-        Assert.Equal(8, broken.Warnings.Count(w => w.Contains("fecha antes da hora")));
+        Assert.Equal(8, broken.Warnings.Count(w => w.Contains("a célula não foi consertada")));
         Assert.Equal("ResultTargetCommonEffect", Assert.Single(broken.Outcome.Conflicts, c => c.Path.Row == Strong).Path.Field.ToString());
         Assert.Equal(plan.Outcome.Conflicts.Select(c => c.Id), workspace.ReplanMerge(broken, [], keepBrokenJson: false).Outcome.Conflicts.Select(c => c.Id));
 

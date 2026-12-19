@@ -15,8 +15,7 @@ internal sealed class MergePlanner(KnowledgeBase knowledge, CustomValueApplier c
     {
         var ignored = new List<MergedChange>();
         var changes = new List<ModChanges>();
-        IReadOnlyList<ModDiff> used = request.KeepBrokenJson ? [.. diffs.Select(d => d.WithBrokenCells())] : diffs;
-        foreach (var diff in used)
+        foreach (var diff in request.KeepBrokenJson ? diffs.Select(d => d.WithBrokenCells()) : diffs)
         {
             var all = request.IgnoreSuspect.Contains(diff.ModId, StringComparer.OrdinalIgnoreCase);
             var suspects = diff.Changes.Where(c => all ? c.Suspicion is not null : request.Reversions.Covers(c)).ToHashSet();
@@ -24,7 +23,7 @@ internal sealed class MergePlanner(KnowledgeBase knowledge, CustomValueApplier c
             changes.Add(new ModChanges(diff.ModId, [.. diff.Changes.Where(c => !suspects.Contains(c))]));
         }
         var outcome = new ChangeMerger(differ).Merge(changes);
-        return new MergePlan { Request = request, Diffs = diffs, Outcome = outcome, Ignored = ignored, Warnings = [.. WarningsOf(used, outcome)] };
+        return new MergePlan { Request = request, Diffs = diffs, Outcome = outcome, Ignored = ignored, Warnings = [.. WarningsOf(request, diffs, outcome)] };
     }
 
     public async Task<FinishedMerge> FinishAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, CancellationToken cancellation)
@@ -57,7 +56,7 @@ internal sealed class MergePlanner(KnowledgeBase knowledge, CustomValueApplier c
         _ => new Decision(conflict.Path, DecisionKind.Vanilla),
     };
 
-    private IEnumerable<string> WarningsOf(IReadOnlyList<ModDiff> diffs, MergeOutcome outcome)
+    private IEnumerable<string> WarningsOf(MergeRequest request, IReadOnlyList<ModDiff> diffs, MergeOutcome outcome)
     {
         foreach (var diff in diffs)
         {
@@ -65,6 +64,7 @@ internal sealed class MergePlanner(KnowledgeBase knowledge, CustomValueApplier c
             {
                 foreach (var warning in asset.Warnings) yield return $"{ModReference.NameOf(diff.ModId)}, {GamePath.ShortName(asset.GamePath)}: {warning}";
             }
+            foreach (var cell in request.KeepBrokenJson ? diff.FixedCells : []) yield return $"{ModReference.NameOf(diff.ModId)}, {ChangeText.NotFixed(cell)}";
         }
         var added = outcome.Accepted.Select(a => a.Change).Where(c => c is { Kind: ChangeKind.Added, Path: { Row: not null, Field.IsEmpty: true } });
         foreach (var table in added.Select(c => GamePath.ShortName(c.Path.Asset)).Distinct().Where(t => !knowledge.Catalog.AcceptsNewRows(t)))

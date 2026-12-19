@@ -219,15 +219,7 @@ public sealed class SbWorkspace
     /// <exception cref="EditException">O pedido não faz sentido para este mod.</exception>
     public async Task<EditPlan> PlanEditAsync(ModPackage mod, EditRequest request, CancellationToken cancellation = default)
     {
-        var computed = await Differ.ComputeAsync(mod, cancellation);
-        if (request.KeepBrokenJson)
-        {
-            // Na janela, o que se desliga são as mudanças da célula consertada; como está no mod, ela é uma mudança só.
-            var asIs = computed.Assets.SelectMany(a => a.FixedCells.SelectMany(f => a.Changes.Where(c => f.IsTouchedBy(c.Path)).Select(c => (c.Id, AsIs: f.AsIs.Id)))).DistinctBy(p => p.Id).ToDictionary(p => p.Id, p => p.AsIs);
-            request = request with { Off = [.. request.Off.Select(o => asIs.GetValueOrDefault(o, o)).Distinct()] };
-            computed = computed.WithBrokenCells();
-        }
-        var (diff, groups) = await GroupAsync(computed, cancellation);
+        var (diff, groups) = await GroupAsync(await Differ.ComputeAsync(mod, cancellation), cancellation);
         return await _editPlanner.PlanAsync(mod, diff, groups, request, cancellation);
     }
 

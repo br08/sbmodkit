@@ -35,7 +35,6 @@ public class FixedCellTests
         var diff = Compare(Game, ("Golpe", new Cells { ["Json"] = Split, ["Dano"] = 2.0 })).WithBrokenCells();
 
         Assert.Empty(diff.FixedCells);
-        Assert.Contains("O jogo a descarta inteira", Assert.Single(diff.Warnings));
         Assert.Equal(["Dano", "Json"], diff.Changes.Select(c => c.Path.Field.ToString()).Order());
         var result = SyntheticTable.Apply(Game, diff.Changes);
         Assert.Equal(Split, Cell(result, "Golpe"));
@@ -57,7 +56,6 @@ public class FixedCellTests
 
         var broken = diff.WithBrokenCells();
         Assert.Equal(["DataTable / Nova"], broken.Changes.Select(c => c.Path.Local));
-        Assert.Equal(2, broken.Warnings.Count);
         result = SyntheticTable.Apply(Game, broken.Changes);
         Assert.Equal(Split, Cell(result, "Nova"));
         Assert.Equal("""[{"Alias":"C"}], {"Alias":"D"}]""", Cell(result, "Nova", "Texto"));
