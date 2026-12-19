@@ -267,11 +267,11 @@ Para refazer, compare o Modified Execution Damage como está com um pacote em qu
 6. Feche o jogo, ponha o pacote no lugar do mod com `sbmod install "Modified Execution Damage_edited_P"` e repita os três treinos. Se o Droide morrer com uma só Onda de Choque nas duas vezes, compare num inimigo mais resistente.
 7. Feche o jogo e desfaça com `sbmod rollback "Modified Execution Damage_edited_P"`.
 
-| O que anotar                               | Com o mod como está | Com o pacote consertado |
-| ------------------------------------------ | ------------------- | ----------------------- |
-| Equilíbrio perdido no Reflexo Encadeado I  | `____`              | `____`                  |
-| Equilíbrio perdido no Reflexo Encadeado II | `____`              | `____`                  |
-| Parte da vida que uma Onda de Choque tira  | `____`              | `____`                  |
+| O que anotar                               | Com o mod como está                                       | Com o pacote consertado                          |
+| ------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------ |
+| Equilíbrio perdido no Reflexo Encadeado I  | `nenhum`                                                  | `total`                                          |
+| Equilíbrio perdido no Reflexo Encadeado II | `nenhum`                                                  | `total`                                          |
+| Parte da vida que uma Onda de Choque tira  | `mais da metade do escudo ao todo e uma coluna por corte` | `todo o escudo ao todo e duas colunas por corte` |
 
 | Com o mod como está, comparado com o pacote                  | Quer dizer                                                                              |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
@@ -281,7 +281,14 @@ Para refazer, compare o Modified Execution Damage como está com um pacote em qu
 
 Se o Equilíbrio não cair nem com o pacote, juntar as partes não traz o efeito.
 
-Hoje o SBModKit copia essas células como estão. Com o resultado, dá para decidir se vale oferecer um conserto, que junta as partes numa lista só.
+**Resultado:** o jogo descarta a célula malformada inteira, e fechar a lista no lugar certo conserta o golpe. Foram duas sessões de jogo com cada versão.
+
+- **Equilíbrio:** com o mod como está, nenhum ponto cai; com o pacote, caem todos. Juntar as partes funciona, e o efeito que o autor quis passa a valer.
+- **Dano:** a primeira onda da Onda de Choque é igual nas duas versões, então a diferença vem da segunda, que é a da célula malformada. Com o pacote, cada onda tira duas das quatro colunas do escudo. Com o mod como está, as duas juntas tiram pouco mais que isso: só a primeira causa dano. Elas saem com 0,2 s de diferença, e por isso parece que cada uma tira uma coluna.
+
+Então o All-in-One e o Modified Execution Damage deixam os quatro golpes mais fracos que no jogo original: cada um perde a parte do dano que está na primeira tabela deste teste. Por essa conta, o pior caso é o da Tormenta sem a Tempestade de Pulsos, que perde 80%.
+
+Hoje o SBModKit avisa que essas células estão malformadas, mas as copia como estão, na edição e no merge. Para o Modified Execution Damage, o pacote deste teste já é o conserto e pode ficar no lugar do mod. Falta decidir se o programa deve oferecer esse conserto sozinho, juntando as partes numa lista só.
 
 ## 7. Mortes que o DeadEnemy aponta para shows que não existem
 
