@@ -1,5 +1,4 @@
 using System.CommandLine;
-using System.Text.Json;
 using SbModKit.Core.Domain;
 using Spectre.Console;
 
@@ -28,7 +27,7 @@ internal static class ScanCommand
             var inventory = await workspace.ScanAsync(cancellation: cancellation);
             if (parse.GetValue(json))
             {
-                Console.WriteLine(JsonSerializer.Serialize(ToJson(inventory), CliContext.Json));
+                CliContext.WriteJson(ToJson(inventory));
                 return CliContext.Ok;
             }
             Print(inventory, parse.GetValue(all));

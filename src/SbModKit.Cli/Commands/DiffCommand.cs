@@ -1,5 +1,4 @@
 using System.CommandLine;
-using System.Text.Json;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Diff;
@@ -29,7 +28,7 @@ internal static class DiffCommand
             var package = await workspace.FindModAsync(parse.GetRequiredValue(mod), cancellation);
             var result = await workspace.GroupAsync(package, parse.GetValue(refresh), cancellation);
             var everything = parse.GetValue(all);
-            if (parse.GetValue(json)) Console.WriteLine(JsonSerializer.Serialize(ToJson(result), CliContext.Json));
+            if (parse.GetValue(json)) CliContext.WriteJson(ToJson(result));
             else if (parse.GetValue(raw)) PrintRaw(result.Diff, everything ? int.MaxValue : LineLimit);
             else if (parse.GetValue(group) is { } query) PrintGroup(result, result.Groups.Pick(query), everything ? int.MaxValue : RowLimit);
             else Print(result, everything ? int.MaxValue : LineLimit);

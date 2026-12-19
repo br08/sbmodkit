@@ -1,5 +1,4 @@
 using System.CommandLine;
-using System.Text.Json;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Workspace;
@@ -33,7 +32,7 @@ internal static class DownloadsCommand
             var chosen = parse.GetValue(query) is { } text ? Find(report, text) : null;
             if (parse.GetValue(json))
             {
-                Console.WriteLine(JsonSerializer.Serialize(ToJson(report, chosen is null ? report.Downloads : [chosen]), CliContext.Json));
+                CliContext.WriteJson(ToJson(report, chosen is null ? report.Downloads : [chosen]));
                 return CliContext.Ok;
             }
             if (chosen is null) PrintAll(report);
