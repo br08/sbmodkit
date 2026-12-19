@@ -33,7 +33,8 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 
 - Cada grupo tem uma chave. Desligar um grupo mostra na hora, em **Isso também desfaz**, o que precisa sair junto, como a mudança que cita uma linha que deixaria de existir.
 - O botão com o número de mudanças abre a lista delas, 50 por vez. Num valor simples, **Trocar valor** abre um campo para digitar outro.
-- Os avisos sobre os arquivos do mod, como células de JSON malformadas, ficam recolhidos num expansor com a contagem.
+- Se o mod traz células em que o autor fechou a lista antes da hora, o primeiro cartão as mostra consertadas, uma por uma. A chave dele desliga o conserto, e aí elas vão para o pacote como estão no mod. Com o conserto ligado, **Gerar pacote** funciona mesmo sem nada desligado nem trocado.
+- Os avisos sobre os arquivos do mod, como um JSON malformado que o programa não sabe consertar, ficam recolhidos num expansor com a contagem.
 
 Embaixo, o resumo do que vai para o pacote, o nome dele e **Gerar pacote**. Se o nome já é de outro pacote, feito de outros mods ou de outro tipo, ou de uma cópia que você guardou na pasta dos pacotes, a tela diz o que está lá, e só gera depois de marcar **Substituir o que está lá**; o aceite vale só para aquele nome. O pacote é gerado e conferido como no `sbmod edit`, e em seguida aparece a confirmação de instalação, que pode ser deixada para depois.
 
@@ -56,7 +57,7 @@ Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: �
 ### Juntar mods
 
 1. **Escolher os mods.** A lista mostra os que mudam tabelas ou shows; uma caixa mostra também os que só trocam arquivos inteiros. **Adicionar arquivo…** inclui um mod que não está instalado.
-2. **Decidir os conflitos.** O topo diz que arquivos o merge junta e quantas mudanças se juntam sozinhas. Cada conflito mostra o valor de cada mod, o do jogo e, num valor simples, um campo para digitar outro. O lado sugerido vem marcado, e há botões para usar um mod em todos os conflitos que faltam ou para aceitar as sugestões. Se um mod tem mudanças com cara de tabela velha, uma caixa permite ignorá-las, e a comparação é refeita sem perder as decisões.
+2. **Decidir os conflitos.** O topo diz que arquivos o merge junta e quantas mudanças se juntam sozinhas. Cada conflito mostra o valor de cada mod, o do jogo e, num valor simples, um campo para digitar outro. O lado sugerido vem marcado, e há botões para usar um mod em todos os conflitos que faltam ou para aceitar as sugestões. Se um mod tem mudanças com cara de tabela velha, uma caixa permite ignorá-las, e a comparação é refeita sem perder as decisões. As células malformadas dos mods aparecem consertadas num cartão, com a mesma chave da tela **Mods**.
 3. **Gerar o pacote.** O botão só funciona com todos os conflitos decididos. Se o nome já é de outro pacote ou de uma cópia guardada, a tela avisa, como na tela **Mods**, e pede **Substituir o que está lá**. Se alguma mudança tiver de sair por depender do que perdeu um conflito, a confirmação de instalação avisa.
 
 ### Pacotes

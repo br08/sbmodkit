@@ -250,16 +250,7 @@ Ele não responde à pergunta, por um erro deste roteiro, que mandava só segura
 
 Para refazer, compare o Modified Execution Damage como está com um pacote em que as quatro listas foram fechadas no lugar certo. Assim dá para saber também se juntar as partes funciona. Use o treinamento de habilidades: a energia é infinita, a EVE não sofre dano, e o inimigo é um Droide de Batalha com 5 pontos de Equilíbrio, que aparecem abaixo da vida e do escudo.
 
-1. Gere o pacote, se ele ainda não estiver em `out/Modified Execution Damage_edited_P/`:
-
-   ```text
-   sbmod edit "Modified Execution Damage" \
-     --set '5cf0cae079=[{"Alias":"SkillDamage_Eve"}, {"Alias":"P_Eve_SkillTree_JustParry_StaminaDamage", "CalculationValue":-10}]' \
-     --set '8880c1aa6e=[{"Alias":"SkillDamage_Eve"}, {"Alias":"P_Eve_SkillTree_JustParry_StaminaDamage", "CalculationValue":-10}]' \
-     --set 'f041be761d=[{"Alias":"DisableDeadSkill_Lurker"}, {"Alias":"SkillDamage_EveRange"}, {"Alias":"Check_Dialogue"}, {"Alias":"P_Eve_SkillTree_SwordAura_StaminaDamage", "CalculationValue":-2}]' \
-     --set '7779287824=[{"Alias":"DisableDeadSkill_Lurker"}, {"Alias":"SkillDamage_Eve"}, {"Alias":"P_Eve_SkillTree_MassiveAttack_ShieldDamage", "CalculationValue":-100}, {"Alias":"P_Eve_SkillTree_MassiveAttack_StaminaDamage", "CalculationValue":-2}]'
-   ```
-
+1. Gere o pacote, se ele ainda não estiver em `out/Modified Execution Damage_edited_P/`: `sbmod edit "Modified Execution Damage"`. No teste, as quatro listas foram digitadas com `--set`; hoje o programa as conserta sozinho, e o pacote sai igual.
 2. Abra o jogo com o Modified Execution Damage instalado, e sem o All-in-One. Num Acampamento, abra o menu de Habilidades, escolha o **Reflexo Encadeado I** e comece o treinamento.
 3. Faça uma Esquiva Perfeita, segure o ataque fraco até sair o Reflexo I e, logo em seguida, aperte os dois botões do Comando Especial: Y e B no controle do Xbox, △ e ○ no do PlayStation, ou as teclas que estão no menu de controles. Conte os pontos de Equilíbrio que o Droide perde nessa sequência de golpes; se perder todos, ele fica Zonzo.
 4. Faça o mesmo com o **Reflexo Encadeado II**, segurando o ataque forte em vez do fraco.
@@ -288,7 +279,7 @@ Se o Equilíbrio não cair nem com o pacote, juntar as partes não traz o efeito
 
 Então o All-in-One e o Modified Execution Damage deixam os quatro golpes mais fracos que no jogo original: cada um perde a parte do dano que está na primeira tabela deste teste. Por essa conta, o pior caso é o da Tormenta sem a Tempestade de Pulsos, que perde 80%.
 
-Hoje o SBModKit avisa que essas células estão malformadas, mas as copia como estão, na edição e no merge. Para o Modified Execution Damage, o pacote deste teste já é o conserto e pode ficar no lugar do mod. Falta decidir se o programa deve oferecer esse conserto sozinho, juntando as partes numa lista só.
+Com esse resultado, o SBModKit passou a consertar essas células sozinho, na edição e no merge. O pacote que ele gera para o Modified Execution Damage é idêntico, byte a byte, ao deste teste, então não é preciso repeti-lo. O pacote pode ficar no lugar do mod.
 
 Neste teste você notou também que instalar o pacote deixava a pasta do mod original vazia em `~mods`. O programa só tirava as pastas que ele mesmo tinha criado. Agora a pasta que um mod deixa vazia sai junto, e o `rollback` a cria de novo.
 
