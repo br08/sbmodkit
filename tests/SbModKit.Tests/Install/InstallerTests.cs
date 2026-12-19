@@ -275,6 +275,25 @@ public sealed class InstallerTests : IDisposable
         Assert.All(outside, folder => Assert.True(Directory.Exists(folder), folder));
     }
 
+    /// <summary>
+    /// No Linux e no WSL, um arquivo que não podia sair do lugar, como com o jogo aberto, ficava também no destino: um mod
+    /// ligado ganhava uma cópia em ~mods_disabled.
+    /// </summary>
+    [Fact]
+    public async Task Arquivo_que_nao_sai_do_lugar_nao_fica_nos_dois()
+    {
+        Assert.SkipWhen(Environment.IsPrivilegedProcess, "Com privilégio de administrador, a pasta protegida não impede nada.");
+        var stuck = AddMod("Sozinho/So_P", "so");
+        var (files, folders) = (Snapshot(), Folders());
+        var plan = await PlanAsync(CreatePackage("v1"), DisableMethod.Move, _second, stuck);
+
+        WhileStuck(stuck.Folder, "So_P.pak", () =>
+            Assert.Contains("falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Execute(plan, plan.Code); }).Message));
+
+        Assert.Equal(files, Snapshot());
+        Assert.Equal(folders, Folders());
+    }
+
     [Theory]
     [InlineData(DisableMethod.Move)]
     [InlineData(DisableMethod.Rename)]
@@ -1176,6 +1195,24 @@ public sealed class InstallerTests : IDisposable
     }
 
     private static SortedDictionary<string, string> Mods(IEnumerable<KeyValuePair<string, string>> files) => new(files.Where(f => f.Key.StartsWith("~mods/", StringComparison.Ordinal)).ToDictionary(), StringComparer.Ordinal);
+
+    /// <summary>
+    /// Enquanto a ação roda, o arquivo não sai da pasta, como um que o jogo está lendo: no Windows, por estar aberto; no
+    /// Linux, onde isso não impede nada, por a pasta estar protegida.
+    /// </summary>
+    private static void WhileStuck(string folder, string file, Action action)
+    {
+        Protect(folder, true);
+        try
+        {
+            using var open = new FileStream(Path.Combine(folder, file), FileMode.Open, FileAccess.Read, FileShare.Read);
+            action();
+        }
+        finally
+        {
+            Protect(folder, false);
+        }
+    }
 
     /// <summary>Impede que se crie ou apague qualquer coisa na pasta, no Linux e no Windows.</summary>
     private static void Protect(string folder, bool on)

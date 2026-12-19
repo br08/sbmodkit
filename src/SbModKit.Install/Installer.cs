@@ -726,11 +726,23 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
         return left;
     }
 
+    /// <summary>Muda um arquivo de lugar. Se ele não puder sair de onde está, não fica uma cópia no destino.</summary>
     private static void Move(string source, string target)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        // Nunca passa por cima de um arquivo que já exista.
-        File.Move(source, target, overwrite: false);
+        var existed = File.Exists(target);
+        try
+        {
+            // Nunca passa por cima de um arquivo que já exista.
+            File.Move(source, target, overwrite: false);
+        }
+        catch (Exception e) when (IsFileProblem(e) && !existed)
+        {
+            // No Linux, quando o sistema não deixa renomear, o .NET cria o nome novo e só depois tira o antigo. Se o antigo
+            // não sai, como com o jogo aberto, ficariam os dois.
+            if (File.Exists(target) && IsSame(source, Sha256(target))) File.Delete(target);
+            throw;
+        }
     }
 
     /// <summary>
