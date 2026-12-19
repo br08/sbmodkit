@@ -47,8 +47,8 @@ public enum DisableMethod
 /// Uma operação com um arquivo. Apagar só acontece nas exceções ao "nunca apagar" da §4.2, pedidas pelo usuário. No
 /// método <see cref="DisableMethod.Zip"/>, um arquivo só sai quando os mesmos bytes estão num zip conferido, e um zip
 /// só sai quando cada arquivo dele está de volta, conferido. Ao desfazer, a cópia instalada do pacote é apagada
-/// (<see cref="StepKind.Delete"/>), e o plano avisa quando não fica outra igual. As pastas vazias e o pacote na pasta de
-/// saída, que saem ao desfazer, não são passos: veja <see cref="InstallPlan.EmptyFolders"/> e
+/// (<see cref="StepKind.Delete"/>), e o plano avisa quando não fica outra igual. As pastas que ficam vazias e, ao desfazer,
+/// o pacote na pasta de saída não saem por passos: veja <see cref="InstallPlan.EmptyFolders"/> e
 /// <see cref="InstallPlan.PackageFiles"/>.
 /// </summary>
 /// <param name="Mod">A quem o arquivo pertence.</param>
@@ -84,8 +84,9 @@ public sealed record InstallPlan
     public bool IsSameVersion { get; init; }
 
     /// <summary>
-    /// Ao desfazer: as pastas que a instalação criou, ou a do pacote, e que vão ficar vazias depois dos passos. Elas saem no fim. Não
-    /// entram no <see cref="Code"/>: uma pasta só sai se estiver vazia, então nada do que está nela se perde.
+    /// As pastas que vão ficar vazias depois dos passos e saem no fim. Ao instalar, as de <c>~mods</c> de onde os mods
+    /// desativados saíram; ao desfazer, as que a instalação criou, ou a do pacote. Não entram no <see cref="Code"/>: uma
+    /// pasta só sai se estiver vazia, então nada do que está nela se perde.
     /// </summary>
     public IReadOnlyList<string> EmptyFolders { get; init; } = [];
 
@@ -123,6 +124,11 @@ public sealed record InstallPlan
 
     /// <summary>A pasta nova, dentro de <see cref="BackupFolder"/>, em que a cópia fica, com o nome do pacote.</summary>
     public string? BackupDirectory { get; init; }
+
+    /// <summary>O que acontece com as pastas que ficam vazias, para a confirmação. Nulo se nenhuma sai.</summary>
+    public string? FoldersPromise => EmptyFolders.Count == 0 ? null
+        : IsUndo ? "Saem também as pastas vazias que a instalação criou."
+        : "Saem também as pastas que ficam vazias em ~mods; desfazer a instalação as cria de novo.";
 
     /// <summary>
     /// Ao desfazer, o que é apagado e o que garante que nada mais se perde, para a confirmação. Nulo se o plano não
