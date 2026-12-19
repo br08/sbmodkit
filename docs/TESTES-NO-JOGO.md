@@ -152,7 +152,7 @@ A interface foi testada sem janela, no Linux. Este teste confere a janela de ver
 
 1. Gere a pasta do programa: `dotnet publish src/SbModKit.App -c Release -r win-x64 --self-contained -o out/SBModKit-win-x64` e copie `tools/` para dentro dela. Se a pasta já existir em `out/`, use-a.
 2. Copie `SBModKit-win-x64` para uma pasta do Windows **fora da pasta do jogo**, por exemplo `D:\Modding\SBModKit`, e abra `SbModKit.exe`. A primeira abertura demora alguns minutos.
-3. Na tela **Mods**, clique em `Eve-All-in-One-Mod_P` na lista da esquerda. Não confunda com as duas cópias `Eve-All-in-One-Mod_edited_P`, que aparecem como desligadas. À direita aparecem os 19 grupos de mudanças do mod, cada um num cartão com uma chave **Ligado** ao lado do título. Desligue alguns grupos: a chave passa a dizer **Desligado**, o cartão fica mais apagado e o resumo no rodapé conta as mudanças desligadas. **Desfazer tudo** religa todos.
+3. Na tela **Mods**, clique em `Eve-All-in-One-Mod_P` na lista da esquerda. Não confunda com as duas cópias `Eve-All-in-One-Mod_edited_P`, que aparecem como desligadas. À direita aparecem os 20 grupos de mudanças do mod, cada um num cartão com uma chave **Ligado** ao lado do título. Desligue alguns grupos: a chave passa a dizer **Desligado**, o cartão fica mais apagado e o resumo no rodapé conta as mudanças desligadas. **Desfazer tudo** religa todos.
 
    O quadro **Isso também desfaz** não deve aparecer neste mod. Ele fica no alto da lista, em amarelo, e só surge quando desligar um grupo obriga a tirar mudanças de outro grupo que dependem dele. O programa já põe no mesmo grupo as mudanças que dependem umas das outras, e nenhum dos mods instalados hoje tem esse caso. O passo seguinte usa um mod feito para mostrar o quadro.
 
