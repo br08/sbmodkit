@@ -123,8 +123,8 @@ internal class FakeKit : IModKit
 
     public Task<MergePlan> PlanMergeAsync(MergeRequest request, CancellationToken cancellation) => Task.FromResult(Plan!(request));
 
-    public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, CancellationToken cancellation) =>
-        Task.FromResult(Plan!(plan.Request with { IgnoreSuspect = ignoreSuspect }));
+    public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, bool keepBrokenJson, CancellationToken cancellation) =>
+        Task.FromResult(Plan!(plan.Request with { IgnoreSuspect = ignoreSuspect, KeepBrokenJson = keepBrokenJson }));
 
     public Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation)
     {

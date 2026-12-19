@@ -96,9 +96,10 @@ public enum AssetDiffKind
 /// (docs/TESTES-NO-JOGO.md, teste 6); no diff, as partes dela já são uma lista só.
 /// </summary>
 /// <param name="Path">A célula.</param>
+/// <param name="Original">Como ela está no mod.</param>
 /// <param name="Text">Como ela fica.</param>
 /// <param name="AsIs">A mudança que a deixa como está no mod: só ela, ou a linha inteira, se o jogo não tem a linha.</param>
-public sealed record FixedCell(EntryPath Path, string Text, Change AsIs)
+public sealed record FixedCell(EntryPath Path, string Original, string Text, Change AsIs)
 {
     /// <summary>A entrada é esta célula, algo dentro dela ou a linha nova em que ela está.</summary>
     public bool IsTouchedBy(EntryPath entry) => Path.Equals(entry) || Path.Contains(entry) || entry.Contains(Path);

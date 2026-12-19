@@ -48,7 +48,8 @@ public interface IModKit
 
     /// <summary>Refaz a comparação sem ler os mods de novo.</summary>
     /// <param name="ignoreSuspect">IDs dos mods cujas mudanças suspeitas devem ser deixadas de lado.</param>
-    Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, CancellationToken cancellation);
+    /// <param name="keepBrokenJson">Copia as células malformadas como estão nos mods, em vez de consertá-las.</param>
+    Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, bool keepBrokenJson, CancellationToken cancellation);
 
     /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
     Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation);

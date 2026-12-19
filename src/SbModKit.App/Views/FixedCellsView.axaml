@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             x:Class="SbModKit.App.Views.FixedCellsView"
+             x:DataType="vm:FixedCellsViewModel">
+  <Border Classes="card">
+    <Grid ColumnDefinitions="Auto,*">
+      <ToggleSwitch IsChecked="{Binding IsOn}" OnContent="Ligado" OffContent="Desligado" VerticalAlignment="Top" Margin="0,-6,16,0" AutomationProperties.Name="Consertar as células malformadas" />
+      <StackPanel Grid.Column="1" Spacing="6">
+        <TextBlock Classes="subtitle" Text="{Binding Title}" />
+        <TextBlock Classes="wrap" Text="{Binding Text}" />
+        <Expander Header="Ver cada célula" IsExpanded="{Binding IsOpen, Mode=OneTime}" HorizontalAlignment="Stretch">
+          <ItemsControl ItemsSource="{Binding Cells}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:FixedCellItem">
+                <StackPanel Spacing="3" Margin="0,0,0,10">
+                  <SelectableTextBlock Text="{Binding Address}" Foreground="{DynamicResource MutedBrush}" FontSize="12" TextWrapping="Wrap" />
+                  <SelectableTextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Expander>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

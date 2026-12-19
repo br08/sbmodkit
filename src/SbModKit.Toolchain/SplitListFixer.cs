@@ -11,7 +11,7 @@ namespace SbModKit.Toolchain;
 /// <param name="Text">O texto com as partes numa lista só.</param>
 /// <param name="Original">A célula como está no mod.</param>
 /// <param name="OriginalRow">A linha inteira como está no mod, se o jogo não a tem; nula se tem.</param>
-public sealed record FixedList(string Row, string Column, string Text, ValueNode Original, ValueNode? OriginalRow);
+public sealed record FixedList(string Row, string Column, string Text, ScalarNode Original, ValueNode? OriginalRow);
 
 /// <summary>
 /// Conserta as células em que o autor do mod fechou a lista antes da hora (<see cref="JsonText.JoinLists"/>). O jogo
@@ -46,7 +46,7 @@ public static class SplitListFixer
                     // Copiada antes do primeiro conserto, com todas as células como estão no mod.
                     original ??= AssetTreeReader.ReadProperty((StructPropertyData)row.Clone());
                 }
-                found.Add(new FixedList(name, column, text, AssetTreeReader.ReadProperty((StrPropertyData)cell.Clone()), original));
+                found.Add(new FixedList(name, column, text, (ScalarNode)AssetTreeReader.ReadProperty((StrPropertyData)cell.Clone()), original));
                 cell.Value = new FString(text);
             }
         }

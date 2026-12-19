@@ -106,6 +106,10 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     [ObservableProperty]
     public partial bool HasSuspects { get; set; }
 
+    /// <summary>As células malformadas dos mods, que o pacote conserta; nulo se nenhum traz uma.</summary>
+    [ObservableProperty]
+    public partial FixedCellsViewModel? Fixes { get; set; }
+
     [ObservableProperty]
     public partial bool HasConflicts { get; set; }
 
@@ -247,6 +251,8 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         WarningsHeader = Counted.Of(Warnings.Count, "aviso sobre os arquivos dos mods", "avisos sobre os arquivos dos mods");
         Replace(Suspects, plan.Diffs.Select(d => (d.ModId, Suspicions: d.Changes.Select(c => c.Suspicion).OfType<Suspicion>().ToList())).Where(d => d.Suspicions.Count > 0)
             .Select(d => new SuspectViewModel(d.ModId, d.Suspicions, plan.Request.IgnoreSuspect.Contains(d.ModId, StringComparer.OrdinalIgnoreCase), ReplanAsync)));
+        var cells = plan.Diffs.SelectMany(d => d.FixedCells.Select(f => ((string?)d.ModId, f))).ToList();
+        Fixes = cells.Count == 0 ? null : new FixedCellsViewModel(cells, isOn: !plan.Request.KeepBrokenJson, () => _ = ReplanAsync());
         Replace(Rivals, outcome.Conflicts.SelectMany(c => c.Sides).SelectMany(s => s.Mods).Distinct(StringComparer.OrdinalIgnoreCase).Select(m => new RivalChoice(m, Prefer)));
         ChangeAll(() => Replace(Conflicts, outcome.Conflicts.Select(c => new ConflictViewModel(c, choices.GetValueOrDefault(c.Id), Recount))));
         HasSuspects = Suspects.Count > 0;
@@ -280,11 +286,12 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
 
     private IReadOnlyDictionary<string, Choice> Choices => Conflicts.Where(c => c.IsDecided).ToDictionary(c => c.Conflict.Id, c => c.Choice!);
 
-    /// <summary>As mudanças suspeitas de um mod foram ignoradas ou voltaram a valer.</summary>
+    /// <summary>As mudanças suspeitas de um mod foram ignoradas ou voltaram a valer, ou mudou o que fazer com as células malformadas.</summary>
     private async Task ReplanAsync()
     {
         var ignored = Suspects.Where(s => s.IsIgnored).Select(s => s.Mod).ToList();
-        var done = await Shell.RunAsync("Comparando de novo…", async cancellation => Show(await Kit.ReplanMergeAsync(_plan!, ignored, cancellation), Choices));
+        var keepBrokenJson = Fixes is { IsOn: false };
+        var done = await Shell.RunAsync("Comparando de novo…", async cancellation => Show(await Kit.ReplanMergeAsync(_plan!, ignored, keepBrokenJson, cancellation), Choices));
         // Sem um plano novo, as chaves voltam a mostrar o que o atual faz.
         if (!done) Show(_plan!, Choices);
     }

@@ -25,7 +25,7 @@ public class FixedCellTests
         Assert.Empty(diff.Warnings);
         var cell = Assert.Single(diff.FixedCells);
         Assert.Equal("DataTable / Golpe / Json", cell.Path.Local);
-        Assert.Equal(Joined, cell.Text);
+        Assert.Equal((Split, Joined), (cell.Original, cell.Text));
         Assert.Equal(Joined, Cell(SyntheticTable.Apply(Game, diff.Changes), "Golpe"));
     }
 
@@ -103,7 +103,7 @@ public class FixedCellTests
 
         var read = JsonSerializer.Deserialize<ModDiff>(JsonSerializer.Serialize(diff))!;
 
-        Assert.Equal(diff.FixedCells.Select(f => (f.Path, f.Text, f.AsIs.Path, f.AsIs.Value!.ToDisplay())), read.FixedCells.Select(f => (f.Path, f.Text, f.AsIs.Path, f.AsIs.Value!.ToDisplay())));
+        Assert.Equal(diff.FixedCells.Select(f => (f.Path, f.Original, f.Text, f.AsIs.Path, f.AsIs.Value!.ToDisplay())), read.FixedCells.Select(f => (f.Path, f.Original, f.Text, f.AsIs.Path, f.AsIs.Value!.ToDisplay())));
         Assert.Equal(diff.WithBrokenCells().Changes.Select(Trees.Describe), read.WithBrokenCells().Changes.Select(Trees.Describe));
     }
 

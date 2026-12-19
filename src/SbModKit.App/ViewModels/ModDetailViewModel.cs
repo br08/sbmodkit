@@ -58,6 +58,10 @@ public sealed partial class ModDetailViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasDependents { get; set; }
 
+    /// <summary>As células malformadas do mod, que o pacote conserta; nulo se ele não traz nenhuma.</summary>
+    [ObservableProperty]
+    public partial FixedCellsViewModel? Fixes { get; set; }
+
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
@@ -73,9 +77,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
 
     /// <summary>Há algo desligado ou trocado.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(UndoAllCommand))]
     public partial bool HasEdits { get; set; }
-
 
     [ObservableProperty]
     public partial string PackageName { get; set; }
@@ -96,6 +98,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
             var result = await _kit.DiffAsync(Item.Mod, _stop.Token);
             foreach (var warning in result.Diff.Assets.SelectMany(a => a.Warnings.Select(w => $"{GamePath.ShortName(a.GamePath)}: {w}"))) Warnings.Add(warning);
             for (var i = 0; i < result.Groups.Count; i++) Groups.Add(new GroupViewModel(i + 1, result.Groups[i], Recalculate, Summarize));
+            if (result.Diff.FixedCells.Any()) Fixes = new FixedCellsViewModel(result.Diff.FixedCells.Select(f => ((string?)null, f)), isOn: true, Summarize);
             CanEdit = Groups.Count > 0;
             Recalculate();
         }
@@ -136,6 +139,8 @@ public sealed partial class ModDetailViewModel : ObservableObject
         var undone = Groups.Sum(g => g.Undone);
         var edited = EditedChanges.Count();
         HasEdits = off + edited > 0;
+        GenerateCommand.NotifyCanExecuteChanged();
+        UndoAllCommand.NotifyCanExecuteChanged();
         if (Groups.Count == 0)
         {
             Summary = "Este mod não muda nada em relação ao jogo atual.";
@@ -145,6 +150,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
         if (off > 0) parts.Add(Counted.Of(off, "desligada", "desligadas"));
         if (undone > 0) parts.Add(undone == 1 ? "1 sai junto" : $"{undone} saem junto");
         if (edited > 0) parts.Add(Counted.Of(edited, "valor trocado", "valores trocados"));
+        if (Fixes is { IsOn: true }) parts.Add(Counted.Of(Fixes.Count, "célula consertada", "células consertadas"));
         Summary = string.Join(", ", parts);
     }
 
@@ -152,11 +158,14 @@ public sealed partial class ModDetailViewModel : ObservableObject
 
     private IEnumerable<ChangeViewModel> EditedChanges => Groups.Where(g => g.IsOn).SelectMany(g => g.Changes).Where(c => c.IsEdited);
 
-    /// <summary>Volta ao mod como o autor fez.</summary>
-    [RelayCommand(CanExecute = nameof(HasEdits))]
+    private bool CanUndoAll => HasEdits || Fixes is { IsOn: false };
+
+    /// <summary>Volta ao mod como o autor fez, com o conserto ligado.</summary>
+    [RelayCommand(CanExecute = nameof(CanUndoAll))]
     private void UndoAll()
     {
         _isChangingAll = true;
+        Fixes?.IsOn = true;
         foreach (var group in Groups)
         {
             group.IsOn = true;
@@ -195,7 +204,8 @@ public sealed partial class ModDetailViewModel : ObservableObject
         return true;
     }
 
-    private bool CanGenerate => HasEdits && (!HasClash || Replaces);
+    /// <summary>Sem nada desligado nem trocado, ainda vale gerar o mod só com as células malformadas consertadas.</summary>
+    private bool CanGenerate => (HasEdits || Fixes is { IsOn: true }) && (!HasClash || Replaces);
 
     [RelayCommand(CanExecute = nameof(CanGenerate))]
     private Task GenerateAsync() => _shell.RunAsync("Gerando o pacote e conferindo o resultado…", async cancellation =>
@@ -206,6 +216,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
         {
             Off = [.. ChangesWhere(isOn: false).Select(c => c.Id)],
             Set = [.. EditedChanges.Select(c => $"{c.Change.Id}={c.Text}")],
+            KeepBrokenJson = Fixes is { IsOn: false },
         };
         var built = await _kit.EditAsync(Item.Mod, request, PackageName, Replaces, cancellation);
         CheckClash();

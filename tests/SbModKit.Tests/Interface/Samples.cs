@@ -1,6 +1,7 @@
 using System.Globalization;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
+using SbModKit.Core.Json;
 using SbModKit.Core.Values;
 using SbModKit.Install;
 using SbModKit.Knowledge.Grouping;
@@ -43,6 +44,22 @@ internal static class Samples
         Vanilla = Node(vanilla),
         Value = Node(value),
     };
+
+    /// <summary>Uma célula em que o autor fechou a lista antes da hora; consertada, ela acrescenta um efeito ao golpe.</summary>
+    public static (Change Change, FixedCell Cell) Fix(string row, int value)
+    {
+        const string First = """{"Alias":"SkillDamage_Eve"}""";
+        var added = $$"""{"Alias":"P_Eve_SkillTree_JustParry_StaminaDamage", "CalculationValue":{{value}}}""";
+        var cell = new EntryPath(Skills, EntryPath.TableExport, row, ValuePath.Parse("ResultTargetCommonEffect"));
+        var list = (ListNode)((JsonCellNode)JsonText.ToCell($"[{added}]")).Root;
+        return (
+            new Change { Path = cell.WithField(ValuePath.Parse("ResultTargetCommonEffect[Alias=P_Eve_SkillTree_JustParry_StaminaDamage]")), Kind = ChangeKind.Added, Value = list.Items[0] },
+            new FixedCell(cell, $"[{First}],[{added}]", $"[{First}, {added}]", new Change { Path = cell, Kind = ChangeKind.Modified, Vanilla = JsonText.ToCell($"[{First}]"), Value = JsonText.ToCell($"[{First}],[{added}]") }));
+    }
+
+    /// <summary>O mesmo diff, com células consertadas na tabela de golpes.</summary>
+    public static ModDiff WithFixes(ModDiff diff, params FixedCell[] cells) =>
+        diff with { Assets = [.. diff.Assets.Where(a => a.GamePath != Skills), (diff.Assets.FirstOrDefault(a => a.GamePath == Skills) ?? new AssetDiff { GamePath = Skills, ClassName = "DataTable", Kind = AssetDiffKind.Values }) with { FixedCells = cells }] };
 
     public static Change AddRow(string table, string row) => new()
     {

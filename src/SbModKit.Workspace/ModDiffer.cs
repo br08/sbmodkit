@@ -107,7 +107,7 @@ public sealed class ModDiffer(
         {
             var row = new EntryPath(gamePath, EntryPath.TableExport, list.Row);
             var cell = row.WithField(ValuePath.Of(PathSegment.Field(list.Column)));
-            return new FixedCell(cell, list.Text, list.OriginalRow is { } original
+            return new FixedCell(cell, list.Original.Text, list.Text, list.OriginalRow is { } original
                 ? diff.Changes.First(c => c.Path.Equals(row)) with { Value = original }
                 : new Change { Path = cell, Kind = ChangeKind.Modified, Vanilla = game.Table![list.Row]![list.Column] ?? DefaultNode.Instance, Value = list.Original });
         }

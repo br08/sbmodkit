@@ -91,6 +91,12 @@
             </StackPanel>
           </Border>
 
+          <ContentControl Content="{Binding Fixes}" IsVisible="{Binding Fixes, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ContentControl.DataTemplates>
+              <DataTemplate DataType="vm:FixedCellsViewModel"><v:FixedCellsView /></DataTemplate>
+            </ContentControl.DataTemplates>
+          </ContentControl>
+
           <Border Classes="card" IsVisible="{Binding HasSuspects}">
             <StackPanel Spacing="6">
               <TextBlock Classes="subtitle" Text="Mudanças suspeitas" />
