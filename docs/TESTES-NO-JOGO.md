@@ -290,6 +290,8 @@ Então o All-in-One e o Modified Execution Damage deixam os quatro golpes mais f
 
 Hoje o SBModKit avisa que essas células estão malformadas, mas as copia como estão, na edição e no merge. Para o Modified Execution Damage, o pacote deste teste já é o conserto e pode ficar no lugar do mod. Falta decidir se o programa deve oferecer esse conserto sozinho, juntando as partes numa lista só.
 
+Neste teste você notou também que instalar o pacote deixava a pasta do mod original vazia em `~mods`. O programa só tirava as pastas que ele mesmo tinha criado. Agora a pasta que um mod deixa vazia sai junto, e o `rollback` a cria de novo.
+
 ## 7. Mortes que o DeadEnemy aponta para shows que não existem
 
 Para tirar a câmera lenta, o DeadEnemy acrescenta `NoTimeScale` ao nome do show de morte de cada inimigo. O jogo só tem essa versão para 10 dos 38 shows de morte, então 291 das 1156 mudanças do mod citam um show que não existe:
