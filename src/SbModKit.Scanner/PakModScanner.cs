@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using SbModKit.Core;
@@ -16,10 +17,12 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
 
     private static readonly string[] ContainerExtensions = [".utoc", ".ucas", ".pak"];
 
-    public async Task<(IReadOnlyList<ModPackage> Mods, IReadOnlyList<ScanWarning> Warnings)> ScanAsync(
-        string root, bool logicMods, bool enabled, CancellationToken cancellation)
+    /// <summary>Uma das partes de um mod em pak, ligado ou com o final que o desativa.</summary>
+    public static bool IsPakFile(string name) => ContainerExtensions.Contains(Path.GetExtension(GameLayout.ActiveName(name)), StringComparer.OrdinalIgnoreCase);
+
+    public async Task<PakScan> ScanAsync(string root, bool logicMods, bool enabled, CancellationToken cancellation)
     {
-        if (!Directory.Exists(root)) return ([], []);
+        if (!Directory.Exists(root)) return new PakScan([], [], new HashSet<string>());
         var warnings = new List<ScanWarning>();
         // Zips não entram: o jogo não os lê, e quem joga costuma desativar mods compactando-os.
         var files = FindFiles(root);
@@ -30,7 +33,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
 
         // Um mod desativado no lugar, com .disabled no nome, é outro mod que o ligado de mesmo nome, se houver um.
         var groups = files
-            .Where(f => ContainerExtensions.Contains(ExtensionOf(f), StringComparer.OrdinalIgnoreCase))
+            .Where(f => IsPakFile(f.Name))
             .GroupBy(f => (Stem: Path.Combine(f.DirectoryName!, Path.GetFileNameWithoutExtension(GameLayout.ActiveName(f.Name))).ToUpperInvariant(), Renamed: GameLayout.IsDisabledName(f.Name)))
             .Select(g => new Group(Path.Combine(g.First().DirectoryName!, Path.GetFileNameWithoutExtension(GameLayout.ActiveName(g.First().Name))), [.. g.OrderBy(f => f.FullName, StringComparer.OrdinalIgnoreCase)]))
             .OrderBy(g => g.Stem, StringComparer.OrdinalIgnoreCase)
@@ -38,7 +41,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             .ToList();
         foreach (var group in groups)
         {
-            if (group.Problem is { } problem) warnings.Add(new ScanWarning(Relative(root, group.Stem), problem));
+            if (group.Problem is { } problem) warnings.Add(new ScanWarning(IdOf(group), problem));
         }
 
         var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellation };
@@ -50,19 +53,24 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             contents[i] = known?.Find(fingerprints[i]);
         });
 
-        var listings = await ListContainersAsync([.. groups.Where((g, i) => contents[i] is null && !g.IsRenamed)], warnings, cancellation);
+        var failures = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var listings = await ListContainersAsync([.. groups.Where((g, i) => contents[i] is null && !g.IsRenamed)], failures, cancellation);
         await Parallel.ForEachAsync(Enumerable.Range(0, groups.Count).Where(i => contents[i] is null), options, async (i, token) =>
         {
             // As ferramentas só abrem arquivos com o nome de sempre; um desativado é lido quando alguém pedir por ele.
-            var read = groups[i].IsRenamed ? null : await ReadContentAsync(groups[i], listings.GetValueOrDefault(groups[i].Stem), warnings, token);
+            var read = groups[i].IsRenamed ? null : await ReadContentAsync(groups[i], listings.GetValueOrDefault(groups[i].Stem), failures, token);
             contents[i] = read ?? [];
             // Um mod que não pôde ser lido é tentado de novo na próxima varredura.
             if (read is not null) known?.Save(fingerprints[i], read);
         });
+        warnings.AddRange(groups.Where(g => !g.IsRenamed && failures.ContainsKey(g.Stem)).Select(g => new ScanWarning(IdOf(g), failures[g.Stem])));
         var catalog = await archives;
         var mods = new ModPackage[groups.Count];
-        Parallel.For(0, groups.Count, options, i => mods[i] = Describe(groups[i], root, logicMods, enabled, fingerprints[i], contents[i]!, catalog));
-        return (mods, warnings);
+        Parallel.For(0, groups.Count, options, i => mods[i] = Describe(
+            groups[i], IdOf(groups[i]), logicMods, enabled, fingerprints[i], contents[i]!, groups[i].IsRenamed ? null : failures.GetValueOrDefault(groups[i].Stem), catalog));
+        return new PakScan(mods, warnings, groups.Where(g => !g.IsRenamed && failures.ContainsKey(g.Stem)).Select(IdOf).ToHashSet());
+
+        string IdOf(Group group) => (logicMods ? "LogicMods/" : "") + Relative(root, group.Stem);
     }
 
     /// <summary>
@@ -104,8 +112,9 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
     /// pasta tiver algum container que o retoc não abre, ele recusa a pasta inteira; nesse caso os
     /// mods dela são lidos um a um, para um mod ruim não esconder os outros.
     /// </summary>
+    /// <param name="failures">Recebe o motivo de cada container que o retoc não abriu.</param>
     private async Task<Dictionary<string, IReadOnlyList<ContainerChunk>>> ListContainersAsync(
-        IReadOnlyList<Group> groups, List<ScanWarning> warnings, CancellationToken cancellation)
+        IReadOnlyList<Group> groups, ConcurrentDictionary<string, string> failures, CancellationToken cancellation)
     {
         var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellation };
         var result = new Dictionary<string, IReadOnlyList<ContainerChunk>>(StringComparer.OrdinalIgnoreCase);
@@ -142,7 +151,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             }
             catch (ToolchainException e)
             {
-                lock (warnings) warnings.Add(new ScanWarning(Path.GetFileName(group.Stem), "O retoc não conseguiu ler o container: " + e.Message.Split('\n')[^1]));
+                failures[group.Stem] = "O retoc não conseguiu ler o container: " + e.Message.Split('\n')[^1];
             }
         });
         return result;
@@ -150,7 +159,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
 
     /// <summary>Assets do mod; nulo se alguma ferramenta falhou.</summary>
     private async Task<IReadOnlyList<ListedAsset>?> ReadContentAsync(
-        Group group, IReadOnlyList<ContainerChunk>? chunks, List<ScanWarning> warnings, CancellationToken cancellation)
+        Group group, IReadOnlyList<ContainerChunk>? chunks, ConcurrentDictionary<string, string> failures, CancellationToken cancellation)
     {
         var complete = chunks is not null || !group.HasContainer;
         var assets = new List<ListedAsset>();
@@ -167,19 +176,20 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             catch (ToolchainException e)
             {
                 complete = false;
-                lock (warnings) warnings.Add(new ScanWarning(pak.Name, "O repak não conseguiu ler o pak: " + e.Message.Split('\n')[^1]));
+                failures.TryAdd(group.Stem, "O repak não conseguiu ler o pak: " + e.Message.Split('\n')[^1]);
             }
         }
         return complete ? assets : null;
     }
 
+    /// <param name="failure">Por que as ferramentas não conseguiram ler os assets; nulo se conseguiram.</param>
     private ModPackage Describe(
-        Group group, string root, bool logicMods, bool enabled, string fingerprint, IReadOnlyList<ListedAsset> assets, ArchiveCatalog archives)
+        Group group, string id, bool logicMods, bool enabled, string fingerprint, IReadOnlyList<ListedAsset> assets, string? failure, ArchiveCatalog archives)
     {
         var name = Path.GetFileName(group.Stem);
         return new ModPackage
         {
-            Id = (logicMods ? "LogicMods/" : "") + Relative(root, group.Stem),
+            Id = id,
             Name = name,
             Folder = Path.GetDirectoryName(group.Stem)!,
             Kind = logicMods ? ModKind.LogicMod : group.Find(".utoc") is null && group.Find(".ucas") is null ? ModKind.LegacyPak : ModKind.Zen,
@@ -193,13 +203,20 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
                 (_, _, not null) => "trio incompleto",
                 _ => null,
             },
-            Detail = group.Problem,
+            Detail = group.Problem ?? failure,
             Archive = archives.Match(group.Files, name, Path.GetFileName(Path.GetDirectoryName(group.Stem)!)),
-            Assets = [.. assets.Select(Classify)],
+            Assets = [.. assets.Select(a => Classify(a, known))],
         };
     }
 
-    private ProvidedAsset Classify(ListedAsset asset)
+    /// <summary>
+    /// O mod foi feito para LogicMods: traz o Blueprint que o UE4SS carrega pelo nome do pak. Um que só traz uma cópia do
+    /// Blueprint de outro mod não é um deles.
+    /// </summary>
+    public static bool IsLogicMod(string name, IEnumerable<ProvidedAsset> assets) =>
+        assets.Any(a => a.GamePath.Equals($"/Game/Mods/{name}/ModActor", StringComparison.OrdinalIgnoreCase));
+
+    public static ProvidedAsset Classify(ListedAsset asset, IModIndex? known)
     {
         var exact = known?.ClassOf(asset.GamePath);
         return new ProvidedAsset(
@@ -272,3 +289,6 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
 
     private static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
 }
+
+/// <param name="Unread">Os IDs dos mods cujos assets as ferramentas não conseguiram ler; o motivo está no <see cref="ModPackage.Detail"/>.</param>
+internal sealed record PakScan(IReadOnlyList<ModPackage> Mods, IReadOnlyList<ScanWarning> Warnings, IReadOnlySet<string> Unread);

@@ -28,7 +28,7 @@ public sealed record GameBuild(string Id, DateTimeOffset CompiledAt)
 }
 
 /// <summary>Arquivo baixado que deu origem a um mod instalado.</summary>
-/// <param name="PublishedAt">Data de publicação, tirada do nome do arquivo ou do conteúdo do zip.</param>
+/// <param name="PublishedAt">Data de publicação, tirada do nome do arquivo ou do que há nele.</param>
 public sealed record SourceArchive(string FileName, DateTimeOffset? PublishedAt, int? NexusId);
 
 /// <summary>Asset (ou arquivo solto, como um ini) que um mod traz.</summary>
@@ -47,6 +47,9 @@ public sealed record ProvidedAsset(
 
 public sealed record ModPackage
 {
+    /// <summary>O <see cref="EnabledSource"/> de um mod que não está na pasta do jogo.</summary>
+    public const string NotInstalled = "fora da instalação";
+
     /// <summary>Caminho relativo à pasta do tipo, sem extensão: <c>ESE-Shield/ESE-Shield_P</c>.</summary>
     public required string Id { get; init; }
 
@@ -119,7 +122,9 @@ public sealed record Inventory(
     ];
 
     /// <summary>Procura mods por nome ou ID; aceita um trecho se ele não for ambíguo.</summary>
-    public IReadOnlyList<ModPackage> Find(string query)
+    public IReadOnlyList<ModPackage> Find(string query) => Find(Mods, query);
+
+    public static IReadOnlyList<ModPackage> Find(IEnumerable<ModPackage> mods, string query)
     {
         static string Normalize(string s) => s.Replace('\\', '/').Trim('/');
         var wanted = Normalize(query);
@@ -130,7 +135,7 @@ public sealed record Inventory(
                      m => m.Id.Contains(wanted, StringComparison.OrdinalIgnoreCase),
                  ])
         {
-            var found = Mods.Where(match).ToList();
+            var found = mods.Where(match).ToList();
             if (found.Count > 0) return found;
         }
         return [];

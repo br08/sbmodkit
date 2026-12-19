@@ -7,17 +7,18 @@ namespace SbModKit.Scanner;
 /// <summary>Monta o inventário completo da instalação. Só lê.</summary>
 /// <param name="vanilla">Índice do jogo, para saber que asset cada pacote substitui.</param>
 /// <param name="known">Mods já lidos antes; sem ele, tudo é lido de novo.</param>
-public sealed class GameScanner(Retoc retoc, Repak repak, IFileHasher hasher, IPackageIndex? vanilla = null, IModIndex? known = null)
+/// <param name="archives">Arquivos baixados já abertos antes; sem ele, todos são abertos de novo.</param>
+public sealed class GameScanner(Retoc retoc, Repak repak, IFileHasher hasher, IPackageIndex? vanilla = null, IModIndex? known = null, IArchiveIndex? archives = null)
 {
     public async Task<Inventory> ScanAsync(GameLayout game, GameBuild build, string? downloadsDirectory = null, CancellationToken cancellation = default)
     {
-        var archives = Task.Run(() => ArchiveCatalog.Load(downloadsDirectory), cancellation);
-        var paks = new PakModScanner(retoc, repak, vanilla, known, archives);
+        var catalog = Task.Run(() => ArchiveCatalog.Load(downloadsDirectory, archives), cancellation);
+        var paks = new PakModScanner(retoc, repak, vanilla, known, catalog);
         var results = await Task.WhenAll(
-            Task.Run(() => paks.ScanAsync(game.Mods, logicMods: false, enabled: true, cancellation), cancellation),
-            Task.Run(() => paks.ScanAsync(game.LogicMods, logicMods: true, enabled: true, cancellation), cancellation),
+            Task.Run(() => PaksAsync(game.Mods, logicMods: false, enabled: true), cancellation),
+            Task.Run(() => PaksAsync(game.LogicMods, logicMods: true, enabled: true), cancellation),
             Task.Run(() => new RuntimeModScanner(hasher).ScanAsync(game, cancellation), cancellation),
-            Task.Run(() => paks.ScanAsync(game.DisabledMods, logicMods: false, enabled: false, cancellation), cancellation));
+            Task.Run(() => PaksAsync(game.DisabledMods, logicMods: false, enabled: false), cancellation));
 
         var mods = results.SelectMany(r => r.Mods).ToList();
         var warnings = results.SelectMany(r => r.Warnings).ToList();
@@ -26,9 +27,18 @@ public sealed class GameScanner(Retoc retoc, Repak repak, IFileHasher hasher, IP
             warnings.Add(new ScanWarning(copies.First().Id, "Instalado mais de uma vez: " + string.Join(", ", copies.Skip(1).Select(m => m.Id))));
         }
         return new Inventory(game, build, mods, warnings);
+
+        async Task<(IReadOnlyList<ModPackage> Mods, IReadOnlyList<ScanWarning> Warnings)> PaksAsync(string root, bool logicMods, bool enabled)
+        {
+            var scan = await paks.ScanAsync(root, logicMods, enabled, cancellation);
+            return (scan.Mods, scan.Warnings);
+        }
     }
 
-    /// <summary>Mods em pak de uma pasta qualquer, como a de um zip extraído.</summary>
-    public async Task<IReadOnlyList<ModPackage>> ScanFolderAsync(string folder, CancellationToken cancellation = default) =>
-        (await new PakModScanner(retoc, repak, vanilla, known, Task.FromResult(ArchiveCatalog.Empty)).ScanAsync(folder, logicMods: false, enabled: true, cancellation)).Mods;
+    /// <summary>Mods em pak de uma pasta qualquer, como a de um zip extraído. Ali, só o conteúdo diz quais são de LogicMods.</summary>
+    public async Task<IReadOnlyList<ModPackage>> ScanFolderAsync(string folder, CancellationToken cancellation = default)
+    {
+        var scan = await new PakModScanner(retoc, repak, vanilla, known, Task.FromResult(ArchiveCatalog.Empty)).ScanAsync(folder, logicMods: false, enabled: true, cancellation);
+        return [.. scan.Mods.Select(m => PakModScanner.IsLogicMod(m.Name, m.Assets) ? m with { Kind = ModKind.LogicMod } : m)];
+    }
 }
