@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using SbModKit.Scanner;
+using SbModKit.Tests.Support;
 using SbModKit.Toolchain;
 
 namespace SbModKit.Tests.Scanner;
@@ -41,6 +42,27 @@ public class ArchiveCatalogTests
         Assert.Equal(77, catalog.Match([new FileInfo(installed)], "Outro nome_P", "pasta")?.NexusId);
         Assert.Equal(77, catalog.Match([], "Mod Bonito", "~mods")?.NexusId);
         Assert.Null(catalog.Match([], "Desconhecido", "~mods"));
+    }
+
+    [Theory]
+    [InlineData("7z")]
+    [InlineData("rar")]
+    public void Mod_instalado_e_ligado_tambem_a_um_7z_ou_rar_pelo_conteudo(string format)
+    {
+        using var directory = new TempDirectory(Path.GetTempPath(), "sbmodkit-downloads");
+        var installed = directory.Combine("Outro nome_P.ucas");
+        File.WriteAllBytes(installed, Archives.Noise(1234, 1));
+        Archives.Write(directory.Combine($"Mod Bonito-77-1-0-1755820800.{format}"), format, ("pasta/Outro nome_P.ucas", Archives.Noise(1234, 1)));
+
+        Assert.Equal(77, ArchiveCatalog.Load(directory.Path).Match([new FileInfo(installed)], "Outro nome_P", "pasta")?.NexusId);
+    }
+
+    [Fact]
+    public void Nome_do_download_sai_sem_o_que_o_nexus_acrescenta()
+    {
+        Assert.Equal("Smooth Combat - No Slow Motion", ArchiveCatalog.TitleOf("Smooth Combat - No Slow Motion-3115-1-1-1779743574.zip"));
+        Assert.Equal("A51 Cyber illusionist", ArchiveCatalog.TitleOf("A51 Cyber illusionist 3576 1 2026-08-15T15-48Z 3yp9a5mGc.7z"));
+        Assert.Equal("StellarTool-0.6.10", ArchiveCatalog.TitleOf("StellarTool-0.6.10.zip"));
     }
 
     [Fact]

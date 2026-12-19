@@ -117,6 +117,59 @@ public sealed class CacheTests : IDisposable
     }
 
     [Fact]
+    public void O_que_ha_num_download_vale_enquanto_o_arquivo_nao_mudar()
+    {
+        var file = _directory.Combine("Mod.7z");
+        File.WriteAllText(file, "um");
+        var content = new ArchiveContent
+        {
+            Files = [new ArchivedFile("Pasta/Mod_P.utoc", 10, DateTimeOffset.UnixEpoch), new ArchivedFile("Extra v2.0", 20, null) { IsArchive = true }],
+            Mods = [new ArchivedMod("Pasta/Mod_P", "Mod_P", ModKind.Zen, ["Pasta/Mod_P.utoc"], "impressão", "Trio incompleto")],
+        };
+        var index = new ArchiveIndex(new CacheDatabase(DatabasePath));
+        Assert.Null(index.Find(new FileInfo(file)));
+
+        index.Save(new FileInfo(file), content);
+
+        var found = index.Find(new FileInfo(file))!;
+        Assert.Equal(content.Files, found.Files);
+        Assert.Equal(["Extra v2.0"], found.Files.Where(f => f.IsArchive).Select(f => f.Name));
+        var mod = Assert.Single(found.Mods!);
+        Assert.Equal(("Pasta/Mod_P", "Mod_P", ModKind.Zen, "impressão", "Trio incompleto"), (mod.Id, mod.Name, mod.Kind, mod.Fingerprint, mod.Detail));
+
+        // Baixado de novo com o mesmo tamanho: a data muda.
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(5));
+        Assert.Null(index.Find(new FileInfo(file)));
+        index.Save(new FileInfo(file), new ArchiveContent { Files = [], Problem = "está vazio" });
+        Assert.Equal("está vazio", index.Find(new FileInfo(file))!.Problem);
+        File.WriteAllText(file, "outro tamanho");
+        Assert.Null(index.Find(new FileInfo(file)));
+    }
+
+    [Fact]
+    public void A_tabela_dos_downloads_entra_num_banco_que_ja_existe_sem_apagar_o_resto()
+    {
+        var index = new ModIndex(new CacheDatabase(DatabasePath), "build");
+        index.Save("mod", [new ListedAsset("/Game/X", "SB/Content/X.uasset", 1, 10, false)]);
+        using (var connection = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DROP TABLE archive";
+            command.ExecuteNonQuery();
+        }
+        var file = _directory.Combine("Mod.zip");
+        File.WriteAllText(file, "x");
+
+        // Como ao abrir, com esta versão do programa, o cache de uma anterior.
+        var database = new CacheDatabase(DatabasePath);
+        new ArchiveIndex(database).Save(new FileInfo(file), new ArchiveContent { Files = [] });
+
+        Assert.NotNull(new ArchiveIndex(database).Find(new FileInfo(file)));
+        Assert.NotNull(new ModIndex(database, "build").Find("mod"));
+    }
+
+    [Fact]
     public void Banco_de_outra_versao_e_recriado()
     {
         _ = new CacheDatabase(DatabasePath);
