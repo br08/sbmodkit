@@ -350,10 +350,12 @@ A tela foi testada sem janela, no Linux, com a sua pasta de downloads, que só �
 6. Feche o programa e abra-o de novo: agora a lista deve aparecer em poucos segundos.
 7. Veja no Explorador se a pasta de downloads continua com os mesmos arquivos, e nenhum a mais.
 
-| Conferência                                                                    | Resultado |
-| ------------------------------------------------------------------------------ | --------- |
-| A lista mostra todos os arquivos da pasta                                      | `____`    |
-| **Ver o que muda** abriu um mod de dentro de um zip e um de dentro de um 7z ou rar | `____`    |
-| Na segunda vez, a lista apareceu em poucos segundos                            | `____`    |
-| **Mudar a pasta…** e **Abrir a pasta** funcionaram                             | `____`    |
-| A pasta de downloads não mudou                                                 | `____`    |
+| Conferência                                                                        | Resultado |
+| ---------------------------------------------------------------------------------- | --------- |
+| A lista mostra todos os arquivos da pasta                                          | `sim`     |
+| **Ver o que muda** abriu um mod de dentro de um zip e um de dentro de um 7z ou rar | `sim`     |
+| Na segunda vez, a lista apareceu em poucos segundos                                | `sim`     |
+| **Mudar a pasta…** e **Abrir a pasta** funcionaram                                 | `sim`     |
+| A pasta de downloads não mudou                                                     | `sim`     |
+
+**Resultado:** a tela funcionou no Windows. A pasta foi lida inteira e continuou igual, os mods abriram de dentro do zip e do 7z ou rar sem serem instalados, e da segunda vez a lista veio do cache.

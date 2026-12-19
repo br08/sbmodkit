@@ -85,6 +85,7 @@ Na pasta de hoje, com 94 zips, 26 7z e 12 rars:
 - nenhum mod em pak ficou sem a lista de assets, o que seria uma falha silenciosa das ferramentas;
 - a lista feita com o `.ucas` oco foi comparada com a do `.ucas` inteiro em 96 mods, e saiu igual em todos;
 - os 132 arquivos foram extraídos por completo, 10,6 GB, com cada arquivo conferido, e nenhum foi recusado por engano;
-- a linha de comando rodou no Windows e no Linux, e os mods, a situação de cada um e os assets saíram iguais. No Windows, com o cache vazio, levou 31 s, já contando a indexação do jogo.
+- a linha de comando rodou no Windows e no Linux, e os mods, a situação de cada um e os assets saíram iguais. No Windows, com o cache vazio, levou 31 s, já contando a indexação do jogo;
+- a tela foi conferida no Windows, no teste 9 do [roteiro](TESTES-NO-JOGO.md).
 
 Como a pasta não tem nenhum arquivo estragado, os motivos foram testados com cópias cortadas, com bytes trocados, vazias, cifradas e divididas. Em 440 cópias com um único bit trocado, entre 7z, rar e zip com LZMA, nenhuma saiu com o conteúdo errado.
