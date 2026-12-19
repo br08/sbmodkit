@@ -23,7 +23,7 @@ internal static class DownloadsCommand
 
     public static Command Create()
     {
-        var query = new Argument<string?>("arquivo") { Description = "O nome de um arquivo baixado, ou um trecho dele: mostra cada mod que há dentro. Sem isto, lista todos.", Arity = ArgumentArity.ZeroOrOne };
+        var query = new Argument<string?>("arquivo") { Description = "O nome de um arquivo baixado ou de um mod que está dentro dele, ou um trecho: mostra cada mod do arquivo. Sem isto, lista todos.", Arity = ArgumentArity.ZeroOrOne };
         var all = new Option<bool>("--all") { Description = "Mostra todos os assets de cada mod." };
         var json = new Option<bool>("--json") { Description = "Imprime tudo em JSON." };
         var command = new Command("downloads", "O que há nos arquivos baixados (zip, 7z e rar), antes de instalar: os mods de cada um, se já estão instalados e com que mods disputariam arquivos. Só lê.") { query, all, json };
@@ -52,13 +52,14 @@ internal static class DownloadsCommand
                      d => Path.GetFileName(d.File).Equals(name, StringComparison.OrdinalIgnoreCase),
                      d => d.Title.Equals(name, StringComparison.OrdinalIgnoreCase),
                      d => Path.GetFileName(d.File).Contains(name, StringComparison.OrdinalIgnoreCase),
+                     d => d.Mods.Any(m => m.Id.Contains(name, StringComparison.OrdinalIgnoreCase)),
                  ])
         {
             var found = report.Downloads.Where(d => match(d.Download)).ToList();
             if (found.Count == 1) return found[0];
             if (found.Count > 1) throw new WorkspaceException($"\"{text}\" corresponde a mais de um arquivo:\n" + string.Join('\n', found.Select(d => "  " + Path.GetFileName(d.Download.File))));
         }
-        throw new WorkspaceException($"Nenhum arquivo em {report.Folder} corresponde a \"{text}\".");
+        throw new WorkspaceException($"Nenhum arquivo em {report.Folder}, nem mod dentro de um deles, corresponde a \"{text}\".");
     }
 
     private static object ToJson(DownloadReport report, IReadOnlyList<InspectedDownload> downloads) => new
@@ -110,7 +111,7 @@ internal static class DownloadsCommand
             AnsiConsole.MarkupLineInterpolated($"[bold]Não olhei[/], porque não são zip, 7z nem rar: {string.Join(", ", report.Ignored)}");
         }
         AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine("Para ver um deles por dentro: [bold]sbmod downloads <nome ou trecho do nome>[/]");
+        AnsiConsole.MarkupLine("Para ver um deles por dentro: [bold]sbmod downloads <nome do arquivo ou do mod>[/]");
     }
 
     private static void PrintLine(InspectedDownload inspected)
