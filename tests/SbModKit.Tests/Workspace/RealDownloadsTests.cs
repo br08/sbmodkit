@@ -50,6 +50,10 @@ public class RealDownloadsTests(GameFixture fixture)
             Assert.Equal(["baixando.zip.crdownload", "Extraído/"], report.Ignored);
             Assert.Equal("só há um arquivo de texto ou imagem (leia.txt).", Assert.Single(report.Downloads).Download.Note);
 
+            // O usuário pode apagar um download depois de vê-lo na lista.
+            var gone = new ModPackage { Id = "Mod_P", Name = "Mod_P", Folder = root.Combine("apagado.7z"), Kind = ModKind.Zen, Files = ["Mod_P.utoc"], Fingerprint = "x", Enabled = false };
+            Assert.Contains("não está mais na pasta", (await Assert.ThrowsAsync<WorkspaceException>(() => workspace.OpenAsync(gone, cancellation))).Message);
+
             workspace.ChangeDownloadsDirectory(root.Combine("não existe"));
             Assert.Contains("não existe", (await Assert.ThrowsAsync<WorkspaceException>(() => workspace.ScanDownloadsAsync(cancellation: cancellation))).Message);
         }

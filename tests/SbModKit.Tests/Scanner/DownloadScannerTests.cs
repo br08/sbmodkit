@@ -135,6 +135,29 @@ public sealed class DownloadScannerTests : IDisposable
     }
 
     [Fact]
+    public async Task Um_erro_do_disco_nao_atrapalha_os_outros_e_nao_fica_guardado()
+    {
+        Archives.Write(Download("Azul.zip"), "zip", await SyntheticMod.CreateAsync(_fixture.Retoc, "Azul_P", 1, Effects));
+        Archives.Write(Download("Nota.zip"), "zip", ("leia.txt", [1]));
+        var index = new ArchiveIndex(_database);
+        // Onde iria a pasta temporária há um arquivo: nada pode ser extraído.
+        var blocked = _root.Combine("ocupado");
+        File.WriteAllText(blocked, "");
+        var scanner = new DownloadScanner(_fixture.Retoc, _fixture.Repak, null, new ModIndex(_database, "jogo"), index, blocked);
+
+        await Assert.ThrowsAnyAsync<IOException>(() => scanner.InspectAsync(new FileInfo(Download("Azul.zip")), Cancellation));
+
+        // Já um erro só daquele arquivo fica nele.
+        var locked = new FileInfo(Download("Azul.zip"));
+        ArchiveCatalog.Read(locked, index);
+        File.Move(locked.FullName, _root.Combine("sumiu.zip"));
+        var missing = await Scanner().InspectAsync(locked, Cancellation);
+        Assert.NotNull(missing.Problem);
+        Assert.Null(index.Find(locked)!.Problem);
+        Assert.Null(Assert.Single(await Scanner().ScanAsync(_downloads, Cancellation)).Problem);
+    }
+
+    [Fact]
     public async Task Uma_pasta_vazia_nao_tem_downloads() => Assert.Empty(await Scanner().ScanAsync(_downloads, Cancellation));
 
     private DownloadScanner Scanner(string build = "jogo") =>

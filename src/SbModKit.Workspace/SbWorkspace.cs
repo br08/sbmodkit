@@ -232,7 +232,11 @@ public sealed class SbWorkspace
     /// </summary>
     public async Task<ModPackage> OpenAsync(ModPackage mod, CancellationToken cancellation = default)
     {
-        if (GameLayout.IsArchive(mod.Folder) && File.Exists(mod.Folder)) return await (await LooseModsAsync(cancellation)).OpenArchivedAsync(mod.Folder, mod.Id, cancellation);
+        if (GameLayout.IsArchive(mod.Folder) && !Directory.Exists(mod.Folder))
+        {
+            if (!File.Exists(mod.Folder)) throw new WorkspaceException($"{mod.Folder} não está mais na pasta. Olhe os downloads de novo.");
+            return await (await LooseModsAsync(cancellation)).OpenArchivedAsync(mod.Folder, mod.Id, cancellation);
+        }
         return mod.Files.Any(GameLayout.IsDisabledName) ? await (await LooseModsAsync(cancellation)).OpenDisabledAsync(mod, cancellation) : mod;
     }
 

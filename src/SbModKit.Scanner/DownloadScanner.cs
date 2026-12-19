@@ -146,6 +146,11 @@ public sealed class DownloadScanner(
         {
             content = content with { Problem = e.Reason };
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Pode ser só por agora, como um arquivo em uso: não fica guardado, e os outros downloads continuam.
+            return content with { Problem = e.Message };
+        }
         archives.Save(file, content);
         return content;
     }
