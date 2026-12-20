@@ -66,8 +66,8 @@ public sealed class ModProfiles(GameLayout game, Installer installer, ProfileSto
         return new ProfileOverview(states, mods.Count(m => m.IsMergeable && m.Enabled), FindLastSwitch(), unreadable, interruption);
     }
 
-    /// <summary>Se já há um perfil com este nome.</summary>
-    public bool Contains(string name) => store.Contains(name);
+    /// <summary>O nome, como está guardado, do perfil que já usa este nome; nulo se ele está livre.</summary>
+    public string? FindName(string name) => store.FindName(name);
 
     /// <summary>Guarda os mods ligados agora.</summary>
     /// <param name="replace">Passa por cima de um perfil com o mesmo nome.</param>

@@ -37,8 +37,8 @@ public sealed class ProfileStore(string folder)
     /// <exception cref="InstallException">Não há um perfil com este nome, ou o arquivo dele não pode ser lido.</exception>
     public ModProfile Get(string name) => Load(PathOf(NameOf(name)));
 
-    /// <summary>Se já há um perfil com este nome, ainda que o arquivo dele não possa ser lido.</summary>
-    public bool Contains(string name) => FindName(name) is not null;
+    /// <summary>O nome, como está guardado, do perfil que já o usa, ainda que o arquivo dele não possa ser lido; nulo se está livre.</summary>
+    public string? FindName(string name) => Names().FirstOrDefault(n => n.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <param name="replace">Passa por cima de um perfil com o mesmo nome.</param>
     /// <exception cref="InstallException">O nome não serve, ou já é de outro perfil.</exception>
@@ -94,8 +94,6 @@ public sealed class ProfileStore(string folder)
     private IEnumerable<string> Names() => Directory.Exists(folder)
         ? Directory.GetFiles(folder, "*" + Extension).Select(f => Path.GetFileNameWithoutExtension(f)).Order(StringComparer.OrdinalIgnoreCase)
         : [];
-
-    private string? FindName(string name) => Names().FirstOrDefault(n => n.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private string NameOf(string name) => FindName(name) ?? throw new InstallException(Names().ToList() is { Count: > 0 } names
         ? $"Não há um perfil chamado \"{name.Trim()}\". Os guardados são: {string.Join(", ", names)}."
