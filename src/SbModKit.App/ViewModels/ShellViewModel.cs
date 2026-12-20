@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SbModKit.App.Services;
+using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
 using SbModKit.Merge;
@@ -46,7 +47,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public partial string? StartError { get; set; }
 
     /// <summary>Nada cobre as telas: dá para usá-las.</summary>
-    public bool IsFree => !IsBusy && Dialog is null && StartError is null;
+    public bool IsFree => !IsBusy && Dialog is null && SwitchDialog is null && StartError is null;
 
     [ObservableProperty]
     public partial string GameText { get; set; } = "";
@@ -99,11 +100,20 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public partial Notice? Notice { get; set; }
 
     /// <summary>Com a confirmação aberta, a faixa do alto fica apagada atrás dela; o recado aparece também na janela.</summary>
-    partial void OnNoticeChanged(Notice? value) => Dialog?.Notice = value;
+    partial void OnNoticeChanged(Notice? value)
+    {
+        Dialog?.Notice = value;
+        SwitchDialog?.Notice = value;
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial InstallViewModel? Dialog { get; set; }
+
+    /// <summary>A confirmação de uma troca de perfil. Nunca está aberta junto com a de uma instalação.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFree))]
+    public partial SwitchViewModel? SwitchDialog { get; set; }
 
     public IReadOnlyList<ModPackage> LooseMods => _looseMods;
 
@@ -136,6 +146,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         Pages.Add(new SharedViewModel(this, _kit));
         Pages.Add(new MergeViewModel(this, _kit));
         Pages.Add(new PackagesViewModel(this, _kit));
+        Pages.Add(new ProfilesViewModel(this, _kit));
         Page = Pages[0];
         await Pages[0].ShowAsync();
         await RunAsync("Lendo os pacotes…", async cancellation =>
@@ -390,10 +401,60 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         };
     }
 
+    public Task SwitchProfileAsync(string name) => RunAsync("Vendo o que muda…", async cancellation =>
+    {
+        var preview = await _kit!.PlanSwitchAsync(name, cancellation);
+        if (preview.Plan.Steps.Count == 0)
+        {
+            // A pasta mudou depois que a lista foi lida.
+            Refresh();
+            if (Page is not null) await Page.ShowAsync();
+            Tell($"Não há nada a mover: os mods ligados já são os do perfil {preview.Plan.Profile}.");
+            return;
+        }
+        Confirm(preview, "Trocando os mods…", $"Os mods ligados agora são os do perfil {preview.Plan.Profile}. Para voltar atrás, use Desfazer na tela Perfis.");
+    });
+
+    public Task UndoSwitchAsync() => RunAsync("Vendo o que há para desfazer…", async cancellation =>
+        Confirm(await _kit!.PlanSwitchBackAsync(cancellation), "Desfazendo a troca…", "A troca foi desfeita: os mods estão como antes dela."));
+
+    /// <param name="writing">O que aparece enquanto os arquivos são movidos.</param>
+    /// <param name="done">O recado do fim.</param>
+    private void Confirm(SwitchPreview preview, string writing, string done)
+    {
+        Notice = null;
+        SwitchDialog = new SwitchViewModel(preview, new GameLayout(_kit!.GameFolder), ConfirmAsync, SaveAsync, () => SwitchDialog = null);
+
+        async Task ConfirmAsync()
+        {
+            if (await WriteGameAsync(writing, () => _kit!.SwitchAsync(preview)))
+            {
+                await FinishAsync(done);
+                return;
+            }
+            // A janela continua aberta com o motivo. Atrás dela, a lista já mostra como a pasta ficou: se nem a volta deu
+            // certo, é lá que a troca pode ser desfeita.
+            Refresh();
+            await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
+            if (Page is not null) await Page.ShowAsync();
+        }
+
+        async Task<bool> SaveAsync(string name)
+        {
+            if (!await RunAsync("Guardando o perfil…", async cancellation => name = (await _kit!.SaveProfileAsync(name, replace: false, cancellation)).Name)) return false;
+            // Se o usuário desistir da troca, a tela Perfis já mostra o perfil novo.
+            PageOf<ProfilesViewModel>().Invalidate();
+            if (Page is ProfilesViewModel page) await page.ShowAsync();
+            Tell($"O conjunto de agora está guardado no perfil {name}.");
+            return true;
+        }
+    }
+
     /// <summary>A pasta de mods mudou: fecha a janela de confirmação e lê tudo de novo.</summary>
     private async Task FinishAsync(string text)
     {
         Dialog = null;
+        SwitchDialog = null;
         Refresh();
         await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
         if (Page is not null) await Page.ShowAsync();

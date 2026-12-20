@@ -16,10 +16,11 @@ namespace SbModKit.Install;
 /// saíram de <c>~mods</c>, e desfazer as cria de novo; ao desfazer, as que a própria instalação criou. A do pacote: ao
 /// desfazer, a cópia instalada é apagada, e, numa reinstalação, a versão anterior também, porque reinstalar não é
 /// desativar. Nos dois casos, o usuário pode mandar antes uma cópia para uma pasta que escolher, e o plano avisa quando
-/// não há outra igual. A pedido, o pacote sai também da pasta de saída.
+/// não há outra igual. A pedido, o pacote sai também da pasta de saída. Trocar de perfil (<see cref="PlanSwitch"/>) só
+/// move arquivos.
 /// </summary>
 /// <param name="recordsFolder">Onde ficam os registros das instalações, fora da pasta do jogo.</param>
-public sealed class Installer(GameLayout game, IFileHasher hasher, string recordsFolder)
+public sealed partial class Installer(GameLayout game, IFileHasher hasher, string recordsFolder)
 {
     /// <summary>
     /// Final de um arquivo que ainda está sendo escrito, ou que vai ser apagado no fim. O jogo não o lê, e ele some antes
@@ -46,6 +47,7 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
         CancellationToken cancellation = default)
     {
         game.EnsureOutside(packageDirectory);
+        EnsureNoInterruptedSwitch();
         var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var output in manifest.Outputs)
         {
@@ -154,30 +156,16 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
         if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
         var started = DateTimeOffset.Now;
         Directory.CreateDirectory(recordsFolder);
-        var path = Free(Path.Combine(recordsFolder, $"{started.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)} {plan.Package}{InstallRecord.FileSuffix}"), []);
+        var path = Free(Path.Combine(recordsFolder, $"{started.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)} {plan.Package}"), InstallRecord.FileSuffix);
         var record = new InstallRecord
         {
             Package = plan.Package, StartedAt = started, Disabled = plan.Disabled, Steps = plan.Steps, Method = plan.Method, CreatedFolders = FoldersCreatedBy(plan.Steps),
         };
         // Antes do primeiro passo: se a energia cair no meio, o registro diz o que desfazer.
         record.Save(path);
-        var done = new Stack<Action>();
-        try
+        if (RunAll(plan.Steps) is ({ } e, var stuck))
         {
-            foreach (var unit in Units(plan.Steps)) done.Push(Run(unit));
-        }
-        catch (Exception e) when (IsFileProblem(e))
-        {
-            try
-            {
-                // Cada passo feito é desfeito, do último para o primeiro: o que ela copiou e conferiu sai, e o que ela
-                // escondeu ou tirou volta. Assim ~mods fica exatamente como era.
-                foreach (var undo in done) undo();
-            }
-            catch (Exception undo) when (IsFileProblem(undo))
-            {
-                throw new InstallException($"A instalação falhou ({e.Message}) e não consegui devolver tudo ao lugar ({undo.Message}). Feche o jogo e desfaça com: {RollbackCommand(plan.Package)}", e);
-            }
+            if (stuck is not null) throw new InstallException($"A instalação falhou ({e.Message}) e não consegui devolver tudo ao lugar ({stuck.Message}). Feche o jogo e desfaça com: {RollbackCommand(plan.Package)}", e);
             (record with { UndoneAt = DateTimeOffset.Now }).Save(path);
             RemoveEmptyFolders(record.CreatedFolders);
             RemoveIfEmpty(plan.BackupDirectory);
@@ -211,6 +199,11 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     {
         var record = InstallRecord.Load(recordPath);
         if (record.UndoneAt is not null) throw new InstallException($"Esta instalação já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
+        EnsureNoInterruptedSwitch();
+        if (FindSwitchedOff(record) is { } off)
+        {
+            throw new InstallException($"{record.Package} está desligado, em {off}. Desfazer agora traria de volta os mods que a instalação tirou e deixaria o pacote perdido ali. Volte antes a um perfil em que ele esteja ligado.");
+        }
         var backup = backupFolder is null ? null : BackupDirectory(backupFolder, record.Package);
         var (steps, unique, missing, isSame) = StepsToUndo(record, backup);
         if (steps.Count == 0 && !isSame) throw new InstallException("Não há nada a desfazer: nenhum dos arquivos desta instalação está onde ela os deixou.");
@@ -240,21 +233,9 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
         if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
         // A pasta de um mod que volta, se a instalação a tirou.
         var created = FoldersCreatedBy(plan.Steps);
-        var done = new Stack<Action>();
-        try
+        if (RunAll(plan.Steps) is ({ } e, var stuck))
         {
-            foreach (var unit in Units(plan.Steps)) done.Push(Run(unit));
-        }
-        catch (Exception e) when (IsFileProblem(e))
-        {
-            try
-            {
-                foreach (var undo in done) undo();
-            }
-            catch (Exception again) when (IsFileProblem(again))
-            {
-                throw new InstallException($"Não consegui desfazer a instalação ({e.Message}) nem voltar ao que era antes ({again.Message}). Feche o jogo e tente desfazer de novo.", e);
-            }
+            if (stuck is not null) throw new InstallException($"Não consegui desfazer a instalação ({e.Message}) nem voltar ao que era antes ({stuck.Message}). Feche o jogo e tente desfazer de novo.", e);
             RemoveEmptyFolders(created);
             RemoveIfEmpty(plan.BackupDirectory);
             throw new InstallException($"Não consegui desfazer a instalação, e nada mudou: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
@@ -310,18 +291,19 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// pasta, ou o zip muda de nome.
     /// </summary>
     /// <param name="hashes">O hash de cada arquivo; só o zip precisa.</param>
-    private List<InstallStep> Disable(string mod, IReadOnlyList<string> files, DisableMethod method, HashSet<string> taken, IReadOnlyDictionary<string, string>? hashes)
+    private List<InstallStep> Disable(string mod, IReadOnlyList<string> files, DisableMethod method, HashSet<string> taken, IReadOnlyDictionary<string, string>? hashes, Func<string, bool>? exists = null)
     {
+        exists ??= File.Exists;
         var ordered = files.Order(StringComparer.Ordinal).ToList();
         for (var n = 1; ; n++)
         {
             List<InstallStep> steps = method switch
             {
-                DisableMethod.Move => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(game.DisabledMods, n), Path.GetRelativePath(game.Mods, f)) + GameLayout.DisabledSuffix))],
+                DisableMethod.Move => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(game.DisabledMods, n), GameLayout.RelativeTo(game.Mods, f)) + GameLayout.DisabledSuffix))],
                 DisableMethod.Rename => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(Path.GetDirectoryName(f)!, n), Path.GetFileName(f)) + GameLayout.DisabledSuffix))],
                 _ => Zip(mod, ordered, n, hashes ?? throw new InvalidOperationException("O zip precisa do hash de cada arquivo.")),
             };
-            if (steps.Any(s => File.Exists(s.Target) || taken.Contains(s.Target))) continue;
+            if (steps.Any(s => exists(s.Target) || taken.Contains(s.Target))) continue;
             taken.UnionWith(steps.Select(s => s.Target));
             return steps;
         }
@@ -557,14 +539,20 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// nunca entra.
     /// </summary>
     private List<string> FoldersCreatedBy(IReadOnlyList<InstallStep> steps) =>
-        [.. steps.SelectMany(s => FoldersOf(s.Target).TakeWhile(f => !Directory.Exists(f))).Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. OnePerFolder(steps.Select(s => s.Target)).SelectMany(f => FoldersOf(f).TakeWhile(d => !Directory.Exists(d))).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     /// As pastas de onde os passos tiram arquivos, e as que as contêm. Um atalho para outra pasta fica de fora: ao
     /// desfazer, ele não voltaria, e no lugar dele seria criada uma pasta comum.
     /// </summary>
     private List<string> FoldersLeftBy(IReadOnlyList<InstallStep> steps) =>
-        [.. steps.SelectMany(s => FoldersOf(s.Source)).Distinct(StringComparer.OrdinalIgnoreCase).Where(f => new DirectoryInfo(f).LinkTarget is null)];
+        [.. OnePerFolder(steps.Select(s => s.Source)).SelectMany(FoldersOf).Distinct(StringComparer.OrdinalIgnoreCase).Where(f => new DirectoryInfo(f).LinkTarget is null)];
+
+    /// <summary>
+    /// Um arquivo de cada pasta. No Windows, normalizar um caminho com <c>~</c>, como o de <c>~mods</c>, vai ao disco, porque
+    /// ele pode ser um nome curto; com centenas de arquivos, isso somaria segundos.
+    /// </summary>
+    private static IEnumerable<string> OnePerFolder(IEnumerable<string> files) => files.DistinctBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>As pastas em que um arquivo está, da mais funda para a mais rasa, só as que podem sair.</summary>
     private IEnumerable<string> FoldersOf(string file)
@@ -579,17 +567,22 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     private List<string> WillBeEmpty(IReadOnlyList<string>? folders, IReadOnlyList<InstallStep> steps)
     {
         var leaving = steps.Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // O destino de um passo que apaga é a cópia que fica, fora do jogo: nada entra na pasta.
+        var entering = OnePerFolder(steps.Where(s => s.Kind != StepKind.Delete).Select(s => s.Target)).SelectMany(Containing).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var empty = new List<string>();
         foreach (var folder in Deepest(folders))
         {
             if (!Directory.Exists(folder)) continue;
             var staying = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Where(f => !leaving.Contains(f));
             var subfolders = Directory.GetDirectories(folder, "*", SearchOption.AllDirectories);
-            // O destino de um passo que apaga é a cópia que fica, fora do jogo: nada entra na pasta.
-            var entering = steps.Any(s => s.Kind != StepKind.Delete && GameLayout.IsIn(folder, s.Target));
-            if (!staying.Any() && !entering && subfolders.All(d => empty.Contains(d, StringComparer.OrdinalIgnoreCase))) empty.Add(folder);
+            if (!staying.Any() && !entering.Contains(folder) && subfolders.All(d => empty.Contains(d, StringComparer.OrdinalIgnoreCase))) empty.Add(folder);
         }
         return empty;
+
+        static IEnumerable<string> Containing(string file)
+        {
+            for (var folder = Path.GetDirectoryName(file); folder is not null; folder = Path.GetDirectoryName(folder)) yield return folder;
+        }
     }
 
     /// <summary>
@@ -629,7 +622,7 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// nunca sai; <c>~mods_disabled</c> sai se a instalação a criou para os mods que tirou e ela ficou vazia.
     /// </summary>
     private bool IsRemovable(string folder) =>
-        (GameLayout.IsIn(game.Mods, folder) && !GameLayout.IsIn(folder, game.Mods)) || GameLayout.IsIn(game.DisabledMods, folder);
+        GameLayout.IsBelow(game.Mods, folder) || GameLayout.IsIn(game.DisabledMods, folder);
 
     /// <summary>
     /// O primeiro passo cujo destino já tem outra coisa. Um destino que um passo anterior do plano esvazia não conta: ao
@@ -657,6 +650,33 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
         StepKind.Delete => false,
         _ => File.Exists(step.Target),
     };
+
+    /// <summary>
+    /// Faz os passos. Se um falhar, cada um que já foi feito é desfeito, do último para o primeiro: o que foi copiado e
+    /// conferido sai, e o que foi escondido ou tirado volta. Assim a pasta do jogo fica exatamente como era.
+    /// </summary>
+    /// <returns>O que falhou, nulo se nada; e o que não deixou voltar atrás, nulo se tudo voltou.</returns>
+    private static (Exception? Failure, Exception? Stuck) RunAll(IReadOnlyList<InstallStep> steps)
+    {
+        var done = new Stack<Action>();
+        try
+        {
+            foreach (var unit in Units(steps)) done.Push(Run(unit));
+            return (null, null);
+        }
+        catch (Exception failure) when (IsFileProblem(failure))
+        {
+            try
+            {
+                foreach (var undo in done) undo();
+                return (failure, null);
+            }
+            catch (Exception stuck) when (IsFileProblem(stuck))
+            {
+                return (failure, stuck);
+            }
+        }
+    }
 
     /// <summary>Faz um passo, ou todos os passos de um mesmo zip, e devolve o que o desfaz.</summary>
     private static Action Run(IReadOnlyList<InstallStep> unit)
@@ -925,10 +945,10 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
 
     private static bool IsFileProblem(Exception e) => e is IOException or UnauthorizedAccessException or InvalidDataException;
 
-    private static string Free(string path, HashSet<string> taken)
+    private static string Free(string stem, string suffix)
     {
-        var candidate = path;
-        for (var n = 2; File.Exists(candidate) || taken.Contains(candidate); n++) candidate = $"{path[..^InstallRecord.FileSuffix.Length]} ({n}){InstallRecord.FileSuffix}";
+        var candidate = stem + suffix;
+        for (var n = 2; File.Exists(candidate); n++) candidate = $"{stem} ({n}){suffix}";
         return candidate;
     }
 }

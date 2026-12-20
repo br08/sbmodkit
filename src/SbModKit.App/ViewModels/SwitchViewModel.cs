@@ -1,0 +1,118 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using SbModKit.Core;
+using SbModKit.Install;
+using SbModKit.Merge;
+using SbModKit.Workspace;
+
+namespace SbModKit.App.ViewModels;
+
+/// <summary>Os mods que mudam do mesmo jeito.</summary>
+public sealed record SwitchGroup(string Title, string Mods);
+
+/// <summary>
+/// O plano de uma troca de perfil, ou de desfazer uma. Como na instalação, nada é escrito na pasta do jogo até o usuário
+/// ver o plano, dizer que fechou o jogo e confirmar (§4.2, regra 1).
+/// </summary>
+/// <param name="root">Pasta do jogo, para encurtar os caminhos.</param>
+/// <param name="save">Guarda o conjunto de agora com um nome; falso se não conseguiu.</param>
+public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout game, Func<Task> confirm, Func<string, Task<bool>> save, Action close) : ObservableObject
+{
+    private readonly SwitchPlan _plan = preview.Plan;
+
+    public string Title => _plan.IsUndo ? "Desfazer a troca de perfil" : $"Trocar para o perfil {_plan.Profile}";
+
+    public string Action => _plan.IsUndo ? "Desfazer" : "Trocar";
+
+    /// <summary>No que o resultado não vai ser igual ao que foi guardado.</summary>
+    public IReadOnlyList<string> Notes { get; } =
+    [
+        .. NotesOf([.. preview.Missing.Where(m => m.Archives.Count > 0)], game),
+        .. NotesOf([.. preview.Missing.Where(m => m.Archives.Count == 0)], game),
+        .. preview.Plan.Changed.Count == 0 ? (IEnumerable<string>)[] :
+        [
+            $"{Counted.Of(preview.Plan.Changed.Count, "mod foi atualizado", "mods foram atualizados")} depois que o perfil foi guardado, e vale a versão de agora: {Names(preview.Plan.Changed)}.",
+        ],
+    ];
+
+    /// <summary>Primeiro o que entra: costuma ser a lista que interessa, e a do que sai pode ser longa.</summary>
+    public IReadOnlyList<SwitchGroup> Groups { get; } =
+    [
+        .. from kind in new[] { SwitchChange.Enters, SwitchChange.Moves, SwitchChange.Leaves }
+           let mods = preview.Plan.Mods.Where(m => m.Change == kind).Select(m => m.Mod).ToList()
+           where mods.Count > 0
+           select new SwitchGroup(TitleOf(kind, mods.Count), Names(mods)),
+    ];
+
+    public string FilesHeader { get; } = preview.Plan.EmptyFolders.Count == 0
+        ? $"Ver cada arquivo ({preview.Plan.Moves.Count()})"
+        : $"Ver cada arquivo ({preview.Plan.Moves.Count()}) e cada pasta que fica vazia ({preview.Plan.EmptyFolders.Count})";
+
+    public string FilesText { get; } = string.Join('\n', preview.Plan.Moves.Select(m => $"{Path.GetRelativePath(game.Paks, m.Source)}  →  {Path.GetRelativePath(game.Paks, m.Target)}")
+        .Concat(preview.Plan.EmptyFolders.Select(f => $"tira a pasta vazia {Path.GetRelativePath(game.Paks, f)}")));
+
+    public string Promise => _plan.IsUndo
+        ? "Nenhum arquivo é apagado: cada mod volta para onde estava antes da troca."
+        : "Nenhum arquivo é apagado: o que sai vai para ~mods_disabled, e a tela Perfis desfaz a troca.";
+
+    /// <summary>O conjunto de agora se perderia depois de outra troca: a janela oferece guardá-lo.</summary>
+    [ObservableProperty]
+    public partial bool OffersSave { get; set; } = !preview.IsSaved && !preview.Plan.IsUndo;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial string SaveName { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
+    public partial bool IsGameClosed { get; set; }
+
+    /// <summary>O recado que chegou com a janela aberta: a faixa do alto da tela fica apagada atrás dela.</summary>
+    [ObservableProperty]
+    public partial Notice? Notice { get; set; }
+
+    private bool CanSave => !string.IsNullOrWhiteSpace(SaveName);
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private async Task SaveAsync()
+    {
+        if (await save(SaveName)) OffersSave = false;
+    }
+
+    [RelayCommand(CanExecute = nameof(IsGameClosed))]
+    private Task ConfirmAsync() => confirm();
+
+    [RelayCommand]
+    private void Cancel() => close();
+
+    /// <summary>Um aviso só para todos: um perfil antigo pode ter dezenas de mods faltando.</summary>
+    /// <param name="missing">Todos com um arquivo compactado, ou todos sem.</param>
+    private static IEnumerable<string> NotesOf(IReadOnlyList<MissingMod> missing, GameLayout game)
+    {
+        if (missing.Count == 0) yield break;
+        var one = missing.Count == 1;
+        if (missing[0].Archives.Count == 0)
+        {
+            yield return one
+                ? $"{ModReference.NameOf(missing[0].Mod)} não está mais em ~mods nem em ~mods_disabled. A troca é feita sem ele."
+                : $"{missing.Count} mods não estão mais em ~mods nem em ~mods_disabled, e a troca é feita sem eles: {Names(missing.Select(m => m.Mod))}.";
+            yield break;
+        }
+        yield return (one
+            ? $"{ModReference.NameOf(missing[0].Mod)} só aparece compactado, em {Archive(missing[0])}."
+            : $"{missing.Count} mods só aparecem compactados: {string.Join(", ", missing.Select(m => $"{ModReference.NameOf(m.Mod)} ({Archive(m)})"))}.")
+            + $" A troca não extrai arquivos: se quiser {(one ? "o mod, extraia-o" : "os mods, extraia-os")} antes.";
+
+        string Archive(MissingMod mod) => Path.GetRelativePath(game.Paks, mod.Archives[0]);
+    }
+
+    private static string TitleOf(SwitchChange kind, int count) => kind switch
+    {
+        SwitchChange.Enters => Counted.Of(count, "mod passa a valer", "mods passam a valer"),
+        SwitchChange.Leaves => Counted.Of(count, "mod deixa de valer", "mods deixam de valer"),
+        _ => Counted.Of(count, "mod muda de pasta ou de nome", "mods mudam de pasta ou de nome"),
+    };
+
+    private static string Names(IEnumerable<string> mods) => string.Join(", ", mods.Select(ModReference.NameOf).Order(StringComparer.OrdinalIgnoreCase));
+}

@@ -12,9 +12,29 @@ public class GameLayoutTests
     [InlineData("/JOGO/sb/content", true)]
     [InlineData("/jogo/../outro", false)]
     [InlineData("/jogo2/SB", false)]
+    [InlineData("/jogo/", true)]
+    [InlineData("/jogo/SB/../../outro", false)]
+    [InlineData("/jogo/SB/..", true)]
+    [InlineData("/jogo/./SB//Content", true)]
+    [InlineData("/jogo/..nome/X", true)]
+    [InlineData("/jogo/Nome./X", true)]
     [InlineData("/saida/jogo", false)]
     public void Reconhece_o_que_esta_dentro_da_pasta_do_jogo(string path, bool inside) =>
         Assert.Equal(inside, new GameLayout("/jogo").Contains(path));
+
+    [Theory]
+    [InlineData("/jogo/A/B.pak", true, "A/B.pak")]
+    [InlineData("/JOGO/A", true, "A")]
+    [InlineData("/jogo", false, ".")]
+    [InlineData("/jogo/", false, ".")]
+    [InlineData("/jogo/A/..", false, ".")]
+    [InlineData("/jogo/A/../../B", false, "../B")]
+    public void O_caminho_a_partir_da_pasta_so_fica_abaixo_dela_se_nao_volta(string path, bool below, string relative)
+    {
+        Assert.Equal(below, GameLayout.IsBelow("/jogo", path));
+        // Sem diferenciar maiúsculas, como o disco do Windows.
+        Assert.Equal(relative, GameLayout.RelativeTo("/jogo", path).TrimEnd('/'));
+    }
 
     [Fact]
     public void Trava_recusa_escrita_na_pasta_do_jogo()

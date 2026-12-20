@@ -112,7 +112,7 @@ Layout de staging para empacotar: `package\SB\Content\Local\Data\<Tabela>.uasset
 Alternativa: Python + PySide6 chamando UAssetGUI, como faz o StellarTool. Funciona, mas herda o JSON gigante e as falhas silenciosas. Só vale a pena se você quiser reaproveitar o código Python dele.
 
 ### 4.2 Regras invioláveis
-1. **Nunca escrever na pasta do jogo sem confirmação explícita** do usuário, e **nunca apagar**. Desativar um mod = mover para `Paks\~mods_disabled\` com `.disabled` no nome (o padrão), renomear no lugar com `.disabled` ou compactar num zip na pasta do mod. `~mods_disabled` é exclusivamente para mods desativados: nada mais vai para lá, nem cópias de pacotes desinstalados, nem a versão anterior de um pacote reinstalado, nem cópias de segurança, nem registros. Há três exceções ao "nunca apagar", todas pedidas pelo usuário. A do zip: os originais só saem depois que o zip é relido e o SHA-256 de cada arquivo confere, e, ao desfazer, o zip só sai depois que cada arquivo volta, conferido. A das pastas que ficam vazias: ao instalar, saem de `~mods` as dos mods que saíram de lá, e desfazer a instalação as cria de novo; ao desfazer, saem as que ela mesma criou. Uma pasta que já estava vazia, ou que tem qualquer coisa dentro, fica. A do pacote: ao desfazer, a cópia que a instalação pôs em `~mods` é apagada, e, numa reinstalação, a versão anterior também, porque reinstalar não é desativar. Nos dois casos, o usuário pode mandar antes uma cópia para uma pasta que escolher, fora do jogo, e o plano avisa quando não há outra igual em lugar nenhum, conferida pelo SHA-256. Tirar o pacote também da pasta de saída só acontece se o usuário pedir.
+1. **Nunca escrever na pasta do jogo sem confirmação explícita** do usuário, e **nunca apagar**. Desativar um mod = mover para `Paks\~mods_disabled\` com `.disabled` no nome (o padrão), renomear no lugar com `.disabled` ou compactar num zip na pasta do mod. `~mods_disabled` é exclusivamente para mods desativados: nada mais vai para lá, nem cópias de pacotes desinstalados, nem a versão anterior de um pacote reinstalado, nem cópias de segurança, nem registros. Há três exceções ao "nunca apagar", todas pedidas pelo usuário. A do zip: os originais só saem depois que o zip é relido e o SHA-256 de cada arquivo confere, e, ao desfazer, o zip só sai depois que cada arquivo volta, conferido. A das pastas que ficam vazias: ao instalar, saem de `~mods` as dos mods que saíram de lá, e desfazer a instalação as cria de novo; ao desfazer, saem as que ela mesma criou. Uma troca de perfil segue a mesma regra, em `~mods` e em `~mods_disabled`, e só move arquivos. Uma pasta que já estava vazia, ou que tem qualquer coisa dentro, fica. A do pacote: ao desfazer, a cópia que a instalação pôs em `~mods` é apagada, e, numa reinstalação, a versão anterior também, porque reinstalar não é desativar. Nos dois casos, o usuário pode mandar antes uma cópia para uma pasta que escolher, fora do jogo, e o plano avisa quando não há outra igual em lugar nenhum, conferida pelo SHA-256. Tirar o pacote também da pasta de saída só acontece se o usuário pedir.
 2. **Nunca parsear binário de uasset à mão**: tudo passa por UAssetAPI, retoc ou repak.
 3. **Round-trip fiel**: carregar e salvar sem mudanças tem de produzir bytes idênticos. Há um teste automatizado para isso.
 4. **O original do mod é imutável**: edição e merge sempre geram pacotes novos.
@@ -251,6 +251,7 @@ sbmod edit <mod> --off <grupo>     # gera <mod>_edited_P sem aquele grupo
 sbmod merge <mods…> --out ZZ_Merged_P [--resolutions res.json]
 sbmod install <pacote> [--disable <mods…>]   # pede confirmação, move originais
 sbmod rollback <manifest>          # desfaz uma instalação
+sbmod profile [save|use|undo|rename|delete]  # guarda conjuntos de mods e troca de um para outro
 ```
 
 ---
@@ -317,7 +318,8 @@ Cada fase só termina quando os critérios de aceite passam.
 ### F9 — Extras (backlog)
 - Inspecionar zips/rars/7z de `D:\Modding\Stellar Blade\Downloads` **antes** de instalar. **Feito** ([F9-DOWNLOADS.md](F9-DOWNLOADS.md)).
   - **Aceite**: listar tudo o que há na pasta, sem instalar nem alterar nada, com um motivo claro para cada arquivo que não puder ser lido.
-- Perfis de mods (conjuntos ativáveis).
+- Perfis de mods (conjuntos ativáveis). **Feito** ([F9-PERFIS.md](F9-PERFIS.md)), conferido no jogo pelo teste 10.
+  - **Aceite**: salvar o conjunto atual, trocar para outro perfil e voltar, com `~mods` idêntica ao que era, byte a byte.
 - Descrições por LLM (§6.5).
 - Leitura de configs Lua do UE4SS para o inventário.
 - Editar e juntar os mods cujos arquivos que não são tabela hoje não podem ser reempacotados (51 com import de um pacote de outro mod, 27 com extração que falha): copiar o chunk Zen cru, sem conversão.

@@ -108,6 +108,28 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
     public Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed) =>
         RunAsync(() => Task.FromResult(workspace.Installer.Rollback(record, confirmed.Code, confirmed.PackageFiles.Count > 0, confirmed.BackupFolder)), CancellationToken.None);
 
+    public Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation) => RunAsync(() => workspace.Profiles.ViewAsync(refresh, cancellation), cancellation);
+
+    public string? FindProfileName(string name) => workspace.Profiles.FindName(name);
+
+    public Task<ModProfile> SaveProfileAsync(string name, bool replace, CancellationToken cancellation) => RunAsync(() => workspace.Profiles.SaveAsync(name, replace, cancellation), cancellation);
+
+    public Task RenameProfileAsync(string name, string newName, CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Profiles.Rename(name, newName)), cancellation);
+
+    public Task DeleteProfileAsync(string name, CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Profiles.Delete(name)), cancellation);
+
+    public Task<SwitchPreview> PlanSwitchAsync(string profile, CancellationToken cancellation) => RunAsync(() => workspace.Profiles.PlanAsync(profile, cancellation), cancellation);
+
+    public Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Profiles.PlanUndo()), cancellation);
+
+    public Task SwitchAsync(SwitchPreview confirmed) => RunAsync(
+        () =>
+        {
+            workspace.Profiles.Execute(confirmed, confirmed.Plan.Code);
+            return Task.FromResult(true);
+        },
+        CancellationToken.None);
+
     public void Dispose() => _turn.Dispose();
 
     private async Task<T> RunAsync<T>(Func<Task<T>> action, CancellationToken cancellation)

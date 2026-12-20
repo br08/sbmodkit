@@ -6,16 +6,9 @@ using Spectre.Console;
 
 namespace SbModKit.Cli.Commands;
 
-/// <summary><c>sbmod install</c> e <c>sbmod rollback</c>: os únicos comandos que mexem na pasta do jogo (F5).</summary>
+/// <summary><c>sbmod install</c> e <c>sbmod rollback</c>: com a troca de perfil (<see cref="ProfileCommand"/>), os únicos comandos que mexem na pasta do jogo (F5).</summary>
 internal static class InstallCommand
 {
-    private const string Yes = "sim";
-
-    private static readonly Option<string?> Confirm = new("--confirm")
-    {
-        Description = "Código que confirma o plano sem perguntar. O comando o mostra quando não há terminal para digitar.", HelpName = "código",
-    };
-
     public static Command CreateInstall()
     {
         var package = new Argument<string>("pacote") { Description = "Nome do pacote na pasta de saída, ou o caminho da pasta dele." };
@@ -30,7 +23,7 @@ internal static class InstallCommand
             Description = "Numa reinstalação, manda para esta pasta a versão do pacote que já está instalada, antes de apagá-la de ~mods. O plano avisa quando ela não existe em nenhum outro lugar.",
             HelpName = "pasta",
         };
-        var command = new Command("install", "Põe um pacote gerado em ~mods e tira os mods que ele substitui. Mostra o plano e pede confirmação.") { package, disable, method, backup, Confirm };
+        var command = new Command("install", "Põe um pacote gerado em ~mods e tira os mods que ele substitui. Mostra o plano e pede confirmação.") { package, disable, method, backup, Confirmation.Option };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var mods = new List<ModPackage>();
@@ -55,7 +48,7 @@ internal static class InstallCommand
                         : "nesses arquivos valeria o pacote, e o que ele muda neles deixaria de ter efeito";
                 AnsiConsole.MarkupLineInterpolated($"[red]![/] {mod.Id} continua ligado e traz arquivos que também estão no pacote; {effect}. Para tirá-lo: --disable \"{mod.Name}\"");
             }
-            if (!IsConfirmed(parse, preview.Plan)) return CliContext.NeedsDecision;
+            if (!Confirmation.IsGiven(parse, preview.Plan.Code, Promise(preview.Plan))) return CliContext.NeedsDecision;
 
             workspace.Installer.Execute(preview.Plan, preview.Plan.Code);
             AnsiConsole.MarkupLine("[green]Instalado.[/] Para desfazer:");
@@ -82,7 +75,7 @@ internal static class InstallCommand
             Description = "Guarda nesta pasta uma cópia da versão instalada do pacote antes de apagá-la de ~mods. Útil quando ela não existe em nenhum outro lugar; o plano avisa.",
             HelpName = "pasta",
         };
-        var command = new Command("rollback", "Desfaz uma instalação: o pacote é apagado de ~mods, os mods que estavam lá voltam, e saem as pastas que ela criou e que ficaram vazias.") { record, deletePackage, backup, Confirm };
+        var command = new Command("rollback", "Desfaz uma instalação: o pacote é apagado de ~mods, os mods que estavam lá voltam, e saem as pastas que ela criou e que ficaram vazias.") { record, deletePackage, backup, Confirmation.Option };
         command.SetWorkspaceAction((workspace, parse, _) =>
         {
             if (parse.GetValue(record) is not { } argument)
@@ -103,7 +96,7 @@ internal static class InstallCommand
             {
                 AnsiConsole.MarkupLineInterpolated($"[yellow]Atenção:[/] a versão anterior de {plan.Package} não volta para ~mods, porque não ficou uma cópia dela, ou a que ficou mudou.");
             }
-            if (!IsConfirmed(parse, plan)) return Task.FromResult(CliContext.NeedsDecision);
+            if (!Confirmation.IsGiven(parse, plan.Code, Promise(plan))) return Task.FromResult(CliContext.NeedsDecision);
             var result = workspace.Installer.Rollback(path, plan.Code, plan.PackageFiles.Count > 0, backupFolder);
             AnsiConsole.MarkupLine("[green]Desfeito.[/]");
             PrintKept(plan.EmptyFolders.Except(result.RemovedFolders, StringComparer.OrdinalIgnoreCase), workspace.Game.Paks);
@@ -202,24 +195,4 @@ internal static class InstallCommand
     /// <summary>Numa reinstalação, a promessa vale para tudo fora a versão anterior do pacote, que é dita antes.</summary>
     private static string Previous(InstallPlan plan, string promise) =>
         plan.PreviousPromise is { } previous ? $"{previous} Fora ela, {char.ToLowerInvariant(promise[0])}{promise[1..]}" : promise;
-
-    /// <summary>A regra 1 da §4.2: sem um "sim" explícito, nada acontece.</summary>
-    private static bool IsConfirmed(ParseResult parse, InstallPlan plan)
-    {
-        if (parse.GetValue(Confirm) is { } code)
-        {
-            if (code == plan.Code) return true;
-            AnsiConsole.MarkupLineInterpolated($"[yellow]O código {code} não é o deste plano.[/] Nada foi feito. Confira o plano acima e, se estiver certo, rode de novo com --confirm {plan.Code}");
-            return false;
-        }
-        if (!AnsiConsole.Profile.Capabilities.Interactive || Console.IsInputRedirected)
-        {
-            AnsiConsole.MarkupLineInterpolated($"Nada foi feito. Para confirmar este plano, rode de novo com [bold]--confirm {plan.Code}[/]");
-            return false;
-        }
-        AnsiConsole.MarkupLineInterpolated($"Feche o jogo antes de continuar. {Promise(plan)}");
-        if (AnsiConsole.Prompt(new TextPrompt<string>($"Digite [bold]{Yes}[/] para confirmar:").AllowEmpty()).Trim().Equals(Yes, StringComparison.OrdinalIgnoreCase)) return true;
-        AnsiConsole.MarkupLine("Nada foi feito.");
-        return false;
-    }
 }

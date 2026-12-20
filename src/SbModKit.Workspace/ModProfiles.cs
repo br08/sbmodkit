@@ -1,0 +1,169 @@
+using SbModKit.Core;
+using SbModKit.Core.Domain;
+using SbModKit.Install;
+using SbModKit.Merge;
+
+namespace SbModKit.Workspace;
+
+/// <summary>Um perfil guardado e o que trocar para ele faria agora.</summary>
+/// <param name="Plan">Nulo se não dá para trocar para ele; o motivo está em <paramref name="Problem"/>.</param>
+public sealed record ProfileState(ModProfile Profile, SwitchPlan? Plan, string? Problem = null)
+{
+    /// <summary><c>~mods</c> está exatamente como o perfil foi guardado.</summary>
+    public bool IsCurrent => Plan?.IsCurrent == true;
+
+    /// <summary>Nada a mover, mas falta um mod do perfil, ou um deles foi atualizado.</summary>
+    public bool IsCurrentWithChanges => Plan is { Steps.Count: 0, IsCurrent: false };
+}
+
+/// <summary>A última troca de perfil que não foi desfeita.</summary>
+/// <param name="Problem">Por que ela não pode ser desfeita; nulo se pode.</param>
+public sealed record LastSwitch(string Path, SwitchRecord Record, string? Problem);
+
+/// <param name="ModsOn">Quantos mods em pak estão ligados em <c>~mods</c>.</param>
+/// <param name="Unreadable">O motivo de cada arquivo da pasta dos perfis que não pôde ser lido.</param>
+/// <param name="Interruption">Algo foi interrompido no meio e precisa ser desfeito antes de qualquer troca; nulo se não.</param>
+public sealed record ProfileOverview(IReadOnlyList<ProfileState> Profiles, int ModsOn, LastSwitch? LastSwitch, IReadOnlyList<string> Unreadable, string? Interruption)
+{
+    /// <summary>
+    /// Os mods de <c>~mods_disabled</c> sem <c>.disabled</c> no nome. O jogo procura <c>.pak</c> em todas as subpastas de
+    /// <c>Paks</c> e provavelmente ainda os carrega, qualquer que seja o perfil.
+    /// </summary>
+    public IReadOnlyList<string> StillLoaded { get; init; } = [];
+
+    /// <summary>O conjunto ligado é o de um perfil, mas faltam mods dele ou alguns foram atualizados.</summary>
+    public bool IsAlmostSaved => !IsSaved && Profiles.Any(p => p.IsCurrentWithChanges);
+
+    /// <summary>O conjunto ligado agora está guardado em algum perfil.</summary>
+    public bool IsSaved => Profiles.Any(p => p.IsCurrent);
+}
+
+/// <param name="Archives">Arquivos compactados com o nome do mod, em <c>~mods</c> ou <c>~mods_disabled</c>. A troca não os extrai.</param>
+public sealed record MissingMod(string Mod, IReadOnlyList<string> Archives);
+
+/// <summary>Uma troca de perfil, ou o desfazer de uma, antes da confirmação.</summary>
+public sealed record SwitchPreview(SwitchPlan Plan)
+{
+    public IReadOnlyList<MissingMod> Missing { get; init; } = [];
+
+    /// <summary>O conjunto de agora está guardado em algum perfil: dá para voltar a ele quando quiser.</summary>
+    public bool IsSaved { get; init; } = true;
+
+    /// <summary>Ao desfazer, o registro da troca.</summary>
+    public string? Record { get; init; }
+}
+
+/// <summary>
+/// Os perfis de mods para a linha de comando e a interface: guardar o conjunto ligado, ver o que cada troca faria, trocar e
+/// desfazer. Todo plano é feito com a pasta lida na hora.
+/// </summary>
+/// <param name="scan">Todos os mods da instalação; com verdadeiro, lidos de novo.</param>
+public sealed class ModProfiles(GameLayout game, Installer installer, ProfileStore store, Func<bool, CancellationToken, Task<IReadOnlyList<ModPackage>>> scan)
+{
+    /// <param name="refresh">Lê de novo a pasta do jogo.</param>
+    public async Task<ProfileOverview> ViewAsync(bool refresh = false, CancellationToken cancellation = default)
+    {
+        var mods = await scan(refresh, cancellation);
+        var unreadable = new List<string>();
+        var interruption = installer.FindInterruption();
+        var states = new List<ProfileState>();
+        foreach (var profile in store.All(unreadable))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            states.Add(interruption is null ? StateOf(profile, mods) : new ProfileState(profile, Plan: null));
+        }
+        return new ProfileOverview(states, mods.Count(m => m.IsMergeable && m.Enabled), CanReadSwitches() ? FindLastSwitch() : null, unreadable, interruption)
+        {
+            StillLoaded = [.. mods.Where(m => m is { IsMergeable: true, Pak: { } pak } && GameLayout.IsIn(game.DisabledMods, pak)).Select(m => m.Id)],
+        };
+
+        // O motivo de um registro ilegível já está em Interruption.
+        bool CanReadSwitches()
+        {
+            try
+            {
+                installer.Switches();
+                return true;
+            }
+            catch (InstallException)
+            {
+                return false;
+            }
+        }
+    }
+
+    /// <summary>O nome, como está guardado, do perfil que já usa este nome; nulo se ele está livre.</summary>
+    public string? FindName(string name) => store.FindName(name);
+
+    /// <summary>Guarda os mods ligados agora.</summary>
+    /// <param name="replace">Passa por cima de um perfil com o mesmo nome.</param>
+    public async Task<ModProfile> SaveAsync(string name, bool replace = false, CancellationToken cancellation = default)
+    {
+        var profile = installer.Capture(name, await scan(true, cancellation));
+        store.Save(profile, replace);
+        return profile;
+    }
+
+    /// <returns>O nome como ficou.</returns>
+    public string Rename(string name, string newName) => store.Rename(name, newName);
+
+    /// <summary>Apaga só o perfil; os mods ficam onde estão.</summary>
+    /// <returns>O nome do perfil, como estava guardado.</returns>
+    public string Delete(string name) => store.Delete(name);
+
+    /// <summary>O que trocar para o perfil faria. Não toca em nada.</summary>
+    public async Task<SwitchPreview> PlanAsync(string name, CancellationToken cancellation = default)
+    {
+        var profile = store.Get(name);
+        var mods = await scan(true, cancellation);
+        var plan = installer.PlanSwitch(profile, mods);
+        return new SwitchPreview(plan)
+        {
+            Missing = [.. plan.Missing.Select(m => new MissingMod(m, [.. Rebaser.ZippedCopies(game, ModReference.NameOf(m))]))],
+            IsSaved = plan.IsCurrent || store.All().Any(p => StateOf(p, mods).IsCurrent),
+        };
+    }
+
+    /// <summary>O que desfazer a última troca faria. Não toca em nada.</summary>
+    /// <exception cref="InstallException">Não há o que desfazer, ou os mods mudaram de lugar depois.</exception>
+    public SwitchPreview PlanUndo()
+    {
+        var path = installer.LastSwitch()?.Path ?? throw new InstallException("Não há uma troca de perfil a desfazer.");
+        return new SwitchPreview(installer.PlanSwitchBack(path)) { Record = path };
+    }
+
+    /// <summary>Executa um plano que o usuário viu e confirmou. Escreve na pasta do jogo.</summary>
+    /// <param name="confirmation">O código do plano.</param>
+    public void Execute(SwitchPreview preview, string confirmation)
+    {
+        if (preview.Record is { } record) installer.SwitchBack(record, confirmation);
+        else installer.Switch(preview.Plan, confirmation);
+    }
+
+    private ProfileState StateOf(ModProfile profile, IReadOnlyList<ModPackage> mods)
+    {
+        try
+        {
+            return new ProfileState(profile, installer.PlanSwitch(profile, mods));
+        }
+        catch (InstallException e)
+        {
+            // Um perfil que não pode ser usado agora não esconde os outros.
+            return new ProfileState(profile, Plan: null, e.Message);
+        }
+    }
+
+    private LastSwitch? FindLastSwitch()
+    {
+        if (installer.LastSwitch() is not var (path, record)) return null;
+        try
+        {
+            installer.PlanSwitchBack(path);
+            return new LastSwitch(path, record, Problem: null);
+        }
+        catch (InstallException e)
+        {
+            return new LastSwitch(path, record, e.Message);
+        }
+    }
+}

@@ -1,6 +1,6 @@
 # F8: a interface
 
-A interface faz o mesmo que a linha de comando, numa janela só, com cinco telas: **Mods**, **Downloads**, **Arquivos em comum**, **Juntar mods** e **Pacotes**. Ela usa o mesmo workspace, então os pacotes, as regras de merge e as verificações são os mesmos.
+A interface faz o mesmo que a linha de comando, numa janela só, com seis telas: **Mods**, **Downloads**, **Arquivos em comum**, **Juntar mods**, **Pacotes** e **Perfis**. Ela usa o mesmo workspace, então os pacotes, as regras de merge e as verificações são os mesmos.
 
 Nada vai para a pasta do jogo sem você ver o que muda, marcar que o jogo está fechado e confirmar.
 
@@ -76,6 +76,12 @@ Os pacotes gerados, juntando a cópia da pasta de saída e a instalada: se estã
 
 Embaixo, as instalações feitas pelo programa, com **Desfazer…**.
 
+### Perfis
+
+Os conjuntos de mods guardados, com o que trocar para cada um faria e a marca **Em uso** no que está ligado. Se faltam mods de um perfil, ou se algum foi atualizado, a lista diz quais. Em cima, quantos mods estão ligados e um campo para guardar esse conjunto; um nome já usado pede **Guardar por cima dele**. A última troca tem **Desfazer…**, e cada perfil pode mudar de nome ou ser apagado, sem mexer nos mods.
+
+**Trocar…** abre a confirmação, com o que entra, o que sai e cada arquivo, e só vale com **O jogo está fechado** marcado. Se o conjunto de agora não está em nenhum perfil, ela oferece guardá-lo antes. As regras da troca estão em [F9-PERFIS.md](F9-PERFIS.md).
+
 ### A confirmação de instalação
 
 Antes de instalar ou desfazer, uma janela mostra o que muda na pasta do jogo: que mods saem e como, e que pacote entra. **Ver cada arquivo** lista cada cópia, movimentação, renomeação e compactação, na ordem. A lista termina com as pastas que vão ficar vazias: ao instalar, as dos mods que saem de `~mods`; ao desfazer, as que a instalação criou. O rodapé avisa que elas saem.
@@ -95,6 +101,7 @@ Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma ca
 | Downloads | a pasta escolhida em **Mudar a pasta…**, na tela **Downloads**, ou `Modding\Stellar Blade\Downloads` em alguma das unidades. O programa só a lê. A escolha fica em `downloads`, no `settings.json`. |
 | Configurações | `%APPDATA%\SbModKit\settings.json` |
 | Registros das instalações | `%APPDATA%\SbModKit\instalacoes`. Os das versões anteriores, em `~mods_disabled`, continuam sendo lidos. |
+| Perfis | `%APPDATA%\SbModKit\perfis`, um arquivo por perfil |
 | Erros que o programa não soube explicar | `%LOCALAPPDATA%\SbModKit\erros.log`. A janela mostra a mensagem e o caminho do arquivo, e continua aberta. |
 
 ## O que fica só na linha de comando

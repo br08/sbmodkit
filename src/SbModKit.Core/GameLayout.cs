@@ -44,11 +44,32 @@ public sealed record GameLayout(string Root)
     /// <summary>Verdadeiro se o caminho é a pasta dada ou está dentro dela.</summary>
     public static bool IsIn(string folder, string path)
     {
+        if (TextBelow(folder, path) is not null) return true;
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         // O disco do Windows não diferencia maiúsculas, nem quando é visto pelo WSL.
         return full.Equals(root, StringComparison.OrdinalIgnoreCase)
             || full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Verdadeiro se o caminho está dentro da pasta, e não é ela.</summary>
+    public static bool IsBelow(string folder, string path) => TextBelow(folder, path) is not null || (IsIn(folder, path) && !IsIn(path, folder));
+
+    /// <summary>O caminho a partir da pasta, como o <see cref="Path.GetRelativePath"/>, sem ir ao disco no caso comum.</summary>
+    public static string RelativeTo(string folder, string path) => TextBelow(folder, path) ?? Path.GetRelativePath(folder, path);
+
+    /// <summary>
+    /// O resto do caminho, se ele começa pela pasta letra por letra e não volta atrás com <c>..</c>: aí está dentro dela com
+    /// certeza. No Windows, normalizar um caminho com <c>~</c>, como o de <c>~mods</c>, vai ao disco, porque ele pode ser um
+    /// nome curto; com centenas de arquivos, isso soma segundos. Nulo se só a normalização pode responder, como num nome que
+    /// termina em ponto ou espaço: o Windows os tira, e <c>".. "</c> pode virar <c>..</c>.
+    /// </summary>
+    private static string? TextBelow(string folder, string path)
+    {
+        var root = Path.TrimEndingDirectorySeparator(folder);
+        if (!Path.IsPathFullyQualified(root) || path.Length <= root.Length + 1 || path[root.Length] != Path.DirectorySeparatorChar || !path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return null;
+        var rest = path[(root.Length + 1)..];
+        return rest.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).All(p => p.Length > 0 && p[^1] is not ('.' or ' ')) ? rest : null;
     }
 
     /// <summary>
