@@ -125,6 +125,13 @@ public sealed partial class Installer
         : [];
 
     /// <summary>
+    /// A última troca que não foi desfeita; nula se não há. Uma que parou antes do primeiro passo, ou que voltou inteira e
+    /// só não chegou a anotar o fim, não mexeu em nada, e não conta.
+    /// </summary>
+    public (string Path, SwitchRecord Record)? LastSwitch() =>
+        Switches().Where(s => s.Record.UndoneAt is null && (s.Record.FinishedAt is not null || CountDone(s.Record) != 0)).Select(s => ((string, SwitchRecord)?)s).FirstOrDefault();
+
+    /// <summary>
     /// O que desfazer uma troca faria: cada arquivo volta para onde estava. Só vale para a mais recente, porque as outras já
     /// foram mexidas por ela; para voltar a um conjunto mais antigo, troca-se para o perfil dele. Serve também para uma
     /// que foi interrompida: só o que ela chegou a mover volta.
@@ -133,14 +140,15 @@ public sealed partial class Installer
     {
         var record = SwitchRecord.Load(recordPath);
         if (record.UndoneAt is not null) throw new InstallException($"Esta troca já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
-        if (Switches().FirstOrDefault(s => s.Record.UndoneAt is null).Path is { } latest && !Path.GetFullPath(recordPath).Equals(Path.GetFullPath(latest), StringComparison.OrdinalIgnoreCase))
+        EnsureNoInterruptedInstall();
+        if (LastSwitch()?.Path is { } latest && !Path.GetFullPath(recordPath).Equals(Path.GetFullPath(latest), StringComparison.OrdinalIgnoreCase))
         {
             throw new InstallException("Só a última troca de perfil pode ser desfeita. Para voltar a um conjunto mais antigo, troque para o perfil dele.");
         }
         // Um registro editado à mão não consegue apontar outra pasta.
         if (record.Steps.Any(s => s.Kind != StepKind.Move || !IsModFile(s.Source) || !IsModFile(s.Target))) throw new InstallException($"{recordPath} aponta para fora das pastas de mods.");
         if (CountDone(record) is not { } done) throw new InstallException($"Não dá para desfazer a troca para {record.Profile}: os arquivos dos mods mudaram de lugar depois dela. Troque para o perfil que você quer.");
-        if (done == 0) throw new InstallException("Não há nada a desfazer: a troca parou antes de mover o primeiro arquivo.");
+        if (done == 0) throw new InstallException("Não há nada a desfazer: os arquivos já estão onde estavam antes da troca.");
         List<InstallStep> steps = [.. record.Steps.Take(done).Reverse().Select(Reversed)];
         var touched = steps.Select(s => s.Mod).ToHashSet(StringComparer.Ordinal);
         return new SwitchPlan
@@ -156,13 +164,17 @@ public sealed partial class Installer
         var plan = PlanSwitchBack(recordPath);
         if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
         var created = FoldersCreatedBy(plan.Steps);
+        var record = SwitchRecord.Load(recordPath);
+        // Desfeita pela metade, a troca fica como uma que parou no mesmo ponto. O registro diz isso antes do primeiro
+        // passo: se a energia cair no meio, desfazer de novo continua de onde parou.
+        (record with { FinishedAt = null }).Save(recordPath);
         if (RunAll(plan.Steps) is ({ } e, var stuck))
         {
             if (stuck is not null) throw new InstallException($"Não consegui desfazer a troca de perfil ({e.Message}) nem voltar ao que era antes ({stuck.Message}). Feche o jogo e tente desfazer de novo.", e);
+            record.Save(recordPath);
             RemoveEmptyFolders(created);
             throw new InstallException($"Não consegui desfazer a troca de perfil, e nada mudou: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
         }
-        var record = SwitchRecord.Load(recordPath);
         (record with { UndoneAt = DateTimeOffset.Now }).Save(recordPath);
         RemoveEmptyFolders(record.CreatedFolders);
     }
@@ -299,7 +311,8 @@ public sealed partial class Installer
     {
         // Pelo texto, e não por GetFullPath, que no Windows iria ao disco a cada arquivo (veja OnePerFolder).
         var parts = path.Split('/');
-        return parts.All(p => p.Length > 0 && p is not ("." or "..") && p.IndexOfAny(['\\', ':']) < 0)
+        // O Windows tira os pontos e os espaços do fim de um nome: ".. " também voltaria uma pasta.
+        return parts.All(p => p.TrimEnd('.', ' ').Length > 0 && p.IndexOfAny(['\\', ':']) < 0)
             ? Path.Combine([game.Mods, .. parts])
             : throw new InstallException($"O perfil {profile.Name} aponta para fora de ~mods: {path}");
     }
@@ -343,8 +356,9 @@ public sealed partial class Installer
     /// <summary>Com uma troca pela metade, nada mais pode mexer nos mods: o que ela moveu deixaria de poder voltar.</summary>
     private void EnsureNoInterruptedSwitch()
     {
-        var interrupted = Switches().FirstOrDefault(s => s.Record is { FinishedAt: null, UndoneAt: null } && CountDone(s.Record) is { } done && done > 0 && done < s.Record.Steps.Count).Record;
-        if (interrupted is not null) throw new InstallException($"A troca para o perfil {interrupted.Profile}, de {interrupted.StartedAt:yyyy-MM-dd HH:mm}, foi interrompida no meio. Desfaça-a antes.");
+        // Só a última pode estar assim, porque ela impede as seguintes. O registro de uma mais antiga que não chegou a mover
+        // nada pode casar, por acaso, com o que outra deixou.
+        if (LastSwitch()?.Record is { FinishedAt: null } interrupted && CountDone(interrupted) is { } done && done < interrupted.Steps.Count) throw new InstallException($"A troca para o perfil {interrupted.Profile}, de {interrupted.StartedAt:yyyy-MM-dd HH:mm}, foi interrompida no meio. Desfaça-a antes.");
     }
 
     /// <summary>Por que nenhuma troca pode ser feita agora: algo foi interrompido no meio. Nulo se está tudo certo.</summary>
@@ -364,6 +378,11 @@ public sealed partial class Installer
     private void EnsureNothingInterrupted()
     {
         EnsureNoInterruptedSwitch();
+        EnsureNoInterruptedInstall();
+    }
+
+    private void EnsureNoInterruptedInstall()
+    {
         // Um pacote copiado pela metade pode parecer um mod inteiro. Um registro sem nada mais a desfazer não atrapalha.
         var install = Records().Select(r => r.Record).FirstOrDefault(r => r is { FinishedAt: null, UndoneAt: null } && StepsToUndo(r, backup: null).Steps.Count > 0);
         if (install is not null) throw new InstallException($"A instalação de {install.Package}, de {install.StartedAt:yyyy-MM-dd HH:mm}, foi interrompida no meio. Desfaça-a antes: {RollbackCommand(install.Package)}");

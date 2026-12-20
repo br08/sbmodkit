@@ -28,9 +28,8 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     /// <summary>No que o resultado não vai ser igual ao que foi guardado.</summary>
     public IReadOnlyList<string> Notes { get; } =
     [
-        .. preview.Missing.Select(m => m.Archives.Count == 0
-            ? $"{ModReference.NameOf(m.Mod)} não está mais em ~mods nem em ~mods_disabled. A troca é feita sem ele."
-            : $"{ModReference.NameOf(m.Mod)} só aparece compactado, em {Path.GetRelativePath(game.Paks, m.Archives[0])}. A troca não extrai arquivos: se quiser o mod, extraia-o antes."),
+        .. NotesOf([.. preview.Missing.Where(m => m.Archives.Count > 0)], game),
+        .. NotesOf([.. preview.Missing.Where(m => m.Archives.Count == 0)], game),
         .. preview.Plan.Changed.Count == 0 ? (IEnumerable<string>)[] :
         [
             $"{Counted.Of(preview.Plan.Changed.Count, "mod foi atualizado", "mods foram atualizados")} depois que o perfil foi guardado, e vale a versão de agora: {Names(preview.Plan.Changed)}.",
@@ -86,6 +85,27 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
 
     [RelayCommand]
     private void Cancel() => close();
+
+    /// <summary>Um aviso só para todos: um perfil antigo pode ter dezenas de mods faltando.</summary>
+    /// <param name="missing">Todos com um arquivo compactado, ou todos sem.</param>
+    private static IEnumerable<string> NotesOf(IReadOnlyList<MissingMod> missing, GameLayout game)
+    {
+        if (missing.Count == 0) yield break;
+        var one = missing.Count == 1;
+        if (missing[0].Archives.Count == 0)
+        {
+            yield return one
+                ? $"{ModReference.NameOf(missing[0].Mod)} não está mais em ~mods nem em ~mods_disabled. A troca é feita sem ele."
+                : $"{missing.Count} mods não estão mais em ~mods nem em ~mods_disabled, e a troca é feita sem eles: {Names(missing.Select(m => m.Mod))}.";
+            yield break;
+        }
+        yield return (one
+            ? $"{ModReference.NameOf(missing[0].Mod)} só aparece compactado, em {Archive(missing[0])}."
+            : $"{missing.Count} mods só aparecem compactados: {string.Join(", ", missing.Select(m => $"{ModReference.NameOf(m.Mod)} ({Archive(m)})"))}.")
+            + $" A troca não extrai arquivos: se quiser {(one ? "o mod, extraia-o" : "os mods, extraia-os")} antes.";
+
+        string Archive(MissingMod mod) => Path.GetRelativePath(game.Paks, mod.Archives[0]);
+    }
 
     private static string TitleOf(SwitchChange kind, int count) => kind switch
     {

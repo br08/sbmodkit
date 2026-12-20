@@ -310,6 +310,114 @@ public sealed class SwitchTests : IDisposable
         Assert.NotEmpty(_installer.PlanRollback(install).Steps);
     }
 
+    /// <summary>
+    /// Desfazer também pode ser interrompido. O registro precisa dizer isso antes do primeiro passo, ou os mods divididos
+    /// entre duas pastas contariam como faltando.
+    /// </summary>
+    [Fact]
+    public void Desfazer_uma_troca_que_para_no_meio_pode_ser_retomado()
+    {
+        Add("A_P", "a");
+        Add("B_P", "b");
+        Add("C_P", "c", "~mods_disabled");
+        var before = Snapshot();
+        var home = _installer.Capture("Casa", Scan());
+        var record = Switch(Profile(("C_P", "c")), Scan());
+        var after = Snapshot();
+
+        // Sem conseguir anotar o começo, nada pode sair do lugar.
+        if (!OperatingSystem.IsWindows())
+        {
+            var folder = Path.GetDirectoryName(record)!;
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            try
+            {
+                Assert.ThrowsAny<Exception>(() => _installer.SwitchBack(record, _installer.PlanSwitchBack(record).Code));
+            }
+            finally
+            {
+                File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+            Assert.Equal(after, Snapshot());
+        }
+
+        // Para em cada um dos passos da volta.
+        var steps = _installer.PlanSwitchBack(record).Steps;
+        for (var done = 1; done <= steps.Count; done++)
+        {
+            (SwitchRecord.Load(record) with { FinishedAt = null }).Save(record);
+            foreach (var step in steps.Take(done))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(step.Target)!);
+                File.Move(step.Source, step.Target);
+            }
+            if (done == steps.Count) break;
+            Assert.Contains("foi interrompida no meio", Assert.Throws<InstallException>(() => _installer.PlanSwitch(home, Scan())).Message);
+            _installer.SwitchBack(record, _installer.PlanSwitchBack(record).Code);
+            AssertSame(done, before, Snapshot());
+            record = Switch(Profile(("C_P", "c")), Scan());
+            steps = _installer.PlanSwitchBack(record).Steps;
+        }
+        // Só faltou anotar o fim: não há o que desfazer, e nada mais fica travado.
+        Assert.Null(_installer.LastSwitch());
+        Assert.True(_installer.PlanSwitch(home, Scan()).IsCurrent);
+    }
+
+    /// <summary>Uma troca que parou antes do primeiro passo deixa um registro que outra, depois dela, não pode fazer parecer pela metade.</summary>
+    [Fact]
+    public void Um_registro_velho_sem_nada_feito_nao_trava_depois_de_outra_troca()
+    {
+        Add("A_P", "a");
+        Add("B_P", "b");
+        Add("C_P", "c");
+        Interrupt(_installer.PlanSwitch(Profile(("C_P", "c")), Scan()), done: 0);
+
+        var record = Switch(Profile(("B_P", "b"), ("C_P", "c")), Scan());
+
+        Assert.Null(_installer.FindInterruption());
+        Assert.Equal(record, _installer.LastSwitch()?.Path);
+        _installer.SwitchBack(record, _installer.PlanSwitchBack(record).Code);
+        Assert.Equal(3, Scan().Count(m => m.Enabled));
+        Assert.Null(_installer.LastSwitch());
+    }
+
+    [Fact]
+    public void Desfazer_que_falha_deixa_a_troca_como_estava()
+    {
+        Add("A_P", "a");
+        Add("B_P", "b");
+        var record = Switch(Profile(("A_P", "a")), Scan());
+        var plan = _installer.PlanSwitchBack(record);
+        var finished = SwitchRecord.Load(record).FinishedAt;
+        if (OperatingSystem.IsWindows()) return;
+        // O último arquivo não pode sair de onde está: a pasta dele não deixa.
+        File.SetUnixFileMode(_game.DisabledMods, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            Assert.Contains("nada mudou", Assert.Throws<InstallException>(() => _installer.SwitchBack(record, plan.Code)).Message);
+        }
+        finally
+        {
+            File.SetUnixFileMode(_game.DisabledMods, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        Assert.Equal(finished, SwitchRecord.Load(record).FinishedAt);
+        _installer.SwitchBack(record, _installer.PlanSwitchBack(record).Code);
+        Assert.Equal(["A_P", "B_P"], Scan().Where(m => m.Enabled).Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task Com_uma_instalacao_pela_metade_nao_se_desfaz_uma_troca()
+    {
+        Add("A_P", "a");
+        Add("B_P", "b");
+        var switched = Switch(Profile(("A_P", "a")), Scan());
+        await InstallAsync("v1");
+        var path = _installer.FindRecord(Package);
+        (InstallRecord.Load(path) with { FinishedAt = null }).Save(path);
+
+        Assert.Contains($"Desfaça-a antes: sbmod rollback {Package}", Assert.Throws<InstallException>(() => _installer.PlanSwitchBack(switched)).Message);
+    }
+
     [Fact]
     public async Task Com_uma_instalacao_pela_metade_nao_se_troca_de_perfil()
     {
@@ -329,7 +437,7 @@ public sealed class SwitchTests : IDisposable
     public void Perfil_ou_registro_editado_nao_consegue_mexer_fora_das_pastas_de_mods()
     {
         Add("A_P", "a");
-        Assert.All((string[])["../../A_P", "Pasta/../../A_P", "/tmp/A_P", @"C:\A_P", @"..\A_P", "./A_P"], id =>
+        Assert.All((string[])["../../A_P", "Pasta/../../A_P", "/tmp/A_P", @"C:\A_P", @"..\A_P", "./A_P", ".. /A_P", "... /A_P"], id =>
             Assert.Contains("aponta para fora de ~mods", Assert.Throws<InstallException>(() => _installer.PlanSwitch(Profile((id, "a")), Scan())).Message));
 
         var record = Switch(Profile(("Nova/A_P", "a")), Scan());

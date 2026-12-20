@@ -102,6 +102,37 @@ public sealed class ModProfilesTests : IDisposable
         Assert.True((await _profiles.PlanAsync("Bom", Cancellation)).IsSaved);
     }
 
+    /// <summary>Um perfil escrito à mão sem uma das listas, ou um registro que a queda de energia deixou vazio.</summary>
+    [Fact]
+    public async Task Um_arquivo_estragado_e_apontado_sem_derrubar_a_lista()
+    {
+        DiskMods.Add(_game, "A_P", "a");
+        await _profiles.SaveAsync("Bom", cancellation: Cancellation);
+        File.WriteAllText(_root.Combine("perfis", "Sem mods.json"), """{"format":1,"name":"x","savedAt":"2026-01-01T00:00:00Z","mods":null}""");
+        File.WriteAllText(_root.Combine("perfis", "Sem arquivos.json"), """{"format":1,"name":"x","savedAt":"2026-01-01T00:00:00Z","mods":[{"id":"A_P","fingerprint":"a","files":null},null]}""");
+        Assert.Equal(2, (await _profiles.ViewAsync(cancellation: Cancellation)).Unreadable.Count);
+
+        Directory.CreateDirectory(_root.Combine("registros"));
+        File.WriteAllText(_root.Combine("registros", "x" + SwitchRecord.FileSuffix), "");
+        var view = await _profiles.ViewAsync(cancellation: Cancellation);
+        Assert.Equal(["Bom"], view.Profiles.Select(p => p.Profile.Name));
+        Assert.Contains("x" + SwitchRecord.FileSuffix, view.Interruption);
+        Assert.Null(view.LastSwitch);
+    }
+
+    /// <summary>O jeito mais natural de montar um perfil à mão não desliga o mod: o jogo procura .pak em todas as subpastas.</summary>
+    [Fact]
+    public async Task Um_mod_arrastado_para_mods_disabled_sem_mudar_o_nome_e_apontado()
+    {
+        DiskMods.Add(_game, "A_P", "a");
+        DiskMods.Add(_game, "Cabelo/B_P", "b");
+        DiskMods.Add(_game, "C_P", "c", "~mods_disabled");
+        Assert.Empty((await _profiles.ViewAsync(cancellation: Cancellation)).StillLoaded);
+        Directory.Move(Path.Combine(_game.Mods, "Cabelo"), Path.Combine(_game.DisabledMods, "Cabelo"));
+
+        Assert.Equal(["Cabelo/B_P"], (await _profiles.ViewAsync(cancellation: Cancellation)).StillLoaded);
+    }
+
     [Fact]
     public async Task Uma_troca_interrompida_aparece_uma_vez_so_e_pode_ser_desfeita()
     {

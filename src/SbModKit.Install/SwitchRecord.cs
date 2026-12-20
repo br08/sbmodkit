@@ -32,7 +32,13 @@ public sealed record SwitchRecord
     /// <summary>As pastas que não existiam antes dela; ao desfazer, saem as que ficarem vazias.</summary>
     public IReadOnlyList<string> CreatedFolders { get; init; } = [];
 
-    public void Save(string path) => File.WriteAllText(path, JsonSerializer.Serialize(this, InstallRecord.Options));
+    /// <summary>Por um arquivo temporário: uma queda de energia no meio da gravação deixaria um registro que ninguém lê.</summary>
+    public void Save(string path)
+    {
+        var temp = path + Installer.TempSuffix;
+        File.WriteAllText(temp, JsonSerializer.Serialize(this, InstallRecord.Options));
+        File.Move(temp, path, overwrite: true);
+    }
 
     /// <exception cref="InstallException">O arquivo não é um registro de troca.</exception>
     public static SwitchRecord Load(string path)

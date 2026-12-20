@@ -226,6 +226,46 @@ public sealed class ProfilesScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
+    /// <summary>Um perfil antigo, de que quase tudo sumiu: um aviso com todos, e não um para cada.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Muitos_mods_faltando_cabem_num_aviso_e_o_conjunto_de_agora_e_o_do_perfil_com_diferencas()
+    {
+        for (var i = 0; i < 4; i++) Add($"Trajes/T{i}_P", $"t{i}");
+        Add("Fica_P", "f");
+        await OpenAsync();
+        await SaveAsync("Antigo");
+        foreach (var file in Directory.GetFiles(Path.Combine(_kit.Game.Mods, "Trajes"))) File.Delete(file);
+        await Page.ReloadCommand.ExecuteAsync(null);
+        Assert.Contains("1 mod ligado agora, como no perfil Antigo, com as diferenças que aparecem nele.", Texts());
+
+        File.WriteAllText(Path.Combine(_kit.Game.Mods, "Trajes", "T0_P.zip"), "");
+        File.WriteAllText(Path.Combine(_kit.Game.Mods, "Trajes", "T1_P.zip"), "");
+        Add("Outro_P", "o");
+        await Page.ReloadCommand.ExecuteAsync(null);
+        await ClickAsync("Trocar…");
+        var zip = Path.Combine("~mods", "Trajes", "T");
+        Assert.Equal(
+            [
+                $"2 mods só aparecem compactados: T0_P ({zip}0_P.zip), T1_P ({zip}1_P.zip). A troca não extrai arquivos: se quiser os mods, extraia-os antes.",
+                "2 mods não estão mais em ~mods nem em ~mods_disabled, e a troca é feita sem eles: T2_P, T3_P.",
+            ],
+            _shell.SwitchDialog!.Notes);
+    }
+
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Mod_arrastado_para_mods_disabled_sem_mudar_o_nome_vira_aviso()
+    {
+        Add("Cabelo/A_P", "a");
+        Add("B_P", "b");
+        await OpenAsync();
+        Directory.CreateDirectory(_kit.Game.DisabledMods);
+        Directory.Move(Path.Combine(_kit.Game.Mods, "Cabelo"), Path.Combine(_kit.Game.DisabledMods, "Cabelo"));
+        await Page.ReloadCommand.ExecuteAsync(null);
+
+        Assert.Contains("1 mod está em ~mods_disabled sem .disabled no fim do nome dos arquivos, e o jogo provavelmente ainda o carrega: A_P.", Texts());
+        Screen.AssertNoBindingErrors();
+    }
+
     private void Add(string id, string content, string root = "~mods") => DiskMods.Add(_kit.Game, id, content, root);
 
     private async Task OpenAsync()

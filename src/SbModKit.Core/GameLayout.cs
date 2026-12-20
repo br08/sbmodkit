@@ -61,14 +61,15 @@ public sealed record GameLayout(string Root)
     /// <summary>
     /// O resto do caminho, se ele começa pela pasta letra por letra e não volta atrás com <c>..</c>: aí está dentro dela com
     /// certeza. No Windows, normalizar um caminho com <c>~</c>, como o de <c>~mods</c>, vai ao disco, porque ele pode ser um
-    /// nome curto; com centenas de arquivos, isso soma segundos. Nulo se só a normalização pode responder.
+    /// nome curto; com centenas de arquivos, isso soma segundos. Nulo se só a normalização pode responder, como num nome que
+    /// termina em ponto ou espaço: o Windows os tira, e <c>".. "</c> pode virar <c>..</c>.
     /// </summary>
     private static string? TextBelow(string folder, string path)
     {
         var root = Path.TrimEndingDirectorySeparator(folder);
         if (!Path.IsPathFullyQualified(root) || path.Length <= root.Length + 1 || path[root.Length] != Path.DirectorySeparatorChar || !path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return null;
         var rest = path[(root.Length + 1)..];
-        return rest.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).All(p => p.Length > 0 && p is not ("." or "..")) ? rest : null;
+        return rest.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).All(p => p.Length > 0 && p[^1] is not ('.' or ' ')) ? rest : null;
     }
 
     /// <summary>

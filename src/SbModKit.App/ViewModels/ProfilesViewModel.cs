@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SbModKit.App.Services;
+using SbModKit.Core;
 using SbModKit.Install;
 using SbModKit.Merge;
 using SbModKit.Workspace;
@@ -165,7 +166,7 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
         Profiles.Clear();
         foreach (var state in view.Profiles) Profiles.Add(new ProfileItem(Shell, Kit, state, ReadAgainAsync));
         Problems.Clear();
-        foreach (var problem in new[] { view.Interruption }.OfType<string>().Concat(view.Unreadable)) Problems.Add(problem);
+        foreach (var problem in new[] { view.Interruption }.OfType<string>().Concat(StillLoaded(view.StillLoaded)).Concat(view.Unreadable)) Problems.Add(problem);
         IsEmpty = Profiles.Count == 0;
         CurrentText = TextOf(view);
         LastSwitchText = view.LastSwitch is { } last ? $"Para o perfil {last.Record.Profile}, em {last.Record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}.{(last.Problem is null ? "" : " " + last.Problem)}" : null;
@@ -180,6 +181,14 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
         if (view.Interruption is not null) return $"{on}.";
         return view.Profiles.FirstOrDefault(p => p.IsCurrent) is { } current
             ? $"{on}, como no perfil {current.Profile.Name}."
-            : $"{on}. Este conjunto não está guardado em nenhum perfil.";
+            : view.IsAlmostSaved
+                ? $"{on}, como no perfil {view.Profiles.First(p => p.IsCurrentWithChanges).Profile.Name}, com as diferenças que aparecem nele."
+                : $"{on}. Este conjunto não está guardado em nenhum perfil.";
+    }
+
+    private static IEnumerable<string> StillLoaded(IReadOnlyList<string> mods)
+    {
+        if (mods.Count == 0) yield break;
+        yield return $"{Counted.Of(mods.Count, "mod está", "mods estão")} em ~mods_disabled sem {GameLayout.DisabledSuffix} no fim do nome dos arquivos, e o jogo provavelmente ainda {(mods.Count == 1 ? "o" : "os")} carrega: {string.Join(", ", mods.Select(ModReference.NameOf))}.";
     }
 }

@@ -17,6 +17,7 @@ public class GameLayoutTests
     [InlineData("/jogo/SB/..", true)]
     [InlineData("/jogo/./SB//Content", true)]
     [InlineData("/jogo/..nome/X", true)]
+    [InlineData("/jogo/Nome./X", true)]
     [InlineData("/saida/jogo", false)]
     public void Reconhece_o_que_esta_dentro_da_pasta_do_jogo(string path, bool inside) =>
         Assert.Equal(inside, new GameLayout("/jogo").Contains(path));

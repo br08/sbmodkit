@@ -427,7 +427,16 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
         async Task ConfirmAsync()
         {
-            if (await WriteGameAsync(writing, () => _kit!.SwitchAsync(preview))) await FinishAsync(done);
+            if (await WriteGameAsync(writing, () => _kit!.SwitchAsync(preview)))
+            {
+                await FinishAsync(done);
+                return;
+            }
+            // A janela continua aberta com o motivo. Atrás dela, a lista já mostra como a pasta ficou: se nem a volta deu
+            // certo, é lá que a troca pode ser desfeita.
+            Refresh();
+            await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
+            if (Page is not null) await Page.ShowAsync();
         }
 
         async Task<bool> SaveAsync(string name)

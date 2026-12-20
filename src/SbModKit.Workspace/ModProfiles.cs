@@ -25,6 +25,15 @@ public sealed record LastSwitch(string Path, SwitchRecord Record, string? Proble
 /// <param name="Interruption">Algo foi interrompido no meio e precisa ser desfeito antes de qualquer troca; nulo se não.</param>
 public sealed record ProfileOverview(IReadOnlyList<ProfileState> Profiles, int ModsOn, LastSwitch? LastSwitch, IReadOnlyList<string> Unreadable, string? Interruption)
 {
+    /// <summary>
+    /// Os mods de <c>~mods_disabled</c> sem <c>.disabled</c> no nome. O jogo procura <c>.pak</c> em todas as subpastas de
+    /// <c>Paks</c> e provavelmente ainda os carrega, qualquer que seja o perfil.
+    /// </summary>
+    public IReadOnlyList<string> StillLoaded { get; init; } = [];
+
+    /// <summary>O conjunto ligado é o de um perfil, mas faltam mods dele ou alguns foram atualizados.</summary>
+    public bool IsAlmostSaved => !IsSaved && Profiles.Any(p => p.IsCurrentWithChanges);
+
     /// <summary>O conjunto ligado agora está guardado em algum perfil.</summary>
     public bool IsSaved => Profiles.Any(p => p.IsCurrent);
 }
@@ -63,7 +72,24 @@ public sealed class ModProfiles(GameLayout game, Installer installer, ProfileSto
             cancellation.ThrowIfCancellationRequested();
             states.Add(interruption is null ? StateOf(profile, mods) : new ProfileState(profile, Plan: null));
         }
-        return new ProfileOverview(states, mods.Count(m => m.IsMergeable && m.Enabled), FindLastSwitch(), unreadable, interruption);
+        return new ProfileOverview(states, mods.Count(m => m.IsMergeable && m.Enabled), CanReadSwitches() ? FindLastSwitch() : null, unreadable, interruption)
+        {
+            StillLoaded = [.. mods.Where(m => m is { IsMergeable: true, Pak: { } pak } && GameLayout.IsIn(game.DisabledMods, pak)).Select(m => m.Id)],
+        };
+
+        // O motivo de um registro ilegível já está em Interruption.
+        bool CanReadSwitches()
+        {
+            try
+            {
+                installer.Switches();
+                return true;
+            }
+            catch (InstallException)
+            {
+                return false;
+            }
+        }
     }
 
     /// <summary>O nome, como está guardado, do perfil que já usa este nome; nulo se ele está livre.</summary>
@@ -102,7 +128,7 @@ public sealed class ModProfiles(GameLayout game, Installer installer, ProfileSto
     /// <exception cref="InstallException">Não há o que desfazer, ou os mods mudaram de lugar depois.</exception>
     public SwitchPreview PlanUndo()
     {
-        var path = LatestSwitch()?.Path ?? throw new InstallException("Não há uma troca de perfil a desfazer.");
+        var path = installer.LastSwitch()?.Path ?? throw new InstallException("Não há uma troca de perfil a desfazer.");
         return new SwitchPreview(installer.PlanSwitchBack(path)) { Record = path };
     }
 
@@ -127,12 +153,9 @@ public sealed class ModProfiles(GameLayout game, Installer installer, ProfileSto
         }
     }
 
-    private (string Path, SwitchRecord Record)? LatestSwitch() =>
-        installer.Switches().Where(s => s.Record.UndoneAt is null).Select(s => ((string, SwitchRecord)?)s).FirstOrDefault();
-
     private LastSwitch? FindLastSwitch()
     {
-        if (LatestSwitch() is not var (path, record)) return null;
+        if (installer.LastSwitch() is not var (path, record)) return null;
         try
         {
             installer.PlanSwitchBack(path);

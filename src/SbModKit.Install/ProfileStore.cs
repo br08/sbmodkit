@@ -105,7 +105,7 @@ public sealed class ProfileStore(string folder)
     {
         try
         {
-            return JsonSerializer.Deserialize<ModProfile>(File.ReadAllText(path), InstallRecord.Options) is { Format: ModProfile.CurrentFormat } profile
+            return JsonSerializer.Deserialize<ModProfile>(File.ReadAllText(path), InstallRecord.Options) is { Format: ModProfile.CurrentFormat, Mods: { } mods, EmptyFolders: not null } profile && mods.All(m => m is { Id: not null, Fingerprint: not null, Files: not null })
                 // O nome é o do arquivo: copiar ou renomear um à mão também vale.
                 ? profile with { Name = Path.GetFileNameWithoutExtension(path) }
                 : throw new InstallException($"{path} não é um perfil que esta versão entenda.");

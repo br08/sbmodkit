@@ -23,7 +23,7 @@ sbmod profile rename "Combate" "Luta"  muda o nome
 sbmod profile delete "Luta"            apaga o perfil; os mods ficam onde estão
 ```
 
-O programa não liga nem desliga um mod sozinho: o conjunto é montado à mão, ou por uma instalação. Para desligar um mod sem tirá-lo de `Paks`, ponha `.disabled` no fim do nome dos três arquivos dele.
+O programa não liga nem desliga um mod sozinho: o conjunto é montado à mão, ou por uma instalação. Para desligar um mod sem tirá-lo de `Paks`, ponha `.disabled` no fim do nome dos três arquivos dele. Arrastá-lo para `~mods_disabled` sem mudar o nome não basta: o jogo procura mods em todas as subpastas de `Paks`. O programa aponta os que estão assim.
 
 Se o conjunto de agora não está em nenhum perfil, a troca avisa e, na janela, oferece guardá-lo antes. Sem isso, só dá para voltar a ele desfazendo a última troca.
 
@@ -55,8 +55,8 @@ Se dois mods trocaram de lugar entre si, um deles espera com um nome que o jogo 
 | Textos, imagens e trios incompletos | Ficam onde estão. |
 | Pacote do SBModKit | Sai inteiro, com o `manifest.json`. Sozinho em `~mods`, o manifesto faria o pacote parecer instalado. |
 | Desfazer uma instalação cujo pacote o perfil desligou | É recusado, com a explicação. Os mods originais voltariam, e o pacote ficaria perdido em `~mods_disabled`. Com o pacote ligado de novo, o `rollback` funciona como antes. |
-| Queda de energia no meio | O registro é gravado antes do primeiro passo. Até a troca ser desfeita, o programa recusa outra troca, uma instalação ou um `rollback`. |
-| Uma instalação ficou pela metade | A troca é recusada até ela ser desfeita. |
+| Queda de energia no meio, ao trocar ou ao desfazer | O registro é gravado antes do primeiro passo, e desfazer continua de onde parou. Até a troca ser desfeita, o programa recusa outra troca, uma instalação ou um `rollback`. |
+| Uma instalação ficou pela metade | A troca, ou desfazer uma, é recusada até ela ser desfeita. |
 
 ## Voltar atrás
 

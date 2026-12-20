@@ -131,9 +131,10 @@ internal static class ProfileCommand
             if (state.Plan is { Changed.Count: > 0 } updated) AnsiConsole.MarkupLineInterpolated($"  [yellow]mudaram desde então {updated.Changed.Count}:[/] {Some(updated.Changed)}");
         }
         foreach (var problem in view.Unreadable) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {problem}");
+        if (view.StillLoaded.Count > 0) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {(view.StillLoaded.Count == 1 ? "1 mod está" : $"{view.StillLoaded.Count} mods estão")} em ~mods_disabled sem {GameLayout.DisabledSuffix} no fim do nome dos arquivos, e o jogo provavelmente ainda carrega: {Some(view.StillLoaded)}");
         if (view.Interruption is null && !view.IsSaved)
         {
-            AnsiConsole.MarkupLineInterpolated($"O conjunto de agora, com {Mods(view.ModsOn, "ligado")}, não está guardado em nenhum perfil. Para guardá-lo: sbmod profile save <nome>");
+            AnsiConsole.MarkupLineInterpolated($"O conjunto de agora, com {Mods(view.ModsOn, "ligado")}, {(view.IsAlmostSaved ? "não é exatamente o de nenhum perfil" : "não está guardado em nenhum perfil")}. Para guardá-lo: sbmod profile save <nome>");
         }
         if (view.LastSwitch is not { } last) return;
         AnsiConsole.MarkupLineInterpolated($"Última troca: para [bold]{last.Record.Profile}[/], em {last.Record.StartedAt:yyyy-MM-dd HH:mm}. {last.Problem ?? "Para desfazê-la: sbmod profile undo"}");
