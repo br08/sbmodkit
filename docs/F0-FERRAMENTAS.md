@@ -53,7 +53,7 @@ Como foi medido:
 - **Confirmação com os mods instalados, na mesma pasta.** O Bloqueio Perfeito tirou 2 pontos de Equilíbrio, o valor do All-in-One. Na `SkillResultTable`, ele e o Modified Execution Damage estão na mesma pasta, e o `Eve-All-in-One-Mod_P` vence o `Modified Execution Damage_P` pelo nome do arquivo.
 - O resultado concorda com um conjunto de mods instalado que numera a variante com `0_` e a versão base com `9_`. Também concorda com o funcionamento conhecido da UE 4.26 para containers IoStore: os paks são montados em ordem decrescente de caminho e, com prioridade igual, vale o último montado. O modelo do `retoc`, em que vence o último nome, não vale para este jogo.
 
-O que não foi medido:
+O que não foi medido, e o teste 11 do [roteiro](TESTES-NO-JOGO.md) deve responder:
 
 - A posição dos caracteres que não são letras sem acento nem algarismos. O `_`, por exemplo, vem antes das letras se o jogo compara os nomes em minúsculas, e depois delas se compara em maiúsculas. Isso só pesa quando dois nomes diferem nesse ponto, como `MR09G_P` e `MR09GR_P`, que estão na mesma pasta e trazem 6 arquivos em comum, idênticos nos dois.
 - Uma pasta cujo nome é o começo do nome de outra, como `Smooth Combat` e `Smooth Combat - No Slow Motion`: a ordem depende de o jogo comparar o caminho inteiro ou uma pasta por vez.

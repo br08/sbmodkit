@@ -6,7 +6,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Nomes dos pacotes:** os dos testes 3, 4 e 7 começam com `ZZ_`, porque foram gerados antes do resultado do teste 1. Hoje o pacote de um merge começa com `00_`, já que vale o mod que vem primeiro em ordem alfabética. Nestes testes, o nome não muda nada: depois da instalação, nenhum mod ligado traz os mesmos arquivos que eles.
 
-**Para desfazer:** os testes 2 a 4, o 6 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. O teste 10 termina trocando de volta para o seu perfil. Nos testes 1, 8 e 10, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
+**Para desfazer:** os testes 2 a 4, o 6 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. O teste 10 termina trocando de volta para o seu perfil. O teste 11 tem a própria limpeza, no fim dele. Nos testes 1, 8 e 10, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
 
 ## 1. Qual mod vence quando dois trazem o mesmo arquivo (F0)
 
@@ -417,3 +417,35 @@ Se os logotipos forem iguais nos dois perfis, esse sinal não serve, e vale só 
 **Depois do teste:** o `SBModKit_Copias` fica em `~mods_disabled`. Apague a pasta dele de lá e, se quiser, o perfil `Teste`, na tela **Perfis**.
 
 **Resultado:** o conjunto do perfil é o que vale no jogo. Os dois sinais mudaram juntos, em sentidos opostos, e as três conferências bateram. Depois das trocas e dos dois **Desfazer…**, `~mods` tinha todos os arquivos dos 121 mods de `Meus mods`, nos mesmos lugares, e nenhum mod a mais.
+
+## 11. Qual mod vale nos casos que o teste 1 não cobriu (F9)
+
+O teste 1 mostrou que vale o mod que vem primeiro em ordem alfabética, mas só com letras e algarismos, em mods de `~mods` com `_P`. Nos outros casos, o programa diz que não dá para saber. Este teste mede 22 deles de uma vez: nomes que diferem num `_`, num acento ou num símbolo, uma pasta cujo nome é o começo do de outra, números antes do `_P`, paks sem `_P` ou sem container, `LogicMods` contra `~mods` e arquivos soltos no `.pak`.
+
+Cada caso tem dois paks que trazem o mesmo arquivo, com um número diferente em cada um. Os arquivos são novos e nada no jogo os usa. Um script do UE4SS, que você já tem instalado, os carrega e anota qual pak venceu. Não é preciso carregar um save.
+
+1. Gere os arquivos: `sbmod lab ordem`. Eles saem em `out/testes-no-jogo/ordem`.
+2. Com o jogo fechado, copie a pasta `SB` que está lá para `D:\Games\Stellar Blade`, juntando com a que já existe. O Windows não deve pedir para substituir nada; se pedir, cancele. Entram três pastas novas:
+   - `SB\Content\Paks\~mods\SBModKit_Ordem`
+   - `SB\Content\Paks\LogicMods\SBModKit_Ordem`
+   - `SB\Binaries\Win64\ue4ss\Mods\SBModKitOrdem`
+3. Abra o jogo, vá até o menu inicial e espere uns 30 segundos.
+4. No menu, leia a opção que normalmente é **Carregar Jogo** e anote abaixo. Não escolha nada. Feche o jogo.
+5. Abra `SB\Binaries\Win64\ue4ss\Mods\SBModKitOrdem\resultado.txt`. Na primeira linha deve estar `21 de 21 casos com resposta`, ou 20, se o caso 21 ficar sem.
+
+| No menu inicial aparece | Quer dizer |
+| ----------------------- | ---------- |
+| **PRIMEIRO PAK!**       | nos arquivos soltos do `.pak`, vale o primeiro em ordem alfabética |
+| **ULTIMO PAK!!!**       | nos arquivos soltos do `.pak`, vale o último |
+| Carregar Jogo           | o jogo não leu os textos desses paks |
+
+Texto do menu: ``
+
+| Conferência | Resultado |
+| ----------- | --------- |
+| O caso 01, que repete o teste 1, deu `vale a primeira pasta, como no teste 1` | |
+| Quantos casos tiveram resposta | |
+
+Se o caso 01 der o contrário, os outros não valem. Se o `resultado.txt` não existir, o script não rodou: anote isso, e o `UE4SS.log`, na pasta `ue4ss`, diz por quê.
+
+**Depois do teste:** com o jogo fechado, guarde o `resultado.txt` fora da pasta do jogo e apague as três pastas do passo 2. Enquanto elas estiverem lá, não guarde um perfil: ele incluiria os paks do teste.

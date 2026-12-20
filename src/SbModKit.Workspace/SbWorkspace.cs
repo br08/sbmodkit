@@ -533,6 +533,13 @@ public sealed class SbWorkspace
         return new PriorityProbe(Vanilla, Loader, Packager, TempRoot).BuildAsync(outputDirectory, cancellation);
     }
 
+    /// <summary>Gera os paks e o script do teste dos casos de ordem que o primeiro não cobriu (F9). Não instala nada.</summary>
+    public async Task<IReadOnlyList<string>> BuildOrderProbeAsync(string outputDirectory, CancellationToken cancellation = default)
+    {
+        Game.EnsureOutside(outputDirectory);
+        return await new OrderProbe(Vanilla, Loader, Packager, Repak, TempRoot).BuildAsync(outputDirectory, await _texts.GetFileAsync(cancellation), cancellation);
+    }
+
     /// <summary>Gera o pak do teste de qual cópia o jogo lê, a do .ucas ou a do .pak. Não instala nada.</summary>
     public Task<IReadOnlyList<string>> BuildCopyProbeAsync(string outputDirectory, CancellationToken cancellation = default)
     {

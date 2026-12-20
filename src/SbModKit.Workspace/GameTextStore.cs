@@ -13,15 +13,21 @@ internal sealed class GameTextStore(Repak repak, string paksDirectory, string st
     {
         try
         {
-            var local = Path.Combine(storeDirectory, "textos", "pt-BR.locres");
-            if (!File.Exists(local)) await ExtractAsync(local, cancellation);
-            await using var stream = new MemoryStream(await File.ReadAllBytesAsync(local, cancellation));
+            await using var stream = new MemoryStream(await File.ReadAllBytesAsync(await GetFileAsync(cancellation), cancellation));
             return LocalizationFile.Read(stream);
         }
         catch (Exception e) when (e is ToolchainException or IOException or InvalidDataException)
         {
             return new Dictionary<string, string>();
         }
+    }
+
+    /// <summary>O arquivo de textos do jogo, extraído na primeira vez.</summary>
+    public async Task<string> GetFileAsync(CancellationToken cancellation = default)
+    {
+        var local = Path.Combine(storeDirectory, "textos", "pt-BR.locres");
+        if (!File.Exists(local)) await ExtractAsync(local, cancellation);
+        return local;
     }
 
     private async Task ExtractAsync(string target, CancellationToken cancellation)

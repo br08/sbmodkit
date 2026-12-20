@@ -3,4 +3,7 @@
     <ProjectReference Include="../SbModKit.Core/SbModKit.Core.csproj" />
     <ProjectReference Include="../../external/UAssetAPI/UAssetAPI/UAssetAPI.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Probes/ordem.lua" LogicalName="ordem.lua" />
+  </ItemGroup>
 </Project>
