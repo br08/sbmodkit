@@ -416,4 +416,4 @@ Se os logotipos forem iguais nos dois perfis, esse sinal não serve, e vale só 
 
 **Depois do teste:** o `SBModKit_Copias` fica em `~mods_disabled`. Apague a pasta dele de lá e, se quiser, o perfil `Teste`, na tela **Perfis**.
 
-**Resultado:** o conjunto do perfil é o que vale no jogo. Os dois sinais mudaram juntos, em sentidos opostos, e as três conferências bateram. Depois das trocas e dos dois **Desfazer…**, `~mods` tinha todos os arquivos dos 121 mods de `Meus mods`, nos mesmos lugares, e nenhum mod a mais. Os registros do jogo mostram as sessões com `Meus mods` e com `Teste`, mas nenhuma depois da última troca; a linha da volta se apoia na sua anotação e em os arquivos serem os mesmos da primeira.
+**Resultado:** o conjunto do perfil é o que vale no jogo. Os dois sinais mudaram juntos, em sentidos opostos, e as três conferências bateram. Depois das trocas e dos dois **Desfazer…**, `~mods` tinha todos os arquivos dos 121 mods de `Meus mods`, nos mesmos lugares, e nenhum mod a mais.
