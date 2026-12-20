@@ -65,7 +65,7 @@ Voltar é trocar para o perfil de antes. Para quem não o guardou, a última tro
 ## O que foi verificado
 
 - **Aceite**, num jogo falso com trios feitos pelo `retoc`, a varredura de verdade, um pacote instalado, um zip, um texto, um trio incompleto, um mod renomeado e uma pasta vazia: `~mods` volta igual.
-- **500 instalações sorteadas**, com cópias do mesmo mod, versões que disputam um caminho e mods que trocam de lugar. Em cada uma: ir e voltar, falhar num passo qualquer e ser interrompida num passo qualquer.
+- **500 instalações sorteadas**, com cópias do mesmo mod, versões que disputam um caminho e mods que trocam de lugar. Em cada uma: ir e voltar, falhar num passo qualquer e ser interrompida num passo qualquer. A volta interrompida tem um teste à parte, que para em cada um dos passos.
 - **Ensaio com a instalação real copiada** para uma pasta temporária, com os `.ucas` ocos e os dois registros em uso: 120 mods saem, 3 entram, e na volta `Paks` inteira fica igual. Repetido no NTFS, pelo WSL e como programa do Windows, onde planejar e trocar levam menos de 1 s cada.
 - **Como programa do Windows**, com a mesma estrutura de pastas e arquivos pequenos: com dez perfis guardados, a lista leva cerca de 2 s, e a troca de 118 mods, menos de 1 s. A primeira medida da lista deu 8 s, porque o Windows ia ao disco a cada caminho com `~`; o plano passou a ler as duas pastas de uma vez.
 - **O comando**, noutra cópia da instalação real: 117 mods saem, a troca é desfeita, refeita, e o perfil de antes volta. Nas duas voltas, o conteúdo, o nome e a data de cada arquivo são os de antes; só a data das pastas muda, porque algo foi movido nelas.
