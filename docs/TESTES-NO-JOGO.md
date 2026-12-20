@@ -433,19 +433,38 @@ Cada caso tem dois paks que trazem o mesmo arquivo, com um número diferente em 
 4. No menu, leia a opção que normalmente é **Carregar Jogo** e anote abaixo. Não escolha nada. Feche o jogo.
 5. Abra `SB\Binaries\Win64\ue4ss\Mods\SBModKitOrdem\resultado.txt`. Na primeira linha deve estar `21 de 21 casos com resposta`, ou 20, se o caso 21 ficar sem.
 
-| No menu inicial aparece | Quer dizer |
-| ----------------------- | ---------- |
+| No menu inicial aparece | Quer dizer                                                         |
+| ----------------------- | ------------------------------------------------------------------ |
 | **PRIMEIRO PAK!**       | nos arquivos soltos do `.pak`, vale o primeiro em ordem alfabética |
-| **ULTIMO PAK!!!**       | nos arquivos soltos do `.pak`, vale o último |
-| Carregar Jogo           | o jogo não leu os textos desses paks |
+| **ULTIMO PAK!!!**       | nos arquivos soltos do `.pak`, vale o último                       |
+| Carregar Jogo           | o jogo não leu os textos desses paks                               |
 
-Texto do menu: ``
+Texto do menu: `ULTIMO PAK!!!`
 
-| Conferência | Resultado |
-| ----------- | --------- |
-| O caso 01, que repete o teste 1, deu `vale a primeira pasta, como no teste 1` | |
-| Quantos casos tiveram resposta | |
+| Conferência                                                                   | Resultado |
+| ----------------------------------------------------------------------------- | --------- |
+| O caso 01, que repete o teste 1, deu `vale a primeira pasta, como no teste 1` | `sim`     |
+| Quantos casos tiveram resposta                                                | `20`      |
 
 Se o caso 01 der o contrário, os outros não valem. Se o `resultado.txt` não existir, o script não rodou: anote isso, e o `UE4SS.log`, na pasta `ue4ss`, diz por quê.
 
 **Depois do teste:** com o jogo fechado, guarde o `resultado.txt` fora da pasta do jogo e apague as três pastas do passo 2. Enquanto elas estiverem lá, não guarde um perfil: ele incluiria os paks do teste.
+
+**Resultado:** todos os casos foram respondidos numa abertura do jogo, em 2026-12-20. O único sem arquivo carregado foi o 21, e isso é a resposta dele: o jogo não lê um asset que só existe num pak sem container.
+
+| Caso | O que vale no jogo |
+| ---- | ------------------ |
+| 01 | a primeira pasta, como no teste 1 |
+| 02 | o `_` vem antes das letras: entre `MR09G_P` e `MR09GR_P`, vale o `MR09G_P` |
+| 03 | não há diferença entre maiúsculas e minúsculas |
+| 04 | o caminho é comparado inteiro: `Sol - Extra` vem antes de `Sol` |
+| 05 e 06 | as letras acentuadas vêm depois de todas as outras, e diferenciam maiúsculas |
+| 07 e 09 | um número antes do `_P` passa na frente, e vale o maior |
+| 08, 10 e 11 | o 0 não conta; com o mesmo número, vale a ordem alfabética; 1.3 conta |
+| 12, 13 e 14 | o `_P` passa na frente dos nomes sem ele, também em minúscula; sem ele nos dois, vale a ordem alfabética |
+| 15 e 16 | `LogicMods` vem antes de `~mods` se os dois têm `_P`; sem `_P`, perde |
+| 17, 18 e 19 | um pak solto segue a mesma ordem das pastas; 10 vem antes de 2; os símbolos como `#` vêm antes dos algarismos |
+| 20 e 21 | um asset fora de container perde para o de container e, sozinho, nem é lido |
+| 22 | nos arquivos soltos no `.pak`, vale o último |
+
+A regra completa está em [F0-FERRAMENTAS.md](F0-FERRAMENTAS.md).

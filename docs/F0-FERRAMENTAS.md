@@ -42,9 +42,21 @@ O que ainda sobra sem nome são subobjetos privados de sons (`SoundNodeWavePlaye
 - Ao ler um Blueprint, o UAssetAPI registra o schema dele no usmap que recebeu. Com um usmap compartilhado, a versão do mod mudaria o jeito de gravar a versão vanilla. Cada asset usa uma cópia isolada.
 - A `EffectTable` tem cerca de 680 KB e carrega em 3 a 4 s. Os 262 MB citados no plano são do JSON do UAssetGUI, que não é usado aqui.
 
-## Prioridade entre dois paks de `~mods`: vence o primeiro caminho em ordem alfabética
+## Qual mod vale quando dois trazem o mesmo arquivo
 
-Quando dois mods trazem o mesmo arquivo, vale o do mod cujo caminho, a partir de `Paks`, vem primeiro em ordem alfabética. Primeiro decide a pasta; na mesma pasta, o nome do arquivo.
+A regra, medida no jogo pelos testes 1 e 11 do [roteiro](TESTES-NO-JOGO.md), nesta ordem:
+
+1. **Um número antes do `_P` passa na frente**, como em `A2_Hair_Red_2_P`. Entre dois com número, vale o maior: o 10 ganha do 9. O `_0_P` não conta como número; o `_1.3_P` conta. Um número colado em outra coisa, como em `_v1.3_P` ou `-435_P`, também não conta.
+2. **Depois vêm os que terminam em `_P`**, ou em `_p`, e por último os sem esse final.
+3. **Entre iguais, vale o caminho que vem primeiro**, a partir de `Paks`, comparado inteiro, caractere por caractere, sem diferenciar maiúsculas. Na prática: primeiro decide a pasta e, na mesma pasta, o nome do arquivo. Os símbolos como `#` e o espaço vêm antes dos algarismos, que vêm antes do `_`, que vem antes das letras; as letras acentuadas vêm depois de todas e diferenciam maiúsculas.
+
+O que decorre disso:
+
+- O `LogicMods` segue a mesma regra. A pasta dele vem antes de `~mods`, mas quase nenhum mod de lá tem `_P`, e por isso perde para um de `~mods`.
+- Como se compara o caminho inteiro, `Smooth Combat - No Slow Motion` vem antes de `Smooth Combat`: o espaço vem antes da barra que separa as pastas.
+- **Um asset só vale num container.** Num pak sem `.utoc`, ele perde para o de container, qualquer que seja o nome e, sozinho, nem é lido.
+- **Nos arquivos soltos no `.pak`**, como textos e `.ini`, a ordem é a contrária: entre nomes de mesmo final, vale o **último**.
+- Um mod com número antes do `_P` vence até o pacote `00_Merged_P`. O programa avisa antes de instalar.
 
 Como foi medido:
 
@@ -53,18 +65,19 @@ Como foi medido:
 - **Confirmação com os mods instalados, na mesma pasta.** O Bloqueio Perfeito tirou 2 pontos de Equilíbrio, o valor do All-in-One. Na `SkillResultTable`, ele e o Modified Execution Damage estão na mesma pasta, e o `Eve-All-in-One-Mod_P` vence o `Modified Execution Damage_P` pelo nome do arquivo.
 - O resultado concorda com um conjunto de mods instalado que numera a variante com `0_` e a versão base com `9_`. Também concorda com o funcionamento conhecido da UE 4.26 para containers IoStore: os paks são montados em ordem decrescente de caminho e, com prioridade igual, vale o último montado. O modelo do `retoc`, em que vence o último nome, não vale para este jogo.
 
-O que não foi medido, e o teste 11 do [roteiro](TESTES-NO-JOGO.md) deve responder:
+- **Teste 11 do roteiro.** Vinte e dois casos numa abertura do jogo, com pares de paks que só diferem no detalhe medido. Cada par disputa um arquivo novo, e um script do UE4SS anotou qual deles o jogo leu. O caso de controle repetiu o teste 1. As respostas concordam com o que se conhece da UE 4.26: a prioridade sai do final do nome, e os empates, do caminho em minúsculas, só nas letras sem acento.
 
-- A posição dos caracteres que não são letras sem acento nem algarismos. O `_`, por exemplo, vem antes das letras se o jogo compara os nomes em minúsculas, e depois delas se compara em maiúsculas. Isso só pesa quando dois nomes diferem nesse ponto, como `MR09G_P` e `MR09GR_P`, que estão na mesma pasta e trazem 6 arquivos em comum, idênticos nos dois.
-- Uma pasta cujo nome é o começo do nome de outra, como `Smooth Combat` e `Smooth Combat - No Slow Motion`: a ordem depende de o jogo comparar o caminho inteiro ou uma pasta por vez.
-- Paks com um número antes do `_P`, como `A2_Hair_Red_2_P`. Na UE 4.26, eles têm prioridade maior que a dos outros, seja qual for o nome. Os dois mods instalados com esse formato não trazem arquivos em comum com outros.
-- Um pak sem o final `_P`, um pak sem container e um pak de `LogicMods` contra um de `~mods`.
-- Arquivos que ficam no `.pak`, fora do container, como um `.ini`. A engine os procura por outro caminho, e pela UE 4.26 a ordem deles pode ser a oposta.
+O que não foi medido:
+
+- Um número com ponto contra outro número, e números com sinal ou com 0 antes do ponto, como `_0.5_P`.
+- Nomes com caracteres fora do alfabeto latino, quando são eles que decidem.
+- Arquivos soltos no `.pak` em nomes de final diferente: um com `_P` e outro sem, ou com números. No teste, eles estavam em paks sem container; a regra vale também para o `.pak` de um trio, que é o mesmo tipo de arquivo.
+- Se um mod de `~mods` sem `_P` vale contra o próprio jogo. Os testes só compararam mods entre si. Pela regra, os paks do jogo, que também não têm `_P`, viriam antes dele.
 
 O que o programa faz com isso:
 
 - A tela Arquivos em comum, a lista de mods, o `sbmod scan`, o `sbmod conflicts` e o aviso da instalação dizem qual mod vale em cada arquivo em comum. A lista de mods e o `sbmod scan` apontam os mods que hoje não têm efeito nenhum.
-- A resposta só sai quando o caso foi medido e todas as formas plausíveis de o jogo ordenar os nomes concordam: o caminho inteiro comparado em minúsculas, em maiúsculas, ou uma pasta por vez, como o Windows as lista. Nos casos da lista acima, o programa diz que não dá para saber e por quê. É um problema conhecido, descrito no [README](../README.md#problemas-conhecidos).
+- Nos casos da lista acima, o programa diz que não dá para saber e por quê.
 - O pacote de um merge se chama `00_Merged_P` por padrão. Com `ZZ_` no começo, ele perderia para qualquer outro mod ligado que trouxesse os mesmos arquivos.
 
 ## Duas cópias do mesmo asset no mesmo trio: vale a do container

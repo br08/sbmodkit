@@ -45,44 +45,104 @@ public class LoadOrderTests
         Assert.Same(merged, LoadOrder.Of([alt, sbprx, cape, merged], [Effect]).Winner);
     }
 
-    [Fact]
-    public void Nao_afirma_quando_um_caractere_que_o_teste_nao_mediu_decide()
+    /// <summary>O que o jogo respondeu no teste 11, em 2026-12-20, pelo final do caminho do pak que venceu.</summary>
+    [Theory]
+    [InlineData("01", "Alfa/Ctl2_P")]
+    [InlineData("02", "Mg_P")]
+    [InlineData("03", "bola_P")]
+    [InlineData("04", "Sol - Extra/Pre2_P")]
+    [InlineData("05", "Zebra_P")]
+    [InlineData("06", "Éa_P")]
+    [InlineData("07", "Zetb_2_P")]
+    [InlineData("08", "Alfc_P")]
+    [InlineData("09", "Zetd_10_P")]
+    [InlineData("10", "Alfe_3_P")]
+    [InlineData("11", "Zetf_1.3_P")]
+    [InlineData("12", "Zetg_P")]
+    [InlineData("13", "Alfh")]
+    [InlineData("14", "Zeti_p")]
+    [InlineData("15", "Zetj_P")]
+    [InlineData("16", "Alfk_P")]
+    [InlineData("17", "Base/Dentro_P")]
+    [InlineData("18", "10x_P")]
+    [InlineData("19", "#a_P")]
+    [InlineData("20", "Zetl_P")]
+    [InlineData("22", "Zetm_P")]
+    public void Da_o_mesmo_vencedor_do_teste_11_no_jogo(string id, string measured)
     {
-        // "_" vem antes das letras se o jogo compara em minúsculas e depois delas se compara em maiúsculas.
-        var underscore = LoadOrder.Of([Mod("MR09/MR09G_P"), Mod("MR09/MR09GR_P")], [Effect]);
-        // Uma pasta cujo nome é o começo do de outra: depende de o jogo ordenar o caminho inteiro ou pasta por pasta.
-        var prefix = LoadOrder.Of([Mod("Smooth Combat/A_P"), Mod("Smooth Combat - No Slow Motion/B_P")], [Effect]);
-        var accent = LoadOrder.Of([Mod("Éclair/A_P"), Mod("Zeta/B_P")], [Effect]);
+        var test = OrderProbe.Cases.Single(c => c.Id == id);
+        var mods = test.Candidates.Select(c => AsMod(test, c)).ToList();
 
-        Assert.All(new[] { underscore, prefix, accent }, p =>
+        var winners = new[] { LoadOrder.Of(mods, [test.Asset]), LoadOrder.Of([.. mods.AsEnumerable().Reverse()], [test.Asset]) };
+
+        Assert.All(winners, w => Assert.Equal((test.Candidates.Single(c => c.File.EndsWith("/" + measured, StringComparison.Ordinal)).Name, null), (w.Winner?.Name, w.Doubt)));
+
+        static ModPackage AsMod(OrderCase test, OrderCandidate candidate)
         {
-            Assert.Null(p.Winner);
-            Assert.Contains("o teste no jogo não mediu", p.Doubt);
-        });
+            var isLogic = candidate.File.StartsWith("LogicMods/", StringComparison.Ordinal);
+            return Mod(isLogic ? candidate.File : candidate.File["~mods/".Length..]) with
+            {
+                Kind = isLogic ? ModKind.LogicMod : candidate.Content == OrderContent.Container ? ModKind.Zen : ModKind.LegacyPak,
+                Assets = [new ProvidedAsset(test.Asset, candidate.Content == OrderContent.Texts ? "SB/Content/Game.locres" : "SB/Content/Caso.uasset", candidate.Content == OrderContent.Container ? 1UL : null, "", true, 0, false)],
+            };
+        }
+    }
+
+    /// <summary>Nomes de mods de verdade, com números que não estão sozinhos antes do _P.</summary>
+    [Theory]
+    [InlineData("CombatOverhaul/CombatOverhaul_v1.3_P")]
+    [InlineData("Orca/orcaSuit-aMat-Collar-435_P")]
+    [InlineData("40A/40A Cyber Magician Edit-4014_P")]
+    [InlineData("Suit/PlanetDivingSuit6thV3(Type2)_P")]
+    [InlineData("Dodge/PerfectDodge__NoSlowMo_P")]
+    [InlineData("x_2/_P")]
+    public void So_um_numero_sozinho_antes_do_P_passa_na_frente(string id) =>
+        Assert.Equal("0/0_P", LoadOrder.Of([Mod(id), Mod("0/0_P")], [Effect]).Winner?.Id);
+
+    [Fact]
+    public void Um_mod_com_numero_vence_o_pacote_de_um_merge()
+    {
+        var hair = Mod("Hair/A2_Hair_Red_2_P");
+
+        Assert.Same(hair, LoadOrder.Of([Mod($"{PackageName.DefaultMerge}/{PackageName.DefaultMerge}"), hair], [Effect]).Winner);
     }
 
     [Theory]
-    [InlineData("LogicMods/Quick/QuickSprintAnywhere", ModKind.LogicMod, "fica em LogicMods")]
-    [InlineData("Legacy/Old_P", ModKind.LegacyPak, "não tem container")]
-    [InlineData("Plain/Plain", ModKind.Zen, "não termina em _P")]
-    [InlineData("Hair/A2_Hair_Red_2_P", ModKind.Zen, "número antes do _P")]
-    public void Nao_afirma_nos_casos_que_o_teste_nao_cobriu(string id, ModKind kind, string doubt)
+    [InlineData("Z/Z_1.3_P", "Z/Y_2_P", "tem um ponto")]
+    [InlineData("Z/Z_0.5_P", "Z/Y_P", "formato que o teste no jogo não mediu")]
+    [InlineData("Z/Z_-2_P", "Z/Y_P", "formato que o teste no jogo não mediu")]
+    [InlineData("イヴ/A_P", "Z/Y_P", "ideograma")]
+    public void Nao_afirma_o_que_nenhum_teste_mediu(string id, string other, string doubt)
     {
-        var precedence = LoadOrder.Of([Mod("A/A_P"), Mod(id) with { Kind = kind }], [Effect]);
+        var precedence = LoadOrder.Of([Mod(id), Mod(other)], [Effect]);
 
         Assert.Null(precedence.Winner);
         Assert.Contains(doubt, precedence.Doubt);
     }
 
     [Fact]
-    public void Arquivo_do_pak_fora_do_container_nao_tem_regra_medida()
+    public void Nos_arquivos_soltos_no_pak_vale_o_ultimo_e_so_entre_nomes_de_mesmo_final()
     {
         const string ini = "/SB/Config/DefaultGame.ini";
-        var intro = Mod("Intro/Fast-Intro_P") with { Assets = [Asset(Effect), new ProvidedAsset(ini, ini, null, "Ini", true, 10, false)] };
-        var other = Mod("Other/Other_P") with { Assets = [Asset(Effect), new ProvidedAsset(ini, ini, null, "Ini", true, 10, false)] };
+        ModPackage WithIni(string id) => Mod(id) with { Assets = [Asset(Effect), new ProvidedAsset(ini, ini, null, "Ini", true, 10, false)] };
+        var intro = WithIni("Intro/Fast-Intro_P");
+        var other = WithIni("Other/Other_P");
 
-        Assert.Contains("fora do container", LoadOrder.Of([intro, other], [ini]).Doubt);
+        Assert.Same(other, LoadOrder.Of([intro, other], [ini]).Winner);
         Assert.Same(intro, LoadOrder.Of([intro, other], [Effect]).Winner);
+        // Nos dois juntos, não há um só vencedor.
+        Assert.Equal("nos assets vale o Fast-Intro_P, e nos arquivos soltos no .pak, como DefaultGame.ini, o Other_P", LoadOrder.Of([intro, other], [Effect, ini]).Doubt);
+        Assert.Contains("só comparou nomes com o mesmo final", LoadOrder.Of([intro, WithIni("Other/Other_2_P")], [ini]).Doubt);
+    }
+
+    [Fact]
+    public void Um_asset_fora_de_container_nao_vale_nem_sozinho()
+    {
+        ModPackage Legacy(string id) => Mod(id) with { Kind = ModKind.LegacyPak, Assets = [new ProvidedAsset(Effect, "SB/Content/Local/Data/EffectTable.uasset", null, "DataTable", false, 0, false)] };
+        var container = Mod("Z/Z");
+
+        Assert.Same(container, LoadOrder.Of([Legacy("A/A_2_P"), container], [Effect]).Winner);
+        Assert.Contains("num container (.utoc)", LoadOrder.Of([Legacy("A/A_P"), Legacy("B/B_P")], [Effect]).Doubt);
     }
 
     [Fact]
@@ -91,8 +151,8 @@ public class LoadOrderTests
         var aio = Mod("Modified Execution Damage/Eve-All-in-One-Mod_P", Effect, "/Game/Local/Data/SkillResultTable");
         var med = Mod("Modified Execution Damage/Modified Execution Damage_P", "/Game/Local/Data/SkillResultTable");
         var shield = Mod("ESE-Shield/ESE-Shield_P", Effect);
-        var g = Mod("MR09/MR09G_P", "/Game/Art/X");
-        var gr = Mod("MR09/MR09GR_P", "/Game/Art/X");
+        var g = Mod("Eva/イ_P", "/Game/Art/X");
+        var gr = Mod("Eva/ヴ_P", "/Game/Art/X");
 
         var losses = LoadOrder.LossesOf(Inventory.OverlapsOf([aio, med, shield, g, gr]));
 
@@ -116,7 +176,10 @@ public class LoadOrderTests
 
         Assert.Equal("00_Merged_P/00_Merged_P", package.Id);
         Assert.Same(package, LoadOrder.Of([Mod("ESE-Shield/ESE-Shield_P"), package], [Effect]).Winner);
-        Assert.Contains("fora do container", LoadOrder.Of([Mod("Intro/Fast-Intro_P"), package], ["/SB/Config/DefaultGame.ini"]).Doubt);
+        // No arquivo solto, vale o último.
+        var ini = "/SB/Config/DefaultGame.ini";
+        var intro = Mod("Intro/Fast-Intro_P") with { Assets = [new ProvidedAsset(ini, ini, null, "Ini", true, 10, false)] };
+        Assert.Same(intro, LoadOrder.Of([intro, package], [ini]).Winner);
     }
 
     [Fact]
