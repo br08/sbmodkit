@@ -26,7 +26,7 @@ public sealed partial class Installer
         {
             Name = name.Trim(),
             SavedAt = DateTimeOffset.Now,
-            Mods = [.. UnitsOf(mods).Where(u => u.IsInMods)
+            Mods = [.. UnitsOf(mods, FilesPresent()).Where(u => u.IsInMods)
                 .Select(u => new ProfileMod(u.Mod.Id, u.Mod.Fingerprint, [.. u.Files.Values.Select(InMods).Order(StringComparer.Ordinal)]))
                 .OrderBy(m => m.Id, StringComparer.OrdinalIgnoreCase)],
             EmptyFolders = Directory.Exists(game.Mods)
@@ -43,7 +43,8 @@ public sealed partial class Installer
     public SwitchPlan PlanSwitch(ModProfile profile, IReadOnlyList<ModPackage> mods)
     {
         EnsureNothingInterrupted();
-        var units = UnitsOf(mods);
+        var present = FilesPresent();
+        var units = UnitsOf(mods, present);
         var (found, changed, missing) = Match(profile, units);
         var kept = found.Select(f => f.Unit).ToHashSet<Unit>(ReferenceEqualityComparer.Instance);
 
@@ -53,7 +54,7 @@ public sealed partial class Installer
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var unit in units.Where(u => u.IsInMods && u.Mod.Enabled && !kept.Contains(u)))
         {
-            steps.AddRange(Disable(unit.Mod.Id, [.. unit.Files.Values], DisableMethod.Move, taken, hashes: null));
+            steps.AddRange(Disable(unit.Mod.Id, [.. unit.Files.Values], DisableMethod.Move, taken, hashes: null, present.Contains));
             switched.Add(new SwitchedMod(unit.Mod.Id, SwitchChange.Leaves));
         }
 
@@ -64,7 +65,7 @@ public sealed partial class Installer
             var moves = TargetsOf(profile, mod, unit).Where(t => !t.Target.Equals(t.Source, StringComparison.OrdinalIgnoreCase)).ToList();
             foreach (var (source, target) in moves)
             {
-                if (vacated.Contains(target) || !File.Exists(target))
+                if (vacated.Contains(target) || !present.Contains(target))
                 {
                     steps.Add(new InstallStep(StepKind.Move, mod.Id, source, target));
                 }
@@ -80,7 +81,7 @@ public sealed partial class Installer
             if (moves.Count > 0) switched.Add(new SwitchedMod(mod.Id, (unit.Mod.Enabled, mod.IsOn) switch { (false, true) => SwitchChange.Enters, (true, false) => SwitchChange.Leaves, _ => SwitchChange.Moves }));
         }
         steps.AddRange(last);
-        if (FirstBlocked(steps) is { } blocked) throw new InstallException($"Não dá para trocar para o perfil {profile.Name}: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
+        if (FirstOccupied(steps, present) is { } blocked) throw new InstallException($"Não dá para trocar para o perfil {profile.Name}: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
 
         var stay = profile.EmptyFolders.Select(f => FullPath(profile, f));
         return new SwitchPlan
@@ -231,7 +232,7 @@ public sealed partial class Installer
     /// Os mods em pak de <c>~mods</c> e <c>~mods_disabled</c>. Os de LogicMods e os que não são paks não entram numa troca, nem
     /// os trios incompletos: o jogo não os carrega, e eles ficam onde estão.
     /// </summary>
-    private List<Unit> UnitsOf(IReadOnlyList<ModPackage> mods)
+    private List<Unit> UnitsOf(IReadOnlyList<ModPackage> mods, HashSet<string> present)
     {
         var units = new List<Unit>();
         foreach (var mod in mods.Where(m => m.IsMergeable && m.Files.Count > 0))
@@ -241,20 +242,39 @@ public sealed partial class Installer
             if (!isInMods && !GameLayout.IsIn(game.DisabledMods, mod.Files[0])) continue;
             var files = mod.Files.GroupBy(RoleOf).ToDictionary(g => g.Key, g => g.First());
             if (!files.ContainsKey(".pak") || files.ContainsKey(".utoc") != files.ContainsKey(".ucas")) continue;
-            if (ManifestOf(mod) is { } manifest) files[ManifestRole] = manifest;
+            if (ManifestOf(mod, present) is { } manifest) files[ManifestRole] = manifest;
             units.Add(new Unit(mod, isInMods, files));
         }
         return units;
     }
 
     /// <summary>
+    /// Todos os arquivos das duas pastas, lidos de uma vez. No Windows, perguntar por um de cada vez leva segundos, e a tela
+    /// de perfis planeja uma troca para cada um. Quem executa a troca confere de novo, arquivo por arquivo.
+    /// </summary>
+    private HashSet<string> FilesPresent() =>
+        new[] { game.Mods, game.DisabledMods }.Where(Directory.Exists).SelectMany(f => Directory.EnumerateFiles(f, "*", SearchOption.AllDirectories)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>O primeiro passo que poria um arquivo onde já há outro, que nenhum passo antes tira dali.</summary>
+    private static InstallStep? FirstOccupied(IReadOnlyList<InstallStep> steps, HashSet<string> present)
+    {
+        var occupied = new HashSet<string>(present, StringComparer.OrdinalIgnoreCase);
+        foreach (var step in steps)
+        {
+            occupied.Remove(step.Source);
+            if (!occupied.Add(step.Target)) return step;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// O manifesto de um pacote do SBModKit, que anda com ele: sozinho em <c>~mods</c>, faria o pacote parecer instalado.
     /// Nulo se o mod não é um pacote, ou se o manifesto da pasta é de outro.
     /// </summary>
-    private static string? ManifestOf(ModPackage mod)
+    private static string? ManifestOf(ModPackage mod, HashSet<string> present)
     {
         var folder = Path.GetDirectoryName(mod.Files[0])!;
-        var file = new[] { "", GameLayout.DisabledSuffix }.Select(s => Path.Combine(folder, BuildManifest.FileName + s)).FirstOrDefault(File.Exists);
+        var file = new[] { "", GameLayout.DisabledSuffix }.Select(s => Path.Combine(folder, BuildManifest.FileName + s)).FirstOrDefault(present.Contains);
         try
         {
             return file is not null && BuildManifest.Load(file).Package.Equals(mod.Name, StringComparison.OrdinalIgnoreCase) ? file : null;
@@ -272,7 +292,7 @@ public sealed partial class Installer
         return name.Equals(BuildManifest.FileName, StringComparison.OrdinalIgnoreCase) ? ManifestRole : Path.GetExtension(name).ToLowerInvariant();
     }
 
-    private string InMods(string path) => Path.GetRelativePath(game.Mods, path).Replace('\\', '/');
+    private string InMods(string path) => GameLayout.RelativeTo(game.Mods, path).Replace('\\', '/');
 
     /// <exception cref="InstallException">Um perfil editado à mão não consegue apontar outra pasta.</exception>
     private string FullPath(ModProfile profile, string path)

@@ -291,18 +291,19 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// pasta, ou o zip muda de nome.
     /// </summary>
     /// <param name="hashes">O hash de cada arquivo; só o zip precisa.</param>
-    private List<InstallStep> Disable(string mod, IReadOnlyList<string> files, DisableMethod method, HashSet<string> taken, IReadOnlyDictionary<string, string>? hashes)
+    private List<InstallStep> Disable(string mod, IReadOnlyList<string> files, DisableMethod method, HashSet<string> taken, IReadOnlyDictionary<string, string>? hashes, Func<string, bool>? exists = null)
     {
+        exists ??= File.Exists;
         var ordered = files.Order(StringComparer.Ordinal).ToList();
         for (var n = 1; ; n++)
         {
             List<InstallStep> steps = method switch
             {
-                DisableMethod.Move => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(game.DisabledMods, n), Path.GetRelativePath(game.Mods, f)) + GameLayout.DisabledSuffix))],
+                DisableMethod.Move => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(game.DisabledMods, n), GameLayout.RelativeTo(game.Mods, f)) + GameLayout.DisabledSuffix))],
                 DisableMethod.Rename => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(Path.GetDirectoryName(f)!, n), Path.GetFileName(f)) + GameLayout.DisabledSuffix))],
                 _ => Zip(mod, ordered, n, hashes ?? throw new InvalidOperationException("O zip precisa do hash de cada arquivo.")),
             };
-            if (steps.Any(s => File.Exists(s.Target) || taken.Contains(s.Target))) continue;
+            if (steps.Any(s => exists(s.Target) || taken.Contains(s.Target))) continue;
             taken.UnionWith(steps.Select(s => s.Target));
             return steps;
         }
@@ -621,7 +622,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// nunca sai; <c>~mods_disabled</c> sai se a instalação a criou para os mods que tirou e ela ficou vazia.
     /// </summary>
     private bool IsRemovable(string folder) =>
-        (GameLayout.IsIn(game.Mods, folder) && !GameLayout.IsIn(folder, game.Mods)) || GameLayout.IsIn(game.DisabledMods, folder);
+        GameLayout.IsBelow(game.Mods, folder) || GameLayout.IsIn(game.DisabledMods, folder);
 
     /// <summary>
     /// O primeiro passo cujo destino já tem outra coisa. Um destino que um passo anterior do plano esvazia não conta: ao
