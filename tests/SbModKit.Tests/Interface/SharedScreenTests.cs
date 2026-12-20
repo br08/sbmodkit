@@ -55,14 +55,15 @@ public class SharedScreenTests
 
         var same = shared.Groups.Single(g => g.Title == "Herald_of_Goddess_P × QuickSprintAnywhere (LogicMods)");
         Assert.False(same.CanMerge);
-        Assert.Equal("Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar um deles por outra versão, a cópia do outro pode continuar valendo.", same.Verdict);
+        Assert.Equal("Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar o QuickSprintAnywhere por outra versão, a cópia do Herald_of_Goddess_P continua valendo.", same.Verdict);
         Assert.NotNull(same.Note);
-        Assert.Equal("Não dá para saber qual deles vale hoje: o QuickSprintAnywhere fica em LogicMods, e o teste no jogo só mediu mods de ~mods.", same.Doubt);
+        // Sem _P no fim do nome, o de LogicMods perde, embora a pasta dele venha antes (teste 11).
+        Assert.Null(same.Doubt);
         Assert.All(same.Files, f => Assert.Equal("idêntico nos mods", f.Summary));
 
         var different = shared.Groups.Single(g => g.Title == "Stuck_Hair_Fixer_Old_P × Stuck_Hair_Fixer_P (LogicMods)");
         Assert.False(different.CanMerge);
-        Assert.Equal("Só a versão de um deles aparece no jogo. Para escolher qual, desligue o outro.", different.Verdict);
+        Assert.Equal("Hoje aparece a versão do Stuck_Hair_Fixer_P. Para usar a do Stuck_Hair_Fixer_Old_P, desligue o Stuck_Hair_Fixer_P.", different.Verdict);
         Assert.Equal("cada um tem a sua versão do arquivo", Assert.Single(different.Files).Summary);
 
         // Só o cartão dos mods que dá para juntar tem o botão, e só ele não tem a nota.
@@ -88,13 +89,16 @@ public class SharedScreenTests
         var voiceB = Blueprints(Samples.Mod("Voice/VoiceB_P"), [sound]);
         var g = Blueprints(Samples.Mod("MR09/MR09G_P"), ["/Game/Art/X"]);
         var gr = Blueprints(Samples.Mod("MR09/MR09GR_P"), ["/Game/Art/X"]);
-        kit.Mods.AddRange([first, cape, voiceA, voiceB, g, gr]);
+        var i = Blueprints(Samples.Mod("Eva/イ_P"), ["/Game/Art/Y"]);
+        var vu = Blueprints(Samples.Mod("Eva/ヴ_P"), ["/Game/Art/Y"]);
+        kit.Mods.AddRange([first, cape, voiceA, voiceB, g, gr, i, vu]);
         kit.Shared = new ConflictReport(
             [.. kit.Mods],
             [
                 new SharedAsset(mesh, [first.Id, cape.Id], ContentComparer.OutcomeOf(mesh, inGame: true, [(first.Id, "a"), (cape.Id, "b")])),
                 new SharedAsset(sound, [voiceA.Id, voiceB.Id], ContentComparer.OutcomeOf(sound, inGame: true, [(voiceA.Id, "igual"), (voiceB.Id, "igual")])),
                 new SharedAsset("/Game/Art/X", [g.Id, gr.Id], ContentComparer.OutcomeOf("/Game/Art/X", inGame: true, [(g.Id, "a"), (gr.Id, "b")])),
+                new SharedAsset("/Game/Art/Y", [i.Id, vu.Id], ContentComparer.OutcomeOf("/Game/Art/Y", inGame: true, [(i.Id, "a"), (vu.Id, "b")])),
             ]);
         var shell = new ShellViewModel(new FakePlatform(_ => kit));
         await shell.StartAsync();
@@ -104,7 +108,9 @@ public class SharedScreenTests
 
         Assert.Equal("Hoje aparece a versão do Suit_P. Para usar a do Suit(Type2)_P, desligue o Suit_P.", shared.Groups.Single(x => x.Title.StartsWith("Suit_P")).Verdict);
         Assert.Equal("Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar o VoiceB_P por outra versão, a cópia do VoiceA_P continua valendo.", shared.Groups.Single(x => x.Title.StartsWith("VoiceA_P")).Verdict);
-        var unsure = shared.Groups.Single(x => x.Title.StartsWith("MR09G_P"));
+        // O _ vem antes das letras, como o teste 11 mostrou no jogo.
+        Assert.Equal("Hoje aparece a versão do MR09G_P. Para usar a do MR09GR_P, desligue o MR09G_P.", shared.Groups.Single(x => x.Title.StartsWith("MR09G_P")).Verdict);
+        var unsure = shared.Groups.Single(x => x.Title.StartsWith("イ_P"));
         Assert.Equal("Só a versão de um deles aparece no jogo. Para escolher qual, desligue o outro.", unsure.Verdict);
         Assert.StartsWith("Não dá para saber qual deles vale hoje: os nomes diferem num caractere", unsure.Doubt);
     }

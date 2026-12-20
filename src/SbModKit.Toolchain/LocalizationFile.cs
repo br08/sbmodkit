@@ -55,6 +55,23 @@ public static class LocalizationFile
         }
     }
 
+    /// <summary>Troca um texto por outro do mesmo tamanho, sem mexer em mais nada do arquivo.</summary>
+    /// <param name="content">O arquivo <c>.locres</c> inteiro.</param>
+    /// <param name="text">O texto como aparece no jogo, só com letras sem acento.</param>
+    /// <exception cref="InvalidDataException">O arquivo não tem esse texto, ou o tem mais de uma vez.</exception>
+    public static byte[] ReplaceText(byte[] content, string text, string replacement)
+    {
+        if (text.Length != replacement.Length || !Ascii.IsValid(text) || !Ascii.IsValid(replacement)) throw new ArgumentException($"\"{replacement}\" precisa ter o tamanho de \"{text}\", sem acentos.", nameof(replacement));
+        // O comprimento na frente e o zero no fim: só casa com o texto inteiro, e não com um pedaço de outro.
+        byte[] Stored(string value) => [.. BitConverter.GetBytes(value.Length + 1), .. Encoding.ASCII.GetBytes(value), 0];
+        var old = Stored(text);
+        var at = content.AsSpan().IndexOf(old);
+        if (at < 0 || content.AsSpan(at + old.Length).IndexOf(old) >= 0) throw new InvalidDataException($"O arquivo de textos não tem \"{text}\" uma única vez.");
+        var changed = content.ToArray();
+        Stored(replacement).CopyTo(changed, at);
+        return changed;
+    }
+
     /// <summary>Texto da Unreal: comprimento com o zero final; negativo quer dizer UTF-16.</summary>
     private static string ReadString(BinaryReader reader)
     {

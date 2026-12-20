@@ -117,7 +117,7 @@ public sealed class DownloadDetailViewModel(IShell shell, DownloadItem item)
 
     /// <summary>O que a disputa por um arquivo quer dizer; nulo se nenhum mod dele disputa nada.</summary>
     public string? RivalsNote => Item.HasRivals
-        ? "Em cada arquivo em comum, o jogo usa só a versão de um dos mods: a do que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo."
+        ? $"Em cada arquivo em comum, o jogo usa só a versão de um dos mods: {LoadOrder.Rule}."
         : null;
 
     public IReadOnlyList<DownloadedModItem> Mods { get; } = [.. item.Inspected.Mods.Select(m => new DownloadedModItem(shell, m))];

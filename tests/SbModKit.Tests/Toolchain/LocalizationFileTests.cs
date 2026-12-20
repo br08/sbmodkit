@@ -32,6 +32,20 @@ public class LocalizationFileTests
         }
     }
 
+    [Fact]
+    public void Troca_um_texto_inteiro_por_outro_do_mesmo_tamanho()
+    {
+        var content = Build(4, ("Load", "Carregar Jogo"), ("Long", "Carregar Jogo novo"), ("Close", "Fechar")).ToArray();
+
+        var changed = LocalizationFile.ReplaceText(content, "Carregar Jogo", "PRIMEIRO PAK!");
+
+        var texts = LocalizationFile.Read(new MemoryStream(changed));
+        Assert.Equal(("PRIMEIRO PAK!", "Carregar Jogo novo", "Fechar"), (texts["Load"], texts["Long"], texts["Close"]));
+        Assert.Equal(content.Length, changed.Length);
+        Assert.Throws<ArgumentException>(() => LocalizationFile.ReplaceText(content, "Fechar", "Sair"));
+        Assert.Throws<InvalidDataException>(() => LocalizationFile.ReplaceText(content, "Fechad", "Sair !"));
+    }
+
     private static MemoryStream Build(byte version, params (string Key, string Text)[] texts)
     {
         var body = new MemoryStream();

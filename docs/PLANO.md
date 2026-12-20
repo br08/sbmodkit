@@ -323,7 +323,7 @@ Cada fase só termina quando os critérios de aceite passam.
 - Descrições por LLM (§6.5).
 - Leitura de configs Lua do UE4SS para o inventário.
 - Editar e juntar os mods cujos arquivos que não são tabela hoje não podem ser reempacotados (51 com import de um pacote de outro mod, 27 com extração que falha): copiar o chunk Zen cru, sem conversão.
-- Medir no jogo o que o teste 1 não cobriu, para o programa dizer qual mod vale também nesses casos: caracteres especiais e acentos, pasta cujo nome é o começo do de outra, número antes do `_P`, pak sem `_P` ou sem container, `LogicMods` contra `~mods` e arquivos do `.pak` fora do container. Hoje é um problema conhecido (README).
+- Medir no jogo o que o teste 1 não cobriu, para o programa dizer qual mod vale também nesses casos: caracteres especiais e acentos, pasta cujo nome é o começo do de outra, número antes do `_P`, pak sem `_P` ou sem container, `LogicMods` contra `~mods` e arquivos do `.pak` fora do container. **Feito** pelo teste 11 ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)).
 
 ---
 

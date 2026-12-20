@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace SbModKit.Core.Domain;
@@ -22,28 +23,20 @@ public sealed record ModLosses(int Lost, IReadOnlyList<ModPackage> Winners, int 
 }
 
 /// <summary>
-/// Qual mod vale quando vários trazem o mesmo arquivo. O teste 1 do roteiro mostrou que vale o pak cujo caminho, a
-/// partir de <c>Paks</c>, vem primeiro em ordem alfabética: primeiro decide a pasta e, na mesma pasta, o nome do
-/// arquivo (docs/F0-FERRAMENTAS.md).
-/// <para>
-/// Só afirma o que o teste cobriu: mods de <c>~mods</c> com container, nome terminado em <c>_P</c> sem número antes,
-/// arquivos de dentro do container e caminhos que ficam na mesma ordem em todas as formas plausíveis de o jogo
-/// comparar nomes. Fora disso, a resposta é "não dá para saber", um problema conhecido (README).
-/// </para>
+/// Qual mod vale quando vários trazem o mesmo arquivo, como os testes 1 e 11 do roteiro mostraram no jogo
+/// (docs/F0-FERRAMENTAS.md):
+/// <list type="number">
+/// <item>um pak com número antes do <c>_P</c> passa na frente dos outros, e o maior número vale;</item>
+/// <item>depois vêm os que terminam em <c>_P</c>, e por último os sem esse final;</item>
+/// <item>entre iguais, vale o pak cujo caminho inteiro, a partir de <c>Paks</c>, vem primeiro, caractere por caractere.</item>
+/// </list>
+/// Um asset só vale se está num container. Os arquivos soltos no <c>.pak</c>, como textos e <c>.ini</c>, seguem a ordem
+/// contrária: entre iguais, vale o último. O que nenhum teste mediu continua como "não dá para saber".
 /// </summary>
 public static partial class LoadOrder
 {
-    // Formas plausíveis de o jogo ordenar os caminhos. Com letras e algarismos, todas dão a mesma ordem.
-    private static readonly Comparison<string>[] Orderings =
-    [
-        // A UE 4.26 ordena o caminho inteiro sem diferenciar maiúsculas. A comparação pode converter as letras para
-        // minúsculas…
-        (a, b) => string.CompareOrdinal(a.ToLowerInvariant(), b.ToLowerInvariant()),
-        // …ou para maiúsculas, como o NTFS.
-        (a, b) => string.CompareOrdinal(a.ToUpperInvariant(), b.ToUpperInvariant()),
-        // Sem uma ordenação própria, valeria a ordem em que o Windows lista as pastas, entrando em cada subpasta.
-        ByFolder,
-    ];
+    /// <summary>A regra em poucas palavras, para completar "o jogo usa só a versão de um dos mods: ".</summary>
+    public const string Rule = "a do que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo; um número antes do _P, como em Nome_2_P, passa na frente";
 
     /// <summary>Quem vale num arquivo que mais de um mod traz.</summary>
     public static Precedence Of(AssetEntry entry) => Of(entry.ProvidedBy, [entry.GamePath]);
@@ -52,13 +45,59 @@ public static partial class LoadOrder
     public static Precedence Of(IReadOnlyList<ModPackage> mods, IReadOnlyCollection<string> files)
     {
         if (mods.Count <= 1) return new Precedence(mods.FirstOrDefault(), null);
+        if (files.Count == 0) return First(mods, reversed: false);
+        var (inContainer, loose) = (new List<string>(), new List<string>());
+        foreach (var file in files) (IsPackage(mods, file) ? inContainer : loose).Add(file);
+        var packages = inContainer.Select(f => OfPackage(mods, f)).Distinct().ToList();
+        if (packages.Count > 1) return packages.Find(p => p.Winner is null) ?? Precedence.Unknown("em alguns desses arquivos vale um, e em outros, outro");
+        if (loose.Count == 0) return packages[0];
+        var last = First(mods, reversed: true);
+        if (packages.Count == 0 || packages[0].Winner is null) return packages.Count == 0 ? last : packages[0];
+        if (last.Winner is null || ReferenceEquals(last.Winner, packages[0].Winner)) return last;
+        return Precedence.Unknown($"nos assets vale o {packages[0].Winner!.Name}, e nos arquivos soltos no .pak, como {GamePath.ShortName(loose[0])}, o {last.Winner.Name}");
+    }
+
+    /// <summary>Um asset da Unreal, e não um arquivo solto, como um <c>.ini</c>.</summary>
+    private static bool IsPackage(IReadOnlyList<ModPackage> mods, string file) =>
+        mods.SelectMany(m => m.Assets).Where(a => a.GamePath.Equals(file, StringComparison.OrdinalIgnoreCase)).All(a => a.PackageId is not null || GamePath.IsAssetFile(a.FilePath))
+        || mods.Any(m => Contains(m, file));
+
+    /// <summary>O mod traz este asset no container, onde o jogo o lê.</summary>
+    private static bool Contains(ModPackage mod, string file) => mod.Assets.Any(a => a.PackageId is not null && a.GamePath.Equals(file, StringComparison.OrdinalIgnoreCase));
+
+    private static Precedence OfPackage(IReadOnlyList<ModPackage> mods, string file)
+    {
+        // No teste 11, um asset num pak sem container perdeu para o de container e, sozinho, nem foi lido.
+        var readable = mods.Where(m => Contains(m, file)).ToList();
+        return readable.Count == 0
+            ? Precedence.Unknown($"nenhum deles traz {GamePath.ShortName(file)} num container (.utoc), e no teste o jogo não leu um asset fora de um")
+            : First(readable, reversed: false);
+    }
+
+    /// <param name="reversed">Vale o último, e não o primeiro, como nos arquivos soltos no <c>.pak</c>.</param>
+    private static Precedence First(IReadOnlyList<ModPackage> mods, bool reversed)
+    {
+        if (mods.Count == 1) return new Precedence(mods[0], null);
+        var ranks = new Dictionary<ModPackage, (int Level, bool IsDecimal)>(ReferenceEqualityComparer.Instance);
         foreach (var mod in mods)
         {
-            if (DoubtAbout(mod, files) is { } doubt) return Precedence.Unknown(doubt);
+            if (RankOf(mod.Name) is not { } rank) return Precedence.Unknown($"o {mod.Name} tem antes do _P um número num formato que o teste no jogo não mediu");
+            ranks[mod] = rank;
         }
-        var winner = mods.FirstOrDefault(m => mods.All(o => ReferenceEquals(o, m) || Compare(PathOf(m), PathOf(o)) < 0));
+        if (reversed && ranks.Values.Select(r => r.Level).Distinct().Count() > 1)
+        {
+            return Precedence.Unknown("nos arquivos soltos no .pak, o teste no jogo só comparou nomes com o mesmo final, e os destes diferem no _P ou num número antes dele");
+        }
+        var top = ranks.Values.Max(r => r.Level);
+        // "1.3" passou na frente de um nome sem número, mas não foi comparado com outro número.
+        if (top > 1 && ranks.Values.Count(r => r.Level > 1) > 1 && ranks.FirstOrDefault(r => r.Value.IsDecimal).Key is { } point)
+        {
+            return Precedence.Unknown($"o número antes do _P no {point.Name} tem um ponto, e o teste no jogo não o comparou com outro número");
+        }
+        var best = mods.Where(m => ranks[m].Level == top).ToList();
+        var winner = best.Find(m => best.TrueForAll(o => ReferenceEquals(o, m) || (Compare(PathOf(m), PathOf(o)) is { } order && (reversed ? order > 0 : order < 0))));
         return winner is null
-            ? Precedence.Unknown("os nomes diferem num caractere cuja posição na ordem alfabética o teste no jogo não mediu, como o _ ou uma letra acentuada")
+            ? Precedence.Unknown("os nomes diferem num caractere que o teste no jogo não mediu, como um ideograma")
             : new Precedence(winner, null);
     }
 
@@ -116,45 +155,48 @@ public static partial class LoadOrder
         return names.Count <= 1 ? string.Concat(names) : string.Join(", ", names.Take(names.Count - 1)) + " e " + names[^1];
     }
 
-    /// <summary>Por que a regra medida não vale para este mod nestes arquivos; nulo se vale.</summary>
-    private static string? DoubtAbout(ModPackage mod, IReadOnlyCollection<string> files)
+    /// <summary>
+    /// O que o final do nome vale: 0 sem <c>_P</c>, 1 com ele, e mais que isso com um número antes dele. Nulo se o número
+    /// está num formato que nenhum teste mediu.
+    /// </summary>
+    private static (int Level, bool IsDecimal)? RankOf(string name)
     {
-        if (mod.Kind == ModKind.LogicMod) return $"o {mod.Name} fica em LogicMods, e o teste no jogo só mediu mods de ~mods";
-        if (mod.Kind != ModKind.Zen) return $"o {mod.Name} não tem container (.utoc), e o teste no jogo só mediu mods com container";
-        if (!mod.Name.EndsWith("_P", StringComparison.OrdinalIgnoreCase)) return $"o nome do {mod.Name} não termina em _P, e o teste no jogo só mediu paks com esse final";
-        if (Numbered().IsMatch(mod.Name)) return $"o {mod.Name} tem um número antes do _P, o que muda a prioridade dele de um jeito que o teste no jogo não mediu";
-        var loose = mod.Assets.FirstOrDefault(a => a.PackageId is null && files.Contains(a.GamePath, StringComparer.OrdinalIgnoreCase));
-        return loose is null ? null : $"o {mod.Name} traz {GamePath.ShortName(loose.GamePath)} no .pak, fora do container, e o teste no jogo só mediu arquivos de container";
+        if (!name.EndsWith("_P", StringComparison.OrdinalIgnoreCase)) return (0, false);
+        var number = name[..^2];
+        number = number[(number.LastIndexOf('_') + 1)..];
+        if (number.Length == name.Length - 2 || !Numeric().IsMatch(number)) return (1, false);
+        if (Measured().Match(number) is not { Success: true } match) return null;
+        var whole = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+        var isDecimal = match.Groups[2].Success;
+        // O 0 não conta como número. Com ponto, só se mediu um maior que 1.
+        return whole > 0 ? (whole + 1, isDecimal) : isDecimal ? null : (1, false);
     }
 
     /// <summary>Caminho do pak a partir de <c>Paks</c>, como o jogo o ordena: <c>~mods/ESE-Shield/ESE-Shield_P.pak</c>.</summary>
-    private static string PathOf(ModPackage mod) => $"~mods/{mod.Id}.pak";
+    private static string PathOf(ModPackage mod) => (mod.Kind == ModKind.LogicMod ? mod.Id : $"~mods/{mod.Id}") + ".pak";
 
-    /// <returns>Negativo se o caminho <paramref name="a"/> vem antes, positivo se vem depois, zero se não dá para saber.</returns>
-    private static int Compare(string a, string b)
+    /// <summary>
+    /// O caminho inteiro, caractere por caractere, sem diferenciar maiúsculas nas letras sem acento. As acentuadas vêm
+    /// depois de todas as outras e diferenciam maiúsculas: <c>É</c> vem antes de <c>á</c>.
+    /// </summary>
+    /// <returns>Negativo se <paramref name="a"/> vem antes, positivo se vem depois, nulo se não dá para saber.</returns>
+    private static int? Compare(string a, string b)
     {
-        var signs = Orderings.Select(o => Math.Sign(o(a, b))).Distinct().ToList();
-        if (signs.Count != 1 || signs[0] == 0) return 0;
-        // O teste usou letras sem acento. Fora do ASCII, nem a conversão de maiúsculas é igual em toda parte.
-        var (x, y) = (a.ToLowerInvariant(), b.ToLowerInvariant());
         var at = 0;
-        while (at < x.Length && at < y.Length && x[at] == y[at]) at++;
-        return at < x.Length && at < y.Length && (!char.IsAscii(x[at]) || !char.IsAscii(y[at])) ? 0 : signs[0];
+        while (at < a.Length && at < b.Length && Lower(a[at]) == Lower(b[at])) at++;
+        if (at == a.Length || at == b.Length) return a.Length == b.Length ? null : a.Length.CompareTo(b.Length);
+        return a[at] > LastMeasured || b[at] > LastMeasured ? null : Lower(a[at]).CompareTo(Lower(b[at]));
+
+        static char Lower(char c) => char.IsAsciiLetterUpper(c) ? char.ToLowerInvariant(c) : c;
     }
 
-    /// <summary>Pasta por pasta, como o Windows as lista: cada nome comparado sem diferenciar maiúsculas, como no NTFS.</summary>
-    private static int ByFolder(string a, string b)
-    {
-        string[] x = a.Split('/'), y = b.Split('/');
-        for (var i = 0; i < Math.Min(x.Length, y.Length); i++)
-        {
-            var order = string.CompareOrdinal(x[i].ToUpperInvariant(), y[i].ToUpperInvariant());
-            if (order != 0) return order;
-        }
-        return x.Length.CompareTo(y.Length);
-    }
+    /// <summary>O fim do Latin-1, que tem as letras do português.</summary>
+    private const char LastMeasured = '\u00FF';
 
-    // A UE 4.26 dá a "Nome_2_P" uma prioridade maior que a dos paks sem número, seja qual for o nome.
-    [GeneratedRegex(@"_\d+_P$", RegexOptions.IgnoreCase)]
-    private static partial Regex Numbered();
+    // O que a UE 4.26 aceita como número: um sinal e um ponto, os dois opcionais.
+    [GeneratedRegex(@"^[+-]?(?=.*\d)\d*\.?\d*$")]
+    private static partial Regex Numeric();
+
+    [GeneratedRegex(@"^(\d{1,6})(\.\d+)?$")]
+    private static partial Regex Measured();
 }

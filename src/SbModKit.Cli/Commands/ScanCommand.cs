@@ -93,7 +93,7 @@ internal static class ScanCommand
             AnsiConsole.MarkupLine("[green]Nenhum asset é fornecido por mais de um mod ligado.[/]");
             return;
         }
-        AnsiConsole.MarkupLineInterpolated($"[bold]{overlaps.Count} assets fornecidos por mais de um mod[/] (sem merge, só um deles tem efeito: o que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo):");
+        AnsiConsole.MarkupLineInterpolated($"[bold]{overlaps.Count} assets fornecidos por mais de um mod[/] (sem merge, o jogo usa só a versão de um deles: {LoadOrder.Rule}):");
         // O mesmo par de mods costuma repetir várias texturas; junta tudo numa entrada só.
         foreach (var group in overlaps.GroupBy(o => string.Join('\n', o.ProvidedBy.Select(m => m.Id))).OrderByDescending(g => g.Any(o => o.AssetClass == "DataTable")))
         {

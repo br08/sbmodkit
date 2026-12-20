@@ -31,6 +31,19 @@ internal static class LabCommand
         });
         lab.Subcommands.Add(priority);
 
+        var order = new Command("ordem", "Pares de paks e um script do UE4SS que mostram qual mod vence nos casos que o teste de prioridade não cobriu.");
+        order.SetWorkspaceAction(async (workspace, _, cancellation) =>
+        {
+            var directory = Path.Combine(workspace.OutputDirectory, "testes-no-jogo", "ordem");
+            var files = await AnsiConsole.Status().StartAsync("Gerando e conferindo os paks…", _ => workspace.BuildOrderProbeAsync(directory, cancellation));
+
+            AnsiConsole.MarkupLineInterpolated($"{OrderProbe.Cases.Count} casos, {files.Count} arquivos. Nada foi instalado. Para testar, copie para a pasta do jogo a pasta SB que está em:");
+            CliContext.WriteUnwrapped("  " + directory);
+            AnsiConsole.MarkupLineInterpolated($"O resultado sai em ue4ss/Mods/{OrderProbe.ScriptMod}/{OrderProbe.ResultFile}. Siga [bold]docs/TESTES-NO-JOGO.md[/].");
+            return CliContext.Ok;
+        });
+        lab.Subcommands.Add(order);
+
         var copies = new Command("copias", "Um pak com duas cópias da tabela de dicas, uma no .ucas e outra no .pak, que mostra qual delas o jogo lê.");
         copies.SetWorkspaceAction(async (workspace, _, cancellation) =>
         {

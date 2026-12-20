@@ -125,6 +125,6 @@ public sealed partial class SharedViewModel(IShell shell, IModKit kit) : PageVie
         foreach (var group in groups) Groups.Add(group);
         Summary = Groups.Count == 0
             ? "Nenhum arquivo é trazido por mais de um mod ligado."
-            : $"{Counted.Of(report.Assets.Count, "arquivo é trazido", "arquivos são trazidos")} por mais de um mod. Em cada um deles, o jogo usa só a versão do mod que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo, e ignora as outras.";
+            : $"{Counted.Of(report.Assets.Count, "arquivo é trazido", "arquivos são trazidos")} por mais de um mod. Em cada um deles, o jogo usa só a versão de um dos mods e ignora as outras: {LoadOrder.Rule}.";
     });
 }
