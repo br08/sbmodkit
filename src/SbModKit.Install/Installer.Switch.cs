@@ -1,0 +1,351 @@
+using System.Globalization;
+using SbModKit.Core;
+using SbModKit.Core.Domain;
+
+namespace SbModKit.Install;
+
+/// <summary>
+/// A troca de perfil: deixa <c>~mods</c> como ela estava quando o perfil foi guardado. Cada mod é achado pelo conteúdo e
+/// volta para o lugar exato que tinha; o que está ligado e não é do perfil vai para <c>~mods_disabled</c>. Só move
+/// arquivos. O que não é um mod em pak, como um zip, um texto ou uma imagem, fica onde está.
+/// </summary>
+public sealed partial class Installer
+{
+    /// <summary>O papel do manifesto de um pacote entre os arquivos dele; o dos outros é a extensão.</summary>
+    private const string ManifestRole = "manifesto";
+
+    /// <summary>Um mod em pak e os arquivos que andam com ele, pelo papel de cada um.</summary>
+    private sealed record Unit(ModPackage Mod, bool IsInMods, IReadOnlyDictionary<string, string> Files);
+
+    /// <summary>Guarda como <c>~mods</c> está agora.</summary>
+    /// <param name="mods">Todos os mods do inventário, lidos agora.</param>
+    public ModProfile Capture(string name, IReadOnlyList<ModPackage> mods)
+    {
+        EnsureNothingInterrupted();
+        return new ModProfile
+        {
+            Name = name.Trim(),
+            SavedAt = DateTimeOffset.Now,
+            Mods = [.. UnitsOf(mods).Where(u => u.IsInMods)
+                .Select(u => new ProfileMod(u.Mod.Id, u.Mod.Fingerprint, [.. u.Files.Values.Select(InMods).Order(StringComparer.Ordinal)]))
+                .OrderBy(m => m.Id, StringComparer.OrdinalIgnoreCase)],
+            EmptyFolders = Directory.Exists(game.Mods)
+                ? [.. Directory.GetDirectories(game.Mods, "*", SearchOption.AllDirectories).Where(d => !Directory.EnumerateFileSystemEntries(d).Any()).Select(InMods).Order(StringComparer.Ordinal)]
+                : [],
+        };
+    }
+
+    /// <summary>O que é preciso mover para <c>~mods</c> ficar como o perfil guardou. Não toca em nada.</summary>
+    /// <param name="mods">Todos os mods do inventário, lidos agora.</param>
+    /// <exception cref="InstallException">
+    /// Uma troca ou uma instalação foi interrompida, ou há outro arquivo no lugar de um dos mods.
+    /// </exception>
+    public SwitchPlan PlanSwitch(ModProfile profile, IReadOnlyList<ModPackage> mods)
+    {
+        EnsureNothingInterrupted();
+        var units = UnitsOf(mods);
+        var (found, changed, missing) = Match(profile, units);
+        var kept = found.Select(f => f.Unit).ToHashSet<Unit>(ReferenceEqualityComparer.Instance);
+
+        var steps = new List<InstallStep>();
+        var switched = new List<SwitchedMod>();
+        // Quem sai, sai antes: um mod que entra pode ir para o lugar dele.
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var unit in units.Where(u => u.IsInMods && u.Mod.Enabled && !kept.Contains(u)))
+        {
+            steps.AddRange(Disable(unit.Mod.Id, [.. unit.Files.Values], DisableMethod.Move, taken, hashes: null));
+            switched.Add(new SwitchedMod(unit.Mod.Id, SwitchChange.Leaves));
+        }
+
+        var vacated = steps.Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var last = new List<InstallStep>();
+        foreach (var (mod, unit) in found)
+        {
+            var moves = TargetsOf(profile, mod, unit).Where(t => !t.Target.Equals(t.Source, StringComparison.OrdinalIgnoreCase)).ToList();
+            foreach (var (source, target) in moves)
+            {
+                if (vacated.Contains(target) || !File.Exists(target))
+                {
+                    steps.Add(new InstallStep(StepKind.Move, mod.Id, source, target));
+                }
+                else
+                {
+                    // O lugar é de um mod que ainda vai sair dali, talvez para o lugar deste: ele espera com um nome que o
+                    // jogo não lê.
+                    steps.Add(new InstallStep(StepKind.Move, mod.Id, source, target + TempSuffix));
+                    last.Add(new InstallStep(StepKind.Move, mod.Id, target + TempSuffix, target));
+                }
+                vacated.Add(source);
+            }
+            if (moves.Count > 0) switched.Add(new SwitchedMod(mod.Id, (unit.Mod.Enabled, mod.IsOn) switch { (false, true) => SwitchChange.Enters, (true, false) => SwitchChange.Leaves, _ => SwitchChange.Moves }));
+        }
+        steps.AddRange(last);
+        if (FirstBlocked(steps) is { } blocked) throw new InstallException($"Não dá para trocar para o perfil {profile.Name}: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
+
+        var stay = profile.EmptyFolders.Select(f => FullPath(profile, f));
+        return new SwitchPlan
+        {
+            Profile = profile.Name, Steps = steps, Mods = switched, Missing = missing, Changed = changed,
+            EmptyFolders = WillBeEmpty([.. FoldersLeftBy(steps).Except(stay, StringComparer.OrdinalIgnoreCase)], steps),
+        };
+    }
+
+    /// <summary>Executa a troca. Se algo falhar no meio, devolve tudo ao lugar.</summary>
+    /// <param name="confirmation">O código do plano (<see cref="SwitchPlan.Code"/>), dado pelo usuário.</param>
+    /// <returns>Caminho do registro, com que a troca pode ser desfeita.</returns>
+    public string Switch(SwitchPlan plan, string confirmation)
+    {
+        if (plan.IsUndo) throw new InvalidOperationException($"Um plano de {nameof(PlanSwitchBack)} é executado por {nameof(SwitchBack)}.");
+        if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
+        if (plan.Steps.Count == 0) throw new InstallException($"Não há nada a mover: os mods ligados já são os do perfil {plan.Profile}.");
+        var started = DateTimeOffset.Now;
+        Directory.CreateDirectory(recordsFolder);
+        var path = Free(Path.Combine(recordsFolder, $"{started.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)} {plan.Profile}"), SwitchRecord.FileSuffix);
+        var record = new SwitchRecord { Profile = plan.Profile, StartedAt = started, Steps = plan.Steps, Mods = plan.Mods, CreatedFolders = FoldersCreatedBy(plan.Steps) };
+        // Antes do primeiro passo: se a energia cair no meio, o registro diz o que desfazer.
+        record.Save(path);
+        if (RunAll(plan.Steps) is ({ } e, var stuck))
+        {
+            if (stuck is not null) throw new InstallException($"A troca de perfil falhou ({e.Message}) e não consegui devolver tudo ao lugar ({stuck.Message}). Feche o jogo e desfaça a troca.", e);
+            (record with { UndoneAt = DateTimeOffset.Now }).Save(path);
+            RemoveEmptyFolders(record.CreatedFolders);
+            throw new InstallException($"A troca de perfil falhou e foi desfeita: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
+        }
+        RemoveEmptyFolders(plan.EmptyFolders);
+        (record with { FinishedAt = DateTimeOffset.Now }).Save(path);
+        return path;
+    }
+
+    /// <summary>As trocas de perfil feitas neste jogo, da mais nova para a mais antiga.</summary>
+    public IReadOnlyList<(string Path, SwitchRecord Record)> Switches() => Directory.Exists(recordsFolder)
+        ? [.. Directory.GetFiles(recordsFolder, "*" + SwitchRecord.FileSuffix).Select(f => (Path: f, Record: SwitchRecord.Load(f)))
+            .Where(s => s.Record.Steps.Any(t => game.Contains(t.Target)))
+            .OrderByDescending(s => s.Record.StartedAt)]
+        : [];
+
+    /// <summary>
+    /// O que desfazer uma troca faria: cada arquivo volta para onde estava. Só vale para a mais recente, porque as outras já
+    /// foram mexidas por ela; para voltar a um conjunto mais antigo, troca-se para o perfil dele. Serve também para uma
+    /// que foi interrompida: só o que ela chegou a mover volta.
+    /// </summary>
+    public SwitchPlan PlanSwitchBack(string recordPath)
+    {
+        var record = SwitchRecord.Load(recordPath);
+        if (record.UndoneAt is not null) throw new InstallException($"Esta troca já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
+        if (Switches().FirstOrDefault(s => s.Record.UndoneAt is null).Path is { } latest && !Path.GetFullPath(recordPath).Equals(Path.GetFullPath(latest), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InstallException("Só a última troca de perfil pode ser desfeita. Para voltar a um conjunto mais antigo, troque para o perfil dele.");
+        }
+        // Um registro editado à mão não consegue apontar outra pasta.
+        if (record.Steps.Any(s => s.Kind != StepKind.Move || !IsModFile(s.Source) || !IsModFile(s.Target))) throw new InstallException($"{recordPath} aponta para fora das pastas de mods.");
+        if (CountDone(record) is not { } done) throw new InstallException($"Não dá para desfazer a troca para {record.Profile}: os arquivos dos mods mudaram de lugar depois dela. Troque para o perfil que você quer.");
+        if (done == 0) throw new InstallException("Não há nada a desfazer: a troca parou antes de mover o primeiro arquivo.");
+        List<InstallStep> steps = [.. record.Steps.Take(done).Reverse().Select(Reversed)];
+        var touched = steps.Select(s => s.Mod).ToHashSet(StringComparer.Ordinal);
+        return new SwitchPlan
+        {
+            Profile = record.Profile, IsUndo = true, Steps = steps, EmptyFolders = WillBeEmpty(record.CreatedFolders, steps),
+            Mods = [.. record.Mods.Where(m => touched.Contains(m.Mod)).Select(m => m with { Change = m.Change switch { SwitchChange.Leaves => SwitchChange.Enters, SwitchChange.Enters => SwitchChange.Leaves, var same => same } })],
+        };
+    }
+
+    /// <param name="confirmation">O código do plano de <see cref="PlanSwitchBack"/>.</param>
+    public void SwitchBack(string recordPath, string confirmation)
+    {
+        var plan = PlanSwitchBack(recordPath);
+        if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
+        var created = FoldersCreatedBy(plan.Steps);
+        if (RunAll(plan.Steps) is ({ } e, var stuck))
+        {
+            if (stuck is not null) throw new InstallException($"Não consegui desfazer a troca de perfil ({e.Message}) nem voltar ao que era antes ({stuck.Message}). Feche o jogo e tente desfazer de novo.", e);
+            RemoveEmptyFolders(created);
+            throw new InstallException($"Não consegui desfazer a troca de perfil, e nada mudou: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
+        }
+        var record = SwitchRecord.Load(recordPath);
+        (record with { UndoneAt = DateTimeOffset.Now }).Save(recordPath);
+        RemoveEmptyFolders(record.CreatedFolders);
+    }
+
+    /// <summary>
+    /// Que mod de agora é cada um do perfil. Primeiro os que não saíram do lugar, depois os de mesmo conteúdo, onde quer
+    /// que estejam. Só então, para um que não existe mais com o conteúdo guardado, o de mesmo nome: foi atualizado.
+    /// </summary>
+    private (List<(ProfileMod Mod, Unit Unit)> Found, List<string> Changed, List<string> Missing) Match(ModProfile profile, IReadOnlyList<Unit> units)
+    {
+        // O mesmo mod pode estar em mais de um lugar, e cada cópia só serve uma vez.
+        var free = units.ToList();
+        var found = new List<(ProfileMod Mod, Unit Unit)>();
+        // Os ligados primeiro: se só resta uma cópia de um mod que o perfil tem também desativado, ela é a ligada.
+        var wanted = profile.Mods.OrderByDescending(m => m.IsOn).ToList();
+        Take(m => free.Find(u => IsSame(m, u) && TargetsOf(profile, m, u).All(t => t.Target.Equals(t.Source, StringComparison.OrdinalIgnoreCase))));
+        // Antes um desativado que um ligado: este pode ser de outro mod do perfil, ou sairia à toa.
+        Take(m => free.Where(u => IsSame(m, u)).OrderBy(u => u.IsInMods).ThenBy(u => u.Mod.Enabled).ThenBy(u => !IsAtSamePlace(m, u)).FirstOrDefault());
+
+        // Um que estava desativado e não existe mais não faz falta a ninguém.
+        wanted.RemoveAll(m => !m.IsOn);
+        var changed = new List<string>();
+        foreach (var mod in wanted.ToList())
+        {
+            var named = free.FindAll(u => u.Mod.Name.Equals(mod.Name, StringComparison.OrdinalIgnoreCase));
+            if ((named.Find(u => u.Mod.Enabled && IsAtSamePlace(mod, u)) ?? named.Find(u => IsAtSamePlace(mod, u)) ?? (named.Count == 1 ? named[0] : null)) is not { } unit) continue;
+            free.Remove(unit);
+            wanted.Remove(mod);
+            changed.Add(mod.Id);
+            // Um que já está ligado fica onde o usuário o pôs; o lugar guardado era o da outra versão.
+            found.Add((unit.Mod.Enabled ? mod with { Files = [.. unit.Files.Values.Select(InMods)] } : mod, unit));
+        }
+        return (found, changed, [.. wanted.Select(m => m.Id)]);
+
+        void Take(Func<ProfileMod, Unit?> find)
+        {
+            foreach (var mod in wanted.ToList())
+            {
+                if (find(mod) is not { } unit) continue;
+                free.Remove(unit);
+                wanted.Remove(mod);
+                found.Add((mod, unit));
+            }
+        }
+
+        static bool IsSame(ProfileMod mod, Unit unit) => unit.Mod.Fingerprint == mod.Fingerprint;
+
+        static bool IsAtSamePlace(ProfileMod mod, Unit unit) => unit.Mod.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Para onde vai cada arquivo de um mod, para ele ficar como o perfil o guardou.</summary>
+    private IEnumerable<(string Source, string Target)> TargetsOf(ModProfile profile, ProfileMod mod, Unit unit)
+    {
+        var places = mod.Files.GroupBy(RoleOf).ToDictionary(g => g.Key, g => FullPath(profile, g.First()));
+        // Um arquivo que o perfil não conhece, como o .ucas de uma versão nova, fica com os outros.
+        var pak = places.FirstOrDefault(p => p.Key != ManifestRole).Value ?? throw new InstallException($"O perfil {profile.Name} não diz onde ficam os arquivos de {mod.Id}.");
+        var active = GameLayout.ActiveName(pak);
+        var stem = active[..^Path.GetExtension(active).Length];
+        // O .pak por último: sem ele, o jogo não monta o resto do mod.
+        foreach (var (role, source) in unit.Files.OrderBy(f => f.Key == ".pak"))
+        {
+            yield return (source, places.GetValueOrDefault(role) ?? (role == ManifestRole ? Path.Combine(Path.GetDirectoryName(pak)!, BuildManifest.FileName) : stem + role + (mod.IsOn ? "" : GameLayout.DisabledSuffix)));
+        }
+    }
+
+    /// <summary>
+    /// Os mods em pak de <c>~mods</c> e <c>~mods_disabled</c>. Os de LogicMods e os que não são paks não entram numa troca, nem
+    /// os trios incompletos: o jogo não os carrega, e eles ficam onde estão.
+    /// </summary>
+    private List<Unit> UnitsOf(IReadOnlyList<ModPackage> mods)
+    {
+        var units = new List<Unit>();
+        foreach (var mod in mods.Where(m => m.IsMergeable && m.Files.Count > 0))
+        {
+            // Os arquivos de um mod em pak estão sempre na mesma pasta.
+            var isInMods = GameLayout.IsIn(game.Mods, mod.Files[0]);
+            if (!isInMods && !GameLayout.IsIn(game.DisabledMods, mod.Files[0])) continue;
+            var files = mod.Files.GroupBy(RoleOf).ToDictionary(g => g.Key, g => g.First());
+            if (!files.ContainsKey(".pak") || files.ContainsKey(".utoc") != files.ContainsKey(".ucas")) continue;
+            if (ManifestOf(mod) is { } manifest) files[ManifestRole] = manifest;
+            units.Add(new Unit(mod, isInMods, files));
+        }
+        return units;
+    }
+
+    /// <summary>
+    /// O manifesto de um pacote do SBModKit, que anda com ele: sozinho em <c>~mods</c>, faria o pacote parecer instalado.
+    /// Nulo se o mod não é um pacote, ou se o manifesto da pasta é de outro.
+    /// </summary>
+    private static string? ManifestOf(ModPackage mod)
+    {
+        var folder = Path.GetDirectoryName(mod.Files[0])!;
+        var file = new[] { "", GameLayout.DisabledSuffix }.Select(s => Path.Combine(folder, BuildManifest.FileName + s)).FirstOrDefault(File.Exists);
+        try
+        {
+            return file is not null && BuildManifest.Load(file).Package.Equals(mod.Name, StringComparison.OrdinalIgnoreCase) ? file : null;
+        }
+        catch (Exception e) when (IsFileProblem(e))
+        {
+            // Outro programa também pode ter um manifest.json.
+            return null;
+        }
+    }
+
+    private static string RoleOf(string file)
+    {
+        var name = GameLayout.ActiveName(Path.GetFileName(file));
+        return name.Equals(BuildManifest.FileName, StringComparison.OrdinalIgnoreCase) ? ManifestRole : Path.GetExtension(name).ToLowerInvariant();
+    }
+
+    private string InMods(string path) => Path.GetRelativePath(game.Mods, path).Replace('\\', '/');
+
+    /// <exception cref="InstallException">Um perfil editado à mão não consegue apontar outra pasta.</exception>
+    private string FullPath(ModProfile profile, string path)
+    {
+        // Pelo texto, e não por GetFullPath, que no Windows iria ao disco a cada arquivo (veja OnePerFolder).
+        var parts = path.Split('/');
+        return parts.All(p => p.Length > 0 && p is not ("." or "..") && p.IndexOfAny(['\\', ':']) < 0)
+            ? Path.Combine([game.Mods, .. parts])
+            : throw new InstallException($"O perfil {profile.Name} aponta para fora de ~mods: {path}");
+    }
+
+    private bool IsModFile(string path) => Path.GetDirectoryName(path) is { } folder && (GameLayout.IsIn(game.Mods, folder) || GameLayout.IsIn(game.DisabledMods, folder));
+
+    /// <summary>
+    /// Quantos passos de uma troca foram feitos, pelos arquivos que estão em cada lugar. Eles são feitos em ordem, então
+    /// basta achar depois de qual deles a pasta estaria como está agora. Olhar um passo de cada vez enganaria: o destino de
+    /// um mod pode estar ocupado por outro, que ainda não tinha saído.
+    /// </summary>
+    /// <returns>Nulo se a pasta não está como a troca a deixou.</returns>
+    private static int? CountDone(SwitchRecord record)
+    {
+        // Como era antes: existia o que algum passo tira sem que outro o tenha posto ali.
+        var places = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        foreach (var step in record.Steps)
+        {
+            places.TryAdd(step.Source, true);
+            places.TryAdd(step.Target, false);
+        }
+        var now = places.Keys.ToDictionary(p => p, File.Exists, StringComparer.OrdinalIgnoreCase);
+        var wrong = places.Count(p => p.Value != now[p.Key]);
+        if (wrong == 0 && record.FinishedAt is null) return 0;
+        for (var i = 0; i < record.Steps.Count; i++)
+        {
+            Change(record.Steps[i].Source, false);
+            Change(record.Steps[i].Target, true);
+            if (wrong == 0 && (record.FinishedAt is null || i == record.Steps.Count - 1)) return i + 1;
+        }
+        return null;
+
+        void Change(string path, bool exists)
+        {
+            if (places[path] == exists) return;
+            places[path] = exists;
+            wrong += exists == now[path] ? -1 : 1;
+        }
+    }
+
+    /// <summary>Com uma troca pela metade, nada mais pode mexer nos mods: o que ela moveu deixaria de poder voltar.</summary>
+    private void EnsureNoInterruptedSwitch()
+    {
+        var interrupted = Switches().FirstOrDefault(s => s.Record is { FinishedAt: null, UndoneAt: null } && CountDone(s.Record) is { } done && done > 0 && done < s.Record.Steps.Count).Record;
+        if (interrupted is not null) throw new InstallException($"A troca para o perfil {interrupted.Profile}, de {interrupted.StartedAt:yyyy-MM-dd HH:mm}, foi interrompida no meio. Desfaça-a antes.");
+    }
+
+    private void EnsureNothingInterrupted()
+    {
+        EnsureNoInterruptedSwitch();
+        // Um pacote copiado pela metade pode parecer um mod inteiro. Um registro sem nada mais a desfazer não atrapalha.
+        var install = Records().Select(r => r.Record).FirstOrDefault(r => r is { FinishedAt: null, UndoneAt: null } && StepsToUndo(r, backup: null).Steps.Count > 0);
+        if (install is not null) throw new InstallException($"A instalação de {install.Package}, de {install.StartedAt:yyyy-MM-dd HH:mm}, foi interrompida no meio. Desfaça-a antes: {RollbackCommand(install.Package)}");
+    }
+
+    /// <summary>
+    /// A pasta em que o pacote de uma instalação está desativado, se uma troca de perfil o tirou de <c>~mods</c>; nula se
+    /// ele está no lugar ou não existe mais.
+    /// </summary>
+    private string? FindSwitchedOff(InstallRecord record)
+    {
+        var copies = Copies(record).Where(c => IsForGame(c.Target)).ToList();
+        if (record.FinishedAt is null || copies.Count == 0 || copies.Any(c => File.Exists(c.Target))) return null;
+        var name = Path.GetFileName(copies[0].Target) + GameLayout.DisabledSuffix;
+        var folders = new[] { game.Mods, game.DisabledMods }.Where(Directory.Exists).SelectMany(f => Directory.GetFiles(f, name, SearchOption.AllDirectories)).Select(f => Path.GetDirectoryName(f)!);
+        // Todos os arquivos: o .pak que o SBModKit gera é igual em todo pacote.
+        return folders.FirstOrDefault(f => copies.All(c => IsSame(Path.Combine(f, Path.GetFileName(c.Target)) + GameLayout.DisabledSuffix, c.Sha256)));
+    }
+}

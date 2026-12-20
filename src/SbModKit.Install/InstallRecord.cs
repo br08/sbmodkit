@@ -19,7 +19,7 @@ public sealed record InstallRecord
     /// </summary>
     private const int CurrentFormat = 3;
 
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerOptions.Web)
+    internal static readonly JsonSerializerOptions Options = new(JsonSerializerOptions.Web)
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
