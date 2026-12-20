@@ -27,9 +27,9 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 
 ### Mods
 
-À esquerda, todos os mods instalados, com busca e filtros: os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz, os que hoje não têm efeito nenhum e os que têm avisos. Um mod em que todos os arquivos perdem para outros mods ligados leva a marca **sem efeito hoje**. **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip, 7z ou rar, ou de um dos arquivos dele.
+À esquerda, todos os mods instalados, com busca e filtros: os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz, os que hoje não têm efeito nenhum, os que têm avisos e os desligados. Um mod em que todos os arquivos perdem para outros mods ligados leva a marca **sem efeito hoje**. **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip, 7z ou rar, ou de um dos arquivos dele.
 
-À direita, o que o mod escolhido muda. Abaixo do nome, uma linha diz em quantos arquivos dele vale outro mod, e qual. As mudanças aparecem nos mesmos grupos do `sbmod diff`:
+À direita, o que o mod escolhido muda. Abaixo do nome, uma linha diz em quantos arquivos dele vale outro mod, e qual. Ao lado do nome, **Desligar…** ou **Ligar…** abre a confirmação, com o que muda em outros mods, como os trajes que ficariam sem um arquivo ([F9-LIGAR.md](F9-LIGAR.md)). As mudanças aparecem nos mesmos grupos do `sbmod diff`:
 
 - Cada grupo tem uma chave. Desligar um grupo mostra na hora, em **Isso também desfaz**, o que precisa sair junto, como a mudança que cita uma linha que deixaria de existir.
 - O botão com o número de mudanças abre a lista delas, 50 por vez. Num valor simples, **Trocar valor** abre um campo para digitar outro.
@@ -52,7 +52,7 @@ Se o programa não acha a pasta dos downloads, a tela pede que você a escolha. 
 
 ### Arquivos em comum
 
-É a matriz de sobreposição da F1 junto com a tela de conflitos: cada cartão é um conjunto de mods que trazem os mesmos arquivos, com o que um merge faria em cada arquivo. A frase do topo do cartão diz o que isso significa: só um deles tem efeito hoje, e dá para juntar com ou sem conflitos; ou eles trazem exatamente o mesmo conteúdo; ou cada um tem a sua versão de um arquivo inteiro, e só dá para escolher um. A frase diz qual deles vale hoje: o que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo, como mostrou o teste 1 do roteiro ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)). Quando a regra medida não responde, por exemplo com um mod de `LogicMods` ou com nomes que diferem num `_`, uma linha embaixo diz por que não dá para saber.
+É a matriz de sobreposição da F1 junto com a tela de conflitos: cada cartão é um conjunto de mods que trazem os mesmos arquivos, com o que um merge faria em cada arquivo. A frase do topo do cartão diz o que isso significa: só um deles tem efeito hoje, e dá para juntar com ou sem conflitos; ou eles trazem exatamente o mesmo conteúdo; ou cada um tem a sua versão de um arquivo inteiro, e só dá para escolher um. A frase diz qual deles vale hoje: o que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo, como mostraram os testes 1 e 11 do roteiro ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)). Quando a regra medida não responde, por exemplo com nomes que diferem num ideograma, uma linha embaixo diz por que não dá para saber.
 
 Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: é a mesma regra da contagem de arquivos em comum na tela **Mods**. Os de `LogicMods` aparecem com a marca **(LogicMods)** no título do cartão, e uma nota explica que eles são carregados pelo UE4SS e não entram em pacotes. Num arquivo em que entra um deles, não há valores para juntar, e a comparação é só pelo conteúdo:
 
@@ -62,7 +62,7 @@ Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: �
 
 É o caso do Herald of Goddess, que traz uma cópia dos três Blueprints do Quick Sprint (`/Game/Mods/QuickSprintAnywhere/*`), idêntica à da pasta `LogicMods/Quick Sprint - 2.5 seconds`. O cartão diz que hoje tanto faz qual deles vale, e lembra que, se um dos dois for trocado por outra versão, a cópia do outro pode continuar valendo. O `sbmod conflicts` segue a mesma regra e aceita os mods de `LogicMods` pelo nome.
 
-**Juntar estes mods** abre o assistente de merge já com eles escolhidos e comparados. O botão só aparece quando todos os mods do cartão podem ir para um pacote e mudam valores, e não só arquivos inteiros.
+**Juntar estes mods** abre o assistente de merge já com eles escolhidos e comparados. O botão só aparece quando todos os mods do cartão podem ir para um pacote e mudam valores, e não só arquivos inteiros. Quando a frase diz para desligar um mod, **Desligar o …** faz isso, com a mesma confirmação da tela **Mods**.
 
 ### Juntar mods
 
@@ -78,7 +78,7 @@ Embaixo, as instalações feitas pelo programa, com **Desfazer…**.
 
 ### Perfis
 
-Os conjuntos de mods guardados, com o que trocar para cada um faria e a marca **Em uso** no que está ligado. Se faltam mods de um perfil, ou se algum foi atualizado, a lista diz quais. Em cima, quantos mods estão ligados e um campo para guardar esse conjunto; um nome já usado pede **Guardar por cima dele**. A última troca tem **Desfazer…**, e cada perfil pode mudar de nome ou ser apagado, sem mexer nos mods.
+Os conjuntos de mods guardados, com o que trocar para cada um faria e a marca **Em uso** no que está ligado. Se faltam mods de um perfil, ou se algum foi atualizado, a lista diz quais. Em cima, quantos mods estão ligados e um campo para guardar esse conjunto; um nome já usado pede **Guardar por cima dele**. A última mudança, seja uma troca de perfil ou um mod ligado ou desligado na tela **Mods**, tem **Desfazer…**, e cada perfil pode mudar de nome ou ser apagado, sem mexer nos mods.
 
 **Trocar…** abre a confirmação, com o que entra, o que sai e cada arquivo, e só vale com **O jogo está fechado** marcado. Se o conjunto de agora não está em nenhum perfil, ela oferece guardá-lo antes. As regras da troca estão em [F9-PERFIS.md](F9-PERFIS.md).
 

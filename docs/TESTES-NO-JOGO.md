@@ -468,3 +468,44 @@ Se o caso 01 der o contrário, os outros não valem. Se o `resultado.txt` não e
 | 22 | nos arquivos soltos no `.pak`, vale o último |
 
 A regra completa está em [F0-FERRAMENTAS.md](F0-FERRAMENTAS.md).
+
+## 12. Ligar e desligar mods pela tela (F9)
+
+Numa cópia da sua instalação, os mods desligados e religados voltaram iguais. Falta ver duas coisas no jogo: que o botão liga e desliga mesmo, e o que acontece com um traje quando o mod de que ele depende é desligado. Hoje o programa só diz que ele "pode aparecer com defeito".
+
+São dois sinais, cada um de um mod:
+
+- o **Fast-Intro_P**, que pula a tela dos logotipos da abertura, como no teste 10;
+- o **AA_SBPR_MANDATORY_P**, que tem a pele usada por 58 trajes dos seus mods. O traje a olhar é o **Traje de Pele**: nos seus mods, ele é do `SkinSuit_P`, que usa essa pele, e nenhum outro mod o disputa. Se ele não estiver no seu inventário, use o **Traje de Proteção para Mergulho Planetário (7º)**, que está no mesmo caso. A comparação é a **Engenheira da Orca** ou o **Jeans do Dia a Dia**, trajes do próprio jogo em que nenhum dos seus mods mexe.
+
+**Antes**, com o jogo fechado:
+
+1. Copie de novo a pasta do programa, refeita em `out/SBModKit-win-x64`, por cima da que está no Windows, e abra `SbModKit.exe`.
+2. Na tela **Perfis**, troque para `Meus mods`.
+3. Abra o jogo, veja a abertura, carregue um save num acampamento e vista o **Traje de Pele**. Ele desativa o escudo, então não saia para lutar. Tire uma foto da tela, vista o traje de comparação, olhe e feche o jogo.
+
+**Desligar os dois:**
+
+4. Na tela **Mods**, escolha `Fast-Intro_P` e use **Desligar…**. A confirmação não deve ter nenhum aviso. Confirme.
+5. Escolha `AA_SBPR_MANDATORY_P` e use **Desligar…**. O aviso deve falar em 58 mods. Confirme.
+6. Abra o jogo, veja a abertura e vista o **Traje de Pele** no mesmo lugar, e depois o de comparação. Se o jogo travar, anote em que momento. Feche o jogo.
+
+**Ligar de novo:**
+
+7. Na tela **Mods**, use o filtro **Desligados**, escolha cada um dos dois e use **Ligar…**. A confirmação não deve ter nenhum aviso.
+8. Na tela **Perfis**, `Meus mods` deve aparecer **Em uso**, sem diferenças.
+9. Abra o jogo e olhe as mesmas duas coisas pela última vez.
+
+| Momento | Logotipos da abertura, esperado | Logotipos, visto | Como a EVE aparece com o Traje de Pele |
+| --- | --- | --- | --- |
+| Antes (passo 3) | pulados | | |
+| Com os dois desligados (passo 6) | aparecem | | |
+| Com os dois religados (passo 9) | pulados | | |
+
+O teste do traje só vale se a primeira e a última linha forem iguais. Se a do meio também for, desligar aquele mod não faz falta para este traje: anote mesmo assim, porque o aviso precisa mudar.
+
+| Conferência | Resultado |
+| --- | --- |
+| O aviso do passo 5 falou em 58 mods, e os dos passos 4 e 7 não apareceram | |
+| No passo 8, `Meus mods` estava **Em uso**, sem diferenças | |
+| O traje de comparação apareceu normal no passo 6 | |

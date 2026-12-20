@@ -251,6 +251,7 @@ sbmod edit <mod> --off <grupo>     # gera <mod>_edited_P sem aquele grupo
 sbmod merge <mods…> --out ZZ_Merged_P [--resolutions res.json]
 sbmod install <pacote> [--disable <mods…>]   # pede confirmação, move originais
 sbmod rollback <manifest>          # desfaz uma instalação
+sbmod toggle [--on <mods…>] [--off <mods…>]  # liga e desliga mods, com plano e avisos
 sbmod profile [save|use|undo|rename|delete]  # guarda conjuntos de mods e troca de um para outro
 ```
 
@@ -320,7 +321,7 @@ Cada fase só termina quando os critérios de aceite passam.
   - **Aceite**: listar tudo o que há na pasta, sem instalar nem alterar nada, com um motivo claro para cada arquivo que não puder ser lido.
 - Perfis de mods (conjuntos ativáveis). **Feito** ([F9-PERFIS.md](F9-PERFIS.md)), conferido no jogo pelo teste 10.
   - **Aceite**: salvar o conjunto atual, trocar para outro perfil e voltar, com `~mods` idêntica ao que era, byte a byte.
-- Ligar e desligar mods pela tela **Mods**. Desenho e instalador feitos; faltam a tela e o comando ([F9-LIGAR.md](F9-LIGAR.md)).
+- Ligar e desligar mods pela tela **Mods**. **Feito** ([F9-LIGAR.md](F9-LIGAR.md)); falta o teste 12 no jogo.
   - **Aceite**: desligar e religar um mod pela tela deixa `~mods` igual ao que era, byte a byte, sempre com plano e confirmação.
 - Descrições por LLM (§6.5).
 - Leitura de configs Lua do UE4SS para o inventário.
