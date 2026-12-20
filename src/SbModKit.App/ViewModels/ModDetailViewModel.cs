@@ -34,6 +34,20 @@ public sealed partial class ModDetailViewModel : ObservableObject
         foreach (var warning in item.Warnings) Warnings.Add(warning);
     }
 
+    /// <summary>O mod mudou de lugar: os avisos da varredura são outros, e os da comparação continuam.</summary>
+    partial void OnItemChanged(ModItem oldValue, ModItem newValue)
+    {
+        if (oldValue is null) return;
+        foreach (var warning in oldValue.Warnings) Warnings.Remove(warning);
+        for (var i = 0; i < newValue.Warnings.Count; i++) Warnings.Insert(i, newValue.Warnings[i]);
+    }
+
+    [RelayCommand]
+    private Task TurnOnAsync() => _shell.ToggleModAsync(Item.Mod, isOn: true);
+
+    [RelayCommand]
+    private Task TurnOffAsync() => _shell.ToggleModAsync(Item.Mod, isOn: false);
+
     [ObservableProperty]
     public partial ModItem Item { get; set; }
 

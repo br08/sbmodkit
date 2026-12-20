@@ -19,7 +19,16 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
 
     public bool IsOff => !Mod.Enabled;
 
+    /// <summary>Está na instalação, mas desligado. Um aberto de um arquivo baixado não é um deles.</summary>
+    public bool IsTurnedOff => IsOff && Mod.EnabledSource != ModPackage.NotInstalled;
+
     public bool HasWarnings => Warnings.Count > 0;
+
+    /// <summary>Dá para ligá-lo pelo programa.</summary>
+    public bool CanTurnOn => Mod.CanToggle && IsOff;
+
+    /// <summary>Dá para desligá-lo pelo programa; também um de <c>~mods_disabled</c> que o jogo ainda carrega.</summary>
+    public bool CanTurnOff => Mod.CanToggle && (Mod.Enabled || Mod.IsStillLoaded);
 
     public string? Shared => SharedFiles == 0 ? null : Counted.Of(SharedFiles, "arquivo em comum", "arquivos em comum");
 

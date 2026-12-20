@@ -126,6 +126,9 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
     [NotifyPropertyChangedFor(nameof(HasLastSwitch))]
     public partial string? LastSwitchText { get; set; }
 
+    [ObservableProperty]
+    public partial string LastSwitchTitle { get; set; } = "";
+
     public bool HasLastSwitch => LastSwitchText is not null;
 
     [ObservableProperty]
@@ -169,7 +172,10 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
         foreach (var problem in new[] { view.Interruption }.OfType<string>().Concat(StillLoaded(view.StillLoaded)).Concat(view.Unreadable)) Problems.Add(problem);
         IsEmpty = Profiles.Count == 0;
         CurrentText = TextOf(view);
-        LastSwitchText = view.LastSwitch is { } last ? $"Para o perfil {last.Record.Profile}, em {last.Record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}.{(last.Problem is null ? "" : " " + last.Problem)}" : null;
+        LastSwitchText = view.LastSwitch is { } last
+            ? $"{(last.Record.IsToggle ? ToggleText.Done(last.Record.Mods) : $"Para o perfil {last.Record.Profile}")}, em {last.Record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}.{(last.Problem is null ? "" : " " + last.Problem)}"
+            : null;
+        LastSwitchTitle = view.LastSwitch?.Record.IsToggle == true ? "Última mudança" : "Última troca";
         CanUndo = view.LastSwitch is { Problem: null };
         // Um perfil pode ter sido apagado ou mudado de nome desde que o nome foi digitado.
         CheckClash();

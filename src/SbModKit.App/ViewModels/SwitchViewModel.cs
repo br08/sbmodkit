@@ -12,7 +12,7 @@ namespace SbModKit.App.ViewModels;
 public sealed record SwitchGroup(string Title, string Mods);
 
 /// <summary>
-/// O plano de uma troca de perfil, ou de desfazer uma. Como na instalação, nada é escrito na pasta do jogo até o usuário
+/// O plano de uma troca de perfil, de ligar ou desligar mods, ou de desfazer uma dessas mudanças. Como na instalação, nada é escrito na pasta do jogo até o usuário
 /// ver o plano, dizer que fechou o jogo e confirmar (§4.2, regra 1).
 /// </summary>
 /// <param name="root">Pasta do jogo, para encurtar os caminhos.</param>
@@ -21,13 +21,25 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
 {
     private readonly SwitchPlan _plan = preview.Plan;
 
-    public string Title => _plan.IsUndo ? "Desfazer a troca de perfil" : $"Trocar para o perfil {_plan.Profile}";
+    public string Title => _plan switch
+    {
+        { IsToggle: true, IsUndo: true } => "Desfazer a última mudança",
+        { IsToggle: true } => ToggleText.ToDo(_plan.Mods),
+        { IsUndo: true } => "Desfazer a troca de perfil",
+        _ => $"Trocar para o perfil {_plan.Profile}",
+    };
 
-    public string Action => _plan.IsUndo ? "Desfazer" : "Trocar";
+    public string Action => _plan switch
+    {
+        { IsUndo: true } => "Desfazer",
+        { IsToggle: false } => "Trocar",
+        _ => _plan.Count(SwitchChange.Enters) > 0 ? "Ligar" : "Desligar",
+    };
 
-    /// <summary>No que o resultado não vai ser igual ao que foi guardado.</summary>
+    /// <summary>O que muda em outros mods e, numa troca de perfil, no que o resultado não vai ser igual ao que foi guardado.</summary>
     public IReadOnlyList<string> Notes { get; } =
     [
+        .. preview.Notes,
         .. NotesOf([.. preview.Missing.Where(m => m.Archives.Count > 0)], game),
         .. NotesOf([.. preview.Missing.Where(m => m.Archives.Count == 0)], game),
         .. preview.Plan.Changed.Count == 0 ? (IEnumerable<string>)[] :
@@ -36,8 +48,11 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
         ],
     ];
 
-    /// <summary>Primeiro o que entra: costuma ser a lista que interessa, e a do que sai pode ser longa.</summary>
-    public IReadOnlyList<SwitchGroup> Groups { get; } =
+    /// <summary>
+    /// Primeiro o que entra: costuma ser a lista que interessa, e a do que sai pode ser longa. Vazio ao ligar ou desligar um
+    /// mod só: o título já diz qual é.
+    /// </summary>
+    public IReadOnlyList<SwitchGroup> Groups { get; } = preview.Plan is { IsToggle: true, IsUndo: false, Mods.Count: 1 } ? [] :
     [
         .. from kind in new[] { SwitchChange.Enters, SwitchChange.Moves, SwitchChange.Leaves }
            let mods = preview.Plan.Mods.Where(m => m.Change == kind).Select(m => m.Mod).ToList()
@@ -52,8 +67,7 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     public string FilesText { get; } = string.Join('\n', preview.Plan.Moves.Select(m => $"{Path.GetRelativePath(game.Paks, m.Source)}  →  {Path.GetRelativePath(game.Paks, m.Target)}")
         .Concat(preview.Plan.EmptyFolders.Select(f => $"tira a pasta vazia {Path.GetRelativePath(game.Paks, f)}")));
 
-    public string Promise => _plan.IsUndo
-        ? "Nenhum arquivo é apagado: cada mod volta para onde estava antes da troca."
+    public string Promise => _plan.IsUndo ? ToggleText.UndoPromise : _plan.IsToggle ? ToggleText.Promise
         : "Nenhum arquivo é apagado: o que sai vai para ~mods_disabled, e a tela Perfis desfaz a troca.";
 
     /// <summary>O conjunto de agora se perderia depois de outra troca: a janela oferece guardá-lo.</summary>

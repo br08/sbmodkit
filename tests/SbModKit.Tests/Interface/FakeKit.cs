@@ -112,7 +112,7 @@ internal class FakeKit : IModKit
     /// <summary>Faz uma operação demorar até o teste deixar.</summary>
     public TaskCompletionSource? Gate { get; set; }
 
-    public async Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation)
+    public virtual async Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation)
     {
         Scans++;
         if (Gate is not null) await Gate.Task.WaitAsync(cancellation);
@@ -275,6 +275,8 @@ internal class FakeKit : IModKit
     public virtual Task DeleteProfileAsync(string name, CancellationToken cancellation) => throw new NotSupportedException();
 
     public virtual Task<SwitchPreview> PlanSwitchAsync(string profile, CancellationToken cancellation) => throw new NotSupportedException();
+
+    public virtual Task<SwitchPreview> PlanToggleAsync(ModPackage mod, bool isOn, CancellationToken cancellation) => throw new NotSupportedException();
 
     public virtual Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation) => throw new NotSupportedException();
 

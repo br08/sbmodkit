@@ -67,8 +67,22 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
         ? "Os mods de LogicMods são carregados pelo UE4SS e não entram em pacotes: aqui eles só são comparados pelo conteúdo."
         : null;
 
+    /// <summary>O mod que a frase diz para desligar, se o programa pode desligá-lo; nulo se não há um.</summary>
+    private readonly ModPackage? _inTheWay = IsSettledByTurningOff(assets) && PrecedenceOf(mods, assets).Winner is { CanToggle: true } winner ? winner : null;
+
+    public bool CanTurnOff => _inTheWay is not null;
+
+    public string? TurnOffText => _inTheWay is null ? null : $"Desligar o {_inTheWay.Name}…";
+
     [RelayCommand]
     private Task MergeAsync() => shell.MergeAsync(mods);
+
+    [RelayCommand(CanExecute = nameof(CanTurnOff))]
+    private Task TurnOffAsync() => shell.ToggleModAsync(_inTheWay!, isOn: false);
+
+    /// <summary>Cada mod tem a sua versão de arquivos que não se juntam: para ver a de outro, só desligando o que vale.</summary>
+    private static bool IsSettledByTurningOff(IReadOnlyList<SharedAsset> assets) =>
+        assets.SelectMany(a => a.Outcome.Conflicts).ToList() is { Count: > 0 } conflicts && conflicts.TrueForAll(c => c.Path.Export is null);
 
     private static Precedence PrecedenceOf(IReadOnlyList<ModPackage> mods, IReadOnlyList<SharedAsset> assets) =>
         LoadOrder.Of(mods, [.. assets.Select(a => a.GamePath)]);

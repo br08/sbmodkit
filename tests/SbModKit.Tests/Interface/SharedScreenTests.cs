@@ -71,6 +71,8 @@ public class SharedScreenTests
         Assert.Null(tables.Note);
         Assert.Equal("Hoje só o Eve-All-in-One-Mod_P tem efeito nestes arquivos. Dá para juntar decidindo 1 conflito.", tables.Verdict);
         Assert.Null(tables.Doubt);
+        // O que a frase manda desligar é de LogicMods, e nos outros dois cartões ela não manda desligar nada.
+        Assert.DoesNotContain(shared.Groups, g => g.CanTurnOff);
         var visible = screen.All<Button>(b => b.Content is "Juntar estes mods").Where(b => b.IsEffectivelyVisible).ToList();
         Assert.Same(tables, Assert.Single(visible).DataContext);
         screen.Save("2-arquivos-em-comum-logicmods");
@@ -113,6 +115,10 @@ public class SharedScreenTests
         var unsure = shared.Groups.Single(x => x.Title.StartsWith("イ_P"));
         Assert.Equal("Só a versão de um deles aparece no jogo. Para escolher qual, desligue o outro.", unsure.Verdict);
         Assert.StartsWith("Não dá para saber qual deles vale hoje: os nomes diferem num caractere", unsure.Doubt);
+
+        // Há um botão para o que a frase manda fazer, e só quando ela diz qual mod desligar.
+        Assert.Equal(["Desligar o Suit_P…", "Desligar o MR09G_P…"], shared.Groups.Where(x => x.CanTurnOff).Select(x => x.TurnOffText).OrderDescending());
+        Assert.False(unsure.TurnOffCommand.CanExecute(null));
     }
 
     private static ModPackage Blueprints(ModPackage mod, IEnumerable<string> paths) =>

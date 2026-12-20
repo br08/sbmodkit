@@ -13,7 +13,7 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
 
     public override string Title => "Mods";
 
-    public IReadOnlyList<string> Filters { get; } = ["Todos", "Que mudam tabelas ou shows", "Com arquivos em comum", "Sem efeito hoje", "Com avisos"];
+    public IReadOnlyList<string> Filters { get; } = ["Todos", "Que mudam tabelas ou shows", "Com arquivos em comum", "Sem efeito hoje", "Com avisos", "Desligados"];
 
     [ObservableProperty]
     public partial int Filter { get; set; }
@@ -75,7 +75,7 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
 
     private bool Matches(ModItem item) =>
         item.Mod.Id.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase)
-        && Filter switch { 1 => item.HasValues, 2 => item.SharedFiles > 0, 3 => item.HasNoEffect, 4 => item.HasWarnings, _ => true };
+        && Filter switch { 1 => item.HasValues, 2 => item.SharedFiles > 0, 3 => item.HasNoEffect, 4 => item.HasWarnings, 5 => item.IsTurnedOff, _ => true };
 
     partial void OnSelectedChanged(ModItem? value)
     {

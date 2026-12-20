@@ -39,7 +39,10 @@ public interface IShell
     /// <summary>Mostra o que trocar para um perfil faria e, se o usuário confirmar, troca.</summary>
     Task SwitchProfileAsync(string name);
 
-    /// <summary>Mostra o que desfazer a última troca de perfil faria e, se o usuário confirmar, a desfaz.</summary>
+    /// <summary>Mostra o que ligar ou desligar um mod faria e, se o usuário confirmar, o liga ou desliga.</summary>
+    Task ToggleModAsync(ModPackage mod, bool isOn);
+
+    /// <summary>Mostra o que desfazer a última mudança dos mods ligados faria e, se o usuário confirmar, a desfaz.</summary>
     Task UndoSwitchAsync();
 
     /// <summary>Abre a tela de merge com estes mods já escolhidos e os compara.</summary>
