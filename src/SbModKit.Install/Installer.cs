@@ -557,14 +557,20 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     /// nunca entra.
     /// </summary>
     private List<string> FoldersCreatedBy(IReadOnlyList<InstallStep> steps) =>
-        [.. steps.SelectMany(s => FoldersOf(s.Target).TakeWhile(f => !Directory.Exists(f))).Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. OnePerFolder(steps.Select(s => s.Target)).SelectMany(f => FoldersOf(f).TakeWhile(d => !Directory.Exists(d))).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>
     /// As pastas de onde os passos tiram arquivos, e as que as contêm. Um atalho para outra pasta fica de fora: ao
     /// desfazer, ele não voltaria, e no lugar dele seria criada uma pasta comum.
     /// </summary>
     private List<string> FoldersLeftBy(IReadOnlyList<InstallStep> steps) =>
-        [.. steps.SelectMany(s => FoldersOf(s.Source)).Distinct(StringComparer.OrdinalIgnoreCase).Where(f => new DirectoryInfo(f).LinkTarget is null)];
+        [.. OnePerFolder(steps.Select(s => s.Source)).SelectMany(FoldersOf).Distinct(StringComparer.OrdinalIgnoreCase).Where(f => new DirectoryInfo(f).LinkTarget is null)];
+
+    /// <summary>
+    /// Um arquivo de cada pasta. No Windows, normalizar um caminho com <c>~</c>, como o de <c>~mods</c>, vai ao disco, porque
+    /// ele pode ser um nome curto; com centenas de arquivos, isso somaria segundos.
+    /// </summary>
+    private static IEnumerable<string> OnePerFolder(IEnumerable<string> files) => files.DistinctBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>As pastas em que um arquivo está, da mais funda para a mais rasa, só as que podem sair.</summary>
     private IEnumerable<string> FoldersOf(string file)
@@ -579,17 +585,22 @@ public sealed class Installer(GameLayout game, IFileHasher hasher, string record
     private List<string> WillBeEmpty(IReadOnlyList<string>? folders, IReadOnlyList<InstallStep> steps)
     {
         var leaving = steps.Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // O destino de um passo que apaga é a cópia que fica, fora do jogo: nada entra na pasta.
+        var entering = OnePerFolder(steps.Where(s => s.Kind != StepKind.Delete).Select(s => s.Target)).SelectMany(Containing).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var empty = new List<string>();
         foreach (var folder in Deepest(folders))
         {
             if (!Directory.Exists(folder)) continue;
             var staying = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Where(f => !leaving.Contains(f));
             var subfolders = Directory.GetDirectories(folder, "*", SearchOption.AllDirectories);
-            // O destino de um passo que apaga é a cópia que fica, fora do jogo: nada entra na pasta.
-            var entering = steps.Any(s => s.Kind != StepKind.Delete && GameLayout.IsIn(folder, s.Target));
-            if (!staying.Any() && !entering && subfolders.All(d => empty.Contains(d, StringComparer.OrdinalIgnoreCase))) empty.Add(folder);
+            if (!staying.Any() && !entering.Contains(folder) && subfolders.All(d => empty.Contains(d, StringComparer.OrdinalIgnoreCase))) empty.Add(folder);
         }
         return empty;
+
+        static IEnumerable<string> Containing(string file)
+        {
+            for (var folder = Path.GetDirectoryName(file); folder is not null; folder = Path.GetDirectoryName(folder)) yield return folder;
+        }
     }
 
     /// <summary>
