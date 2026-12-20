@@ -318,7 +318,7 @@ Cada fase só termina quando os critérios de aceite passam.
 ### F9 — Extras (backlog)
 - Inspecionar zips/rars/7z de `D:\Modding\Stellar Blade\Downloads` **antes** de instalar. **Feito** ([F9-DOWNLOADS.md](F9-DOWNLOADS.md)).
   - **Aceite**: listar tudo o que há na pasta, sem instalar nem alterar nada, com um motivo claro para cada arquivo que não puder ser lido.
-- Perfis de mods (conjuntos ativáveis). **Feito** ([F9-PERFIS.md](F9-PERFIS.md)); falta o teste 10 no jogo.
+- Perfis de mods (conjuntos ativáveis). **Feito** ([F9-PERFIS.md](F9-PERFIS.md)), conferido no jogo pelo teste 10.
   - **Aceite**: salvar o conjunto atual, trocar para outro perfil e voltar, com `~mods` idêntica ao que era, byte a byte.
 - Descrições por LLM (§6.5).
 - Leitura de configs Lua do UE4SS para o inventário.

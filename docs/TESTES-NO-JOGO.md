@@ -400,18 +400,20 @@ O perfil de teste também deixa de fora a pasta `Smooth Combat - No Slow Motion`
 8. Troque para `Teste`. A confirmação deve dizer que 1 mod passa a valer e 7 deixam de valer. Abra o jogo e olhe as mesmas duas coisas. Feche o jogo.
 9. Troque de volta para `Meus mods` e olhe pela última vez.
 
-| Perfil             | Logotipos da abertura | Dica da tela de carregamento | Resultado |
-| ------------------ | --------------------- | ---------------------------- | --------- |
-| `Meus mods`        | pulados               | as de sempre, variadas       |           |
-| `Teste`            | aparecem              | sempre a mesma, **Modo de Fotografia** |  |
-| `Meus mods`, de volta | pulados            | as de sempre, variadas       |           |
+| Perfil                | Logotipos da abertura | Dica da tela de carregamento           | Resultado |
+| --------------------- | --------------------- | -------------------------------------- | --------- |
+| `Meus mods`           | pulados               | as de sempre, variadas                 | sim       |
+| `Teste`               | aparecem              | sempre a mesma, **Modo de Fotografia** | sim       |
+| `Meus mods`, de volta | pulados               | as de sempre, variadas                 | sim       |
 
 Se os logotipos forem iguais nos dois perfis, esse sinal não serve, e vale só o da dica: anote mesmo assim.
 
-| Conferência                                                                 | Resultado |
-| --------------------------------------------------------------------------- | --------- |
-| Os números de mods dos passos 2, 5, 6 e 8 bateram                            |           |
-| Depois do passo 9, `Meus mods` aparece **Em uso**, sem mods faltando         |           |
-| **Desfazer…**, na última troca, volta para o `Teste`, e trocar de novo volta para `Meus mods` | |
+| Conferência                                                                                   | Resultado |
+| --------------------------------------------------------------------------------------------- | --------- |
+| Os números de mods dos passos 2, 5, 6 e 8 bateram                                             | sim       |
+| Depois do passo 9, `Meus mods` aparece **Em uso**, sem mods faltando                          | sim       |
+| **Desfazer…**, na última troca, volta para o `Teste`, e trocar de novo volta para `Meus mods` | sim       |
 
 **Depois do teste:** o `SBModKit_Copias` fica em `~mods_disabled`. Apague a pasta dele de lá e, se quiser, o perfil `Teste`, na tela **Perfis**.
+
+**Resultado:** o conjunto do perfil é o que vale no jogo. Os dois sinais mudaram juntos, em sentidos opostos, e as três conferências bateram. Depois das trocas e dos dois **Desfazer…**, `~mods` tinha todos os arquivos dos 121 mods de `Meus mods`, nos mesmos lugares, e nenhum mod a mais. Os registros do jogo mostram as sessões com `Meus mods` e com `Teste`, mas nenhuma depois da última troca; a linha da volta se apoia na sua anotação e em os arquivos serem os mesmos da primeira.

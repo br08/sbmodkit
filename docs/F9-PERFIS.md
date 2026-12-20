@@ -70,4 +70,4 @@ Voltar é trocar para o perfil de antes. Para quem não o guardou, a última tro
 - **Como programa do Windows**, com a mesma estrutura de pastas e arquivos pequenos: com dez perfis guardados, a lista leva cerca de 2 s, e a troca de 118 mods, menos de 1 s. A primeira medida da lista deu 8 s, porque o Windows ia ao disco a cada caminho com `~`; o plano passou a ler as duas pastas de uma vez.
 - **O comando**, noutra cópia da instalação real: 117 mods saem, a troca é desfeita, refeita, e o perfil de antes volta. Nas duas voltas, o conteúdo, o nome e a data de cada arquivo são os de antes; só a data das pastas muda, porque algo foi movido nelas.
 - **A tela**, sem janela, com o mouse e o teclado e o instalador de verdade num jogo falso: guardar, trocar e voltar deixa `~mods` igual; uma troca que falha no meio devolve tudo e diz por quê na própria janela; Esc não mexe em nada.
-- A pasta de mods de verdade só foi lida. Falta a troca no jogo: é o [teste 10 do roteiro](TESTES-NO-JOGO.md).
+- **No jogo**, com a instalação de verdade, no Windows: o conjunto do perfil é o que vale, e a volta deixa `~mods` com os mesmos arquivos ([teste 10 do roteiro](TESTES-NO-JOGO.md)).
