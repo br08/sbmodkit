@@ -15,7 +15,11 @@ public sealed partial class Installer
     private const string ManifestRole = "manifesto";
 
     /// <summary>Um mod em pak e os arquivos que andam com ele, pelo papel de cada um.</summary>
-    private sealed record Unit(ModPackage Mod, bool IsInMods, IReadOnlyDictionary<string, string> Files);
+    private sealed record Unit(ModPackage Mod, bool IsInMods, IReadOnlyDictionary<string, string> Files)
+    {
+        /// <summary>O jogo o carrega: o .pak não tem o final que o esconde. O manifesto não conta, porque o jogo não o lê.</summary>
+        public bool IsLoaded => !GameLayout.IsDisabledName(Files[".pak"]);
+    }
 
     /// <summary>Guarda como <c>~mods</c> está agora.</summary>
     /// <param name="mods">Todos os mods do inventário, lidos agora.</param>

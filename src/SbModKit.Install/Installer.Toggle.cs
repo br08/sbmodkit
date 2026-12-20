@@ -30,7 +30,7 @@ public sealed partial class Installer
         var switched = new List<SwitchedMod>();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // Quem sai, sai antes: outra versão do mesmo mod pode ir para o lugar dele.
-        foreach (var (unit, _) in units.Where(u => !u.IsOn && u.Unit.Files.Values.Any(f => !GameLayout.IsDisabledName(f))))
+        foreach (var (unit, _) in units.Where(u => !u.IsOn && u.Unit.IsLoaded))
         {
             steps.AddRange(unit.IsInMods
                 ? Disable(unit.Mod.Id, [.. unit.Files.Values], DisableMethod.Move, taken, hashes: null, present.Contains)
@@ -39,9 +39,10 @@ public sealed partial class Installer
                 : unit.Files.OrderBy(f => f.Key != ".pak").Where(f => !GameLayout.IsDisabledName(f.Value)).Select(f => new InstallStep(StepKind.Move, unit.Mod.Id, f.Value, f.Value + GameLayout.DisabledSuffix)));
             switched.Add(new SwitchedMod(unit.Mod.Id, SwitchChange.Leaves));
         }
-        foreach (var (unit, _) in units.Where(u => u.IsOn && !(u.Unit.IsInMods && u.Unit.Files.Values.All(f => !GameLayout.IsDisabledName(f)))))
+        foreach (var (unit, _) in units.Where(u => u.IsOn && !(u.Unit.IsInMods && u.Unit.IsLoaded)))
         {
-            steps.AddRange(unit.Files.OrderBy(f => f.Key == ".pak").Select(f => new InstallStep(StepKind.Move, unit.Mod.Id, f.Value, HomeOf(f.Value))));
+            // O manifesto pode já estar no lugar, se o usuário renomeou à mão só os arquivos do jogo.
+            steps.AddRange(unit.Files.OrderBy(f => f.Key == ".pak").Select(f => new InstallStep(StepKind.Move, unit.Mod.Id, f.Value, HomeOf(f.Value))).Where(s => s.Source != s.Target));
             switched.Add(new SwitchedMod(unit.Mod.Id, SwitchChange.Enters));
         }
         if (FirstOccupied(steps, present) is { } blocked)

@@ -30,8 +30,9 @@ public sealed record ModProfile
 /// </param>
 public sealed record ProfileMod(string Id, string Fingerprint, IReadOnlyList<string> Files)
 {
+    /// <summary>O .pak não tinha o final que o esconde do jogo. O nome do manifesto de um pacote não diz nada: o jogo não o lê.</summary>
     [JsonIgnore]
-    public bool IsOn => !Files.Any(GameLayout.IsDisabledName);
+    public bool IsOn => !Files.Any(f => GameLayout.IsDisabledName(f) && GameLayout.ActiveName(f).EndsWith(".pak", StringComparison.OrdinalIgnoreCase));
 
     [JsonIgnore]
     public string Name => Id[(Id.LastIndexOf('/') + 1)..];

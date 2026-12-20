@@ -249,6 +249,37 @@ public sealed class ToggleTests : IDisposable
         Assert.Equal([("Original/Original_P", true)], Scan().Select(m => (m.Id, m.Enabled)));
     }
 
+    /// <summary>Quem renomeia os arquivos à mão esquece o manifesto, que o jogo não lê. Quem diz se o pacote vale é o trio.</summary>
+    [Fact]
+    public async Task O_manifesto_com_o_nome_de_outro_estado_nao_confunde()
+    {
+        Add("Original/Original_P", "original");
+        await InstallAsync(Mod("Original_P"));
+        var installed = DiskMods.Snapshot(_game.Paks);
+        var folder = Path.Combine(_game.Mods, Package);
+        Rename(f => !f.EndsWith("manifest.json", StringComparison.Ordinal), f => f + ".disabled");
+
+        // Desligado à mão, só com o manifesto no nome de sempre: já está desligado, e ligar devolve tudo.
+        Assert.Empty(_installer.PlanToggle([new(Mod(Package), false)]).Steps);
+        var plan = _installer.PlanToggle([new(Mod(Package), true)]);
+        Assert.Equal(3, plan.Steps.Count);
+        _installer.Switch(plan, plan.Code);
+        Assert.Equal(installed, DiskMods.Snapshot(_game.Paks));
+
+        // O contrário: ligado, com o manifesto ainda renomeado.
+        Rename(f => f.EndsWith("manifest.json", StringComparison.Ordinal), f => f + ".disabled");
+        Assert.Empty(_installer.PlanToggle([new(Mod(Package), true)]).Steps);
+        Toggle(false, Mod(Package));
+        Assert.Equal(["00_Merged_P.pak.disabled", "00_Merged_P.ucas.disabled", "00_Merged_P.utoc.disabled", "manifest.json.disabled"], Directory.GetFiles(Path.Combine(_game.DisabledMods, Package)).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Toggle(true, Mod(Package));
+        Assert.Equal(installed, DiskMods.Snapshot(_game.Paks));
+
+        void Rename(Func<string, bool> which, Func<string, string> to)
+        {
+            foreach (var file in Directory.GetFiles(folder).Where(which)) File.Move(file, to(file));
+        }
+    }
+
     [Fact]
     public void Recusa_o_que_nao_e_um_pak_inteiro_de_mods()
     {

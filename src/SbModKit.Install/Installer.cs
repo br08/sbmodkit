@@ -301,7 +301,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         {
             List<InstallStep> steps = method switch
             {
-                DisableMethod.Move => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(game.DisabledMods, n), GameLayout.RelativeTo(game.Mods, f)) + GameLayout.DisabledSuffix))],
+                DisableMethod.Move => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(game.DisabledMods, n), GameLayout.RelativeTo(game.Mods, GameLayout.ActiveName(f))) + GameLayout.DisabledSuffix))],
                 DisableMethod.Rename => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(Path.GetDirectoryName(f)!, n), Path.GetFileName(f)) + GameLayout.DisabledSuffix))],
                 _ => Zip(mod, ordered, n, hashes ?? throw new InvalidOperationException("O zip precisa do hash de cada arquivo.")),
             };
