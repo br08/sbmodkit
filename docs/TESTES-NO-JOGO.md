@@ -452,20 +452,20 @@ Se o caso 01 der o contrário, os outros não valem. Se o `resultado.txt` não e
 
 **Resultado:** todos os casos foram respondidos numa abertura do jogo, em 2026-12-20. O único sem arquivo carregado foi o 21, e isso é a resposta dele: o jogo não lê um asset que só existe num pak sem container.
 
-| Caso | O que vale no jogo |
-| ---- | ------------------ |
-| 01 | a primeira pasta, como no teste 1 |
-| 02 | o `_` vem antes das letras: entre `MR09G_P` e `MR09GR_P`, vale o `MR09G_P` |
-| 03 | não há diferença entre maiúsculas e minúsculas |
-| 04 | o caminho é comparado inteiro: `Sol - Extra` vem antes de `Sol` |
-| 05 e 06 | as letras acentuadas vêm depois de todas as outras, e diferenciam maiúsculas |
-| 07 e 09 | um número antes do `_P` passa na frente, e vale o maior |
-| 08, 10 e 11 | o 0 não conta; com o mesmo número, vale a ordem alfabética; 1.3 conta |
-| 12, 13 e 14 | o `_P` passa na frente dos nomes sem ele, também em minúscula; sem ele nos dois, vale a ordem alfabética |
-| 15 e 16 | `LogicMods` vem antes de `~mods` se os dois têm `_P`; sem `_P`, perde |
+| Caso        | O que vale no jogo                                                                                            |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| 01          | a primeira pasta, como no teste 1                                                                             |
+| 02          | o `_` vem antes das letras: entre `MR09G_P` e `MR09GR_P`, vale o `MR09G_P`                                    |
+| 03          | não há diferença entre maiúsculas e minúsculas                                                                |
+| 04          | o caminho é comparado inteiro: `Sol - Extra` vem antes de `Sol`                                               |
+| 05 e 06     | as letras acentuadas vêm depois de todas as outras, e diferenciam maiúsculas                                  |
+| 07 e 09     | um número antes do `_P` passa na frente, e vale o maior                                                       |
+| 08, 10 e 11 | o 0 não conta; com o mesmo número, vale a ordem alfabética; 1.3 conta                                         |
+| 12, 13 e 14 | o `_P` passa na frente dos nomes sem ele, também em minúscula; sem ele nos dois, vale a ordem alfabética      |
+| 15 e 16     | `LogicMods` vem antes de `~mods` se os dois têm `_P`; sem `_P`, perde                                         |
 | 17, 18 e 19 | um pak solto segue a mesma ordem das pastas; 10 vem antes de 2; os símbolos como `#` vêm antes dos algarismos |
-| 20 e 21 | um asset fora de container perde para o de container e, sozinho, nem é lido |
-| 22 | nos arquivos soltos no `.pak`, vale o último |
+| 20 e 21     | um asset fora de container perde para o de container e, sozinho, nem é lido                                   |
+| 22          | nos arquivos soltos no `.pak`, vale o último                                                                  |
 
 A regra completa está em [F0-FERRAMENTAS.md](F0-FERRAMENTAS.md).
 
@@ -496,16 +496,18 @@ São dois sinais, cada um de um mod:
 8. Na tela **Perfis**, `Meus mods` deve aparecer **Em uso**, sem diferenças.
 9. Abra o jogo e olhe as mesmas duas coisas pela última vez.
 
-| Momento | Logotipos da abertura, esperado | Logotipos, visto | Como a EVE aparece com o Traje de Pele |
-| --- | --- | --- | --- |
-| Antes (passo 3) | pulados | | |
-| Com os dois desligados (passo 6) | aparecem | | |
-| Com os dois religados (passo 9) | pulados | | |
+| Momento                          | Logotipos da abertura, esperado | Logotipos, visto | Como a EVE aparece com o Traje de Pele |
+| -------------------------------- | ------------------------------- | ---------------- | -------------------------------------- |
+| Antes (passo 3)                  | pulados                         | nenhum           | normal                                 |
+| Com os dois desligados (passo 6) | aparecem                        | todos            | skin bugada (pele cinza)               |
+| Com os dois religados (passo 9)  | pulados                         | nenhum           | normal                                 |
 
 O teste do traje só vale se a primeira e a última linha forem iguais. Se a do meio também for, desligar aquele mod não faz falta para este traje: anote mesmo assim, porque o aviso precisa mudar.
 
-| Conferência | Resultado |
-| --- | --- |
-| O aviso do passo 5 falou em 58 mods, e os dos passos 4 e 7 não apareceram | |
-| No passo 8, `Meus mods` estava **Em uso**, sem diferenças | |
-| O traje de comparação apareceu normal no passo 6 | |
+| Conferência                                                               | Resultado                          |
+| ------------------------------------------------------------------------- | ---------------------------------- |
+| O aviso do passo 5 falou em 58 mods, e os dos passos 4 e 7 não apareceram | sim                                |
+| No passo 8, `Meus mods` estava **Em uso**, sem diferenças                 | sim                                |
+| O traje de comparação apareceu normal no passo 6                          | apareceu normal em todos os passos |
+
+**Resultado:** o botão liga e desliga de verdade, e o aviso diz o que acontece. Sem o `AA_SBPR_MANDATORY_P`, o Traje de Pele aparece com a pele cinza; com ele de volta, fica normal, e o traje de comparação ficou normal o tempo todo. Os logotipos apareceram só com o `Fast-Intro_P` desligado. No fim, o programa confirmou, pela pasta de mods, que os 121 mods ligados são exatamente os de `Meus mods`. Feito em 2026-12-20.

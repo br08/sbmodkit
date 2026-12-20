@@ -45,7 +45,7 @@ Vale para os mods em pak de `~mods`. Os de LogicMods, do UE4SS e do CPS se ligam
 | Ligar um pacote, ou um mod de que ele foi feito | Que as mudanças não se somam com os dois ligados. |
 | Desligar um pacote | Que mods, desligados, só valem por meio dele. |
 
-Os avisos não impedem nada. "Pode aparecer com defeito" é o que se espera de um traje sem um material, e o [teste 12](TESTES-NO-JOGO.md) vai mostrar o que o jogo faz.
+Os avisos não impedem nada. No [teste 12](TESTES-NO-JOGO.md), um traje sem a pele de que depende apareceu com a pele cinza, e voltou ao normal com o mod ligado de novo.
 
 Os arquivos que um mod usa vêm da lista do `retoc` (`list --store`) e ficam no cache. A primeira vez que um aviso precisa deles leva uns 3 s com 124 mods. O que fica de fora:
 
@@ -74,4 +74,4 @@ Os arquivos que um mod usa vêm da lista do `retoc` (`list --store`) e ficam no 
 - **Com a estrutura da instalação real copiada**, no Linux e como programa do Windows: os 124 mods ligados foram desligados e religados um por um e depois todos juntos. No Windows, cada mudança leva uns 30 ms, e todos de uma vez, 1 s. Em `~mods_disabled`, saíram três pastas que já estavam vazias.
 - **O comando**, numa cópia completa dos mods: oito mudanças e dois desfazer, com `~mods` igual nas quatro conferências, pelo conteúdo, pelo nome e pela data de cada arquivo.
 - **O aviso dos 58 trajes** foi conferido por outro caminho, com a saída crua do `retoc`.
-- A pasta de mods de verdade só foi lida. Falta o [teste 12 no jogo](TESTES-NO-JOGO.md).
+- **No jogo**, com a instalação de verdade, no Windows: os dois mods desligados na tela deixaram de valer, e religados voltaram a valer, com `~mods` como no perfil guardado antes ([teste 12 do roteiro](TESTES-NO-JOGO.md)).
