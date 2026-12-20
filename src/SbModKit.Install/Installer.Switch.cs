@@ -327,6 +327,20 @@ public sealed partial class Installer
         if (interrupted is not null) throw new InstallException($"A troca para o perfil {interrupted.Profile}, de {interrupted.StartedAt:yyyy-MM-dd HH:mm}, foi interrompida no meio. Desfaça-a antes.");
     }
 
+    /// <summary>Por que nenhuma troca pode ser feita agora: algo foi interrompido no meio. Nulo se está tudo certo.</summary>
+    public string? FindInterruption()
+    {
+        try
+        {
+            EnsureNothingInterrupted();
+            return null;
+        }
+        catch (InstallException e)
+        {
+            return e.Message;
+        }
+    }
+
     private void EnsureNothingInterrupted()
     {
         EnsureNoInterruptedSwitch();

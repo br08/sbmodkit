@@ -44,6 +44,9 @@ public sealed record WorkspaceOptions
     /// </summary>
     public static string RecordsFolder => Path.Combine(Path.GetDirectoryName(SettingsPath)!, "instalacoes");
 
+    /// <summary>Onde ficam os perfis de mods, ao lado do <c>settings.json</c>.</summary>
+    public static string ProfilesFolder => Path.Combine(Path.GetDirectoryName(SettingsPath)!, "perfis");
+
     public WorkspaceOptions Resolve()
     {
         var file = ReadSettings();

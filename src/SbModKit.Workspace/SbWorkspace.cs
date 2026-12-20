@@ -69,6 +69,7 @@ public sealed class SbWorkspace
         _writer = new PackageWriter(new PackageBuilder(Loader, Vanilla, Packager, Retoc, Repak, _assetDiffer, TempRoot), modAssets, Loader, Retoc, hasher);
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
         Installer = new Installer(game, hasher, WorkspaceOptions.RecordsFolder);
+        Profiles = new ModProfiles(game, Installer, new ProfileStore(WorkspaceOptions.ProfilesFolder), async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods);
         _texts = new GameTextStore(Repak, game.Paks, Snapshots.DirectoryOf(build));
     }
 
@@ -130,6 +131,9 @@ public sealed class SbWorkspace
 
     /// <summary>A única peça que escreve na pasta do jogo, e só com a confirmação do plano.</summary>
     public Installer Installer { get; }
+
+    /// <summary>Os conjuntos de mods que o usuário guardou, e a troca de um para outro.</summary>
+    public ModProfiles Profiles { get; }
 
     private string TempRoot => Path.Combine(CacheDirectory, "tmp");
 

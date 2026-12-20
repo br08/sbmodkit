@@ -28,6 +28,18 @@ public sealed record SwitchPlan
     /// <summary>Na ordem em que seriam feitas. Vazio se <c>~mods</c> já está como o perfil pede.</summary>
     public required IReadOnlyList<InstallStep> Steps { get; init; }
 
+    /// <summary>
+    /// De onde para onde vai cada arquivo, no fim das contas: um que espera a vez com um nome temporário aparece uma vez só.
+    /// </summary>
+    public IEnumerable<InstallStep> Moves
+    {
+        get
+        {
+            var later = Steps.Where(s => s.Source.EndsWith(Installer.TempSuffix, StringComparison.OrdinalIgnoreCase)).ToDictionary(s => s.Source, StringComparer.OrdinalIgnoreCase);
+            return Steps.Where(s => !later.ContainsKey(s.Source)).Select(s => later.TryGetValue(s.Target, out var end) ? s with { Target = end.Target } : s);
+        }
+    }
+
     /// <summary>Os mods que mudam. Os outros ficam como estão.</summary>
     public required IReadOnlyList<SwitchedMod> Mods { get; init; }
 
@@ -45,6 +57,8 @@ public sealed record SwitchPlan
 
     /// <summary>O plano desfaz uma troca.</summary>
     public bool IsUndo { get; init; }
+
+    public int Count(SwitchChange change) => Mods.Count(m => m.Change == change);
 
     /// <summary><c>~mods</c> está exatamente como o perfil foi guardado.</summary>
     public bool IsCurrent => Steps.Count == 0 && Missing.Count == 0 && Changed.Count == 0;

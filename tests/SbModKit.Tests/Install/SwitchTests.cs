@@ -12,7 +12,7 @@ public sealed class SwitchTests : IDisposable
 {
     private const string Package = "00_Merged_P";
 
-    private static readonly string[] Extensions = [".pak", ".ucas", ".utoc"];
+    private static readonly string[] Extensions = DiskMods.Extensions;
 
     private readonly TempDirectory _root = new(Path.GetTempPath(), "sbmodkit-perfis");
     private readonly GameLayout _game;
@@ -349,7 +349,7 @@ public sealed class SwitchTests : IDisposable
 
         store.Save(profile);
 
-        var saved = store.Find("só o cabelo")!;
+        var saved = store.Get("só o cabelo");
         Assert.Equal("Só o Cabelo", saved.Name);
         Assert.Equal([("Pasta/A_P", "a", true), ("Pasta/B_P", "b", false)], saved.Mods.Select(m => (m.Id, m.Fingerprint, m.IsOn)));
         Assert.Equal(["Pasta/A_P.pak", "Pasta/A_P.ucas", "Pasta/A_P.utoc"], saved.Mods[0].Files);
@@ -358,11 +358,43 @@ public sealed class SwitchTests : IDisposable
         Assert.Equal("Já existe um perfil chamado Só o Cabelo.", Assert.Throws<InstallException>(() => store.Save(profile with { Name = "SÓ O CABELO" })).Message);
         store.Save(profile with { Name = "SÓ O CABELO", Mods = [] }, replace: true);
         Assert.Equal(("SÓ O CABELO", 0), (Assert.Single(store.All()).Name, store.All()[0].Mods.Count));
-        Assert.All((string[])["", " ", "a/b", "a:b", "fim.", new string('x', 81)], name => Assert.Throws<InstallException>(() => store.Save(profile with { Name = name })));
+        Assert.All((string[])["", " ", "a/b", "a:b", "fim.", "nul", "Com1.x", new string('x', 81)], name => Assert.Throws<InstallException>(() => store.Save(profile with { Name = name })));
         Assert.Single(Directory.GetFiles(_root.Combine("perfis")));
 
         File.WriteAllText(_root.Combine("perfis", "quebrado.json"), "{");
-        Assert.Contains("quebrado.json", Assert.Throws<InstallException>(() => store.All()).Message);
+        var unreadable = new List<string>();
+        Assert.Equal("SÓ O CABELO", Assert.Single(store.All(unreadable)).Name);
+        Assert.Contains("quebrado.json", Assert.Single(unreadable));
+        // O nome dele continua ocupado: guardar outro por cima só com o pedido.
+        Assert.Equal("Já existe um perfil chamado quebrado.", Assert.Throws<InstallException>(() => store.Save(profile with { Name = "Quebrado" })).Message);
+        Assert.Contains("quebrado.json", Assert.Throws<InstallException>(() => store.Get("quebrado")).Message);
+    }
+
+    [Fact]
+    public void Um_perfil_pode_mudar_de_nome_e_ser_apagado_sem_mexer_nos_outros_nem_nos_mods()
+    {
+        Add("A_P", "a");
+        var store = new ProfileStore(_root.Combine("perfis"));
+        Assert.Equal("Não há um perfil chamado \"Tudo\": nenhum foi guardado ainda.", Assert.Throws<InstallException>(() => store.Delete("Tudo")).Message);
+        store.Save(_installer.Capture("Tudo", Scan()));
+        store.Save(_installer.Capture("Outro", Scan()));
+        var before = Snapshot();
+
+        Assert.Equal("Já existe um perfil chamado Outro.", Assert.Throws<InstallException>(() => store.Rename("tudo", "OUTRO")).Message);
+        Assert.Throws<InstallException>(() => store.Rename("tudo", "a/b"));
+        Assert.Equal("Combate", store.Rename("tudo", " Combate "));
+        Assert.Equal("COMBATE", store.Rename("Combate", "COMBATE"));
+        Assert.Equal(["COMBATE", "Outro"], store.All().Select(p => p.Name));
+        Assert.Equal("a", store.Get("combate").Mods.Single().Fingerprint);
+        Assert.Equal(2, Directory.GetFiles(_root.Combine("perfis")).Length);
+
+        // Um arquivo copiado à mão é outro perfil, com o nome que ganhou.
+        File.Copy(_root.Combine("perfis", "Outro.json"), _root.Combine("perfis", "Cópia.json"));
+        Assert.Equal(["COMBATE", "Cópia", "Outro"], store.All().Select(p => p.Name));
+
+        Assert.Equal("COMBATE", store.Delete("combate"));
+        Assert.Equal("Não há um perfil chamado \"combate\". Os guardados são: Cópia, Outro.", Assert.Throws<InstallException>(() => store.Delete("combate")).Message);
+        Assert.Equal(before, Snapshot());
     }
 
     private string Switch(ModProfile profile, IReadOnlyList<ModPackage> mods)
@@ -417,20 +449,9 @@ public sealed class SwitchTests : IDisposable
         Name = "Perfil", SavedAt = DateTimeOffset.UnixEpoch, Mods = [.. mods.Select(m => new ProfileMod(m.Id, m.Content, [.. Extensions.Select(e => m.Id + e)]))],
     };
 
-    private void Add(string id, string content, string root = "~mods", bool disabled = false) =>
-        Put($"{root}/{id}", [.. Extensions.Select(e => ("Mod_P" + e, System.Text.Encoding.UTF8.GetBytes(content + e)))], disabled || root == "~mods_disabled");
+    private void Add(string id, string content, string root = "~mods", bool disabled = false) => DiskMods.Add(_game, id, content, root, disabled);
 
-    private void Put(string stem, (string Name, byte[] Content)[] trio, bool disabled = false)
-    {
-        foreach (var (name, content) in trio)
-        {
-            var file = Path.Combine(_game.Paks, stem + Path.GetExtension(name) + (disabled ? GameLayout.DisabledSuffix : ""));
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file, content);
-            // A data vem do conteúdo: duas cópias iguais do mesmo mod podem voltar uma no lugar da outra.
-            File.SetLastWriteTimeUtc(file, new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMinutes(content.Sum(b => b)));
-        }
-    }
+    private void Put(string stem, (string Name, byte[] Content)[] trio, bool disabled = false) => DiskMods.Put(_game, stem, trio, disabled);
 
     private void Write(string path, string content)
     {
@@ -479,36 +500,9 @@ public sealed class SwitchTests : IDisposable
     }
 
     /// <summary>A varredura, sem as ferramentas: o conteúdo do mod é o texto dos arquivos dele.</summary>
-    private List<ModPackage> Scan()
-    {
-        var mods = new List<ModPackage>();
-        foreach (var root in new[] { _game.Mods, _game.DisabledMods }.Where(Directory.Exists))
-        {
-            var files = Directory.GetFiles(root, "*", SearchOption.AllDirectories).Where(f => Extensions.Contains(Path.GetExtension(GameLayout.ActiveName(f))));
-            foreach (var group in files.GroupBy(f => (Stem: Path.ChangeExtension(GameLayout.ActiveName(f), null), Renamed: GameLayout.IsDisabledName(f))))
-            {
-                mods.Add(new ModPackage
-                {
-                    Id = Path.GetRelativePath(root, group.Key.Stem).Replace('\\', '/'), Name = Path.GetFileName(group.Key.Stem), Folder = Path.GetDirectoryName(group.Key.Stem)!, Kind = ModKind.Zen,
-                    Files = [.. group.Order(StringComparer.Ordinal)], Fingerprint = string.Join('+', group.Select(f => Path.ChangeExtension(File.ReadAllText(f), null)).Distinct()),
-                    Enabled = root == _game.Mods && !group.Key.Renamed && group.Count() == 3,
-                });
-            }
-        }
-        return [.. mods.OrderBy(m => m.Id, StringComparer.Ordinal)];
-    }
+    private List<ModPackage> Scan() => DiskMods.Scan(_game);
 
-    /// <summary>Tudo debaixo de Paks: as pastas, e cada arquivo com os bytes e a data.</summary>
-    private SortedDictionary<string, string> Snapshot()
-    {
-        var found = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (var entry in new DirectoryInfo(_game.Paks).EnumerateFileSystemInfos("*", SearchOption.AllDirectories))
-        {
-            var name = Path.GetRelativePath(_game.Paks, entry.FullName).Replace('\\', '/');
-            found[name] = entry is FileInfo file ? $"{Convert.ToHexString(File.ReadAllBytes(file.FullName))} {file.LastWriteTimeUtc:O}" : "pasta";
-        }
-        return found;
-    }
+    private SortedDictionary<string, string> Snapshot() => DiskMods.Snapshot(_game.Paks);
 
     private static void AssertSame(int seed, SortedDictionary<string, string> expected, SortedDictionary<string, string> actual) =>
         Assert.True(expected.SequenceEqual(actual), $"Semente {seed}. Faltou ou mudou: {string.Join(", ", expected.Except(actual).Select(f => f.Key))}. Sobrou: {string.Join(", ", actual.Except(expected).Select(f => f.Key))}.");
