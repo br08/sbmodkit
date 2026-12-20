@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
+using SbModKit.Tests.Support;
 using SbModKit.Toolchain;
 using SbModKit.Workspace;
 
@@ -15,12 +16,14 @@ internal sealed class DiskKit : FakeKit, IDisposable
 {
     private readonly TempDirectory _root = new(Path.GetTempPath(), "sbmodkit-janela");
     private readonly Installer _installer;
+    private readonly ModProfiles _profiles;
 
     public DiskKit()
     {
         Game = new GameLayout(_root.Combine("Stellar Blade"));
         Directory.CreateDirectory(Game.Mods);
         _installer = new Installer(Game, FileHasher.Instance, _root.Combine("registros"));
+        _profiles = new ModProfiles(Game, _installer, new ProfileStore(_root.Combine("perfis")), (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>(DiskMods.Scan(Game)));
     }
 
     public GameLayout Game { get; }
@@ -67,6 +70,26 @@ internal sealed class DiskKit : FakeKit, IDisposable
 
     public override Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed) =>
         Task.FromResult(_installer.Rollback(record, confirmed.Code, confirmed.PackageFiles.Count > 0, confirmed.BackupFolder));
+
+    public override Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation) => _profiles.ViewAsync(refresh, cancellation);
+
+    public override string? FindProfileName(string name) => _profiles.FindName(name);
+
+    public override Task<ModProfile> SaveProfileAsync(string name, bool replace, CancellationToken cancellation) => _profiles.SaveAsync(name, replace, cancellation);
+
+    public override Task RenameProfileAsync(string name, string newName, CancellationToken cancellation) => Task.FromResult(_profiles.Rename(name, newName));
+
+    public override Task DeleteProfileAsync(string name, CancellationToken cancellation) => Task.FromResult(_profiles.Delete(name));
+
+    public override Task<SwitchPreview> PlanSwitchAsync(string profile, CancellationToken cancellation) => _profiles.PlanAsync(profile, cancellation);
+
+    public override Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation) => Task.FromResult(_profiles.PlanUndo());
+
+    public override Task SwitchAsync(SwitchPreview confirmed)
+    {
+        _profiles.Execute(confirmed, confirmed.Plan.Code);
+        return Task.CompletedTask;
+    }
 
     public void Dispose() => _root.Dispose();
 }

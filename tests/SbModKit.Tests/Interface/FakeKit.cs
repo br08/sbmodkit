@@ -261,6 +261,25 @@ internal class FakeKit : IModKit
         return Task.FromResult(RollbackResult);
     }
 
+    /// <summary>O que a tela de perfis mostra; as operações sobre eles ficam no <see cref="DiskKit"/>.</summary>
+    public ProfileOverview Profiles { get; set; } = new([], 0, null, [], null);
+
+    public virtual Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation) => Task.FromResult(Profiles);
+
+    public virtual string? FindProfileName(string name) => Profiles.Profiles.FirstOrDefault(p => p.Profile.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase))?.Profile.Name;
+
+    public virtual Task<ModProfile> SaveProfileAsync(string name, bool replace, CancellationToken cancellation) => throw new NotSupportedException();
+
+    public virtual Task RenameProfileAsync(string name, string newName, CancellationToken cancellation) => throw new NotSupportedException();
+
+    public virtual Task DeleteProfileAsync(string name, CancellationToken cancellation) => throw new NotSupportedException();
+
+    public virtual Task<SwitchPreview> PlanSwitchAsync(string profile, CancellationToken cancellation) => throw new NotSupportedException();
+
+    public virtual Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation) => throw new NotSupportedException();
+
+    public virtual Task SwitchAsync(SwitchPreview confirmed) => throw new NotSupportedException();
+
     private static BuiltPackage Built(string name, PackageKind kind, params string[] mods) =>
         new($"/saida/{name}", [$"/saida/{name}/{name}.utoc"], Samples.Manifest(name, kind, Samples.Build, mods));
 }

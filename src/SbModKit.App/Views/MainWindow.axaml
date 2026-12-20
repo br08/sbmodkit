@@ -13,6 +13,7 @@
     <DataTemplate DataType="vm:SharedViewModel"><v:SharedView /></DataTemplate>
     <DataTemplate DataType="vm:MergeViewModel"><v:MergeView /></DataTemplate>
     <DataTemplate DataType="vm:PackagesViewModel"><v:PackagesView /></DataTemplate>
+    <DataTemplate DataType="vm:ProfilesViewModel"><v:ProfilesView /></DataTemplate>
   </Window.DataTemplates>
 
   <Panel>
@@ -38,6 +39,9 @@
               </DataTemplate>
               <DataTemplate DataType="vm:PackagesViewModel">
                 <StackPanel Orientation="Horizontal" Spacing="12"><PathIcon Data="{StaticResource PackagesIcon}" Width="16" Height="16" /><TextBlock Text="{Binding Title}" /></StackPanel>
+              </DataTemplate>
+              <DataTemplate DataType="vm:ProfilesViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="12"><PathIcon Data="{StaticResource ProfilesIcon}" Width="16" Height="16" /><TextBlock Text="{Binding Title}" /></StackPanel>
               </DataTemplate>
             </ListBox.DataTemplates>
           </ListBox>
@@ -84,6 +88,10 @@
 
     <Panel Background="{DynamicResource ScrimBrush}" IsVisible="{Binding Dialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
       <v:InstallView DataContext="{Binding Dialog}" />
+    </Panel>
+
+    <Panel Background="{DynamicResource ScrimBrush}" IsVisible="{Binding SwitchDialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+      <v:SwitchView DataContext="{Binding SwitchDialog}" />
     </Panel>
 
     <Panel Background="{DynamicResource ScrimBrush}" IsVisible="{Binding IsBusy}">

@@ -89,4 +89,28 @@ public interface IModKit
     /// o pacote, na pasta de saída.
     /// </summary>
     Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed);
+
+    /// <summary>Os perfis guardados, o que trocar para cada um faria e a última troca.</summary>
+    /// <param name="refresh">Lê de novo a pasta do jogo.</param>
+    Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation);
+
+    /// <summary>O nome, como está guardado, do perfil que já usa este nome; nulo se ele está livre.</summary>
+    string? FindProfileName(string name);
+
+    /// <summary>Guarda os mods ligados agora.</summary>
+    /// <param name="replace">Passa por cima de um perfil com o mesmo nome.</param>
+    Task<ModProfile> SaveProfileAsync(string name, bool replace, CancellationToken cancellation);
+
+    Task RenameProfileAsync(string name, string newName, CancellationToken cancellation);
+
+    /// <summary>Apaga só o perfil; os mods ficam onde estão.</summary>
+    Task DeleteProfileAsync(string name, CancellationToken cancellation);
+
+    Task<SwitchPreview> PlanSwitchAsync(string profile, CancellationToken cancellation);
+
+    /// <summary>O que desfazer a última troca de perfil faria.</summary>
+    Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation);
+
+    /// <summary>Executa uma troca, ou o desfazer de uma, que o usuário viu e confirmou. Escreve na pasta do jogo.</summary>
+    Task SwitchAsync(SwitchPreview confirmed);
 }

@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             x:Class="SbModKit.App.Views.ProfilesView"
+             x:DataType="vm:ProfilesViewModel">
+  <DockPanel Margin="20,20,20,12">
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,14">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Classes="title" Text="{Binding Title}" />
+        <Button Grid.Column="1" Classes="icon" Command="{Binding ReloadCommand}" ToolTip.Tip="Ler de novo" AutomationProperties.Name="Ler de novo"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
+      </Grid>
+      <TextBlock Classes="muted wrap" Text="Um perfil guarda quais mods de ~mods estão ligados e onde fica cada um, para voltar ao mesmo conjunto depois. Os de LogicMods, do UE4SS e do CPS não entram." />
+    </StackPanel>
+    <ScrollViewer Classes="page">
+      <StackPanel Spacing="10">
+        <ItemsControl ItemsSource="{Binding Problems}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Border Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="wrap" Text="{Binding CurrentText}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBox Text="{Binding NewName}" Width="300" PlaceholderText="Nome do perfil" AutomationProperties.Name="Nome do perfil" />
+              <Button Classes="accent" Command="{Binding SaveCommand}">Guardar o conjunto de agora</Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="16" IsVisible="{Binding HasClash}">
+              <TextBlock Classes="warn" VerticalAlignment="Center" Text="{Binding Clash}" />
+              <CheckBox IsChecked="{Binding Replaces}">Guardar por cima dele</CheckBox>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card" IsVisible="{Binding HasLastSwitch}">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Última troca" FontWeight="SemiBold" />
+              <TextBlock Classes="muted small wrap" Text="{Binding LastSwitchText}" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}">Desfazer…</Button>
+          </Grid>
+        </Border>
+
+        <TextBlock Classes="muted wrap" IsVisible="{Binding IsEmpty}" Text="Nenhum perfil guardado ainda. Guarde o conjunto de agora, mude os mods como quiser e guarde o novo conjunto com outro nome: daí em diante, dá para trocar de um para o outro." />
+        <ItemsControl ItemsSource="{Binding Profiles}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ProfileItem">
+              <Border Classes="card" Margin="0,0,0,10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding !IsRenaming}">
+                      <TextBlock Classes="subtitle" Text="{Binding Name}" />
+                      <Border Classes="tag" Margin="0" IsVisible="{Binding IsInUse}"><TextBlock Text="Em uso" /></Border>
+                    </StackPanel>
+                    <TextBox Text="{Binding NewName}" IsVisible="{Binding IsRenaming}" Width="300" HorizontalAlignment="Left" AutomationProperties.Name="Nome novo do perfil" />
+                    <TextBlock Classes="muted small" Text="{Binding Contents}" />
+                    <TextBlock Classes="wrap" Text="{Binding Effect}" IsVisible="{Binding Effect, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="warn" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="warn" Text="{Binding MissingText}" IsVisible="{Binding MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="warn" Text="{Binding ChangedText}" IsVisible="{Binding ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="wrap" Text="Apagar este perfil? Os mods ficam onde estão." IsVisible="{Binding IsDeleting}" />
+                  </StackPanel>
+                  <Panel Grid.Column="1" VerticalAlignment="Top" Margin="12,0,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsIdle}">
+                      <Button Classes="quiet" Command="{Binding StartRenamingCommand}">Mudar o nome</Button>
+                      <Button Classes="quiet" Command="{Binding StartDeletingCommand}">Apagar</Button>
+                      <Button Classes="accent" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}">Trocar…</Button>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsRenaming}">
+                      <Button Classes="quiet" Command="{Binding GoBackCommand}">Deixar como está</Button>
+                      <Button Classes="accent" Command="{Binding RenameCommand}">Guardar o nome</Button>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsDeleting}">
+                      <Button Classes="quiet" Command="{Binding GoBackCommand}">Não apagar</Button>
+                      <Button Classes="accent" Command="{Binding DeleteCommand}">Apagar o perfil</Button>
+                    </StackPanel>
+                  </Panel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

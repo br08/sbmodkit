@@ -16,7 +16,7 @@ public class ShellTests
         await shell.StartAsync();
 
         Assert.Null(shell.StartError);
-        Assert.Equal(["Mods", "Downloads", "Arquivos em comum", "Juntar mods", "Pacotes"], shell.Pages.Select(p => p.Title));
+        Assert.Equal(["Mods", "Downloads", "Arquivos em comum", "Juntar mods", "Pacotes", "Perfis"], shell.Pages.Select(p => p.Title));
         var mods = Assert.IsType<ModsViewModel>(shell.Page);
         Assert.True(mods.IsCurrent);
         Assert.Single(mods.Items);
@@ -40,7 +40,7 @@ public class ShellTests
         Assert.Null(shell.StartError);
         Assert.Equal([null, "/outro/jogo"], platform.Opened);
         Assert.Equal(["/outro/jogo"], platform.Saved);
-        Assert.Equal(5, shell.Pages.Count);
+        Assert.Equal(6, shell.Pages.Count);
     }
 
     [Fact]
