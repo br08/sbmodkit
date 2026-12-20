@@ -6,7 +6,7 @@ using Spectre.Console;
 
 namespace SbModKit.Cli.Commands;
 
-/// <summary><c>sbmod install</c> e <c>sbmod rollback</c>: com a troca de perfil (<see cref="ProfileCommand"/>), os únicos comandos que mexem na pasta do jogo (F5).</summary>
+/// <summary><c>sbmod install</c> e <c>sbmod rollback</c>: com a troca de perfil (<see cref="ProfileCommand"/>) e o ligar e desligar (<see cref="ToggleCommand"/>), os únicos comandos que mexem na pasta do jogo (F5).</summary>
 internal static class InstallCommand
 {
     public static Command CreateInstall()

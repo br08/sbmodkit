@@ -20,6 +20,20 @@ public sealed class CacheTests : IDisposable
     }
 
     [Fact]
+    public void Os_pacotes_que_um_mod_usa_voltam_iguais_mesmo_se_nao_ha_nenhum()
+    {
+        var store = new ImportStore(new CacheDatabase(DatabasePath));
+        Assert.Null(store.Find("a"));
+        // O ID de um pacote usa os 64 bits, mais do que cabe num inteiro do SQLite.
+        store.Save("a", new HashSet<ulong> { ulong.MaxValue, 0, 12754281803945845072 });
+        store.Save("b", new HashSet<ulong>());
+
+        store = new ImportStore(new CacheDatabase(DatabasePath));
+        Assert.Equal((ulong[])[0, 12754281803945845072, ulong.MaxValue], store.Find("a")!.Order());
+        Assert.Empty(store.Find("b")!);
+    }
+
+    [Fact]
     public async Task Hash_so_e_recalculado_quando_o_arquivo_muda()
     {
         var file = _directory.Combine("arquivo.bin");

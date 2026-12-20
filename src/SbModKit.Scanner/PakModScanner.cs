@@ -198,7 +198,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             Enabled = enabled && !group.IsRenamed && group.Problem is null,
             EnabledSource = (enabled, group.IsRenamed, group.Problem) switch
             {
-                (false, _, _) => "~mods_disabled",
+                (false, _, _) => ModPackage.InDisabledFolder,
                 (_, true, _) => $"com {GameLayout.DisabledSuffix} no nome",
                 (_, _, not null) => "trio incompleto",
                 _ => null,

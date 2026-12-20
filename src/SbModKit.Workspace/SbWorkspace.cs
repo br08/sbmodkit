@@ -69,7 +69,8 @@ public sealed class SbWorkspace
         _writer = new PackageWriter(new PackageBuilder(Loader, Vanilla, Packager, Retoc, Repak, _assetDiffer, TempRoot), modAssets, Loader, Retoc, hasher);
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
         Installer = new Installer(game, hasher, WorkspaceOptions.RecordsFolder);
-        Profiles = new ModProfiles(game, Installer, new ProfileStore(WorkspaceOptions.ProfilesFolder), async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods);
+        Profiles = new ModProfiles(game, Installer, new ProfileStore(WorkspaceOptions.ProfilesFolder), async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods,
+            new ToggleAdvisor(game, Vanilla.GetIndexAsync, OpenAsync, new ModImports(Retoc, new ImportStore(database), OpenAsync).OfAsync));
         _texts = new GameTextStore(Repak, game.Paks, Snapshots.DirectoryOf(build));
     }
 
@@ -132,7 +133,7 @@ public sealed class SbWorkspace
     /// <summary>A única peça que escreve na pasta do jogo, e só com a confirmação do plano.</summary>
     public Installer Installer { get; }
 
-    /// <summary>Os conjuntos de mods que o usuário guardou, e a troca de um para outro.</summary>
+    /// <summary>Os conjuntos de mods que o usuário guardou, a troca de um para outro, e ligar e desligar mods avulsos.</summary>
     public ModProfiles Profiles { get; }
 
     private string TempRoot => Path.Combine(CacheDirectory, "tmp");
@@ -212,6 +213,24 @@ public sealed class SbWorkspace
     /// </summary>
     public Task<ModPackage> FindPakModAsync(string query, CancellationToken cancellation = default) =>
         FindAsync(query, m => m.IsMergeable || m.Kind == ModKind.LogicMod, "~mods ou LogicMods", cancellation);
+
+    /// <summary>
+    /// O mod instalado que o usuário quer ligar ou desligar, pelo nome, pelo ID, por um trecho sem ambiguidade ou pelo
+    /// caminho de um dos arquivos. Entre cópias do mesmo mod, conta só as que podem mudar.
+    /// </summary>
+    /// <param name="isOn">Como ele deve ficar.</param>
+    public async Task<ModPackage> FindToToggleAsync(string query, bool isOn, CancellationToken cancellation = default)
+    {
+        var inventory = await ScanAsync(cancellation: cancellation);
+        var path = Path.GetFullPath(HostPath.FromUser(query));
+        var found = inventory.Mods.Where(m => m.Files.Contains(path, StringComparer.OrdinalIgnoreCase)).ToList();
+        if (found.Count == 0) found = [.. inventory.Find(query)];
+        if (found.Count == 0) throw new WorkspaceException($"Nenhum mod instalado corresponde a \"{query}\". Use sbmod scan --all para ver os nomes.");
+        // Um que já está como pedido, ou que não é de ~mods, também serve se for o único: o plano diz o que há com ele.
+        var changing = found.Where(m => m.IsMergeable && (isOn ? !m.Enabled : m.Enabled || m.IsStillLoaded)).ToList();
+        if (changing.Count > 0) found = changing;
+        return found.Count == 1 ? found[0] : throw new WorkspaceException($"\"{query}\" corresponde a mais de um mod. Informe o caminho do .pak do que você quer:\n" + string.Join('\n', found.Select(m => "  " + (m.Files.FirstOrDefault(f => GameLayout.ActiveName(f).EndsWith(".pak", StringComparison.OrdinalIgnoreCase)) ?? m.Folder))));
+    }
 
     private async Task<ModPackage> FindAsync(string query, Func<ModPackage, bool> accepts, string folders, CancellationToken cancellation)
     {

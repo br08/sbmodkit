@@ -16,7 +16,7 @@ public sealed record ProfileState(ModProfile Profile, SwitchPlan? Plan, string? 
     public bool IsCurrentWithChanges => Plan is { Steps.Count: 0, IsCurrent: false };
 }
 
-/// <summary>A última troca de perfil que não foi desfeita.</summary>
+/// <summary>A última mudança dos mods ligados que não foi desfeita: uma troca de perfil, ou mods ligados e desligados à parte.</summary>
 /// <param name="Problem">Por que ela não pode ser desfeita; nulo se pode.</param>
 public sealed record LastSwitch(string Path, SwitchRecord Record, string? Problem);
 
@@ -41,7 +41,7 @@ public sealed record ProfileOverview(IReadOnlyList<ProfileState> Profiles, int M
 /// <param name="Archives">Arquivos compactados com o nome do mod, em <c>~mods</c> ou <c>~mods_disabled</c>. A troca não os extrai.</param>
 public sealed record MissingMod(string Mod, IReadOnlyList<string> Archives);
 
-/// <summary>Uma troca de perfil, ou o desfazer de uma, antes da confirmação.</summary>
+/// <summary>Uma troca de perfil, mods que o usuário liga ou desliga, ou o desfazer de uma dessas mudanças, antes da confirmação.</summary>
 public sealed record SwitchPreview(SwitchPlan Plan)
 {
     public IReadOnlyList<MissingMod> Missing { get; init; } = [];
@@ -49,16 +49,21 @@ public sealed record SwitchPreview(SwitchPlan Plan)
     /// <summary>O conjunto de agora está guardado em algum perfil: dá para voltar a ele quando quiser.</summary>
     public bool IsSaved { get; init; } = true;
 
-    /// <summary>Ao desfazer, o registro da troca.</summary>
+    /// <summary>Ao ligar e desligar mods, o que o usuário deve saber antes de confirmar.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+
+    /// <summary>Ao desfazer, o registro da mudança.</summary>
     public string? Record { get; init; }
 }
 
 /// <summary>
-/// Os perfis de mods para a linha de comando e a interface: guardar o conjunto ligado, ver o que cada troca faria, trocar e
-/// desfazer. Todo plano é feito com a pasta lida na hora.
+/// Os mods ligados, para a linha de comando e a interface: guardar o conjunto num perfil, ver o que cada troca faria, trocar,
+/// ligar e desligar mods avulsos e desfazer. Todo plano é feito com a pasta lida na hora.
 /// </summary>
 /// <param name="scan">Todos os mods da instalação; com verdadeiro, lidos de novo.</param>
-public sealed class ModProfiles(GameLayout game, Installer installer, ProfileStore store, Func<bool, CancellationToken, Task<IReadOnlyList<ModPackage>>> scan)
+/// <param name="advisor">O que avisar antes de ligar e desligar mods; nulo para não avisar nada.</param>
+public sealed class ModProfiles(
+    GameLayout game, Installer installer, ProfileStore store, Func<bool, CancellationToken, Task<IReadOnlyList<ModPackage>>> scan, ToggleAdvisor? advisor = null)
 {
     /// <param name="refresh">Lê de novo a pasta do jogo.</param>
     public async Task<ProfileOverview> ViewAsync(bool refresh = false, CancellationToken cancellation = default)
@@ -74,7 +79,7 @@ public sealed class ModProfiles(GameLayout game, Installer installer, ProfileSto
         }
         return new ProfileOverview(states, mods.Count(m => m.IsMergeable && m.Enabled), CanReadSwitches() ? FindLastSwitch() : null, unreadable, interruption)
         {
-            StillLoaded = [.. mods.Where(m => m is { IsMergeable: true, Pak: { } pak } && GameLayout.IsIn(game.DisabledMods, pak)).Select(m => m.Id)],
+            StillLoaded = [.. mods.Where(m => m.IsStillLoaded).Select(m => m.Id)],
         };
 
         // O motivo de um registro ilegível já está em Interruption.
@@ -124,11 +129,21 @@ public sealed class ModProfiles(GameLayout game, Installer installer, ProfileSto
         };
     }
 
-    /// <summary>O que desfazer a última troca faria. Não toca em nada.</summary>
+    /// <summary>O que ligar e desligar estes mods faria, com os avisos. Não toca em nada.</summary>
+    /// <exception cref="InstallException">Um deles não é um pak de <c>~mods</c>, mudou de lugar, ou há outro no lugar dele.</exception>
+    public async Task<SwitchPreview> PlanToggleAsync(IReadOnlyList<ModToggle> toggles, CancellationToken cancellation = default)
+    {
+        var mods = await scan(true, cancellation);
+        // O mod que a tela mostra foi lido antes. Se ele não está mais lá, o plano diz isso.
+        var plan = installer.PlanToggle([.. toggles.Select(t => t with { Mod = mods.FirstOrDefault(m => m.Files.Intersect(t.Mod.Files, StringComparer.OrdinalIgnoreCase).Any()) ?? t.Mod })]);
+        return new SwitchPreview(plan) { Notes = advisor is null || plan.Steps.Count == 0 ? [] : await advisor.FindNotesAsync(plan, mods, cancellation) };
+    }
+
+    /// <summary>O que desfazer a última mudança faria. Não toca em nada.</summary>
     /// <exception cref="InstallException">Não há o que desfazer, ou os mods mudaram de lugar depois.</exception>
     public SwitchPreview PlanUndo()
     {
-        var path = installer.LastSwitch()?.Path ?? throw new InstallException("Não há uma troca de perfil a desfazer.");
+        var path = installer.LastSwitch()?.Path ?? throw new InstallException("Não há uma troca de perfil a desfazer, nem um mod ligado ou desligado pelo programa.");
         return new SwitchPreview(installer.PlanSwitchBack(path)) { Record = path };
     }
 

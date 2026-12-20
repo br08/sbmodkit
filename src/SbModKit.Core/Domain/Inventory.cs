@@ -50,6 +50,9 @@ public sealed record ModPackage
     /// <summary>O <see cref="EnabledSource"/> de um mod que não está na pasta do jogo.</summary>
     public const string NotInstalled = "fora da instalação";
 
+    /// <summary>O <see cref="EnabledSource"/> de um mod que está em <c>~mods_disabled</c>.</summary>
+    public const string InDisabledFolder = "~mods_disabled";
+
     /// <summary>Caminho relativo à pasta do tipo, sem extensão: <c>ESE-Shield/ESE-Shield_P</c>.</summary>
     public required string Id { get; init; }
 
@@ -81,6 +84,25 @@ public sealed record ModPackage
 
     /// <summary>Só trios Zen e paks legacy de <c>~mods</c> podem ser editados e mesclados.</summary>
     public bool IsMergeable => Kind is ModKind.Zen or ModKind.LegacyPak;
+
+    /// <summary>
+    /// Está em <c>~mods_disabled</c>, mas sem <c>.disabled</c> no nome. O jogo procura <c>.pak</c> em todas as subpastas de
+    /// <c>Paks</c> e provavelmente ainda o carrega.
+    /// </summary>
+    public bool IsStillLoaded => IsMergeable && !Enabled && EnabledSource == InDisabledFolder && Pak is not null;
+
+    /// <summary>
+    /// Pode ser ligado e desligado pelo programa: um pak inteiro de <c>~mods</c> ou <c>~mods_disabled</c>. De um trio a que
+    /// falta um arquivo, o jogo não carrega nada.
+    /// </summary>
+    public bool CanToggle
+    {
+        get
+        {
+            bool Has(string extension) => Files.Any(f => GameLayout.ActiveName(f).EndsWith(extension, StringComparison.OrdinalIgnoreCase));
+            return IsMergeable && EnabledSource != NotInstalled && Has(".pak") && Has(".utoc") == Has(".ucas");
+        }
+    }
 
     public string? Utoc => Files.FirstOrDefault(f => f.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase));
 

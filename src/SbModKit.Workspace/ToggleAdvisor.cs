@@ -1,0 +1,203 @@
+using SbModKit.Core;
+using SbModKit.Core.Domain;
+using SbModKit.Install;
+using SbModKit.Toolchain;
+
+namespace SbModKit.Workspace;
+
+/// <summary>
+/// O que o usuário precisa saber antes de ligar ou desligar mods: quem fica sem um arquivo de que precisa, quem passa a
+/// valer nos arquivos que mais de um mod traz, e o que já está dentro de um pacote. Só lê.
+/// </summary>
+/// <param name="gameIndex">Os pacotes do jogo.</param>
+/// <param name="open">Prepara um mod desligado para ser lido, com a lista do que ele traz.</param>
+/// <param name="importsOf">Os pacotes que um mod usa e não traz.</param>
+public sealed class ToggleAdvisor(
+    GameLayout game,
+    Func<CancellationToken, Task<IPackageIndex>> gameIndex,
+    Func<ModPackage, CancellationToken, Task<ModPackage>> open,
+    Func<ModPackage, CancellationToken, Task<IReadOnlySet<ulong>>> importsOf)
+{
+    /// <summary>Cada mod ainda não lido é um processo do retoc.</summary>
+    private const int Parallelism = 8;
+
+    /// <param name="plan">Um plano de ligar e desligar mods.</param>
+    /// <param name="mods">Todos os mods da instalação, como estão antes dele.</param>
+    /// <returns>Uma frase por aviso, para qualquer tela; vazio se não há o que dizer.</returns>
+    public async Task<IReadOnlyList<string>> FindNotesAsync(SwitchPlan plan, IReadOnlyList<ModPackage> mods, CancellationToken cancellation = default)
+    {
+        var targets = plan.Moves.ToDictionary(m => m.Source, m => m.Target, StringComparer.OrdinalIgnoreCase);
+        var notes = new List<string>();
+        var (entering, leaving, staying, off) = (new List<ModPackage>(), new List<ModPackage>(), new List<ModPackage>(), new List<ModPackage>());
+        foreach (var mod in mods)
+        {
+            var target = mod.Files.Where(f => Path.GetExtension(GameLayout.ActiveName(f)).Equals(".pak", StringComparison.OrdinalIgnoreCase)).Select(targets.GetValueOrDefault).FirstOrDefault(t => t is not null);
+            if (target is null) (mod.Enabled ? staying : off).Add(mod);
+            else if (GameLayout.IsDisabledName(target)) leaving.Add(mod);
+            else entering.Add(await EnterAsync(mod, target));
+        }
+        // Os de LogicMods também trazem e usam arquivos.
+        List<ModPackage> after = [.. staying, .. entering];
+        var provided = after.SelectMany(PackagesOf).ToHashSet();
+
+        notes.AddRange(await FindStrandedAsync(leaving, after, provided, cancellation));
+        notes.AddRange(await FindNeedsAsync(entering, off, provided, cancellation));
+        notes.AddRange(DescribePackages(entering, leaving, staying, off));
+        notes.AddRange(entering.SelectMany(m => DescribeRivals(m, after)));
+        return notes;
+
+        async Task<ModPackage> EnterAsync(ModPackage mod, string target)
+        {
+            var opened = mod;
+            try
+            {
+                // Um mod com .disabled no nome só tem a lista se o programa já o leu alguma vez.
+                if (mod.Assets.Count == 0) opened = await open(mod, cancellation);
+            }
+            catch (Exception e) when (e is ToolchainException or WorkspaceException or IOException)
+            {
+                notes.Add($"Não consegui ver o que há no {mod.Name}, e não sei dizer que outros mods mudam com ele: {e.Message}");
+            }
+            // No lugar em que ele vai ficar, que é o que decide quem vale.
+            return mod with { Id = Path.ChangeExtension(GameLayout.RelativeTo(game.Mods, target), null).Replace('\\', '/'), Enabled = true, Assets = opened.Assets };
+        }
+    }
+
+    /// <summary>Os mods que continuam ligados e usam um arquivo que só um dos que saem traz.</summary>
+    private async Task<IReadOnlyList<string>> FindStrandedAsync(IReadOnlyList<ModPackage> leaving, IReadOnlyList<ModPackage> after, HashSet<ulong> provided, CancellationToken cancellation)
+    {
+        if (leaving.Count == 0) return [];
+        var index = await gameIndex(cancellation);
+        // O que o jogo também tem só volta a ser o do jogo, que é o que se quer ao desligar um mod.
+        var lost = leaving.Select(m => (Mod: m, Packages: PackagesOf(m).Where(p => !provided.Contains(p) && index.FilePathOf(p) is null).ToHashSet())).Where(l => l.Packages.Count > 0).ToList();
+        if (lost.Count == 0) return [];
+        var used = new IReadOnlySet<ulong>[after.Count];
+        await Parallel.ForEachAsync(Enumerable.Range(0, after.Count), new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellation }, async (i, token) => used[i] = await ImportsOfAsync(after[i], token));
+        var notes = new List<string>();
+        foreach (var (mod, packages) in lost)
+        {
+            var users = after.Where((_, i) => used[i].Overlaps(packages)).Select(m => m.Name).ToList();
+            if (users.Count == 1) notes.Add($"O {users[0]}, que continua ligado, usa arquivos do {mod.Name} que o jogo não tem. Sem eles, pode aparecer com defeito.");
+            if (users.Count > 1) notes.Add($"{users.Count} mods que continuam ligados usam arquivos do {mod.Name} que o jogo não tem: {ToggleText.Some(users)}. Sem eles, podem aparecer com defeito.");
+        }
+        return notes;
+    }
+
+    /// <summary>
+    /// Os mods desligados de que um dos que entram precisa. Se ninguém tem o arquivo, não há o que dizer: vários trajes citam
+    /// uma física que o autor não incluiu, e é assim que eles sempre funcionaram.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> FindNeedsAsync(IReadOnlyList<ModPackage> entering, IReadOnlyList<ModPackage> off, HashSet<ulong> provided, CancellationToken cancellation)
+    {
+        var notes = new List<string>();
+        foreach (var mod in entering)
+        {
+            var missing = (await ImportsOfAsync(mod, cancellation)).Where(p => !provided.Contains(p)).ToHashSet();
+            if (missing.Count == 0) continue;
+            var index = await gameIndex(cancellation);
+            missing.RemoveWhere(p => index.FilePathOf(p) is not null);
+            var owners = off.Select(o => (o.Name, Packages: PackagesOf(o).Where(missing.Contains).ToHashSet())).Where(o => o.Packages.Count > 0).ToList();
+            if (owners.Count == 0) continue;
+            // Duas versões do mesmo mod trazem os mesmos arquivos, e basta uma.
+            var found = owners.SelectMany(o => o.Packages).ToHashSet();
+            var enough = owners.Where(o => o.Packages.Count == found.Count).ToList();
+            var names = (enough.Count > 0 ? enough : owners).Select(o => o.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            notes.Add(names.Count == 1
+                ? $"O {mod.Name} usa arquivos do {names[0]}, que está desligado. Ligue também o {names[0]}, ou o {mod.Name} pode aparecer com defeito."
+                : $"O {mod.Name} usa arquivos de {(enough.Count > 0 ? "um destes mods, que estão desligados" : "outros mods, que estão desligados")}: {ToggleText.List(names, enough.Count > 0 ? "ou" : "e")}. Sem {(enough.Count > 0 ? "um deles" : "eles")}, pode aparecer com defeito.");
+        }
+        return notes;
+    }
+
+    /// <summary>Um pacote do SBModKit traz as mudanças dos mods de que foi feito: com os dois ligados, elas não se somam.</summary>
+    private static IEnumerable<string> DescribePackages(IReadOnlyList<ModPackage> entering, IReadOnlyList<ModPackage> leaving, IReadOnlyList<ModPackage> staying, IReadOnlyList<ModPackage> off)
+    {
+        foreach (var mod in leaving)
+        {
+            if (InputsOf(mod) is not { } inputs || staying.Concat(entering).Any(m => inputs.Contains(m.Fingerprint))) continue;
+            var parts = off.Where(m => inputs.Contains(m.Fingerprint)).Select(m => m.Name).ToList();
+            if (parts.Count > 0) yield return $"O {mod.Name} traz as mudanças de {ToggleText.Some(parts)}, e sem ele elas também deixam de valer. Para usar {(parts.Count == 1 ? "esse mod sozinho, ligue-o" : "esses mods separados, ligue-os")}.";
+        }
+        if (entering.Count == 0) yield break;
+        foreach (var mod in entering)
+        {
+            if (InputsOf(mod) is not { } inputs) continue;
+            var parts = staying.Concat(entering).Where(m => inputs.Contains(m.Fingerprint)).Select(m => m.Name).ToList();
+            if (parts.Count > 0) yield return $"O {mod.Name} já traz as mudanças de {ToggleText.Some(parts)}. Com {(parts.Count == 1 ? "os dois" : "todos")} ligados, elas não se somam: desligue {(parts.Count == 1 ? "o mod separado" : "os mods separados")}.";
+        }
+        foreach (var package in staying)
+        {
+            if (InputsOf(package) is not { } inputs) continue;
+            foreach (var part in entering.Where(m => inputs.Contains(m.Fingerprint))) yield return $"O {part.Name} já faz parte do {package.Name}, que está ligado. Com os dois ligados, as mudanças não se somam.";
+        }
+    }
+
+    /// <summary>Quem vai valer nos arquivos que o mod e outro ligado trazem com conteúdo diferente.</summary>
+    private static IEnumerable<string> DescribeRivals(ModPackage mod, IReadOnlyList<ModPackage> after)
+    {
+        var files = mod.Assets.Select(a => a.GamePath).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        var entries = Inventory.OverlapsOf(after.Where(m => m.Assets.Count > 0)).Where(e => e.ProvidedBy.Contains(mod, ReferenceEqualityComparer.Instance)).Select(e => (Entry: e, LoadOrder.Of(e).Winner)).ToList();
+        var lost = entries.Where(e => e.Winner is not null && !ReferenceEquals(e.Winner, mod)).ToList();
+        if (files > 0 && lost.Count == files)
+        {
+            yield return $"O {mod.Name} não vai ter efeito: {(files == 1 ? "no único arquivo dele" : $"em todos os {files} arquivos dele")}, vale {Winners(lost.Select(l => l.Winner!))}.";
+            yield break;
+        }
+        // Com o mesmo conteúdo nos dois, tanto faz qual deles vale.
+        entries.RemoveAll(e => IsSame(e.Entry));
+        lost.RemoveAll(e => IsSame(e.Entry));
+        if (lost.Count > 0) yield return $"Em {lost.Count} dos {files} arquivos do {mod.Name}, continua valendo {Winners(lost.Select(l => l.Winner!))}.";
+        var won = entries.Where(e => ReferenceEquals(e.Winner, mod)).ToList();
+        if (won.Count > 0)
+        {
+            var replaced = won.SelectMany(e => e.Entry.ProvidedBy.Where(m => !ReferenceEquals(m, mod)) is var others && LoadOrder.Of([.. others], [e.Entry.GamePath]).Winner is { } previous ? [previous] : others);
+            yield return $"Em {(won.Count == 1 ? "1 arquivo" : $"{won.Count} arquivos")}, o {mod.Name} passa a valer no lugar de outro mod: {ToggleText.Some(replaced.Select(m => m.Name))}.";
+        }
+        var unsure = entries.Count(e => e.Winner is null);
+        if (unsure > 0) yield return $"Em {(unsure == 1 ? "1 arquivo" : $"{unsure} arquivos")} que outro mod ligado também traz, não dá para saber se vai valer o {mod.Name}.";
+    }
+
+    private static string Winners(IEnumerable<ModPackage> winners)
+    {
+        var names = winners.Select(w => w.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return names.Count == 1 ? $"o {names[0]}" : ToggleText.Some(names);
+    }
+
+    private static bool IsSame(AssetEntry entry)
+    {
+        var hashes = entry.ProvidedBy.Select(m => m.Assets.First(a => a.GamePath.Equals(entry.GamePath, StringComparison.OrdinalIgnoreCase)).ContentHash).Distinct().ToList();
+        return hashes is [not null];
+    }
+
+    private static IEnumerable<ulong> PackagesOf(ModPackage mod) => mod.Assets.Select(a => a.PackageId).OfType<ulong>();
+
+    private async Task<IReadOnlySet<ulong>> ImportsOfAsync(ModPackage mod, CancellationToken cancellation)
+    {
+        try
+        {
+            return mod.Kind is ModKind.Zen or ModKind.LogicMod ? await importsOf(mod, cancellation) : new HashSet<ulong>();
+        }
+        catch (Exception e) when (e is ToolchainException or WorkspaceException or IOException)
+        {
+            // A lista de mods já diz que este não pôde ser lido; ele não esconde o aviso sobre os outros.
+            return new HashSet<ulong>();
+        }
+    }
+
+    /// <summary>As impressões digitais dos mods de que o pacote foi feito; nulo se o mod não é um pacote do SBModKit.</summary>
+    private static HashSet<string>? InputsOf(ModPackage mod)
+    {
+        var file = new[] { "", GameLayout.DisabledSuffix }.Select(s => Path.Combine(mod.Folder, BuildManifest.FileName + s)).FirstOrDefault(File.Exists);
+        if (file is null) return null;
+        try
+        {
+            var manifest = BuildManifest.Load(file);
+            return manifest.Package.Equals(mod.Name, StringComparison.OrdinalIgnoreCase) ? [.. manifest.Inputs.Select(i => i.Fingerprint)] : null;
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            // Outro programa também pode ter um manifest.json; não é um pacote daqui.
+            return null;
+        }
+    }
+}

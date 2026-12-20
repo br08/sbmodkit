@@ -84,6 +84,12 @@ public sealed class CacheDatabase
             reader  INTEGER NOT NULL,
             content TEXT NOT NULL
         ) WITHOUT ROWID;
+
+        -- Os pacotes que o mod usa e não traz, separados por espaço.
+        CREATE TABLE IF NOT EXISTS mod_import (
+            fingerprint TEXT PRIMARY KEY,
+            packages    TEXT NOT NULL
+        ) WITHOUT ROWID;
         """;
 
     private readonly string _connectionString;
