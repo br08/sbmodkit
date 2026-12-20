@@ -1,14 +1,31 @@
-# F9: perfis de mods (desenho)
+# F9: perfis de mods
 
-Um perfil guarda que mods de `~mods` estão ligados, para trocar de um conjunto para outro de uma vez.
+Um perfil guarda que mods de `~mods` estão ligados e onde fica cada um, para trocar de um conjunto para outro de uma vez e voltar depois.
 
 **Aceite:** salvar o conjunto atual, trocar para outro perfil e voltar, com `~mods` idêntica ao que era, byte a byte.
 
-| Etapa | O quê | Estado |
-|---|---|---|
-| 1 | O desenho da troca e o instalador | feita |
-| 2 | Comando, tela e documentação de uso | a fazer |
-| 3 | Revisão antes do merge | a fazer |
+## Como usar
+
+Na janela, tela **Perfis**:
+
+1. Dê um nome ao conjunto que está ligado e use **Guardar o conjunto de agora**.
+2. Monte outro conjunto, ligando e desligando mods como você já faz, e guarde-o com outro nome. Para o programa ler a pasta de novo, use o botão de recarregar.
+3. Daí em diante, **Trocar…** leva de um para o outro. A janela mostra o que entra e o que sai, e só troca depois de você marcar que o jogo está fechado e confirmar.
+
+Na linha de comando:
+
+```text
+sbmod profile                          lista os perfis, qual está em uso e o que cada troca faria
+sbmod profile save "Combate"           guarda os mods ligados agora (--replace guarda por cima)
+sbmod profile use "Combate"            mostra o plano e, confirmado, troca
+sbmod profile undo                     desfaz a última troca
+sbmod profile rename "Combate" "Luta"  muda o nome
+sbmod profile delete "Luta"            apaga o perfil; os mods ficam onde estão
+```
+
+O programa não liga nem desliga um mod sozinho: o conjunto é montado à mão, ou por uma instalação. Para desligar um mod sem tirá-lo de `Paks`, ponha `.disabled` no fim do nome dos três arquivos dele.
+
+Se o conjunto de agora não está em nenhum perfil, a troca avisa e, na janela, oferece guardá-lo antes. Sem isso, só dá para voltar a ele desfazendo a última troca.
 
 ## O que entra num perfil
 
@@ -16,7 +33,7 @@ Um perfil guarda que mods de `~mods` estão ligados, para trocar de um conjunto 
 - **O conteúdo e o lugar de cada um.** O conteúdo é a impressão digital do inventário. O lugar importa porque a pasta e o nome do arquivo decidem qual mod vale.
 - **Os que estão em `~mods` com `.disabled` no nome**, que voltam a ficar assim.
 
-Cada perfil é um JSON em `perfis`, ao lado do `settings.json`. Os caminhos são guardados a partir de `~mods`, então o perfil continua valendo se o jogo mudar de pasta.
+Cada perfil é um JSON em `%APPDATA%\SbModKit\perfis` (no Linux, `~/.config/SbModKit/perfis`), e o nome do arquivo é o nome do perfil. Os caminhos são guardados a partir de `~mods`, então o perfil continua valendo se o jogo mudar de pasta, e um arquivo copiado de uma pasta para a outra serve nas duas. Um arquivo danificado é apontado na lista e não impede de usar os outros.
 
 ## O que a troca faz
 
@@ -33,8 +50,8 @@ Se dois mods trocaram de lugar entre si, um deles espera com um nome que o jogo 
 | Caso | Regra |
 |---|---|
 | Um mod foi atualizado depois que o perfil foi guardado | Vale o de mesmo nome, e o plano avisa. Se ele já está ligado em outra pasta, fica onde está. Se há duas versões que servem igualmente, nenhuma é escolhida, e ele conta como faltando. |
-| Um mod do perfil não existe mais | O plano diz qual, e a troca pode ser feita sem ele. |
-| Mods compactados, em `~mods` ou `~mods_disabled` | A troca não toca em zips. Extrair e compactar de novo não devolveria os mesmos bytes, e o aceite deixaria de valer. Um mod que só existe num zip conta como faltando. |
+| Um mod do perfil não existe mais | O plano diz qual, e se há um arquivo compactado com o nome dele em `~mods` ou `~mods_disabled`. A troca pode ser feita sem ele. |
+| Mods compactados, em `~mods` ou `~mods_disabled` | A troca não toca em zips. Extrair e compactar de novo não devolveria os mesmos bytes, e o aceite deixaria de valer. Um mod que só existe num zip conta como faltando, e o plano diz onde está o zip, para você extraí-lo antes se quiser. |
 | Textos, imagens e trios incompletos | Ficam onde estão. |
 | Pacote do SBModKit | Sai inteiro, com o `manifest.json`. Sozinho em `~mods`, o manifesto faria o pacote parecer instalado. |
 | Desfazer uma instalação cujo pacote o perfil desligou | É recusado, com a explicação. Os mods originais voltariam, e o pacote ficaria perdido em `~mods_disabled`. Com o pacote ligado de novo, o `rollback` funciona como antes. |
@@ -43,19 +60,13 @@ Se dois mods trocaram de lugar entre si, um deles espera com um nome que o jogo 
 
 ## Voltar atrás
 
-Voltar é trocar para o perfil de antes. Para quem não o guardou, a última troca também pode ser desfeita pelo registro dela, se nada mudou de lugar depois. Os registros ficam em `instalacoes`, com o final `.sbmodkit-troca.json`, que as versões anteriores do programa ignoram.
-
-## Para a etapa 2
-
-- `Installer.Capture`, `PlanSwitch`, `Switch`, `Switches`, `PlanSwitchBack` e `SwitchBack`; `ProfileStore` guarda e acha os perfis. Falta ligá-los ao workspace.
-- `SwitchPlan.IsCurrent` diz se um perfil é o atual. Antes de trocar, se nenhum perfil guardado é o atual, vale oferecer guardá-lo.
-- Para um mod que falta, dizer se há um arquivo compactado com o nome dele.
-- Apagar e renomear perfis.
-- Atualizar a regra 1 da §4.2 do plano, as decisões e o README.
+Voltar é trocar para o perfil de antes. Para quem não o guardou, a última troca também pode ser desfeita (**Desfazer…**, ou `sbmod profile undo`), se nada mudou de lugar depois. Os registros ficam em `instalacoes`, com o final `.sbmodkit-troca.json`, que as versões anteriores do programa ignoram.
 
 ## O que foi verificado
 
 - **Aceite**, num jogo falso com trios feitos pelo `retoc`, a varredura de verdade, um pacote instalado, um zip, um texto, um trio incompleto, um mod renomeado e uma pasta vazia: `~mods` volta igual.
 - **500 instalações sorteadas**, com cópias do mesmo mod, versões que disputam um caminho e mods que trocam de lugar. Em cada uma: ir e voltar, falhar num passo qualquer e ser interrompida num passo qualquer.
 - **Ensaio com a instalação real copiada** para uma pasta temporária, com os `.ucas` ocos e os dois registros em uso: 120 mods saem, 3 entram, e na volta `Paks` inteira fica igual. Repetido no NTFS, pelo WSL e como programa do Windows, onde planejar e trocar levam menos de 1 s cada.
-- A pasta de mods de verdade só foi lida. Falta a troca no jogo, que fica para um roteiro no fim da etapa 2.
+- **O comando**, noutra cópia da instalação real: 117 mods saem, a troca é desfeita, refeita, e o perfil de antes volta. Nas duas voltas, o conteúdo, o nome e a data de cada arquivo são os de antes; só a data das pastas muda, porque algo foi movido nelas.
+- **A tela**, sem janela, com o mouse e o teclado e o instalador de verdade num jogo falso: guardar, trocar e voltar deixa `~mods` igual; uma troca que falha no meio devolve tudo e diz por quê na própria janela; Esc não mexe em nada.
+- A pasta de mods de verdade só foi lida. Falta a troca no jogo: é o [teste 10 do roteiro](TESTES-NO-JOGO.md).

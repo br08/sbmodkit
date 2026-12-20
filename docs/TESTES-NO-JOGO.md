@@ -6,7 +6,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Nomes dos pacotes:** os dos testes 3, 4 e 7 começam com `ZZ_`, porque foram gerados antes do resultado do teste 1. Hoje o pacote de um merge começa com `00_`, já que vale o mod que vem primeiro em ordem alfabética. Nestes testes, o nome não muda nada: depois da instalação, nenhum mod ligado traz os mesmos arquivos que eles.
 
-**Para desfazer:** os testes 2 a 4, o 6 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. Nos testes 1 e 8, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
+**Para desfazer:** os testes 2 a 4, o 6 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. O teste 10 termina trocando de volta para o seu perfil. Nos testes 1, 8 e 10, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
 
 ## 1. Qual mod vence quando dois trazem o mesmo arquivo (F0)
 
@@ -375,3 +375,43 @@ A tela foi testada sem janela, no Linux, com a sua pasta de downloads, que só �
 | A pasta de downloads não mudou                                                     | `sim`     |
 
 **Resultado:** a tela funcionou no Windows. A pasta foi lida inteira e continuou igual, os mods abriram de dentro do zip e do 7z ou rar sem serem instalados, e da segunda vez a lista veio do cache.
+
+## 10. Trocar de perfil (F9)
+
+A troca foi testada com uma cópia da sua instalação, e todos os arquivos voltaram iguais. Falta ver no jogo que o conjunto do perfil é mesmo o que vale. O teste usa dois sinais que mudam em sentidos opostos, para um servir de comparação ao outro:
+
+- o **Fast-Intro**, que troca a tela dos logotipos da abertura, está ligado nos seus mods e fica fora do perfil de teste;
+- o **SBModKit_Copias**, do teste 8, que troca todas as dicas da tela de carregamento por uma só, entra só no perfil de teste.
+
+O perfil de teste também deixa de fora a pasta `Smooth Combat - No Slow Motion`, com 6 mods ligados, para a troca mover mais coisas. Enquanto ele valer, os golpes voltam a ter câmera lenta.
+
+**Montar os dois perfis**, com o jogo fechado:
+
+1. Copie de novo a pasta do programa, refeita em `out/SBModKit-win-x64`, por cima da que está no Windows, e abra `SbModKit.exe`.
+2. Na tela **Perfis**, guarde o conjunto de agora com o nome `Meus mods`. Em 2026-12-20, eram 121 mods ligados.
+3. No Explorador, crie uma pasta fora do jogo, como `D:\Perfil de teste`. Recorte de `~mods` para ela as pastas `Fast-Intro` e `Smooth Combat - No Slow Motion`.
+4. Copie para `~mods` a pasta `SBModKit_Copias`, de `out/testes-no-jogo/copias/`.
+5. De volta à tela **Perfis**, use o botão de recarregar. Devem aparecer 115 mods ligados e, em `Meus mods`, o aviso de que faltam 7. Guarde o conjunto com o nome `Teste`.
+6. No Explorador, devolva as duas pastas para `~mods` e apague `D:\Perfil de teste`, já vazia. Recarregue: devem aparecer 122 mods ligados, e trocar para `Meus mods` deve tirar só 1.
+
+**Trocar e olhar no jogo:**
+
+7. Troque para `Meus mods`, abra o jogo, veja a abertura, carregue um save e leia a dica na tela de carregamento. Feche o jogo.
+8. Troque para `Teste`. A confirmação deve dizer que 1 mod passa a valer e 7 deixam de valer. Abra o jogo e olhe as mesmas duas coisas. Feche o jogo.
+9. Troque de volta para `Meus mods` e olhe pela última vez.
+
+| Perfil             | Logotipos da abertura | Dica da tela de carregamento | Resultado |
+| ------------------ | --------------------- | ---------------------------- | --------- |
+| `Meus mods`        | pulados               | as de sempre, variadas       |           |
+| `Teste`            | aparecem              | sempre a mesma, **Modo de Fotografia** |  |
+| `Meus mods`, de volta | pulados            | as de sempre, variadas       |           |
+
+Se os logotipos forem iguais nos dois perfis, esse sinal não serve, e vale só o da dica: anote mesmo assim.
+
+| Conferência                                                                 | Resultado |
+| --------------------------------------------------------------------------- | --------- |
+| Os números de mods dos passos 2, 5, 6 e 8 bateram                            |           |
+| Depois do passo 9, `Meus mods` aparece **Em uso**, sem mods faltando         |           |
+| **Desfazer…**, na última troca, volta para o `Teste`, e trocar de novo volta para `Meus mods` | |
+
+**Depois do teste:** o `SBModKit_Copias` fica em `~mods_disabled`. Apague a pasta dele de lá e, se quiser, o perfil `Teste`, na tela **Perfis**.

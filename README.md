@@ -15,6 +15,7 @@ Dois mods que trazem a mesma tabela não funcionam juntos: o jogo usa a tabela d
 - **Conserto de células malformadas:** em alguns mods, o autor fechou uma lista antes da hora, e o jogo descarta a célula inteira; um golpe perde até o dano que ela dava. Na edição e no merge, essas células saem consertadas, e o programa mostra cada uma antes de gerar o pacote.
 - **Atualização do jogo:** aponta o que num mod é só tabela velha e refaz os pacotes com as mesmas decisões.
 - **Instalação** com plano, confirmação e desfazer. Os mods que saem vão para `~mods_disabled`, ganham `.disabled` no nome ou viram um zip, como você escolher.
+- **Perfis:** guarda quais mods estão ligados e troca de um conjunto para outro, com volta exata.
 
 ## Regras que o programa segue
 
@@ -64,6 +65,7 @@ dotnet run --project src/SbModKit.Cli -- <comando>
 | `rebase [pacote]` | Lista os pacotes que precisam ser refeitos ou refaz um para a versão atual do jogo. |
 | `install <pacote>` | Mostra o plano e, confirmado, instala. `--disable-method move\|rename\|zip` diz como os mods que saem deixam de valer (padrão: `move`). |
 | `rollback [pacote]` | Lista as instalações feitas ou desfaz a mais recente de um pacote; também aceita o caminho do registro. |
+| `profile` | Lista os perfis e o que cada troca faria. `save <nome>` guarda os mods ligados agora, `use <nome>` mostra o plano e, confirmado, troca, e `undo` desfaz a última troca; `rename` e `delete` só mexem no perfil. |
 | `vanilla build` | Extrai as tabelas do jogo para o cache. |
 | `lab prioridade` | Gera os paks do teste de prioridade. |
 | `lab copias` | Gera o pak do teste de qual cópia o jogo lê, a do `.ucas` ou a do `.pak`. |
@@ -77,7 +79,7 @@ dotnet run --project src/SbModKit.Cli -- <comando>
 dotnet run --project src/SbModKit.App
 ```
 
-Telas de mods, downloads, arquivos em comum, merge e pacotes, com a mesma confirmação antes de instalar. Veja [docs/F8-INTERFACE.md](docs/F8-INTERFACE.md).
+Telas de mods, downloads, arquivos em comum, merge, pacotes e perfis, com a mesma confirmação antes de instalar. Veja [docs/F8-INTERFACE.md](docs/F8-INTERFACE.md).
 
 ## Documentação
 
@@ -95,6 +97,7 @@ Telas de mods, downloads, arquivos em comum, merge e pacotes, com a mesma confir
 | [F7-ATUALIZACAO.md](docs/F7-ATUALIZACAO.md) | O que fazer quando o jogo é atualizado |
 | [F8-INTERFACE.md](docs/F8-INTERFACE.md) | A interface |
 | [F9-DOWNLOADS.md](docs/F9-DOWNLOADS.md) | O que há nos arquivos baixados, antes de instalar |
+| [F9-PERFIS.md](docs/F9-PERFIS.md) | Perfis de mods: como usar e as regras da troca |
 | [TESTES-NO-JOGO.md](docs/TESTES-NO-JOGO.md) | O que só dá para conferir com o jogo aberto |
 
 ## Estrutura
@@ -109,7 +112,7 @@ Telas de mods, downloads, arquivos em comum, merge e pacotes, com a mesma confir
 | `SbModKit.Knowledge` | Grupos, explicações e citações entre tabelas, a partir de [knowledge/](knowledge) |
 | `SbModKit.Edit` | Aplicação das mudanças e conferência dos pacotes |
 | `SbModKit.Merge` | Merge e conflitos |
-| `SbModKit.Install` | Instalação e desfazer |
+| `SbModKit.Install` | Instalação, perfis e desfazer |
 | `SbModKit.Workspace` | Junta tudo; é o que a CLI e a interface usam |
 | `SbModKit.Cli`, `SbModKit.App` | Linha de comando e interface |
 
