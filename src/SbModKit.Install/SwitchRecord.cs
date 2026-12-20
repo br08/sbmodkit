@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace SbModKit.Install;
 
@@ -15,8 +16,15 @@ public sealed record SwitchRecord
 
     public int Format { get; init; } = CurrentFormat;
 
-    /// <summary>O perfil que passou a valer.</summary>
+    /// <summary>O perfil que passou a valer. Vazio se o usuário só ligou ou desligou mods.</summary>
     public required string Profile { get; init; }
+
+    /// <summary>Ligou e desligou mods avulsos, sem um perfil.</summary>
+    [JsonIgnore]
+    public bool IsToggle => Profile.Length == 0;
+
+    /// <summary>O que foi feito, para começar uma frase no meio: "a troca para o perfil X".</summary>
+    internal string Subject => IsToggle ? "a mudança dos mods ligados" : $"a troca para o perfil {Profile}";
 
     public required DateTimeOffset StartedAt { get; init; }
 

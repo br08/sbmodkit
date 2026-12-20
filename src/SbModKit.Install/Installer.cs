@@ -202,7 +202,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         EnsureNoInterruptedSwitch();
         if (FindSwitchedOff(record) is { } off)
         {
-            throw new InstallException($"{record.Package} está desligado, em {off}. Desfazer agora traria de volta os mods que a instalação tirou e deixaria o pacote perdido ali. Volte antes a um perfil em que ele esteja ligado.");
+            throw new InstallException($"{record.Package} está desligado, em {off}. Desfazer agora traria de volta os mods que a instalação tirou e deixaria o pacote perdido ali. Ligue-o antes, ou volte a um perfil em que ele esteja ligado.");
         }
         var backup = backupFolder is null ? null : BackupDirectory(backupFolder, record.Package);
         var (steps, unique, missing, isSame) = StepsToUndo(record, backup);
@@ -295,7 +295,9 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     {
         exists ??= File.Exists;
         var ordered = files.Order(StringComparer.Ordinal).ToList();
-        for (var n = 1; ; n++)
+        // Se a pasta do mod já se chama "outra cópia 2", a dele em ~mods_disabled vai para dentro de mais uma: ao ligá-lo, só
+        // a de fora é tirada.
+        for (var n = method == DisableMethod.Move && IsCopyFolder(GameLayout.RelativeTo(game.Mods, ordered[0])) ? 2 : 1; ; n++)
         {
             List<InstallStep> steps = method switch
             {

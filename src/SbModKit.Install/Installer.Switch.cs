@@ -98,26 +98,27 @@ public sealed partial class Installer
     {
         if (plan.IsUndo) throw new InvalidOperationException($"Um plano de {nameof(PlanSwitchBack)} é executado por {nameof(SwitchBack)}.");
         if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
-        if (plan.Steps.Count == 0) throw new InstallException($"Não há nada a mover: os mods ligados já são os do perfil {plan.Profile}.");
+        if (plan.Steps.Count == 0) throw new InstallException(plan.IsToggle ? "Não há nada a mover: os mods já estão como você pediu." : $"Não há nada a mover: os mods ligados já são os do perfil {plan.Profile}.");
+        var what = plan.IsToggle ? "A mudança dos mods ligados" : "A troca de perfil";
         var started = DateTimeOffset.Now;
         Directory.CreateDirectory(recordsFolder);
-        var path = Free(Path.Combine(recordsFolder, $"{started.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)} {plan.Profile}"), SwitchRecord.FileSuffix);
+        var path = Free(Path.Combine(recordsFolder, $"{started.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)} {(plan.IsToggle ? "ligar e desligar" : plan.Profile)}"), SwitchRecord.FileSuffix);
         var record = new SwitchRecord { Profile = plan.Profile, StartedAt = started, Steps = plan.Steps, Mods = plan.Mods, CreatedFolders = FoldersCreatedBy(plan.Steps) };
         // Antes do primeiro passo: se a energia cair no meio, o registro diz o que desfazer.
         record.Save(path);
         if (RunAll(plan.Steps) is ({ } e, var stuck))
         {
-            if (stuck is not null) throw new InstallException($"A troca de perfil falhou ({e.Message}) e não consegui devolver tudo ao lugar ({stuck.Message}). Feche o jogo e desfaça a troca.", e);
+            if (stuck is not null) throw new InstallException($"{what} falhou ({e.Message}) e não consegui devolver tudo ao lugar ({stuck.Message}). Feche o jogo e desfaça-a.", e);
             (record with { UndoneAt = DateTimeOffset.Now }).Save(path);
             RemoveEmptyFolders(record.CreatedFolders);
-            throw new InstallException($"A troca de perfil falhou e foi desfeita: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
+            throw new InstallException($"{what} falhou e foi desfeita: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
         }
         RemoveEmptyFolders(plan.EmptyFolders);
         (record with { FinishedAt = DateTimeOffset.Now }).Save(path);
         return path;
     }
 
-    /// <summary>As trocas de perfil feitas neste jogo, da mais nova para a mais antiga.</summary>
+    /// <summary>As trocas de perfil e os mods avulsos ligados e desligados neste jogo, da mais nova para a mais antiga.</summary>
     public IReadOnlyList<(string Path, SwitchRecord Record)> Switches() => Directory.Exists(recordsFolder)
         ? [.. Directory.GetFiles(recordsFolder, "*" + SwitchRecord.FileSuffix).Select(f => (Path: f, Record: SwitchRecord.Load(f)))
             .Where(s => s.Record.Steps.Any(t => game.Contains(t.Target)))
@@ -143,12 +144,12 @@ public sealed partial class Installer
         EnsureNoInterruptedInstall();
         if (LastSwitch()?.Path is { } latest && !Path.GetFullPath(recordPath).Equals(Path.GetFullPath(latest), StringComparison.OrdinalIgnoreCase))
         {
-            throw new InstallException("Só a última troca de perfil pode ser desfeita. Para voltar a um conjunto mais antigo, troque para o perfil dele.");
+            throw new InstallException("Só a última mudança dos mods ligados pode ser desfeita. Para voltar a um conjunto mais antigo, troque para o perfil dele.");
         }
         // Um registro editado à mão não consegue apontar outra pasta.
         if (record.Steps.Any(s => s.Kind != StepKind.Move || !IsModFile(s.Source) || !IsModFile(s.Target))) throw new InstallException($"{recordPath} aponta para fora das pastas de mods.");
-        if (CountDone(record) is not { } done) throw new InstallException($"Não dá para desfazer a troca para {record.Profile}: os arquivos dos mods mudaram de lugar depois dela. Troque para o perfil que você quer.");
-        if (done == 0) throw new InstallException("Não há nada a desfazer: os arquivos já estão onde estavam antes da troca.");
+        if (CountDone(record) is not { } done) throw new InstallException($"Não dá para desfazer {record.Subject}: os arquivos dos mods mudaram de lugar depois dela. Ligue e desligue os mods que quiser, ou troque de perfil.");
+        if (done == 0) throw new InstallException("Não há nada a desfazer: os arquivos já estão onde estavam.");
         List<InstallStep> steps = [.. record.Steps.Take(done).Reverse().Select(Reversed)];
         var touched = steps.Select(s => s.Mod).ToHashSet(StringComparer.Ordinal);
         return new SwitchPlan
@@ -170,10 +171,10 @@ public sealed partial class Installer
         (record with { FinishedAt = null }).Save(recordPath);
         if (RunAll(plan.Steps) is ({ } e, var stuck))
         {
-            if (stuck is not null) throw new InstallException($"Não consegui desfazer a troca de perfil ({e.Message}) nem voltar ao que era antes ({stuck.Message}). Feche o jogo e tente desfazer de novo.", e);
+            if (stuck is not null) throw new InstallException($"Não consegui desfazer {record.Subject} ({e.Message}) nem voltar ao que era antes ({stuck.Message}). Feche o jogo e tente desfazer de novo.", e);
             record.Save(recordPath);
             RemoveEmptyFolders(created);
-            throw new InstallException($"Não consegui desfazer a troca de perfil, e nada mudou: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
+            throw new InstallException($"Não consegui desfazer {record.Subject}, e nada mudou: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
         }
         (record with { UndoneAt = DateTimeOffset.Now }).Save(recordPath);
         RemoveEmptyFolders(record.CreatedFolders);
@@ -358,7 +359,7 @@ public sealed partial class Installer
     {
         // Só a última pode estar assim, porque ela impede as seguintes. O registro de uma mais antiga que não chegou a mover
         // nada pode casar, por acaso, com o que outra deixou.
-        if (LastSwitch()?.Record is { FinishedAt: null } interrupted && CountDone(interrupted) is { } done && done < interrupted.Steps.Count) throw new InstallException($"A troca para o perfil {interrupted.Profile}, de {interrupted.StartedAt:yyyy-MM-dd HH:mm}, foi interrompida no meio. Desfaça-a antes.");
+        if (LastSwitch()?.Record is { FinishedAt: null } interrupted && CountDone(interrupted) is { } done && done < interrupted.Steps.Count) throw new InstallException($"{char.ToUpperInvariant(interrupted.Subject[0])}{interrupted.Subject[1..]}, de {interrupted.StartedAt:yyyy-MM-dd HH:mm}, foi interrompida no meio. Desfaça-a antes.");
     }
 
     /// <summary>Por que nenhuma troca pode ser feita agora: algo foi interrompido no meio. Nulo se está tudo certo.</summary>

@@ -275,7 +275,7 @@ public sealed class SwitchTests : IDisposable
         var first = Switch(Profile(("A_P", "a")), Scan());
         var second = Switch(Profile(("B_P", "b")), Scan());
 
-        Assert.Contains("Só a última troca", Assert.Throws<InstallException>(() => _installer.PlanSwitchBack(first)).Message);
+        Assert.Contains("Só a última mudança", Assert.Throws<InstallException>(() => _installer.PlanSwitchBack(first)).Message);
         var back = _installer.PlanSwitchBack(second);
         Assert.Equal([("A_P", SwitchChange.Enters), ("B_P", SwitchChange.Leaves)], back.Mods.Select(m => (m.Mod, m.Change)).Order());
         Assert.Throws<InvalidOperationException>(() => { _installer.Switch(back, back.Code); });
