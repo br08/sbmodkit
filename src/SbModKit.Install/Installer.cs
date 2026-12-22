@@ -70,7 +70,8 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         foreach (var mod in disable)
         {
             if (mod.Files.Any(f => !GameLayout.IsIn(game.Mods, f))) throw new InstallException($"{mod.Id} não está em {game.Mods}; não há o que tirar.");
-            steps.AddRange(Disable(mod.Id, mod.Files, method, taken, await HashesAsync(mod.Files, method, cancellation)));
+            var leaving = FilesLeaving(mod, method);
+            steps.AddRange(Disable(mod.Id, leaving, method, taken, await HashesAsync(leaving, method, cancellation)));
         }
 
         var files = manifest.Outputs.Select(o => o.Name).Append(BuildManifest.FileName).ToList();
@@ -285,6 +286,16 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// <summary>O comando que desfaz a instalação mais recente do pacote. É curto para não ser quebrado em linhas.</summary>
     public static string RollbackCommand(string package) =>
         "sbmod rollback " + (package.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.') ? package : $"\"{package}\"");
+
+    /// <summary>
+    /// Os arquivos que saem com um mod desativado: os dele e, se ele é um pacote do SBModKit, o manifesto. Sozinho em
+    /// <c>~mods</c>, o manifesto faria o pacote parecer instalado, e a pasta dele não sairia. Renomeando, um manifesto que
+    /// já tem <c>.disabled</c> no nome fica como está.
+    /// </summary>
+    private static IReadOnlyList<string> FilesLeaving(ModPackage mod, DisableMethod method) =>
+        ManifestOf(mod, File.Exists) is { } manifest && !(method == DisableMethod.Rename && GameLayout.IsDisabledName(manifest)) && !mod.Files.Contains(manifest, StringComparer.OrdinalIgnoreCase)
+            ? [.. mod.Files, manifest]
+            : mod.Files;
 
     /// <summary>
     /// Os passos que tiram um mod. Os arquivos de um mod ficam juntos: se um dos nomes está ocupado, todos mudam de

@@ -1231,6 +1231,108 @@ public sealed class InstallerTests : IDisposable
         Assert.Equal(before, Snapshot());
     }
 
+    /// <summary>
+    /// Um pacote feito de outro já instalado, como uma edição do 00_Merged_P: o antigo sai de ~mods inteiro, com o
+    /// manifesto. Sozinho, o manifesto deixava o antigo na lista de instalados, e a pasta dele não saía.
+    /// </summary>
+    [Theory]
+    [InlineData(DisableMethod.Move, "~mods_disabled/00_Merged_P/manifest.json.disabled")]
+    [InlineData(DisableMethod.Rename, "~mods/00_Merged_P/manifest.json.disabled")]
+    [InlineData(DisableMethod.Zip, "~mods/00_Merged_P/00_Merged_P.zip!manifest.json")]
+    public async Task Pacote_desativado_pela_instalacao_sai_com_o_manifesto(DisableMethod method, string manifest)
+    {
+        var old = AddPackage("00_Merged_P", "antigo");
+        var before = Snapshot();
+        Assert.Equal(["00_Merged_P"], InstalledPackages());
+
+        var plan = await PlanAsync(CreatePackage("v1"), method, old);
+        Assert.Equal(4, plan.Steps.Count(s => s.Mod == old.Id));
+        var record = _installer.Execute(plan, plan.Code);
+
+        var after = Snapshot();
+        Assert.Equal([Package], InstalledPackages());
+        Assert.Equal(before["~mods/00_Merged_P/manifest.json"], after[manifest]);
+        Assert.DoesNotContain("~mods/00_Merged_P/manifest.json", after.Keys);
+        // Movido, o pacote deixa a pasta vazia, e ela sai.
+        Assert.Equal(method != DisableMethod.Move, Directory.Exists(Path.Combine(_game.Mods, "00_Merged_P")));
+        AssertNothingLost(before, after);
+
+        _installer.Rollback(record, _installer.PlanRollback(record).Code);
+
+        Assert.Equal(before, Snapshot());
+        Assert.Equal(["00_Merged_P"], InstalledPackages());
+        Assert.Empty(EmptyFolders());
+    }
+
+    [Theory]
+    [InlineData(DisableMethod.Move)]
+    [InlineData(DisableMethod.Rename)]
+    [InlineData(DisableMethod.Zip)]
+    public async Task Falha_no_meio_devolve_o_manifesto_do_pacote_que_saia(DisableMethod method)
+    {
+        var old = AddPackage("00_Merged_P", "antigo");
+        var before = Snapshot();
+        var package = CreatePackage("v1");
+        var plan = await PlanAsync(package, method, old);
+        // Some depois do plano feito: o pacote antigo já saiu quando a cópia falha.
+        File.Move(Path.Combine(package, Package + ".ucas"), Path.Combine(package, "sumiu"));
+
+        Assert.Contains("falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Execute(plan, plan.Code); }).Message);
+
+        Assert.Equal(before, Snapshot());
+        Assert.Equal(["00_Merged_P"], InstalledPackages());
+        Assert.Empty(EmptyFolders());
+    }
+
+    /// <summary>O manifest.json de outro programa, ou de outro pacote, não é deste mod: fica onde está.</summary>
+    [Theory]
+    [InlineData(DisableMethod.Move, false)]
+    [InlineData(DisableMethod.Move, true)]
+    [InlineData(DisableMethod.Rename, true)]
+    [InlineData(DisableMethod.Zip, true)]
+    public async Task Manifesto_que_nao_e_do_mod_fica_onde_esta(DisableMethod method, bool isPackage)
+    {
+        var mod = AddMod("Outro_P/Outro_P", "outro");
+        var file = Path.Combine(_game.Mods, "Outro_P", BuildManifest.FileName);
+        if (isPackage) SaveManifest("Outro_Nome_P", [], file);
+        else File.WriteAllText(file, "não é um manifesto");
+        var before = Snapshot();
+
+        var plan = await PlanAsync(CreatePackage("v1"), method, mod);
+        Assert.Equal(3, plan.Steps.Count(s => s.Mod == mod.Id));
+        var record = _installer.Execute(plan, plan.Code);
+
+        Assert.Equal(before["~mods/Outro_P/manifest.json"], Snapshot()["~mods/Outro_P/manifest.json"]);
+        _installer.Rollback(record, _installer.PlanRollback(record).Code);
+        Assert.Equal(before, Snapshot());
+    }
+
+    /// <summary>
+    /// Um manifesto que o usuário já renomeou à mão, com o pacote ligado. Renomeando, ele não ganha .disabled duas vezes;
+    /// movendo, vai junto, e a pasta sai.
+    /// </summary>
+    [Theory]
+    [InlineData(DisableMethod.Move, "~mods_disabled/00_Merged_P/manifest.json.disabled", 4)]
+    [InlineData(DisableMethod.Rename, "~mods/00_Merged_P/manifest.json.disabled", 3)]
+    public async Task Manifesto_ja_renomeado_a_mao_nao_ganha_disabled_duas_vezes(DisableMethod method, string manifest, int steps)
+    {
+        var old = AddPackage("00_Merged_P", "antigo");
+        var folder = Path.Combine(_game.Mods, "00_Merged_P");
+        File.Move(Path.Combine(folder, BuildManifest.FileName), Path.Combine(folder, BuildManifest.FileName + GameLayout.DisabledSuffix));
+        var before = Snapshot();
+
+        var plan = await PlanAsync(CreatePackage("v1"), method, old);
+        Assert.Equal(steps, plan.Steps.Count(s => s.Mod == old.Id));
+        var record = _installer.Execute(plan, plan.Code);
+
+        var after = Snapshot();
+        Assert.Equal(before["~mods/00_Merged_P/manifest.json.disabled"], after[manifest]);
+        Assert.DoesNotContain(after.Keys, f => f.EndsWith(".disabled.disabled", StringComparison.Ordinal));
+        Assert.Equal(method != DisableMethod.Move, Directory.Exists(folder));
+        _installer.Rollback(record, _installer.PlanRollback(record).Code);
+        Assert.Equal(before, Snapshot());
+    }
+
     private Task<InstallPlan> PlanAsync(string package, DisableMethod method, params ModPackage[] disable) => PlanAsync(package, method, backup: null, disable);
 
     /// <param name="backup">Para onde vai a versão do pacote que já está instalada.</param>
@@ -1261,13 +1363,33 @@ public sealed class InstallerTests : IDisposable
             File.WriteAllText(file, samePak && extension == "pak" ? "pak" : $"{content}.{extension}");
             outputs.Add(new FileRecord(Path.GetFileName(file), new FileInfo(file).Length, FileHasher.Instance.Sha256Async(file).GetAwaiter().GetResult()));
         }
-        new BuildManifest
-        {
-            Package = Package, Kind = PackageKind.Merge, CreatedAt = DateTimeOffset.UtcNow, Game = new GameBuild(new string('a', 64), DateTimeOffset.UnixEpoch), Rules = "1",
-            Tools = new Dictionary<string, string>(), Inputs = [], Decisions = [], Assets = [], Outputs = outputs,
-        }.Save(Path.Combine(directory, BuildManifest.FileName));
+        SaveManifest(Package, outputs, Path.Combine(directory, BuildManifest.FileName));
         return directory;
     }
+
+    private static void SaveManifest(string package, List<FileRecord> outputs, string file) => new BuildManifest
+    {
+        Package = package, Kind = PackageKind.Merge, CreatedAt = DateTimeOffset.UtcNow, Game = new GameBuild(new string('a', 64), DateTimeOffset.UnixEpoch), Rules = "1",
+        Tools = new Dictionary<string, string>(), Inputs = [], Decisions = [], Assets = [], Outputs = outputs,
+    }.Save(file);
+
+    /// <summary>
+    /// Um pacote do SBModKit já instalado, na pasta dele em ~mods. Como no inventário, o mod só tem os arquivos do trio;
+    /// o manifesto fica ao lado.
+    /// </summary>
+    private ModPackage AddPackage(string package, string content)
+    {
+        var mod = AddMod($"{package}/{package}", content);
+        SaveManifest(package, [.. mod.Files.Select(f => new FileRecord(Path.GetFileName(f), new FileInfo(f).Length, FileHasher.Instance.Sha256Async(f).GetAwaiter().GetResult()))], Path.Combine(mod.Folder, BuildManifest.FileName));
+        return mod;
+    }
+
+    /// <summary>
+    /// Os pacotes que a tela Pacotes mostra como instalados: as pastas de ~mods com um manifest.json, como em
+    /// SbWorkspace.FindPackages.
+    /// </summary>
+    private List<string> InstalledPackages() =>
+        [.. Directory.GetDirectories(_game.Mods).Where(d => File.Exists(Path.Combine(d, BuildManifest.FileName))).Select(d => Path.GetFileName(d)).Order(StringComparer.Ordinal)];
 
     /// <summary>
     /// Todos os arquivos debaixo de Paks, com o conteúdo; o de cada arquivo dentro de um zip aparece como
