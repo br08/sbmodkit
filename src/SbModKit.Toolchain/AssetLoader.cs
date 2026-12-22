@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using SbModKit.Core;
 using UAssetAPI;
 using UAssetAPI.ExportTypes;
 using UAssetAPI.UnrealTypes;
@@ -112,6 +113,29 @@ public sealed class AssetLoader
         var asset = OpenHeader(source);
         foreach (var export in asset.Exports) export.ObjectFlags |= EObjectFlags.RF_Public;
         asset.Write(target);
+    }
+
+    /// <summary>
+    /// Copia um asset para outro caminho de jogo, com todos os exports públicos. Nos nomes, o caminho e o nome curto do
+    /// original viram os do novo; o resto fica igual, e só o cabeçalho muda.
+    /// </summary>
+    internal static void CopyRenamed(string source, string sourcePath, string target, string targetPath)
+    {
+        var asset = OpenHeader(source);
+        var renames = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [sourcePath] = targetPath,
+            [GamePath.ShortName(sourcePath)] = GamePath.ShortName(targetPath),
+        };
+        for (var i = 0; i < asset.GetNameMapIndexList().Count; i++)
+        {
+            if (renames.TryGetValue(asset.GetNameReference(i).Value, out var renamed)) asset.SetNameReference(i, new FString(renamed));
+        }
+        asset.FolderName = new FString(targetPath);
+        foreach (var export in asset.Exports) export.ObjectFlags |= EObjectFlags.RF_Public;
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        asset.Write(target);
+        if (!File.Exists(target)) throw new ToolchainException($"A cópia de {sourcePath} como {targetPath} foi gravada sem erro, mas {target} não existe.");
     }
 
     /// <summary>Lê nomes, imports e a lista de exports, sem interpretar o conteúdo deles.</summary>
