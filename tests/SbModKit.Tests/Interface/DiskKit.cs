@@ -23,12 +23,26 @@ internal sealed class DiskKit : FakeKit, IDisposable
         Game = new GameLayout(_root.Combine("Stellar Blade"));
         Directory.CreateDirectory(Game.Mods);
         _installer = new Installer(Game, FileHasher.Instance, _root.Combine("registros"));
-        _profiles = new ModProfiles(Game, _installer, new ProfileStore(_root.Combine("perfis")), (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>(DiskMods.Scan(Game)));
+        _profiles = new ModProfiles(Game, _installer, new ProfileStore(_root.Combine("perfis")), (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>(Scan()),
+            new ToggleAdvisor(Game, _ => Task.FromResult<IPackageIndex>(new PackageIndex([])), (m, _) => Task.FromResult(m), (m, _) => Task.FromResult<IReadOnlySet<ulong>>(Uses.GetValueOrDefault(m.Fingerprint) ?? [])));
     }
 
     public GameLayout Game { get; }
 
     public override string GameFolder => Game.Root;
+
+    /// <summary>O que cada mod traz, pelo conteúdo dele: caminho de jogo e ID do pacote.</summary>
+    public Dictionary<string, (string GamePath, ulong Id)[]> Brings { get; } = [];
+
+    /// <summary>Os pacotes que cada mod usa e não traz, pelo conteúdo dele.</summary>
+    public Dictionary<string, HashSet<ulong>> Uses { get; } = [];
+
+    /// <summary>Os mods que estão no disco; se o teste preparou uma lista, vale ela.</summary>
+    public override Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation) =>
+        Mods.Count > 0 ? base.ScanAsync(refresh, cancellation) : Task.FromResult(new Inventory(Game, Samples.Build, Scan(), []));
+
+    private List<ModPackage> Scan() =>
+        [.. DiskMods.Scan(Game).Select(m => m with { Assets = [.. Brings.GetValueOrDefault(m.Fingerprint, []).Select(a => new ProvidedAsset(a.GamePath, a.GamePath, a.Id, "SkeletalMesh", false, 1000, false, $"{m.Fingerprint}-{a.Id}"))] })];
 
     /// <summary>Uma pasta fora do jogo.</summary>
     public string Outside(params string[] parts) => _root.Combine(parts);
@@ -82,6 +96,8 @@ internal sealed class DiskKit : FakeKit, IDisposable
     public override Task DeleteProfileAsync(string name, CancellationToken cancellation) => Task.FromResult(_profiles.Delete(name));
 
     public override Task<SwitchPreview> PlanSwitchAsync(string profile, CancellationToken cancellation) => _profiles.PlanAsync(profile, cancellation);
+
+    public override Task<SwitchPreview> PlanToggleAsync(ModPackage mod, bool isOn, CancellationToken cancellation) => _profiles.PlanToggleAsync([new ModToggle(mod, isOn)], cancellation);
 
     public override Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation) => Task.FromResult(_profiles.PlanUndo());
 

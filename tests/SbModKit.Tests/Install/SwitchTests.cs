@@ -207,6 +207,20 @@ public sealed class SwitchTests : IDisposable
         Assert.False(Directory.Exists(_game.DisabledMods));
     }
 
+    /// <summary>O manifesto com .disabled no nome não desliga o pacote: o jogo não o lê.</summary>
+    [Fact]
+    public async Task Um_pacote_ligado_com_o_manifesto_renomeado_e_guardado_como_ligado()
+    {
+        await InstallAsync("v1");
+        File.Move(Path.Combine(_game.Mods, Package, "manifest.json"), Path.Combine(_game.Mods, Package, "manifest.json.disabled"));
+
+        var profile = _installer.Capture("Ligado", Scan());
+
+        Assert.True(Assert.Single(profile.Mods).IsOn);
+        Directory.Delete(Path.Combine(_game.Mods, Package), recursive: true);
+        Assert.Equal([$"{Package}/{Package}"], _installer.PlanSwitch(profile, Scan()).Missing);
+    }
+
     [Fact]
     public async Task Pacote_que_o_usuario_apagou_a_mao_continua_podendo_ser_desfeito()
     {
@@ -275,7 +289,7 @@ public sealed class SwitchTests : IDisposable
         var first = Switch(Profile(("A_P", "a")), Scan());
         var second = Switch(Profile(("B_P", "b")), Scan());
 
-        Assert.Contains("Só a última troca", Assert.Throws<InstallException>(() => _installer.PlanSwitchBack(first)).Message);
+        Assert.Contains("Só a última mudança", Assert.Throws<InstallException>(() => _installer.PlanSwitchBack(first)).Message);
         var back = _installer.PlanSwitchBack(second);
         Assert.Equal([("A_P", SwitchChange.Enters), ("B_P", SwitchChange.Leaves)], back.Mods.Select(m => (m.Mod, m.Change)).Order());
         Assert.Throws<InvalidOperationException>(() => { _installer.Switch(back, back.Code); });

@@ -61,7 +61,7 @@ internal static class ProfileCommand
                 return CliContext.Ok;
             }
             AnsiConsole.MarkupLineInterpolated($"Trocar para o perfil [bold]{plan.Profile}[/]: {Summary(plan)}");
-            Print(plan, workspace.Game.Paks);
+            SwitchReport.Print(plan, workspace.Game.Paks);
             PrintDifferences(preview, workspace.Game.Paks);
             if (!preview.IsSaved) AnsiConsole.MarkupLine("[yellow]Atenção:[/] o conjunto de agora não está guardado em nenhum perfil. Para poder voltar a ele quando quiser, guarde-o antes: sbmod profile save <nome>");
             if (!Confirmation.IsGiven(parse, plan.Code, Promise(plan))) return CliContext.NeedsDecision;
@@ -76,16 +76,18 @@ internal static class ProfileCommand
 
     private static Command CreateUndo()
     {
-        var command = new Command("undo", "Desfaz a última troca de perfil, se os mods não mudaram de lugar depois dela. Mostra o plano e pede confirmação.") { Confirmation.Option };
+        var command = new Command("undo", "Desfaz a última mudança dos mods ligados, uma troca de perfil ou um sbmod toggle, se os mods não mudaram de lugar depois dela. Mostra o plano e pede confirmação.") { Confirmation.Option };
         command.SetWorkspaceAction((workspace, parse, _) =>
         {
             var preview = workspace.Profiles.PlanUndo();
             var plan = preview.Plan;
-            AnsiConsole.MarkupLineInterpolated($"Desfazer a troca para o perfil [bold]{plan.Profile}[/], feita em {SwitchRecord.Load(preview.Record!).StartedAt:yyyy-MM-dd HH:mm}: {Summary(plan)}");
-            Print(plan, workspace.Game.Paks);
+            var record = SwitchRecord.Load(preview.Record!);
+            if (record.IsToggle) AnsiConsole.MarkupLineInterpolated($"Desfazer a última mudança ({ToggleText.Done(record.Mods)}, em {record.StartedAt:yyyy-MM-dd HH:mm}):");
+            else AnsiConsole.MarkupLineInterpolated($"Desfazer a troca para o perfil [bold]{plan.Profile}[/], feita em {record.StartedAt:yyyy-MM-dd HH:mm}: {Summary(plan)}");
+            SwitchReport.Print(plan, workspace.Game.Paks);
             if (!Confirmation.IsGiven(parse, plan.Code, Promise(plan))) return Task.FromResult(CliContext.NeedsDecision);
             workspace.Profiles.Execute(preview, plan.Code);
-            AnsiConsole.MarkupLine("[green]Desfeito.[/] Os mods estão como antes da troca.");
+            AnsiConsole.MarkupLine("[green]Desfeito.[/] Os mods estão como antes da mudança.");
             return Task.FromResult(CliContext.Ok);
         });
         return command;
@@ -137,22 +139,9 @@ internal static class ProfileCommand
             AnsiConsole.MarkupLineInterpolated($"O conjunto de agora, com {Mods(view.ModsOn, "ligado")}, {(view.IsAlmostSaved ? "não é exatamente o de nenhum perfil" : "não está guardado em nenhum perfil")}. Para guardá-lo: sbmod profile save <nome>");
         }
         if (view.LastSwitch is not { } last) return;
-        AnsiConsole.MarkupLineInterpolated($"Última troca: para [bold]{last.Record.Profile}[/], em {last.Record.StartedAt:yyyy-MM-dd HH:mm}. {last.Problem ?? "Para desfazê-la: sbmod profile undo"}");
-    }
-
-    /// <summary>Um bloco por tipo de mudança, com uma linha por mod.</summary>
-    private static void Print(SwitchPlan plan, string paks)
-    {
-        var moves = plan.Moves.GroupBy(m => (m.Mod, From: Path.GetDirectoryName(m.Source)!, To: Path.GetDirectoryName(m.Target)!, On: !GameLayout.IsDisabledName(m.Target), WasOn: !GameLayout.IsDisabledName(m.Source))).ToList();
-        foreach (var kind in moves.GroupBy(m => (m.Key.WasOn, m.Key.On) switch { (true, false) => "sai", (false, true) => "entra", _ => "muda" }).OrderBy(k => k.Key, StringComparer.Ordinal))
-        {
-            foreach (var group in kind)
-            {
-                var (from, to) = (Path.GetRelativePath(paks, group.Key.From), Path.GetRelativePath(paks, group.Key.To));
-                AnsiConsole.MarkupLineInterpolated($"  {kind.Key,-6} [bold]{group.Key.Mod}[/]: {(from == to ? $"{from}, com outro nome" : $"{from} → {to}")}");
-            }
-        }
-        if (plan.EmptyFolders.Count > 0) AnsiConsole.MarkupLineInterpolated($"  {"tira",-6} {(plan.EmptyFolders.Count == 1 ? "a pasta que fica vazia" : $"as {plan.EmptyFolders.Count} pastas que ficam vazias")}: {string.Join(", ", plan.EmptyFolders.Select(f => Path.GetRelativePath(paks, f)))}");
+        var after = last.Problem ?? "Para desfazê-la: sbmod profile undo";
+        if (last.Record.IsToggle) AnsiConsole.MarkupLineInterpolated($"Última mudança: {ToggleText.Done(last.Record.Mods)}, em {last.Record.StartedAt:yyyy-MM-dd HH:mm}. {after}");
+        else AnsiConsole.MarkupLineInterpolated($"Última troca: para [bold]{last.Record.Profile}[/], em {last.Record.StartedAt:yyyy-MM-dd HH:mm}. {after}");
     }
 
     /// <summary>No que o resultado não vai ser igual ao que foi guardado.</summary>
@@ -177,6 +166,6 @@ internal static class ProfileCommand
     private static string Some(IReadOnlyList<string> mods) => string.Join(", ", mods.Take(5)) + (mods.Count > 5 ? $" e mais {mods.Count - 5}" : "");
 
     private static string Promise(SwitchPlan plan) => plan.IsUndo
-        ? "Nenhum arquivo é apagado: cada mod volta para onde estava antes da troca."
+        ? ToggleText.UndoPromise
         : "Nenhum arquivo é apagado: o que sai vai para ~mods_disabled, e sbmod profile undo desfaz a troca.";
 }

@@ -9,7 +9,7 @@ Um perfil guarda que mods de `~mods` estão ligados e onde fica cada um, para tr
 Na janela, tela **Perfis**:
 
 1. Dê um nome ao conjunto que está ligado e use **Guardar o conjunto de agora**.
-2. Monte outro conjunto, ligando e desligando mods como você já faz, e guarde-o com outro nome. Para o programa ler a pasta de novo, use o botão de recarregar.
+2. Monte outro conjunto, ligando e desligando mods na tela **Mods** ([F9-LIGAR.md](F9-LIGAR.md)) ou à mão, e guarde-o com outro nome. Se mexer à mão, para o programa ler a pasta de novo, use o botão de recarregar.
 3. Daí em diante, **Trocar…** leva de um para o outro. A janela mostra o que entra e o que sai, e só troca depois de você marcar que o jogo está fechado e confirmar.
 
 Na linha de comando:
@@ -18,12 +18,12 @@ Na linha de comando:
 sbmod profile                          lista os perfis, qual está em uso e o que cada troca faria
 sbmod profile save "Combate"           guarda os mods ligados agora (--replace guarda por cima)
 sbmod profile use "Combate"            mostra o plano e, confirmado, troca
-sbmod profile undo                     desfaz a última troca
+sbmod profile undo                     desfaz a última troca, ou o último sbmod toggle
 sbmod profile rename "Combate" "Luta"  muda o nome
 sbmod profile delete "Luta"            apaga o perfil; os mods ficam onde estão
 ```
 
-O programa não liga nem desliga um mod sozinho: o conjunto é montado à mão, ou por uma instalação. Para desligar um mod sem tirá-lo de `Paks`, ponha `.disabled` no fim do nome dos três arquivos dele. Arrastá-lo para `~mods_disabled` sem mudar o nome não basta: o jogo procura mods em todas as subpastas de `Paks`. O programa aponta os que estão assim.
+Para desligar um mod à mão, sem tirá-lo de `Paks`, ponha `.disabled` no fim do nome dos três arquivos dele. Arrastá-lo para `~mods_disabled` sem mudar o nome não basta: o jogo procura mods em todas as subpastas de `Paks`. O programa aponta os que estão assim.
 
 Se o conjunto de agora não está em nenhum perfil, a troca avisa e, na janela, oferece guardá-lo antes. Sem isso, só dá para voltar a ele desfazendo a última troca.
 
@@ -60,7 +60,7 @@ Se dois mods trocaram de lugar entre si, um deles espera com um nome que o jogo 
 
 ## Voltar atrás
 
-Voltar é trocar para o perfil de antes. Para quem não o guardou, a última troca também pode ser desfeita (**Desfazer…**, ou `sbmod profile undo`), se nada mudou de lugar depois. Os registros ficam em `instalacoes`, com o final `.sbmodkit-troca.json`, que as versões anteriores do programa ignoram.
+Voltar é trocar para o perfil de antes. Para quem não o guardou, a última troca também pode ser desfeita (**Desfazer…**, ou `sbmod profile undo`), se nada mudou de lugar depois. Um mod ligado ou desligado na tela **Mods** entra na mesma fila e conta como a última mudança. Os registros ficam em `instalacoes`, com o final `.sbmodkit-troca.json`, que as versões anteriores do programa ignoram.
 
 ## O que foi verificado
 

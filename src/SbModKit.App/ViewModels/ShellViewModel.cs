@@ -110,7 +110,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial InstallViewModel? Dialog { get; set; }
 
-    /// <summary>A confirmação de uma troca de perfil. Nunca está aberta junto com a de uma instalação.</summary>
+    /// <summary>A confirmação de uma troca de perfil, ou de ligar ou desligar um mod. Nunca está aberta junto com a de uma instalação.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial SwitchViewModel? SwitchDialog { get; set; }
@@ -415,8 +415,26 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         Confirm(preview, "Trocando os mods…", $"Os mods ligados agora são os do perfil {preview.Plan.Profile}. Para voltar atrás, use Desfazer na tela Perfis.");
     });
 
+    public Task ToggleModAsync(ModPackage mod, bool isOn) => RunAsync("Vendo o que muda…", async cancellation =>
+    {
+        var preview = await _kit!.PlanToggleAsync(mod, isOn, cancellation);
+        if (preview.Plan.Steps.Count == 0)
+        {
+            // A pasta mudou depois que a lista foi lida.
+            Refresh();
+            if (Page is not null) await Page.ShowAsync();
+            Tell($"O {mod.Name} já está {(isOn ? "ligado" : "desligado")}.");
+            return;
+        }
+        Confirm(preview, isOn ? "Ligando o mod…" : "Desligando o mod…", $"{ToggleText.Done(preview.Plan.Mods)}. Para voltar atrás, use {(isOn ? "Desligar" : "Ligar")} neste mod, ou Desfazer na tela Perfis.");
+    });
+
     public Task UndoSwitchAsync() => RunAsync("Vendo o que há para desfazer…", async cancellation =>
-        Confirm(await _kit!.PlanSwitchBackAsync(cancellation), "Desfazendo a troca…", "A troca foi desfeita: os mods estão como antes dela."));
+    {
+        var preview = await _kit!.PlanSwitchBackAsync(cancellation);
+        var what = preview.Plan.IsToggle ? "mudança" : "troca";
+        Confirm(preview, $"Desfazendo a {what}…", $"A {what} foi desfeita: os mods estão como antes dela.");
+    });
 
     /// <param name="writing">O que aparece enquanto os arquivos são movidos.</param>
     /// <param name="done">O recado do fim.</param>

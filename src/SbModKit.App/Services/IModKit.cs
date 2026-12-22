@@ -108,9 +108,12 @@ public interface IModKit
 
     Task<SwitchPreview> PlanSwitchAsync(string profile, CancellationToken cancellation);
 
-    /// <summary>O que desfazer a última troca de perfil faria.</summary>
+    /// <summary>O que ligar ou desligar um mod faria, com os avisos.</summary>
+    Task<SwitchPreview> PlanToggleAsync(ModPackage mod, bool isOn, CancellationToken cancellation);
+
+    /// <summary>O que desfazer a última mudança dos mods ligados faria: uma troca de perfil, ou um mod ligado ou desligado.</summary>
     Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation);
 
-    /// <summary>Executa uma troca, ou o desfazer de uma, que o usuário viu e confirmou. Escreve na pasta do jogo.</summary>
+    /// <summary>Executa uma mudança dos mods ligados, ou o desfazer de uma, que o usuário viu e confirmou. Escreve na pasta do jogo.</summary>
     Task SwitchAsync(SwitchPreview confirmed);
 }

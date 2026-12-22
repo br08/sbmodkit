@@ -36,6 +36,7 @@ internal static class DiskMods
                     Id = Path.GetRelativePath(root, group.Key.Stem).Replace('\\', '/'), Name = Path.GetFileName(group.Key.Stem), Folder = Path.GetDirectoryName(group.Key.Stem)!, Kind = ModKind.Zen,
                     Files = [.. group.Order(StringComparer.Ordinal)], Fingerprint = string.Join('+', group.Select(f => Path.ChangeExtension(File.ReadAllText(f), null)).Distinct()),
                     Enabled = root == game.Mods && !group.Key.Renamed && group.Count() == 3,
+                    EnabledSource = root == game.DisabledMods ? ModPackage.InDisabledFolder : group.Key.Renamed ? "com .disabled no nome" : group.Count() == 3 ? null : "trio incompleto",
                 });
             }
         }

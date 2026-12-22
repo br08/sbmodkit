@@ -16,6 +16,7 @@ Dois mods que trazem a mesma tabela não funcionam juntos: o jogo usa a tabela d
 - **Atualização do jogo:** aponta o que num mod é só tabela velha e refaz os pacotes com as mesmas decisões.
 - **Instalação** com plano, confirmação e desfazer. Os mods que saem vão para `~mods_disabled`, ganham `.disabled` no nome ou viram um zip, como você escolher.
 - **Perfis:** guarda quais mods estão ligados e troca de um conjunto para outro, com volta exata.
+- **Ligar e desligar** um mod de cada vez, ou vários, com aviso do que isso muda nos outros, como os trajes que dependem dele.
 
 ## Regras que o programa segue
 
@@ -64,7 +65,8 @@ dotnet run --project src/SbModKit.Cli -- <comando>
 | `rebase [pacote]` | Lista os pacotes que precisam ser refeitos ou refaz um para a versão atual do jogo. |
 | `install <pacote>` | Mostra o plano e, confirmado, instala. `--disable-method move\|rename\|zip` diz como os mods que saem deixam de valer (padrão: `move`). |
 | `rollback [pacote]` | Lista as instalações feitas ou desfaz a mais recente de um pacote; também aceita o caminho do registro. |
-| `profile` | Lista os perfis e o que cada troca faria. `save <nome>` guarda os mods ligados agora, `use <nome>` mostra o plano e, confirmado, troca, e `undo` desfaz a última troca; `rename` e `delete` só mexem no perfil. |
+| `toggle --off <mod> --on <mod>` | Mostra o plano e, confirmado, desliga e liga mods de `~mods`. Avisa que outros mods usam o que sai e quem passa a valer. Para desfazer, `profile undo`. |
+| `profile` | Lista os perfis e o que cada troca faria. `save <nome>` guarda os mods ligados agora, `use <nome>` mostra o plano e, confirmado, troca, e `undo` desfaz a última troca ou o último `toggle`; `rename` e `delete` só mexem no perfil. |
 | `vanilla build` | Extrai as tabelas do jogo para o cache. |
 | `lab prioridade` | Gera os paks do teste de prioridade. |
 | `lab ordem` | Gera os paks e o script do teste de qual mod vale nos casos que o de prioridade não cobriu. |
@@ -98,6 +100,7 @@ Telas de mods, downloads, arquivos em comum, merge, pacotes e perfis, com a mesm
 | [F8-INTERFACE.md](docs/F8-INTERFACE.md) | A interface |
 | [F9-DOWNLOADS.md](docs/F9-DOWNLOADS.md) | O que há nos arquivos baixados, antes de instalar |
 | [F9-PERFIS.md](docs/F9-PERFIS.md) | Perfis de mods: como usar e as regras da troca |
+| [F9-LIGAR.md](docs/F9-LIGAR.md) | Ligar e desligar mods: como usar, os avisos e as regras |
 | [TESTES-NO-JOGO.md](docs/TESTES-NO-JOGO.md) | O que só dá para conferir com o jogo aberto |
 
 ## Estrutura

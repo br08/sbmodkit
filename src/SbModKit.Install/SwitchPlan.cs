@@ -22,7 +22,10 @@ public sealed record SwitchedMod(string Mod, SwitchChange Change);
 /// <summary>Tudo o que uma troca de perfil faria, para mostrar antes de pedir a confirmação. Só move arquivos; nenhum é apagado.</summary>
 public sealed record SwitchPlan
 {
-    /// <summary>O perfil que passa a valer. Ao desfazer uma troca, o perfil dela, que deixa de valer.</summary>
+    /// <summary>
+    /// O perfil que passa a valer. Ao desfazer uma troca, o perfil dela, que deixa de valer. Vazio se o usuário só ligou ou
+    /// desligou mods.
+    /// </summary>
     public required string Profile { get; init; }
 
     /// <summary>Na ordem em que seriam feitas. Vazio se <c>~mods</c> já está como o perfil pede.</summary>
@@ -54,6 +57,9 @@ public sealed record SwitchPlan
 
     /// <summary>As pastas que a troca deixa vazias, em <c>~mods</c> e <c>~mods_disabled</c>, e que saem no fim.</summary>
     public IReadOnlyList<string> EmptyFolders { get; init; } = [];
+
+    /// <summary>Liga e desliga mods avulsos, sem um perfil.</summary>
+    public bool IsToggle => Profile.Length == 0;
 
     /// <summary>O plano desfaz uma troca.</summary>
     public bool IsUndo { get; init; }
