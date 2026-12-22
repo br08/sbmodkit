@@ -29,7 +29,9 @@ public static class AssetCopy
         var before = AssetLoader.OpenHeader(original);
         var after = AssetLoader.OpenHeader(copy);
         return FirstDifference("nome", Names(before), Names(after))
-            ?? FirstDifference("import", before.Imports.Select(Describe), after.Imports.Select(Describe))
+            // O jogo não diferencia maiúsculas: o número de um pacote vem do nome em minúsculas. Um import que só muda de
+            // grafia, como a pasta materials que o mod cita e a Materials do jogo, que é a que a releitura acha, é o mesmo.
+            ?? FirstDifference("import", before.Imports.Select(Describe), after.Imports.Select(Describe), StringComparer.OrdinalIgnoreCase)
             ?? (before.Exports.Count == after.Exports.Count ? null : $"tinha {before.Exports.Count} objetos e ficou com {after.Exports.Count}")
             ?? FirstDifference("objeto", before.Exports.Select(Describe), after.Exports.Select(Describe))
             // Ganhar a marca de público é inofensivo; perdê-la esconde o objeto de quem o importa.
@@ -43,14 +45,15 @@ public static class AssetCopy
     private static IEnumerable<string> PartsOf(string uasset) =>
         FilesOf(uasset).Where(f => !HeaderExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase));
 
-    private static string? FirstDifference(string what, IEnumerable<string> before, IEnumerable<string> after)
+    private static string? FirstDifference(string what, IEnumerable<string> before, IEnumerable<string> after, StringComparer? comparer = null)
     {
+        comparer ??= StringComparer.Ordinal;
         var copy = after.ToList();
         var index = 0;
         foreach (var item in before)
         {
             if (index >= copy.Count) return $"o {what} {index} ({item}) sumiu";
-            if (item != copy[index]) return $"o {what} {index} era {item} e virou {copy[index]}";
+            if (!comparer.Equals(item, copy[index])) return $"o {what} {index} era {item} e virou {copy[index]}";
             index++;
         }
         return null;
