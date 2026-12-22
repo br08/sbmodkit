@@ -23,7 +23,7 @@ Num container, um arquivo cita o outro só por um número, calculado a partir do
 ## A solução
 
 1. **Vizinhos.** Ao extrair um mod, pôr ao lado dele os mods instalados que têm o que ele cita. Para um mod de um arquivo baixado, contam também os outros do mesmo arquivo.
-2. **Nomes descobertos.** Para o que ninguém tem, experimentar os nomes automáticos da Unreal (`<malha>_PhysicsAsset` e `<malha>_Physics`). O nome só vale se o número que o retoc calcula para ele é o citado. O arquivo com esse nome serve só para a extração e nunca entra no pacote.
+2. **Nomes descobertos.** Para o que ninguém tem, experimentar os nomes automáticos da Unreal (`<malha>_PhysicsAsset` e `<malha>_Physics`), e os mesmos finais com o nome da pasta da malha. O nome só vale se o número que o retoc calcula para ele é o citado. O arquivo com esse nome serve só para a extração e nunca entra no pacote.
 3. **A mesma conferência de hoje**, com os mesmos vizinhos ao lado na releitura. Ela também deixa de acusar diferença quando só muda a grafia de uma pasta, como `materials` e `Materials`, que o jogo não diferencia.
 4. **Aviso.** O pacote continua precisando do outro mod ligado, como o original. O programa diz qual, ao gerar, ao instalar e se uma troca de perfil o desligar.
 
@@ -36,9 +36,11 @@ Nenhum byte é lido nem escrito à mão, e as ferramentas continuam as mesmas.
 
 ## Andamento
 
-- **Feito em 2026-12-22: os vizinhos (item 1) e a releitura com eles (a primeira parte do item 3).** O programa acha os vizinhos pelos pacotes que o mod cita e o jogo não tem. Um vizinho que traz um arquivo do próprio mod com outro conteúdo fica de fora: no teste, com ele na pasta, o retoc leu o arquivo do vizinho no lugar do do mod.
+- **Feito em 2026-12-22: os vizinhos (item 1) e a releitura com eles (a primeira parte do item 3).** O programa acha os vizinhos pelos pacotes que o mod cita e o jogo não tem. Um vizinho que traz um arquivo do próprio mod com outro conteúdo fica de fora, por precaução: nada garante qual das duas cópias o retoc lê. Nos testes, ele leu sempre a do mod.
 - **Medido no mesmo dia**, com os 97 mods em pak instalados: 22 passaram a sair com todos os imports com nome. Um merge de dois deles, o CakeUnveiledAlice_P com o doombie_2B_Base_OriginalProportions_P, foi gerado e conferido, com 21 arquivos inteiros. Dos 20 que continuam recusados, 19 não têm vizinho: os 3 do Universal Hair Remover e 16 que citam arquivos que nenhum mod tem. O outro é o AquaPearl_NoStockings_P, que usa a pele do vizinho e também um arquivo que ninguém tem. Esses ficam para os nomes descobertos (item 2).
-- **Falta:** os nomes descobertos (item 2), não acusar diferença só na grafia de uma pasta (o resto do item 3), o aviso (item 4) e o teste no jogo.
+- **Feito depois, no mesmo dia: os nomes descobertos (item 2).** A cópia com o nome descoberto é de uma física pequena do jogo, a `Drone_PhysicsAsset`, e só vai para a pasta da extração quando o ID dela é um dos que faltam. O nome da pasta conta por causa do BWings: a malha `CH_P_EVE_Fusion_NoAcc` usa a física `CH_P_EVE_Fusion_PhysicsAsset`.
+- **Medido em seguida**, com os mesmos 97 mods: 55 não precisam de nada, 22 saem com os vizinhos e 15 com nomes descobertos. Para cada um dos 15, um pacote com todos os arquivos do mod foi gerado e passou pela conferência. Continuam recusados 5: os 3 do Universal Hair Remover, o CrimsonWingsOP_P e o doombie_2B_Materials_P. Nos cinco, a física da malha está no jogo; o que falta são de 1 a 3 arquivos de outro tipo, sem nome automático para tentar.
+- **Falta:** não acusar diferença só na grafia de uma pasta (o resto do item 3), o aviso (item 4) e o teste no jogo.
 
 ## Como foi medido
 
