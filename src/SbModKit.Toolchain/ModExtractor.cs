@@ -19,6 +19,10 @@ public sealed record ModExtraction(string LegacyRoot, IReadOnlyList<ExtractedAss
 /// extração acontece numa pasta temporária com três peças: o <c>global</c> reempacotado na versão dos
 /// mods, o mod, e um "mini-vanilla" só com os pacotes que o mod importa.
 /// </para>
+/// <para>
+/// Um mod também pode importar pacotes que o jogo não tem: um traje, por exemplo, usa a pele que está em outro mod. Para
+/// esses, quem chama oferece os containers dos mods que os têm, os vizinhos, e eles ficam ao lado do mod na pasta.
+/// </para>
 /// </summary>
 public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDirectory)
 {
@@ -32,8 +36,12 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
     /// <param name="utoc">O <c>.utoc</c> do mod; o <c>.ucas</c> tem de estar ao lado.</param>
     /// <param name="outputDirectory">Raiz da árvore legacy de saída.</param>
     /// <param name="select">Quais pacotes extrair; nulo = todos.</param>
+    /// <param name="neighbors">
+    /// O <c>.utoc</c> de outros mods que podem ter os pacotes que o mod importa e o jogo não tem, na ordem de preferência.
+    /// Só servem para dar nome a esses imports: nada deles é extraído, e só entram os que têm algum pacote que falta.
+    /// </param>
     public async Task<ModExtraction> ExtractAsync(
-        string utoc, string outputDirectory, Func<ContainerChunk, bool>? select = null, CancellationToken cancellation = default)
+        string utoc, string outputDirectory, Func<ContainerChunk, bool>? select = null, IReadOnlyList<string>? neighbors = null, CancellationToken cancellation = default)
     {
         var chunks = await retoc.ListAsync(utoc, includeImports: true, cancellation);
         var own = chunks.Where(c => c.IsPackage && c.FilePath is not null).ToList();
@@ -43,11 +51,16 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
 
         Directory.CreateDirectory(workDirectory);
         using var stage = new TempDirectory(workDirectory, "estagio");
-        await StageModAsync(utoc, stage.Path, cancellation);
+        // Nome neutro: o do mod pode colidir com "global" ou ter caracteres que atrapalhem.
+        await StageContainerAsync(utoc, Path.Combine(stage.Path, "mod_P.utoc"), cancellation);
         CopyTrio(await EnsureCompatibleGlobalAsync(cancellation), Path.Combine(stage.Path, "global.utoc"));
 
         var ownIds = own.Select(c => c.PackageId!.Value).ToHashSet();
-        await StageReferencesAsync([.. selected.SelectMany(c => c.ImportedPackages).Where(id => !ownIds.Contains(id)).Distinct()], stage.Path, cancellation);
+        var outside = selected.SelectMany(c => c.ImportedPackages).Where(id => !ownIds.Contains(id)).ToHashSet();
+        await StageReferencesAsync(outside, stage.Path, cancellation);
+        var index = await vanilla.GetIndexAsync(cancellation);
+        outside.RemoveWhere(id => index.FilePathOf(id) is not null);
+        if (outside.Count > 0 && neighbors is { Count: > 0 }) await StageNeighborsAsync(neighbors, chunks, outside, stage.Path, cancellation);
 
         using var extracted = new TempDirectory(workDirectory, "legacy");
         var files = selected.Select(c => c.FilePath!).ToList();
@@ -94,13 +107,41 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
         }
     }
 
-    private async Task StageModAsync(string utoc, string stage, CancellationToken cancellation)
+    /// <summary>Copia um container para a pasta da extração, na versão de TOC dos mods.</summary>
+    private async Task StageContainerAsync(string utoc, string target, CancellationToken cancellation)
     {
-        // Nome neutro: o do mod pode colidir com "global" ou ter caracteres que atrapalhem.
-        var target = Path.Combine(stage, "mod_P.utoc");
         var info = await retoc.InfoAsync(utoc, cancellation);
         if (info.TocVersion == ModTocVersion) CopyTrio(utoc, target);
         else await ConvertTocAsync(utoc, target, cancellation);
+    }
+
+    /// <summary>
+    /// Põe ao lado do mod os vizinhos que têm algum dos pacotes que faltam, na ordem dada, até não faltar nenhum.
+    /// <para>
+    /// Fica de fora o vizinho que traz um chunk do próprio mod com outro conteúdo, como dois trajes que mudam a mesma malha:
+    /// com os dois na pasta, não se sabe de qual o retoc leria esse chunk, e o que sai tem de ser o do mod. Se o conteúdo é
+    /// o mesmo, tanto faz.
+    /// </para>
+    /// </summary>
+    /// <param name="missing">Os pacotes que o mod importa e ninguém na pasta tem; sai só com os que nenhum vizinho tem.</param>
+    private async Task StageNeighborsAsync(IReadOnlyList<string> neighbors, IReadOnlyList<ContainerChunk> modChunks, HashSet<ulong> missing, string stage, CancellationToken cancellation)
+    {
+        // O ID do cabeçalho vem do nome do container, e não de um pacote.
+        static bool IsData(ContainerChunk chunk) => chunk.Type != "ContainerHeader";
+        var own = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var chunk in modChunks.Where(IsData)) own.TryAdd(chunk.ChunkId, chunk.ContentHash);
+
+        var staged = 0;
+        foreach (var neighbor in neighbors)
+        {
+            if (missing.Count == 0) return;
+            var chunks = await retoc.ListAsync(neighbor, cancellation: cancellation);
+            var provided = chunks.Where(c => c.IsPackage && missing.Contains(c.PackageId!.Value)).Select(c => c.PackageId!.Value).ToList();
+            if (provided.Count == 0) continue;
+            if (chunks.Where(IsData).Any(c => own.TryGetValue(c.ChunkId, out var hash) && hash != c.ContentHash)) continue;
+            await StageContainerAsync(neighbor, Path.Combine(stage, $"vizinho{++staged}.utoc"), cancellation);
+            missing.ExceptWith(provided);
+        }
     }
 
     private async Task ConvertTocAsync(string sourceUtoc, string targetUtoc, CancellationToken cancellation)

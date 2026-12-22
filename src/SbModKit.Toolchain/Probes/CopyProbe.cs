@@ -45,7 +45,7 @@ public sealed class CopyProbe(VanillaPaks vanilla, AssetLoader loader, ZenPackag
         var rows = LoadingTips.WriteWithSingleTip(loader, source, Container.TipKey, container);
         LoadingTips.WriteWithSingleTip(loader, source, Legacy.TipKey, legacy);
 
-        using var staged = await packager.StageAsync(container, PackageName, cancellation);
+        using var staged = await packager.StageAsync(container, PackageName, cancellation: cancellation);
         Check(staged.Reread.Assets.Single().UassetPath, rows, Container);
 
         // O retoc deixa o .pak vazio. A cópia legacy entra nele, como o UnrealPak a deixaria.

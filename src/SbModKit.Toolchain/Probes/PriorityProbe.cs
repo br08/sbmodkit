@@ -48,7 +48,7 @@ public sealed class PriorityProbe(VanillaPaks vanilla, AssetLoader loader, ZenPa
             using var package = new TempDirectory(workDirectory, "sonda");
             var rows = LoadingTips.WriteWithSingleTip(loader, source, candidate.TipKey, package.Path);
 
-            using var staged = await packager.StageAsync(package.Path, candidate.PackageName, cancellation);
+            using var staged = await packager.StageAsync(package.Path, candidate.PackageName, cancellation: cancellation);
             Check(staged, rows, candidate);
             published.AddRange(staged.Publish(Path.Combine(outputDirectory, candidate.Folder)));
         }

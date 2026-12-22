@@ -73,7 +73,7 @@ public class RoundTripTests(GameFixture game)
         using var output = new TempDirectory(game.WorkDirectory, "mod");
 
         var extraction = await game.Extractor.ExtractAsync(utoc, output.Path, cancellation: TestContext.Current.CancellationToken);
-        using var staged = await game.Packager.StageAsync(output.Path, "TesteCopia_P", TestContext.Current.CancellationToken);
+        using var staged = await game.Packager.StageAsync(output.Path, "TesteCopia_P", cancellation: TestContext.Current.CancellationToken);
 
         Assert.All(extraction.Assets, asset =>
         {
@@ -106,7 +106,7 @@ public class RoundTripTests(GameFixture game)
         cell.Value = expected;
         game.Loader.Save(asset, edited);
 
-        using var staged = await game.Packager.StageAsync(package.Path, "TesteEdicao_P", TestContext.Current.CancellationToken);
+        using var staged = await game.Packager.StageAsync(package.Path, "TesteEdicao_P", cancellation: TestContext.Current.CancellationToken);
 
         var reread = Assert.Single(staged.Reread.Assets);
         Assert.Equal(LevelTable, reread.GamePath);
