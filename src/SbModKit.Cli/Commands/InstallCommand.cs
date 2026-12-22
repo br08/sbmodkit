@@ -2,6 +2,7 @@ using System.CommandLine;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
+using SbModKit.Workspace;
 using Spectre.Console;
 
 namespace SbModKit.Cli.Commands;
@@ -48,6 +49,7 @@ internal static class InstallCommand
                         : "nesses arquivos valeria o pacote, e o que ele muda neles deixaria de ter efeito";
                 AnsiConsole.MarkupLineInterpolated($"[red]![/] {mod.Id} continua ligado e traz arquivos que também estão no pacote; {effect}. Para tirá-lo: --disable \"{mod.Name}\"");
             }
+            foreach (var note in preview.MissingNeeds) AnsiConsole.MarkupLineInterpolated($"[red]![/] {note}");
             if (!Confirmation.IsGiven(parse, preview.Plan.Code, Promise(preview.Plan))) return CliContext.NeedsDecision;
 
             workspace.Installer.Execute(preview.Plan, preview.Plan.Code);

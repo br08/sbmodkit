@@ -52,7 +52,8 @@ public sealed class ModAssetStore(
     public async Task<IReadOnlyList<string>> NeighborContainersAsync(ModPackage mod, CancellationToken cancellation = default) =>
         await OpenAsync(await NeighborsOfAsync(mod, cancellation), cancellation);
 
-    private async Task<IReadOnlyList<ModPackage>> NeighborsOfAsync(ModPackage mod, CancellationToken cancellation) =>
+    /// <summary>Os vizinhos do mod como estão no inventário, na ordem de preferência.</summary>
+    public async Task<IReadOnlyList<ModPackage>> NeighborsOfAsync(ModPackage mod, CancellationToken cancellation = default) =>
         neighbors is null || mod.Utoc is null ? [] : await neighbors(mod, cancellation);
 
     private async Task<IReadOnlyList<string>> OpenAsync(IReadOnlyList<ModPackage> mods, CancellationToken cancellation)

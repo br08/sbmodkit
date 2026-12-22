@@ -16,6 +16,9 @@ public sealed record InstallPreview
     /// <summary>Mods que o pacote junta e que não estão instalados; não há o que tirar.</summary>
     public required IReadOnlyList<string> NotInstalled { get; init; }
 
+    /// <summary>Os mods de que o pacote precisa e que não vão estar ligados, uma frase por mod.</summary>
+    public IReadOnlyList<string> MissingNeeds { get; init; } = [];
+
     /// <summary>
     /// Os mods ligados que o plano deixa onde estão e que trazem algum arquivo do pacote. A versão anterior do próprio
     /// pacote não é um deles: ela sai, apagada, para a nova entrar.
