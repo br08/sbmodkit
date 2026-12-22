@@ -6,7 +6,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Nomes dos pacotes:** os dos testes 3, 4 e 7 começam com `ZZ_`, porque foram gerados antes do resultado do teste 1. Hoje o pacote de um merge começa com `00_`, já que vale o mod que vem primeiro em ordem alfabética. Nestes testes, o nome não muda nada: depois da instalação, nenhum mod ligado traz os mesmos arquivos que eles.
 
-**Para desfazer:** os testes 2 a 4, o 6 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 5 desfaz pela própria interface. O teste 10 termina trocando de volta para o seu perfil. O teste 11 tem a própria limpeza, no fim dele. Nos testes 1, 8 e 10, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
+**Para desfazer:** os testes 2 a 4, o 6 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 13 desfaz no próprio roteiro. O teste 5 desfaz pela própria interface. O teste 10 termina trocando de volta para o seu perfil. O teste 11 tem a própria limpeza, no fim dele. Nos testes 1, 8 e 10, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
 
 ## 1. Qual mod vence quando dois trazem o mesmo arquivo (F0)
 
@@ -511,3 +511,50 @@ O teste do traje só vale se a primeira e a última linha forem iguais. Se a do 
 | O traje de comparação apareceu normal no passo 6                          | apareceu normal em todos os passos |
 
 **Resultado:** o botão liga e desliga de verdade, e o aviso diz o que acontece. Sem o `AA_SBPR_MANDATORY_P`, o Traje de Pele aparece com a pele cinza; com ele de volta, fica normal, e o traje de comparação ficou normal o tempo todo. Os logotipos apareceram só com o `Fast-Intro_P` desligado. No fim, o programa confirmou, pela pasta de mods, que os 121 mods ligados são exatamente os de `Meus mods`. Feito em 2026-12-20.
+
+## 13. Trajes editados e juntados (F9)
+
+Os mods de traje que citam arquivos de outro mod, ou uma física que o autor não incluiu, agora podem ser editados e juntados. Os pacotes foram gerados e conferidos sem o jogo. Falta ver no jogo que um traje editado aparece como pedido. O teste usa dois pacotes, um para cada caminho novo:
+
+- **A edição** do `HighHeelsForPlanetDivingSuit3rdSeriesWithoutTail_p`, sem a malha do **Traje de Mergulho Planetário (3º)** e com a do **Protótipo do Traje de Mergulho Planetário**. A malha do Protótipo cita uma física que não está no mod. O programa descobre o nome dela.
+- **O merge** do `CakeUnveiledAlice_P`, que muda o **Traje Resfriador**, com o `SkinSuit_P`, que muda o **Traje de Pele**. Os dois usam a pele de outro mod: o primeiro, a do `BcaseHorsenSkin_P`, e o segundo, a do `AA_SBPR_MANDATORY_P`. O programa lê os dois mods como vizinhos.
+
+Nenhum outro mod ligado traz os mesmos arquivos que esses pacotes. Os quatro trajes estão no seu save de 2026-12-21. Pelo nome do mod, a diferença do 3º deve estar nos calçados: o mod põe salto alto.
+
+**Antes**, com o jogo fechado:
+
+1. Gere os pacotes, se eles ainda não estiverem em `out/`:
+   - `sbmod edit HighHeelsForPlanetDivingSuit3rdSeriesWithoutTail_p --off f67e8aee21`
+   - `sbmod merge CakeUnveiledAlice_P SkinSuit_P`
+
+   O código `f67e8aee21` é o do arquivo `CH_P_EVE_14`, a malha do 3º. A edição deve dizer `1 de 4 mudanças` desligada. O merge deve avisar que o pacote usa arquivos do `BcaseHorsenSkin_P` e do `AA_SBPR_MANDATORY_P`.
+2. Em `sbmod scan --all`, confira que cinco mods aparecem sem a marca `desligado`: os três dos pacotes, `HighHeelsForPlanetDivingSuit3rdSeriesWithoutTail_p`, `CakeUnveiledAlice_P` e `SkinSuit_P`, e os dois vizinhos, `BcaseHorsenSkin_P` e `AA_SBPR_MANDATORY_P`. Em 2026-12-22, no perfil `Antes dos testes 2026-12-22`, os cinco estavam ligados.
+3. Abra o jogo, carregue um save num acampamento e vista os quatro trajes, um de cada vez, com uma foto da tela de cada. O Traje de Pele desativa o escudo, então não saia para lutar. Feche o jogo.
+
+**Com os pacotes:**
+
+4. Instale a edição: `sbmod install HighHeelsForPlanetDivingSuit3rdSeriesWithoutTail_edited_P`. O plano deve tirar só o mod original, sem nenhum aviso.
+5. Instale o merge: `sbmod install 00_Merged_P`. O plano deve tirar o `CakeUnveiledAlice_P` e o `SkinSuit_P`, sem aviso de vizinho desligado.
+6. Abra o jogo e vista os quatro trajes no mesmo lugar, comparando com as fotos do passo 3. Se o jogo travar, anote em que momento. Feche o jogo.
+
+**Desfazer:**
+
+7. `sbmod rollback 00_Merged_P` e `sbmod rollback HighHeelsForPlanetDivingSuit3rdSeriesWithoutTail_edited_P`. Os três mods originais devem voltar para o lugar deles em `~mods`.
+8. Abra o jogo e vista os quatro trajes pela última vez.
+
+| Traje                                     | Com os pacotes (passo 6), esperado              | Com os pacotes, visto | Depois de desfazer (passo 8), esperado |
+| ----------------------------------------- | ----------------------------------------------- | --------------------- | -------------------------------------- |
+| Traje de Mergulho Planetário (3º)         | **mudou**: como no jogo sem mods, sem salto     |                       | como no passo 3                        |
+| Protótipo do Traje de Mergulho Planetário | como no passo 3                                 |                       | como no passo 3                        |
+| Traje Resfriador                          | como no passo 3                                 |                       | como no passo 3                        |
+| Traje de Pele                             | como no passo 3, sem a pele cinza do teste 12   |                       | como no passo 3                        |
+
+Nos passos 4 a 6, os mods originais estão em `~mods_disabled`. Se o Protótipo, o Traje Resfriador e o Traje de Pele continuarem como no passo 3, são os pacotes que fazem isso; sem eles, os três apareceriam como no jogo sem mods. A pele cinza no Traje de Pele seria o sinal de que o merge perdeu a pele do vizinho, como no teste 12 com o `AA_SBPR_MANDATORY_P` desligado.
+
+| Conferência                                                                                | Resultado |
+| ------------------------------------------------------------------------------------------ | --------- |
+| A edição disse `1 de 4 mudanças`, e o merge avisou dos dois vizinhos no passo 1            |           |
+| As instalações dos passos 4 e 5 não tiveram nenhum aviso                                   |           |
+| Depois do passo 7, os três mods originais estavam de volta e `00_Merged_P` saiu de `~mods` |           |
+
+Se o 3º não mudar no passo 6, a edição não chegou ao jogo. Se os quatro trajes aparecerem como no jogo sem mods, os pacotes não foram carregados. Anote nos dois casos.
