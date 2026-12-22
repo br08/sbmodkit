@@ -486,6 +486,7 @@ public sealed class SbWorkspace
             Manifest = manifest,
             Overlapping = InstallPreview.FindOverlapping(plan, manifest, enabled),
             NotInstalled = [.. inputs[null].Select(i => i.Mod)],
+            MissingNeeds = PackageNeeds.FindMissing(manifest, [.. enabled.Where(m => !disable.Any(d => d.Id == m.Id))], disable),
         };
     }
 

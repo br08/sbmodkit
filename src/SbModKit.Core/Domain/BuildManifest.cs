@@ -61,6 +61,14 @@ public sealed record ManifestFix(EntryPath Path, string Mod);
 public sealed record ManifestAsset(string GamePath, AssetOrigin Origin, IReadOnlyList<string> Mods, int Changes);
 
 /// <summary>
+/// Um mod instalado de que o pacote precisa ligado, como o original precisava: um traje, por exemplo, usa a pele que está em
+/// outro mod (docs/F9-TRAJES.md).
+/// </summary>
+/// <param name="Mod">O ID do mod quando o pacote foi gerado.</param>
+/// <param name="Packages">Os pacotes dele que o pacote usa e não traz. Outro mod que os traga também serve.</param>
+public sealed record ManifestNeed(string Mod, string Name, IReadOnlyList<ulong> Packages);
+
+/// <summary>
 /// Receita de um pacote gerado (§4.2, regra 5): o que entrou, o que foi decidido e o que saiu. Com ela o
 /// pacote pode ser refeito, inclusive sobre uma versão nova do jogo.
 /// </summary>
@@ -110,6 +118,9 @@ public sealed record BuildManifest
     public IReadOnlyList<ManifestFix> FixedCells { get; init; } = [];
 
     public required IReadOnlyList<ManifestAsset> Assets { get; init; }
+
+    /// <summary>Os mods que precisam continuar ligados para o pacote aparecer inteiro no jogo.</summary>
+    public IReadOnlyList<ManifestNeed> Needs { get; init; } = [];
 
     public required IReadOnlyList<FileRecord> Outputs { get; init; }
 

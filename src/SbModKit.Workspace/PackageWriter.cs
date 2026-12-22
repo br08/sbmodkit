@@ -51,6 +51,7 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
         var inputs = await Task.WhenAll(plan.Inputs.Select(async m => new ManifestInput(m.Id, m.Fingerprint, m.Archive?.FileName, await RecordAsync(m.Files, cancellation))));
         var directory = Path.Combine(outputDirectory, plan.Name);
         var files = await builder.BuildAsync(content, directory, cancellation);
+        var needs = await NeedsAsync(files, [.. copies.Select(c => c.Mod).Distinct()], cancellation);
         // Uma versão anterior do mesmo pacote pode ter tido um container, e esta só o .pak.
         foreach (var old in ContainerExtensions.Select(e => Path.Combine(directory, plan.Name + e)).Except(files)) File.Delete(old);
 
@@ -67,9 +68,23 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
                 .. loose.Select(c => new ManifestAsset(c.Asset.GamePath, AssetOrigin.LooseFile, [c.Mod.Id], 1)),
             ],
             Outputs = await RecordAsync(files, cancellation),
+            Needs = needs,
         };
         manifest.Save(Path.Combine(directory, BuildManifest.FileName));
         return new BuiltPackage(directory, files, manifest);
+    }
+
+    /// <summary>
+    /// Os vizinhos dos mods copiados que têm pacotes que o pacote pronto usa e não traz, na ordem de preferência, até não
+    /// faltar nenhum. Quem não aparece aqui não faz falta: o que ele teria já está no pacote, como quando a pele também
+    /// entrou nele.
+    /// </summary>
+    private async Task<IReadOnlyList<ManifestNeed>> NeedsAsync(IReadOnlyList<string> files, IReadOnlyList<ModPackage> copied, CancellationToken cancellation)
+    {
+        if (files.FirstOrDefault(f => f.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)) is not { } utoc) return [];
+        var around = (await Task.WhenAll(copied.Select(m => modAssets.NeighborsOfAsync(m, cancellation)))).SelectMany(n => n).DistinctBy(n => n.Fingerprint).ToList();
+        if (around.Count == 0) return [];
+        return PackageNeeds.Find(await retoc.ListAsync(utoc, includeImports: true, cancellation), around);
     }
 
     private async Task<IReadOnlyList<FileRecord>> RecordAsync(IReadOnlyList<string> files, CancellationToken cancellation) =>

@@ -41,6 +41,7 @@ internal static class MergeFlow
         var built = await AnsiConsole.Status().StartAsync("Gerando o pacote e conferindo o resultado…", _ => workspace.BuildMergeAsync(merge, package, replace, cancellation));
         AnsiConsole.MarkupLineInterpolated($"[green]Pacote conferido:[/] difere do jogo exatamente {(merge.Accepted.Count == 1 ? "pela mudança aceita" : $"pelas {merge.Accepted.Count} mudanças aceitas")}.");
         foreach (var output in built.Files) AnsiConsole.MarkupLineInterpolated($"  {output}");
+        foreach (var note in PackageNeeds.Describe(built.Manifest)) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {note}");
         AnsiConsole.MarkupLineInterpolated($"Nada foi instalado. Para pôr no jogo no lugar dos mods que ele junta: sbmod install {package}");
         return CliContext.Ok;
     }

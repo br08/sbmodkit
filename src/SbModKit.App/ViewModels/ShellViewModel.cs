@@ -298,6 +298,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         if (!await PlanAsync()) return;
         foreach (var mod in preview!.NotInstalled) dialog.Notes.Add($"{ModReference.NameOf(mod)} não está em ~mods, então não há o que tirar.");
         foreach (var mod in preview.Overlapping) dialog.Rivals.Add(new RivalViewModel(mod, preview.Against(mod), ReplanAsync));
+        // Logo depois de gerar, a janela de instalar é onde o usuário fica sabendo de que mods o pacote precisa.
+        foreach (var note in preview.MissingNeeds.Count > 0 ? preview.MissingNeeds : PackageNeeds.Describe(preview.Manifest)) dialog.Notes.Add(note);
         Dialog = dialog;
 
         Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
