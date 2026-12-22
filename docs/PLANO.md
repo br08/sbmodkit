@@ -325,7 +325,8 @@ Cada fase só termina quando os critérios de aceite passam.
   - **Aceite**: desligar e religar um mod pela tela deixa `~mods` igual ao que era, byte a byte, sempre com plano e confirmação.
 - Descrições por LLM (§6.5).
 - Leitura de configs Lua do UE4SS para o inventário.
-- Editar e juntar os mods cujos arquivos que não são tabela hoje não podem ser reempacotados (51 com import de um pacote de outro mod, 27 com extração que falha): copiar o chunk Zen cru, sem conversão.
+- Editar e juntar os mods de traje que eram recusados por citar arquivos de outro mod. **Feito no programa** ([F9-TRAJES.md](F9-TRAJES.md)): a extração põe ao lado do mod os vizinhos que têm o que ele cita e descobre o nome da física que ninguém tem; a conferência relê com os mesmos vizinhos e não acusa diferença só na grafia de uma pasta; o programa avisa de que mods o pacote precisa ligados. Dos 97 mods em pak instalados, só 5 continuam recusados, com o motivo. Copiar o chunk Zen cru, sem conversão, como estava antes neste plano, foi descartado: o `pack-raw` do retoc não refaz o cabeçalho do container. Falta o teste no jogo.
+  - **Aceite**: os mods aceitos podem ser editados e juntados, com cada arquivo inteiro no pacote, e no jogo um traje editado aparece como pedido.
 - Medir no jogo o que o teste 1 não cobriu, para o programa dizer qual mod vale também nesses casos: caracteres especiais e acentos, pasta cujo nome é o começo do de outra, número antes do `_P`, pak sem `_P` ou sem container, `LogicMods` contra `~mods` e arquivos do `.pak` fora do container. **Feito** pelo teste 11 ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)).
 
 ---
