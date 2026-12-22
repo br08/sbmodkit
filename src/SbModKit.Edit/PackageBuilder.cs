@@ -26,6 +26,12 @@ public sealed record PackageContent
     public IReadOnlyList<AssetCopySource> Copies { get; init; } = [];
 
     public IReadOnlyList<LooseFile> LooseFiles { get; init; } = [];
+
+    /// <summary>
+    /// O <c>.utoc</c> dos mods que têm pacotes que as cópias importam e o jogo não tem. Só servem para reler o pacote com
+    /// nome nesses imports; nada deles entra no pacote.
+    /// </summary>
+    public IReadOnlyList<string> Neighbors { get; init; } = [];
 }
 
 /// <summary>O pacote gerado não corresponde ao que foi pedido. Nada é gravado na pasta de saída (§5.1).</summary>
@@ -75,7 +81,7 @@ public sealed class PackageBuilder(AssetLoader loader, VanillaPaks vanilla, ZenP
 
         await KeepVisibleAsync(assets, content, cancellation);
 
-        using var staged = await packager.StageAsync(assets, content.Name, cancellation);
+        using var staged = await packager.StageAsync(assets, content.Name, content.Neighbors, cancellation);
         var problems = await CheckAsync(content, staged, cancellation);
         if (problems.Count > 0) throw new PackageCheckException(content.Name, problems);
         if (content.LooseFiles.Count > 0) await PackLooseAsync(content, loose, staged.Pak, cancellation);

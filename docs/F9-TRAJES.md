@@ -1,6 +1,6 @@
 # F9: editar e juntar os mods de traje que hoje são recusados (desenho)
 
-Hoje, 78 dos 125 mods em pak instalados não podem entrar num pacote novo: o programa diz que eles dependem de arquivos de outro mod. Este é o desenho para aceitá-los, com o que foi medido em 2026-12-20. Nada disto está no programa ainda.
+Em 2026-12-20, 78 dos 125 mods em pak instalados não podiam entrar num pacote novo: o programa dizia que eles dependem de arquivos de outro mod. Este é o desenho para aceitá-los, com o que foi medido nesse dia. O que já está no programa aparece em [Andamento](#andamento).
 
 **Aceite proposto:** 75 dos 78 podem ser editados e juntados, com cada arquivo inteiro no pacote: os mesmos dados, byte a byte, e os mesmos nomes, imports e objetos. Os 3 que sobram continuam recusados, com o motivo. No jogo, um traje editado aparece como pedido.
 
@@ -33,6 +33,12 @@ Nenhum byte é lido nem escrito à mão, e as ferramentas continuam as mesmas.
 
 - **Copiar os dados crus, sem conversão**, como estava no plano. O `pack-raw` do retoc não refaz o cabeçalho do container: tirado um arquivo de dois, ele continuou anunciando os dois. Corrigi-lo exigiria mexer nos bytes à mão, o que as regras do projeto proíbem.
 - **Deixar o mod no lugar e cobrir só os arquivos desligados com os do jogo.** Funciona: os 120 arquivos testados saem inteiros. Mas o pacote passaria a depender do mod original ligado e de um nome que vença o dele, e a instalação teria duas formas de trabalhar. Fica como alternativa.
+
+## Andamento
+
+- **Feito em 2026-12-22: os vizinhos (item 1) e a releitura com eles (a primeira parte do item 3).** O programa acha os vizinhos pelos pacotes que o mod cita e o jogo não tem. Um vizinho que traz um arquivo do próprio mod com outro conteúdo fica de fora: no teste, com ele na pasta, o retoc leu o arquivo do vizinho no lugar do do mod.
+- **Medido no mesmo dia**, com os 97 mods em pak instalados: 22 passaram a sair com todos os imports com nome. Um merge de dois deles, o CakeUnveiledAlice_P com o doombie_2B_Base_OriginalProportions_P, foi gerado e conferido, com 21 arquivos inteiros. Dos 20 que continuam recusados, 19 não têm vizinho: os 3 do Universal Hair Remover e 16 que citam arquivos que nenhum mod tem. O outro é o AquaPearl_NoStockings_P, que usa a pele do vizinho e também um arquivo que ninguém tem. Esses ficam para os nomes descobertos (item 2).
+- **Falta:** os nomes descobertos (item 2), não acusar diferença só na grafia de uma pasta (o resto do item 3), o aviso (item 4) e o teste no jogo.
 
 ## Como foi medido
 

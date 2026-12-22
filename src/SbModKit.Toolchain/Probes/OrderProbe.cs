@@ -171,7 +171,7 @@ public sealed class OrderProbe(VanillaPaks vanilla, AssetLoader loader, ZenPacka
                 if (candidate.Content == OrderContent.Container)
                 {
                     WriteMaterial(source, test.Asset, test.MarkOf(candidate), work.Path);
-                    using var staged = await packager.StageAsync(work.Path, name, cancellation);
+                    using var staged = await packager.StageAsync(work.Path, name, cancellation: cancellation);
                     CheckMaterial(staged.Reread.Assets.Single().UassetPath, test, candidate);
                     foreach (var extension in (string[])[".ucas", ".utoc", ".pak"]) Publish(Path.ChangeExtension(staged.Utoc, extension), target + extension);
                 }

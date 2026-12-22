@@ -42,7 +42,7 @@ public sealed class DependencyProbe(VanillaPaks vanilla, AssetLoader loader, Zen
         using var package = new TempDirectory(workDirectory, "sonda");
         var (rows, end) = Write(source, package.Path);
 
-        using var staged = await packager.StageAsync(package.Path, PackageName, cancellation);
+        using var staged = await packager.StageAsync(package.Path, PackageName, cancellation: cancellation);
         Check(staged.Reread.Assets.Single().UassetPath, rows, end);
         if (check is not null) await check(staged.Utoc, cancellation);
         return staged.Publish(Path.Combine(outputDirectory, Folder));

@@ -162,7 +162,7 @@ public sealed class RebaseTests(GameFixture fixture) : IDisposable
         var asset = fixture.Loader.Load(fromOldVersion ? source : await fixture.RequireVanillaAsync(LevelTable)).Asset;
         change(((DataTableExport)asset.Exports[0]).Table.Data);
         fixture.Loader.Save(asset, _root.Combine(name, "SB", "Content", "Local", "Data", "CharacterLevelTable.uasset"));
-        using var staged = await fixture.Packager.StageAsync(_root.Combine(name), name, Cancellation);
+        using var staged = await fixture.Packager.StageAsync(_root.Combine(name), name, cancellation: Cancellation);
         staged.Publish(_root.Combine("soltos", name));
         Directory.CreateDirectory(_root.Combine("mods"));
         System.IO.Compression.ZipFile.CreateFromDirectory(_root.Combine("soltos", name), _root.Combine("mods", name + ".zip"));

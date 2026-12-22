@@ -45,6 +45,7 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
             Edited = edited.ToDictionary(t => t.Key, IReadOnlyList<Change> (t) => [.. t.Select(a => a.Change)], StringComparer.OrdinalIgnoreCase),
             Copies = [.. (await Task.WhenAll(copies.GroupBy(c => c.Mod).Select(g => SourcesAsync(g.Key, [.. g.Select(c => c.Asset)], cancellation)))).SelectMany(s => s)],
             LooseFiles = [.. (await Task.WhenAll(loose.GroupBy(c => c.Mod).Select(g => LooseFilesAsync(g.Key, [.. g.Select(c => c.Asset)], cancellation)))).SelectMany(s => s)],
+            Neighbors = [.. (await Task.WhenAll(copies.Select(c => c.Mod).Distinct().Select(m => modAssets.NeighborContainersAsync(m, cancellation)))).SelectMany(n => n).Distinct(StringComparer.OrdinalIgnoreCase)],
         };
         // Antes de gravar qualquer coisa: se um mod sumiu, o pacote que já está lá continua inteiro, com o manifesto dele.
         var inputs = await Task.WhenAll(plan.Inputs.Select(async m => new ManifestInput(m.Id, m.Fingerprint, m.Archive?.FileName, await RecordAsync(m.Files, cancellation))));
@@ -87,7 +88,7 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
                 // Sem o nome de tudo o que o asset importa, a cópia quebraria no jogo.
                 if (!files.TryGetValue(asset.GamePath, out var file) || loader.Load(file).UnresolvedImports.Count > 0)
                 {
-                    throw new WorkspaceException($"{GamePath.ShortName(asset.GamePath)}, de {mod.Id}, depende de arquivos de outro mod e não pode ser copiado para um pacote novo. Deixe esse mod instalado como está.");
+                    throw new WorkspaceException($"{GamePath.ShortName(asset.GamePath)}, de {mod.Id}, cita arquivos que não estão no jogo nem em outro mod instalado, e não pode ser copiado para um pacote novo. Deixe esse mod instalado como está.");
                 }
                 return new AssetCopySource(asset.GamePath, file, asset.PackageId is { } id ? imports?[id] : null);
             }),

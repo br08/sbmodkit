@@ -58,7 +58,9 @@ public sealed class SbWorkspace
         Extractor = new ModExtractor(Retoc, Vanilla, TempRoot);
         Packager = new ZenPackager(Retoc, Extractor, TempRoot);
         _assetDiffer = new AssetDiffer(knowledge.Arrays);
-        var modAssets = new ModAssetStore(Extractor, Repak, Path.Combine(cacheDirectory, "mods"));
+        var imports = new ModImports(Retoc, new ImportStore(database), OpenAsync);
+        var neighbors = new ModNeighbors(Vanilla.GetIndexAsync, imports.OfAsync, async token => (await ScanAsync(cancellation: token)).Mods, SiblingsAsync);
+        var modAssets = new ModAssetStore(Extractor, Repak, Path.Combine(cacheDirectory, "mods"), neighbors.FindAsync, OpenAsync);
         _contents = new ContentComparer(modAssets.GetAsync, hasher);
         Differ = new ModDiffer(
             build, Vanilla, modAssets, Loader, _assetDiffer, new DiffStore(database), _modIndex, new StaleMarker(build, Snapshots, Vanilla, Loader, _assetDiffer, new DiffStore(database)),
@@ -70,7 +72,7 @@ public sealed class SbWorkspace
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
         Installer = new Installer(game, hasher, WorkspaceOptions.RecordsFolder);
         Profiles = new ModProfiles(game, Installer, new ProfileStore(WorkspaceOptions.ProfilesFolder), async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods,
-            new ToggleAdvisor(game, Vanilla.GetIndexAsync, OpenAsync, new ModImports(Retoc, new ImportStore(database), OpenAsync).OfAsync));
+            new ToggleAdvisor(game, Vanilla.GetIndexAsync, OpenAsync, imports.OfAsync));
         _texts = new GameTextStore(Repak, game.Paks, Snapshots.DirectoryOf(build));
     }
 
@@ -265,6 +267,18 @@ public sealed class SbWorkspace
             return await (await LooseModsAsync(cancellation)).OpenArchivedAsync(mod.Folder, mod.Id, cancellation);
         }
         return mod.Files.Any(GameLayout.IsDisabledName) ? await (await LooseModsAsync(cancellation)).OpenDisabledAsync(mod, cancellation) : mod;
+    }
+
+    /// <summary>
+    /// Os outros mods do arquivo baixado de onde veio um mod que não está instalado. Fora da pasta de downloads, não se sabe
+    /// onde o arquivo está.
+    /// </summary>
+    private async Task<IReadOnlyList<ModPackage>> SiblingsAsync(ModPackage mod, CancellationToken cancellation)
+    {
+        if (mod.EnabledSource != ModPackage.NotInstalled || mod.Archive is not { } archive || DownloadsDirectory is not { } folder) return [];
+        var file = new FileInfo(Path.Combine(folder, archive.FileName));
+        if (!file.Exists) return [];
+        return (await (await DownloadScannerAsync(cancellation)).InspectAsync(file, cancellation)).Mods;
     }
 
     /// <summary>O mod de mesmo conteúdo dentro de um arquivo compactado; nulo se ele não está lá ou se o arquivo não pode ser lido.</summary>

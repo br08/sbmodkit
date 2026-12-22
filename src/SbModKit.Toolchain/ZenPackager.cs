@@ -9,7 +9,11 @@ namespace SbModKit.Toolchain;
 /// </summary>
 public sealed class ZenPackager(Retoc retoc, ModExtractor extractor, string workDirectory)
 {
-    public async Task<StagedPackage> StageAsync(string legacyRoot, string packageName, CancellationToken cancellation = default)
+    /// <param name="neighbors">
+    /// O <c>.utoc</c> de mods que têm pacotes que os assets importam e o jogo não tem. Na releitura, ficam ao lado do pacote
+    /// para que esses imports tenham nome, como na extração do mod de onde os assets vieram.
+    /// </param>
+    public async Task<StagedPackage> StageAsync(string legacyRoot, string packageName, IReadOnlyList<string>? neighbors = null, CancellationToken cancellation = default)
     {
         if (!packageName.EndsWith("_P", StringComparison.Ordinal))
         {
@@ -28,7 +32,7 @@ public sealed class ZenPackager(Retoc retoc, ModExtractor extractor, string work
 
             // Reabre o pacote que acabou de sair: é o conteúdo dele que precisa estar certo, não o
             // da pasta que entrou.
-            var reread = await extractor.ExtractAsync(utoc, staging.Combine("relido"), cancellation: cancellation);
+            var reread = await extractor.ExtractAsync(utoc, staging.Combine("relido"), neighbors: neighbors, cancellation: cancellation);
             if (reread.Errors.Count > 0)
             {
                 throw new ToolchainException($"O pacote {packageName} não pôde ser relido:\n  - " + string.Join("\n  - ", reread.Errors));
