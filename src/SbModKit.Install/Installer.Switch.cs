@@ -259,7 +259,7 @@ public sealed partial class Installer
             if (!isInMods && !GameLayout.IsIn(game.DisabledMods, mod.Files[0])) continue;
             var files = mod.Files.GroupBy(RoleOf).ToDictionary(g => g.Key, g => g.First());
             if (!files.ContainsKey(".pak") || files.ContainsKey(".utoc") != files.ContainsKey(".ucas")) continue;
-            if (ManifestOf(mod, present) is { } manifest) files[ManifestRole] = manifest;
+            if (ManifestOf(mod, present.Contains) is { } manifest) files[ManifestRole] = manifest;
             units.Add(new Unit(mod, isInMods, files));
         }
         return units;
@@ -288,10 +288,12 @@ public sealed partial class Installer
     /// O manifesto de um pacote do SBModKit, que anda com ele: sozinho em <c>~mods</c>, faria o pacote parecer instalado.
     /// Nulo se o mod não é um pacote, ou se o manifesto da pasta é de outro.
     /// </summary>
-    private static string? ManifestOf(ModPackage mod, HashSet<string> present)
+    /// <param name="exists">Diz se um arquivo existe.</param>
+    private static string? ManifestOf(ModPackage mod, Func<string, bool> exists)
     {
+        if (mod.Files.Count == 0) return null;
         var folder = Path.GetDirectoryName(mod.Files[0])!;
-        var file = new[] { "", GameLayout.DisabledSuffix }.Select(s => Path.Combine(folder, BuildManifest.FileName + s)).FirstOrDefault(present.Contains);
+        var file = new[] { "", GameLayout.DisabledSuffix }.Select(s => Path.Combine(folder, BuildManifest.FileName + s)).FirstOrDefault(exists);
         try
         {
             return file is not null && BuildManifest.Load(file).Package.Equals(mod.Name, StringComparison.OrdinalIgnoreCase) ? file : null;
