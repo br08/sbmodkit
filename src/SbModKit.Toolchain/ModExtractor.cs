@@ -23,13 +23,28 @@ public sealed record ModExtraction(string LegacyRoot, IReadOnlyList<ExtractedAss
 /// Um mod também pode importar pacotes que o jogo não tem: um traje, por exemplo, usa a pele que está em outro mod. Para
 /// esses, quem chama oferece os containers dos mods que os têm, os vizinhos, e eles ficam ao lado do mod na pasta.
 /// </para>
+/// <para>
+/// Sobra o que nenhum mod tem, como a física de uma malha que o autor não incluiu. Para isso, a extração experimenta os
+/// nomes que a Unreal dá sozinha a uma física e põe na pasta, só para a extração, uma física do jogo com o nome que deu
+/// certo.
+/// </para>
 /// </summary>
 public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDirectory)
 {
     public const string ModTocVersion = "DirectoryIndex";
 
     /// <summary>Aumentar quando o que sai da extração mudar, para que o que já foi extraído não seja reaproveitado.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
+
+    /// <summary>
+    /// Molde dos arquivos com nome descoberto: uma física pequena do jogo, que não importa nada. O import da malha sai com a
+    /// classe dele, que é a da física citada. Se a malha também cita um objeto de dentro da física, ele só ganha nome quando
+    /// o molde tem um com o mesmo nome, como o <c>SkeletalBodySetup_0</c>.
+    /// </summary>
+    private const string StandInTemplate = "/Game/Art/Character/NPC/CH_NPC_Drone/Drone_PhysicsAsset";
+
+    /// <summary>Os finais que a Unreal e os autores dão à física de uma malha.</summary>
+    private static readonly string[] PhysicsSuffixes = ["_PhysicsAsset", "_Physics"];
 
     private readonly SemaphoreSlim _globalGate = new(1, 1);
 
@@ -61,6 +76,7 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
         var index = await vanilla.GetIndexAsync(cancellation);
         outside.RemoveWhere(id => index.FilePathOf(id) is not null);
         if (outside.Count > 0 && neighbors is { Count: > 0 }) await StageNeighborsAsync(neighbors, chunks, outside, stage.Path, cancellation);
+        if (outside.Count > 0) await StageDiscoveredNamesAsync(selected, outside, stage.Path, cancellation);
 
         using var extracted = new TempDirectory(workDirectory, "legacy");
         var files = selected.Select(c => c.FilePath!).ToList();
@@ -142,6 +158,59 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
             await StageContainerAsync(neighbor, Path.Combine(stage, $"vizinho{++staged}.utoc"), cancellation);
             missing.ExceptWith(provided);
         }
+    }
+
+    /// <summary>
+    /// Para os pacotes que faltam, experimenta os nomes de física de quem os cita (<see cref="PhysicsNames"/>). Cada nome
+    /// vira uma cópia do molde, e o retoc calcula o ID dela; vale o nome cujo ID é um dos que faltam.
+    /// <para>
+    /// Só os nomes que valem vão para a pasta. Um nome tentado pode ser o de um pacote do mod ou do jogo, com o mesmo ID, e
+    /// nada garante qual das duas cópias o retoc leria; nos testes, ele leu a certa.
+    /// </para>
+    /// </summary>
+    /// <param name="missing">Sai só com os pacotes cujo nome não se descobriu.</param>
+    private async Task StageDiscoveredNamesAsync(IReadOnlyList<ContainerChunk> selected, HashSet<ulong> missing, string stage, CancellationToken cancellation)
+    {
+        // Só o que fica em /Game tem lugar numa árvore legacy para o retoc empacotar.
+        var names = selected.Where(c => c.ImportedPackages.Any(missing.Contains) && c.GamePath!.StartsWith("/Game/", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(c => PhysicsNames(c.GamePath!))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (names.Count == 0) return;
+        var template = await vanilla.GetAsync(StandInTemplate, cancellation);
+        if (template is null) return;
+
+        using var trial = new TempDirectory(workDirectory, "nomes");
+        var tried = trial.Combine("tentados.utoc");
+        await PackStandInsAsync(template, names, tried, cancellation);
+        var found = (await retoc.ListAsync(tried, cancellation: cancellation))
+            .Where(c => c.IsPackage && missing.Contains(c.PackageId!.Value))
+            .ToList();
+        if (found.Count == 0) return;
+        await PackStandInsAsync(template, found.Select(c => c.GamePath!), Path.Combine(stage, "nomes.utoc"), cancellation);
+        missing.ExceptWith(found.Select(c => c.PackageId!.Value));
+    }
+
+    /// <summary>
+    /// Os nomes que a física de um pacote pode ter: o nome dele ou o da pasta, com um dos finais de física. A pasta conta
+    /// porque uma variante, como <c>CH_P_EVE_Fusion_NoAcc</c>, usa a física da malha principal, <c>CH_P_EVE_Fusion_PhysicsAsset</c>.
+    /// </summary>
+    internal static IEnumerable<string> PhysicsNames(string gamePath)
+    {
+        var folder = gamePath[..gamePath.LastIndexOf('/')];
+        string[] stems = [gamePath, $"{folder}/{GamePath.ShortName(folder)}"];
+        return stems.Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(stem => PhysicsSuffixes.Select(suffix => stem + suffix));
+    }
+
+    /// <summary>Empacota uma cópia do molde para cada nome.</summary>
+    private async Task PackStandInsAsync(string template, IEnumerable<string> gamePaths, string utoc, CancellationToken cancellation)
+    {
+        using var legacy = new TempDirectory(workDirectory, "moldes");
+        foreach (var gamePath in gamePaths)
+        {
+            AssetLoader.CopyRenamed(template, StandInTemplate, legacy.Combine(GamePath.ToFilePath(gamePath)), gamePath);
+        }
+        await retoc.ToZenAsync(legacy.Path, utoc, cancellation);
     }
 
     private async Task ConvertTocAsync(string sourceUtoc, string targetUtoc, CancellationToken cancellation)
