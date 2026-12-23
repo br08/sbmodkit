@@ -614,3 +614,45 @@ Se uma morte pela espada tiver câmera lenta com o pacote, anote o inimigo e o g
 **Depois do teste:** os mods ficam como antes, no perfil `Custom Mods`. Confira com `sbmod profile`: ele deve aparecer como o de agora.
 
 **Resultado:** o pacote tira a câmera lenta das mortes. Sem ele, o Espreitador e o Rastejador morreram em câmera lenta com todos os ataques, menos o tiro; com ele, não houve câmera lenta em nenhuma morte. O tiro ficou sem câmera lenta nos dois perfis, como esperado. A diferença de duração entre os ataques não foi anotada. Depois do teste, o `sbmod profile` mostrou o `Custom Mods` como o de agora. Feito em 2026-12-23.
+
+## 15. O All-in-One junto com o ESE-Shield e o Modified Execution Damage (F5)
+
+O `00_AllInOne_ESE_P` junta três mods em duas tabelas, a `EffectTable` e a `SkillResultTable`, com 1 032 mudanças. Foi instalado em 2026-12-23, no lugar do ESE-Shield e do Modified Execution Damage editado. Do All-in-One, ficaram de fora a troca de traje, porque o ESE-Shield já tem a dele, os grupos 12, 13, 18 e 20 e uma mudança do grupo 2, que contaria em dobro. Nos 7 conflitos, vale o Modified Execution Damage.
+
+Cada conferência mostra um dos mods funcionando:
+
+- **All-in-One, pela Taxa de Crít.:** o **Componente de Impulso Crít.** dá muito mais do que a descrição diz. A descrição continua com o valor do jogo, porque o mod não muda os textos, e é ela que serve de comparação.
+- **All-in-One, pela varredura do drone:** os inimigos ficam marcados por 30 s, ou 31 s com a primeira melhoria. Sem o All-in-One, você contou uns 8 s (veja o teste 1).
+- **ESE-Shield, pela troca de traje:** quando o escudo chega a zero, o traje muda, e volta quando o escudo passa de 498 pontos, ou de 998 com a habilidade Mk2 que aumenta o Escudo Máximo.
+- **Modified Execution Damage, pelo Bloqueio Perfeito:** com a espada, fora do Modo Tachy, ele tira 6 pontos de Equilíbrio. Só com o All-in-One, tirava 2, como você contou no teste 1.
+
+| Descrição do Componente de Impulso Crít. | O que ele deve dar com o pacote |
+| ---------------------------------------- | ------------------------------- |
+| +4,5%                                    | +18%                            |
+| +6,5%                                    | +36%                            |
+| +8%                                      | +48%                            |
+| +7% (Mk2)                                | +35%                            |
+| +10% (Mk2)                               | +75%                            |
+| +12% (Mk2)                               | +95%                            |
+
+**No jogo:**
+
+1. Abra o jogo e carregue o save.
+2. No menu de equipamento, anote a Taxa de Crít. da EVE com um Componente de Impulso Crít. equipado e sem ele. A diferença é o que o Componente dá.
+3. Perto de inimigos, use a varredura do drone e conte quanto tempo eles ficam marcados. Não conte a onda que se espalha, que leva 3,5 s com ou sem o mod.
+4. Num inimigo comum, faça um Bloqueio Perfeito com a espada, fora do Modo Tachy, e veja quantos pontos de Equilíbrio ele perde.
+5. Deixe os inimigos zerarem o seu escudo e veja se o traje muda. Espere o escudo voltar e veja se o traje volta.
+6. Feche o jogo.
+
+| Conferência                                      | Esperado                              | Visto |
+| ------------------------------------------------ | ------------------------------------- | ----- |
+| O jogo abre e o save carrega                     | sim                                   |       |
+| Taxa de Crít. que o Componente dá                | o valor da tabela, não o da descrição |       |
+| Tempo dos inimigos marcados pelo drone           | 30 s, ou 31 s com a melhoria          |       |
+| Equilíbrio tirado por um Bloqueio Perfeito       | 6                                     |       |
+| O traje muda quando o escudo zera                | sim, uma troca só, como antes         |       |
+| O traje volta quando o escudo se recupera        | sim                                   |       |
+
+Se o traje mudar duas vezes seguidas, piscar ou não voltar, anote qual traje a EVE usava.
+
+**Depois do teste:** se tudo der certo, guarde o conjunto novo no seu perfil, com `sbmod profile save "Custom Mods" --replace`. Se algo der errado, `sbmod rollback 00_AllInOne_ESE_P` devolve o ESE-Shield e o Modified Execution Damage editado.
