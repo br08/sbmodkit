@@ -49,7 +49,8 @@ public sealed class DownloadScanner(
         var content = ArchiveCatalog.Read(file, archives);
         var assets = AssetsOf(content);
         // Falta algum mod no índice: ninguém olhou este arquivo ainda, o jogo foi atualizado ou as ferramentas não leram o mod.
-        if (content.Problem is null && (content.Mods is null || content.Mods.Any(m => IsPak(m.Kind) && !assets.ContainsKey(m.Fingerprint))))
+        // Um script do UE4SS sem configuração foi lido antes de o programa lê-la.
+        if (content.Problem is null && (content.Mods is null || content.Mods.Any(m => (IsPak(m.Kind) && !assets.ContainsKey(m.Fingerprint)) || (m.Kind == ModKind.Ue4ssLua && m.Config is null))))
         {
             content = await ReadModsAsync(file, content, cancellation);
             assets = AssetsOf(content);
@@ -76,6 +77,7 @@ public sealed class DownloadScanner(
                 Enabled = false,
                 EnabledSource = ModPackage.NotInstalled,
                 Detail = m.Detail,
+                Config = m.Config,
                 Archive = archive,
                 Assets = [.. assets.GetValueOrDefault(m.Fingerprint, []).Select(a => PakModScanner.Classify(a, known))],
             })],
@@ -135,10 +137,12 @@ public sealed class DownloadScanner(
             {
                 var mod = found[i];
                 var scanned = byNumber.GetValueOrDefault(i);
-                var fingerprint = scanned?.Fingerprint ?? (mod.Kind == ModKind.Ue4ssLua
-                    ? await RuntimeModScanner.FingerprintAsync(mod.Files.Select(f => (f.Path[mod.Folder.Length..], places[f.Path])), cancellation)
+                var script = mod.Kind == ModKind.Ue4ssLua ? mod.Files.Select(f => (f.Path[mod.Folder.Length..], places[f.Path])).ToList() : null;
+                var fingerprint = scanned?.Fingerprint ?? (script is not null
+                    ? await RuntimeModScanner.FingerprintAsync(script, cancellation)
                     : await FileHasher.Instance.Sha256Async(places[mod.Files[0].Path], cancellation));
-                mods.Add(new ArchivedMod(mod.Id, mod.Name, scanned is not null && PakModScanner.IsLogicMod(mod.Name, scanned.Assets) ? ModKind.LogicMod : mod.Kind, [.. mod.Files.Select(f => f.Path)], fingerprint, scanned?.Detail ?? mod.Detail));
+                var config = script is null ? null : await ScriptConfigReader.ReadAsync(script, cancellation);
+                mods.Add(new ArchivedMod(mod.Id, mod.Name, scanned is not null && PakModScanner.IsLogicMod(mod.Name, scanned.Assets) ? ModKind.LogicMod : mod.Kind, [.. mod.Files.Select(f => f.Path)], fingerprint, scanned?.Detail ?? mod.Detail, config));
             }
             content = content with { Mods = mods };
         }

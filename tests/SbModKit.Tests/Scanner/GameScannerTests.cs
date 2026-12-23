@@ -113,6 +113,22 @@ public sealed class GameScannerTests : IDisposable
     }
 
     [Fact]
+    public async Task Mods_do_ue4ss_saem_com_a_configuracao_e_as_teclas()
+    {
+        var folder = Path.Combine(_game.Ue4ssMods, "Luz");
+        Directory.CreateDirectory(Path.Combine(folder, "Scripts"));
+        File.WriteAllText(Path.Combine(folder, "Luz.cfg"), "Enabled=1\nTemperature=7500\n");
+        File.WriteAllText(Path.Combine(folder, "Scripts", "main.lua"), "local Config = require(\"config\")\nRegisterKeyBindAsync(Key.F9, {}, function() end)\n");
+        File.WriteAllText(Path.Combine(_game.Ue4ssMods, "mods.txt"), "Luz : 1");
+
+        var mod = Assert.Single((await ScanAsync()).Mods);
+
+        Assert.Equal(["Enabled = 1", "Temperature = 7500"], mod.Config!.Settings.Select(s => s.Text));
+        Assert.Equal(["Luz.cfg"], mod.Config.Files);
+        Assert.Equal("F9", ScriptText.KeysOf(mod.Config));
+    }
+
+    [Fact]
     public async Task Divergencia_entre_mods_txt_e_mods_json_gera_aviso()
     {
         Write(_game.Ue4ssMods, "Duvidoso/Scripts/main.lua");

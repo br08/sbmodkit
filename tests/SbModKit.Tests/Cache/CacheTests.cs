@@ -151,6 +151,17 @@ public sealed class CacheTests : IDisposable
         var mod = Assert.Single(found.Mods!);
         Assert.Equal(("Pasta/Mod_P", "Mod_P", ModKind.Zen, "impressão", "Trio incompleto"), (mod.Id, mod.Name, mod.Kind, mod.Fingerprint, mod.Detail));
 
+        // A configuração de um script volta igual.
+        var config = new ScriptConfig(
+            [new ScriptSetting("Luz.cfg", 2, "Temperature", "7500", "em kelvin", "Luz"), new ScriptSetting("Scripts/config.lua", 4, "Config.Total", null)],
+            [new ScriptKey("F9", ["CONTROL"], "Scripts/main.lua", 10, "MENU.KEY"), new ScriptKey(null, [], "Scripts/main.lua", 12)],
+            "codigo");
+        index.Save(new FileInfo(file), content with { Mods = [new ArchivedMod("Luz", "Luz", ModKind.Ue4ssLua, ["Luz/Luz.cfg"], "luz", null, config)] });
+        var read = Assert.Single(index.Find(new FileInfo(file))!.Mods!).Config!;
+        Assert.Equal(config.Settings, read.Settings);
+        Assert.Equal(config.Keys.Select(k => (k.Key, string.Join('+', k.Modifiers), k.File, k.Line, k.Setting)), read.Keys.Select(k => (k.Key, string.Join('+', k.Modifiers), k.File, k.Line, k.Setting)));
+        Assert.Equal("codigo", read.CodeFingerprint);
+
         // Baixado de novo com o mesmo tamanho: a data muda.
         File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(5));
         Assert.Null(index.Find(new FileInfo(file)));

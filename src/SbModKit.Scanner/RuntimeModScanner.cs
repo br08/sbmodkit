@@ -88,6 +88,7 @@ internal sealed class RuntimeModScanner(IFileHasher hasher)
                 lock (warnings) warnings.Add(new ScanWarning("ue4ss/" + name, $"mods.txt diz {(inText.Value ? "ligado" : "desligado")} e mods.json diz o contrário."));
             }
             var files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase).ToList();
+            var relative = files.Select(f => (Path.GetRelativePath(folder, f), f)).ToList();
             return new ModPackage
             {
                 Id = "ue4ss/" + name,
@@ -95,7 +96,8 @@ internal sealed class RuntimeModScanner(IFileHasher hasher)
                 Folder = folder,
                 Kind = ModKind.Ue4ssLua,
                 Files = files,
-                Fingerprint = await FingerprintAsync(files.Select(f => (Path.GetRelativePath(folder, f), f)), cancellation),
+                Fingerprint = await FingerprintAsync(relative, cancellation),
+                Config = await ScriptConfigReader.ReadAsync(relative, cancellation),
                 Enabled = forced || (inText ?? inJson ?? false),
                 EnabledSource = forced ? "enabled.txt" : inText is not null ? "mods.txt" : inJson is not null ? "mods.json" : "não está em mods.txt",
                 Detail = DescribeUe4ss(name, Directory.Exists(Path.Combine(folder, "dlls"))),
