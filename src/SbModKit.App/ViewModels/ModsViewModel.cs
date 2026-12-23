@@ -40,11 +40,14 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
         var shared = overlaps.SelectMany(o => o.ProvidedBy).CountBy(m => m.Id).ToDictionary();
         var losses = LoadOrder.LossesOf(overlaps);
         var warnings = inventory.Warnings.ToLookup(w => Path.ChangeExtension(w.Subject, null), w => w.Message, StringComparer.OrdinalIgnoreCase);
+        var keys = inventory.KeyClashes()
+            .SelectMany(c => c.Mods.Select(m => (m.Id, Text: $"{c.Key.Text} também é usada pelo {string.Join(" e pelo ", c.Mods.Where(o => o.Id != m.Id).Select(o => o.Name))}, que está ligado.")))
+            .ToLookup(x => x.Id, x => x.Text);
         _all =
         [
             .. Shell.LooseMods.Select(m => new ModItem(m)),
             .. inventory.Mods.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).Select(m => m.Enabled
-                ? new ModItem(m, shared.GetValueOrDefault(m.Id), [.. warnings[m.Id]], losses.GetValueOrDefault(m.Id))
+                ? new ModItem(m, shared.GetValueOrDefault(m.Id), [.. warnings[m.Id]], losses.GetValueOrDefault(m.Id)) { SharedKeys = [.. keys[m.Id]] }
                 : new ModItem(m, 0, [.. warnings[m.Id]])),
         ];
         var sharing = _all.Count(m => m.SharedFiles > 0);
