@@ -544,17 +544,19 @@ Nenhum outro mod ligado traz os mesmos arquivos que esses pacotes. Os quatro tra
 
 | Traje                                     | Com os pacotes (passo 6), esperado              | Com os pacotes, visto | Depois de desfazer (passo 8), esperado |
 | ----------------------------------------- | ----------------------------------------------- | --------------------- | -------------------------------------- |
-| Traje de Mergulho Planetário (3º)         | **mudou**: como no jogo sem mods, sem salto     |                       | como no passo 3                        |
-| Protótipo do Traje de Mergulho Planetário | como no passo 3                                 |                       | como no passo 3                        |
-| Traje Resfriador                          | como no passo 3                                 |                       | como no passo 3                        |
-| Traje de Pele                             | como no passo 3, sem a pele cinza do teste 12   |                       | como no passo 3                        |
+| Traje de Mergulho Planetário (3º)         | **mudou**: como no jogo sem mods, sem salto     | mudou, sem salto      | como no passo 3                        |
+| Protótipo do Traje de Mergulho Planetário | como no passo 3                                 | como no passo 3       | como no passo 3                        |
+| Traje Resfriador                          | como no passo 3                                 | como no passo 3       | como no passo 3                        |
+| Traje de Pele                             | como no passo 3, sem a pele cinza do teste 12   | como no passo 3       | como no passo 3                        |
 
 Nos passos 4 a 6, os mods originais estão em `~mods_disabled`. Se o Protótipo, o Traje Resfriador e o Traje de Pele continuarem como no passo 3, são os pacotes que fazem isso; sem eles, os três apareceriam como no jogo sem mods. A pele cinza no Traje de Pele seria o sinal de que o merge perdeu a pele do vizinho, como no teste 12 com o `AA_SBPR_MANDATORY_P` desligado.
 
 | Conferência                                                                                | Resultado |
 | ------------------------------------------------------------------------------------------ | --------- |
-| A edição disse `1 de 4 mudanças`, e o merge avisou dos dois vizinhos no passo 1            |           |
-| As instalações dos passos 4 e 5 não tiveram nenhum aviso                                   |           |
-| Depois do passo 7, os três mods originais estavam de volta e `00_Merged_P` saiu de `~mods` |           |
+| A edição disse `1 de 4 mudanças`, e o merge avisou dos dois vizinhos no passo 1            | sim       |
+| As instalações dos passos 4 e 5 não tiveram nenhum aviso                                   | sim       |
+| Depois do passo 7, os três mods originais estavam de volta e `00_Merged_P` saiu de `~mods` | sim       |
 
 Se o 3º não mudar no passo 6, a edição não chegou ao jogo. Se os quatro trajes aparecerem como no jogo sem mods, os pacotes não foram carregados. Anote nos dois casos.
+
+**Resultado:** no jogo, um traje editado aparece como pedido, e um merge de trajes que usam a pele de outro mod aparece igual aos originais. Com os pacotes no lugar dos mods, o 3º voltou a ser como no jogo, sem salto, e os outros três trajes ficaram como antes, sem a pele cinza. Depois de desfazer, os quatro voltaram a ser como no passo 3, e `~mods` ficou com os três mods originais. Feito em 2026-12-22.
