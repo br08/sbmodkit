@@ -252,7 +252,7 @@ Para refazer, compare o Modified Execution Damage como está com um pacote em qu
 
 1. Gere o pacote, se ele ainda não estiver em `out/Modified Execution Damage_edited_P/`: `sbmod edit "Modified Execution Damage"`. No teste, as quatro listas foram digitadas com `--set`; hoje o programa as conserta sozinho, e o pacote sai igual.
 2. Abra o jogo com o Modified Execution Damage instalado, e sem o All-in-One. Num Acampamento, abra o menu de Habilidades, escolha o **Reflexo Encadeado I** e comece o treinamento.
-3. Faça uma Esquiva Perfeita, segure o ataque fraco até sair o Reflexo I e, logo em seguida, aperte os dois botões do Comando Especial: Y e B no controle do Xbox, △ e ○ no do PlayStation, ou as teclas que estão no menu de controles. Conte os pontos de Equilíbrio que o Droide perde nessa sequência de golpes; se perder todos, ele fica Zonzo.
+3. Faça uma Esquiva Perfeita, segure o Ataque Rápido até sair o Reflexo I e, logo em seguida, use o Comando Especial. Conte os pontos de Equilíbrio que o Droide perde nessa sequência de golpes; se perder todos, ele fica Zonzo.
 4. Faça o mesmo com o **Reflexo Encadeado II**, segurando o ataque forte em vez do fraco.
 5. Treine a **Onda de Choque**: use-a uma vez, com o Droide de vida e escudo cheios, e veja que parte da barra de vida sai. Se você já tem a Onda Infinita, que fica no lugar dela, use a **Tormenta**.
 6. Feche o jogo, ponha o pacote no lugar do mod com `sbmod install "Modified Execution Damage_edited_P"` e repita os três treinos. Se o Droide morrer com uma só Onda de Choque nas duas vezes, compare num inimigo mais resistente.
@@ -569,8 +569,8 @@ O `00_SemCameraLenta_P` junta o RemoveSlowMotion e o DeadEnemy na `CharacterDead
 
 | Morte                              | Tipo, pela `SkillTable` | Show do jogo                       | Câmera lenta no jogo           |
 | ---------------------------------- | ----------------------- | ---------------------------------- | ------------------------------ |
-| Espreitador, só com □              | `Step1`                 | `Dead_Monster_SkillType_Step1`     | 25% da velocidade, por 0,25 s  |
-| Espreitador, só com △              | `Step2`                 | `Dead_Monster_SkillType_Step2`     | 20% da velocidade, por 0,35 s  |
+| Espreitador, só Ataque Rápido      | `Step1`                 | `Dead_Monster_SkillType_Step1`     | 25% da velocidade, por 0,25 s  |
+| Espreitador, só Ataque Pesado      | `Step2`                 | `Dead_Monster_SkillType_Step2`     | 20% da velocidade, por 0,35 s  |
 | Espreitador, tiro                  | `Custom6`               | `Dead_Monster_SkillType_Range1`    | 30% da velocidade, por 0,3 s   |
 | Rastejador, por golpe de espada    | `Step1` ou `Step2`      | `Dead_Monster_AnimalRank`          | 50% da velocidade, por 0,3 s   |
 
@@ -583,14 +583,14 @@ O DeadEnemy troca esses shows pelas versões `NoTimeScale` do próprio jogo, que
 
 Os dois aparecem por todo o centro do Grande Deserto, a zona dos acampamentos Oásis, Grande Deserto Central e Ponto do Acidente. Lá, a `EventSpawnTable` põe 32 Espreitadores e 45 Rastejadores comuns.
 
-**Como matar.** Na sequência de golpes, use um botão só, desde o primeiro golpe, e repita a sequência até o inimigo morrer. Todos os golpes de □ (`LightAttack1` a `4`) dão `Step1`, e todos os de △ (`StrongAttack1`, `2` e `5`) dão `Step2`. Misturar os botões troca o golpe: □ seguido de △ é um golpe de finalização (`FinishAttack`), que dá `Step2`. Uma execução, um contra-ataque, uma habilidade Beta ou Burst e a investida têm outros golpes e outros shows. A investida, em especial, tem câmera lenta no próprio golpe (veja o teste 3). Todos os tiros, de qualquer arma de fogo, dão `Custom6`.
+**Como matar.** Na sequência de golpes, use um ataque só, desde o primeiro golpe, e repita a sequência até o inimigo morrer. Todos os golpes da sequência de Ataque Rápido (`LightAttack1` a `4`) dão `Step1`, e todos os da de Ataque Pesado (`StrongAttack1`, `2` e `5`) dão `Step2`. Misturar os dois troca o golpe: Ataque Rápido seguido de Ataque Pesado é um golpe de finalização (`FinishAttack`), que dá `Step2`. Uma execução, um contra-ataque, uma habilidade Beta ou Burst e a investida têm outros golpes e outros shows. A investida, em especial, tem câmera lenta no próprio golpe (veja o teste 3). Todos os tiros, de qualquer arma de fogo, dão `Custom6`.
 
 **Sem o pacote**, com o jogo fechado:
 
 1. Troque para o perfil de antes: `sbmod profile use "Antes dos testes 2026-12-22"`. O plano deve dizer `1 sai, 2 entram`: sai o `00_SemCameraLenta_P`, e entram o RemoveSlowMotion e o DeadEnemy.
 2. Abra o jogo, carregue o save no Grande Deserto e mate:
-   - um Espreitador só com □;
-   - outro só com △;
+   - um Espreitador só com Ataque Rápido;
+   - outro só com Ataque Pesado;
    - um terceiro com a arma de fogo;
    - um Rastejador comum com a espada.
 3. Feche o jogo.
@@ -602,8 +602,8 @@ Os dois aparecem por todo o centro do Grande Deserto, a zona dos acampamentos O�
 
 | Morte                                     | Sem o pacote, esperado  | Sem o pacote, visto | Com o pacote, esperado | Com o pacote, visto |
 | ----------------------------------------- | ----------------------- | ------------------- | ---------------------- | ------------------- |
-| Espreitador, só com □                     | câmera lenta breve      |                     | nenhuma                |                     |
-| Espreitador, só com △                     | câmera lenta mais longa |                     | nenhuma                |                     |
+| Espreitador, só Ataque Rápido             | câmera lenta breve      |                     | nenhuma                |                     |
+| Espreitador, só Ataque Pesado             | câmera lenta mais longa |                     | nenhuma                |                     |
 | Espreitador, tiro                         | nenhuma                 |                     | nenhuma                |                     |
 | Rastejador comum, espada                  | câmera lenta leve       |                     | nenhuma                |                     |
 
