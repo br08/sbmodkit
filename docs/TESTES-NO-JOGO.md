@@ -602,13 +602,15 @@ Os dois aparecem por todo o centro do Grande Deserto, a zona dos acampamentos O�
 
 | Morte                                     | Sem o pacote, esperado  | Sem o pacote, visto | Com o pacote, esperado | Com o pacote, visto |
 | ----------------------------------------- | ----------------------- | ------------------- | ---------------------- | ------------------- |
-| Espreitador, só Ataque Rápido             | câmera lenta breve      |                     | nenhuma                |                     |
-| Espreitador, só Ataque Pesado             | câmera lenta mais longa |                     | nenhuma                |                     |
-| Espreitador, tiro                         | nenhuma                 |                     | nenhuma                |                     |
-| Rastejador comum, espada                  | câmera lenta leve       |                     | nenhuma                |                     |
+| Espreitador, só Ataque Rápido             | câmera lenta breve      | câmera lenta        | nenhuma                | nenhuma             |
+| Espreitador, só Ataque Pesado             | câmera lenta mais longa | câmera lenta        | nenhuma                | nenhuma             |
+| Espreitador, tiro                         | nenhuma                 | nenhuma             | nenhuma                | nenhuma             |
+| Rastejador comum, espada                  | câmera lenta leve       | câmera lenta        | nenhuma                | nenhuma             |
 
 O teste só vale se a câmera lenta aparecer sem o pacote, em alguma das mortes pela espada: é ela que mostra que dá para vê-la. Se não aparecer em nenhuma, anote assim mesmo; o sinal é curto demais, e vale outra forma de medir. O tiro serve de comparação ao contrário: nos dois perfis, ele fica sem câmera lenta.
 
 Se uma morte pela espada tiver câmera lenta com o pacote, anote o inimigo e o golpe.
 
 **Depois do teste:** os mods ficam como antes, no perfil `Custom Mods`. Confira com `sbmod profile`: ele deve aparecer como o de agora.
+
+**Resultado:** o pacote tira a câmera lenta das mortes. Sem ele, o Espreitador e o Rastejador morreram em câmera lenta com todos os ataques, menos o tiro; com ele, não houve câmera lenta em nenhuma morte. O tiro ficou sem câmera lenta nos dois perfis, como esperado. A diferença de duração entre os ataques não foi anotada. Depois do teste, o `sbmod profile` mostrou o `Custom Mods` como o de agora. Feito em 2026-12-23.
