@@ -38,7 +38,7 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 
 Embaixo, o resumo do que vai para o pacote, o nome dele e **Gerar pacote**. Se o nome já é de outro pacote, feito de outros mods ou de outro tipo, ou de uma cópia que você guardou na pasta dos pacotes, a tela diz o que está lá, e só gera depois de marcar **Substituir o que está lá**; o aceite vale só para aquele nome. O pacote é gerado e conferido como no `sbmod edit`, e em seguida aparece a confirmação de instalação, que pode ser deixada para depois.
 
-Mods de UE4SS, plugins do CPS e DLLs aparecem na lista para constar. O programa não compara nem edita o que eles fazem.
+Mods de UE4SS, plugins do CPS e DLLs aparecem na lista para constar. O programa não compara nem edita o que eles fazem. De um script do UE4SS, o painel mostra as configurações que o autor deixa mudar e as teclas que ele usa, com as que outro mod ligado também usa ([F9-UE4SS.md](F9-UE4SS.md)).
 
 ### Downloads
 

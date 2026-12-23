@@ -34,10 +34,13 @@ O programa não instala os mods originais, só os pacotes que ele mesmo gera. Pa
 |---|---|
 | instalado | há na instalação um mod com o mesmo conteúdo, ainda que com outro nome ou em outra pasta |
 | instalado, mas desligado | o mesmo, mas ele está em `~mods_disabled`, com `.disabled` no nome ou desligado no UE4SS |
-| instalado com outro conteúdo | há um mod com este nome, mas não é este: é outra versão, ou é esta com algum arquivo mudado, como a configuração de um script |
+| instalado, com outra configuração | há um script do UE4SS com este nome e os mesmos arquivos, fora os de configuração; o programa diz quais valores mudam ([F9-UE4SS.md](F9-UE4SS.md)) |
+| instalado com outro conteúdo | há um mod com este nome, mas não é este: é outra versão, ou é esta com algum arquivo mudado |
 | não instalado | nenhum dos dois |
 
 O conteúdo é comparado pela mesma impressão digital do inventário. Num trio, ela vem do `.utoc`, que guarda o hash de cada pedaço do mod.
+
+**Teclas em comum com um mod ligado** querem dizer que, com os dois instalados, a mesma tecla faz as duas coisas. Valem só para os scripts do UE4SS, e o de mesmo nome também não conta.
 
 **Arquivos em comum com um mod ligado** querem dizer que, com os dois instalados, só a versão de um deles aparece no jogo em cada arquivo ([F0](F0-FERRAMENTAS.md)). O mod de mesmo nome não conta, porque instalar a outra versão o substitui. O programa também aponta os mods do próprio download que trazem os mesmos arquivos. É o caso das variantes, como as sete cores de um cabelo, em que se instala uma só, e dos complementos, que trocam partes do mod principal.
 
