@@ -569,23 +569,30 @@ O `00_SemCameraLenta_P` junta o RemoveSlowMotion e o DeadEnemy na `CharacterDead
 
 | Morte                              | Tipo, pela `SkillTable` | Show do jogo                       | Câmera lenta no jogo           |
 | ---------------------------------- | ----------------------- | ---------------------------------- | ------------------------------ |
-| Golpe do ataque comum (□)          | `Step1`                 | `Dead_Monster_SkillType_Step1`     | 25% da velocidade, por 0,25 s  |
-| Golpe do ataque forte (△)          | `Step2`                 | `Dead_Monster_SkillType_Step2`     | 20% da velocidade, por 0,35 s  |
-| Tiro                               | `Custom6`               | `Dead_Monster_SkillType_Range1`    | 30% da velocidade, por 0,3 s   |
+| Espreitador, só com □              | `Step1`                 | `Dead_Monster_SkillType_Step1`     | 25% da velocidade, por 0,25 s  |
+| Espreitador, só com △              | `Step2`                 | `Dead_Monster_SkillType_Step2`     | 20% da velocidade, por 0,35 s  |
+| Espreitador, tiro                  | `Custom6`               | `Dead_Monster_SkillType_Range1`    | 30% da velocidade, por 0,3 s   |
 | Rastejador, por golpe de espada    | `Step1` ou `Step2`      | `Dead_Monster_AnimalRank`          | 50% da velocidade, por 0,3 s   |
 
 O DeadEnemy troca esses shows pelas versões `NoTimeScale` do próprio jogo, que não têm câmera lenta. O RemoveSlowMotion troca só o do tiro. Sem o pacote, vale a tabela do RemoveSlowMotion inteira, e por isso as mortes pela espada mantêm a câmera lenta (veja o teste 1).
 
-**Os inimigos** são do Grande Deserto, onde foi a sua última sessão: o **Grilo Mutilador** (`M_ClriketB`), que tem as três mortes da tabela, e o **Rastejador** (`M_Antlion`), o inimigo mais comum de lá. Mate cada um com um golpe comum de combo, de pé: uma execução, um contra-ataque, uma habilidade Beta ou Burst e a investida têm outros golpes e outros shows. A investida, em especial, tem câmera lenta no próprio golpe (veja o teste 3).
+**Os inimigos** são do Grande Deserto, onde foi a sua última sessão. Antes, este roteiro mandava matar o Grilo Mutilador, mas ele não aparece no Grande Deserto: pela `EventSpawnTable`, só em Eidos 7, Eidos 9 e na Matriz 11. No lugar dele entra o Espreitador, que tem as mesmas mortes, mudadas do mesmo jeito pelos dois mods e pelo pacote.
+
+- **Espreitador** (`M_LurkerA`, e também `M_LurkerB`, que o Códex conta como Espreitador; as duas linhas mudam igual): Naytiba sem cabeça, de tentáculos. A maioria fica enterrada na areia e sai para atacar quando você chega perto.
+- **Rastejador** (`M_Antlion`): pequeno, de cauda afiada, anda em bando. Não confunda com o **Rastejador Mutante** (`M_AntlionC`), vermelho com manchas fluorescentes, uma vez e meia maior e com quase cinco vezes a vida (15 660 contra 3 200). A morte do Mutante usa os shows do Espreitador, não os do Rastejador. Se matar um pela espada, anote à parte. Os Rastejadores que se autodestroem, de que o Códex fala, são outra variante (`M_AntlionB`), que não aparece no Grande Deserto.
+
+Os dois aparecem por todo o centro do Grande Deserto, a zona dos acampamentos Oásis, Grande Deserto Central e Ponto do Acidente. Lá, a `EventSpawnTable` põe 32 Espreitadores e 45 Rastejadores comuns.
+
+**Como matar.** Na sequência de golpes, use um botão só, desde o primeiro golpe, e repita a sequência até o inimigo morrer. Todos os golpes de □ (`LightAttack1` a `4`) dão `Step1`, e todos os de △ (`StrongAttack1`, `2` e `5`) dão `Step2`. Misturar os botões troca o golpe: □ seguido de △ é um golpe de finalização (`FinishAttack`), que dá `Step2`. Uma execução, um contra-ataque, uma habilidade Beta ou Burst e a investida têm outros golpes e outros shows. A investida, em especial, tem câmera lenta no próprio golpe (veja o teste 3). Todos os tiros, de qualquer arma de fogo, dão `Custom6`.
 
 **Sem o pacote**, com o jogo fechado:
 
 1. Troque para o perfil de antes: `sbmod profile use "Antes dos testes 2026-12-22"`. O plano deve dizer `1 sai, 2 entram`: sai o `00_SemCameraLenta_P`, e entram o RemoveSlowMotion e o DeadEnemy.
 2. Abra o jogo, carregue o save no Grande Deserto e mate:
-   - um Grilo Mutilador com o golpe final do ataque comum;
-   - outro com o golpe final do ataque forte;
+   - um Espreitador só com □;
+   - outro só com △;
    - um terceiro com a arma de fogo;
-   - um Rastejador com a espada.
+   - um Rastejador comum com a espada.
 3. Feche o jogo.
 
 **Com o pacote:**
@@ -595,10 +602,10 @@ O DeadEnemy troca esses shows pelas versões `NoTimeScale` do próprio jogo, que
 
 | Morte                                     | Sem o pacote, esperado  | Sem o pacote, visto | Com o pacote, esperado | Com o pacote, visto |
 | ----------------------------------------- | ----------------------- | ------------------- | ---------------------- | ------------------- |
-| Grilo Mutilador, golpe final comum (□)    | câmera lenta breve      |                     | nenhuma                |                     |
-| Grilo Mutilador, golpe final forte (△)    | câmera lenta mais longa |                     | nenhuma                |                     |
-| Grilo Mutilador, tiro                     | nenhuma                 |                     | nenhuma                |                     |
-| Rastejador, espada                        | câmera lenta leve       |                     | nenhuma                |                     |
+| Espreitador, só com □                     | câmera lenta breve      |                     | nenhuma                |                     |
+| Espreitador, só com △                     | câmera lenta mais longa |                     | nenhuma                |                     |
+| Espreitador, tiro                         | nenhuma                 |                     | nenhuma                |                     |
+| Rastejador comum, espada                  | câmera lenta leve       |                     | nenhuma                |                     |
 
 O teste só vale se a câmera lenta aparecer sem o pacote, em alguma das mortes pela espada: é ela que mostra que dá para vê-la. Se não aparecer em nenhuma, anote assim mesmo; o sinal é curto demais, e vale outra forma de medir. O tiro serve de comparação ao contrário: nos dois perfis, ele fica sem câmera lenta.
 
