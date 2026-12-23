@@ -27,6 +27,7 @@ public static class DownloadText
         InstallState.Installed => "instalado",
         InstallState.Disabled => "instalado, mas desligado",
         InstallState.Different => "instalado com outro conteúdo",
+        InstallState.OtherSettings => "instalado, com outra configuração",
         _ => "não instalado",
     };
 
@@ -39,11 +40,13 @@ public static class DownloadText
         var installed = download.Mods.Count(m => m.IsInstalled);
         var off = download.Mods.Count(m => m.State == InstallState.Disabled);
         var different = download.Mods.Count(m => m.State == InstallState.Different);
+        var settings = download.Mods.Count(m => m.State == InstallState.OtherSettings);
         if (installed + different == 0) return "nenhum instalado";
         var parts = new List<string>();
         if (installed == total) parts.Add(off == total ? "todos instalados, mas desligados" : "todos instalados");
         else if (installed > 0) parts.Add($"{installed} de {total} {(installed == 1 ? "instalado" : "instalados")}");
         if (off > 0 && off < total) parts.Add(off == 1 ? "1 desligado" : $"{off} desligados");
+        if (settings > 0) parts.Add(settings == 1 ? "1 com outra configuração" : $"{settings} com outra configuração");
         if (different > 0) parts.Add(different == 1 ? "1 instalado com outro conteúdo" : $"{different} instalados com outro conteúdo");
         return string.Join(", ", parts);
     }

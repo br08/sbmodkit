@@ -75,6 +75,50 @@ public class DownloadReportTests
     }
 
     [Fact]
+    public void Script_com_os_mesmos_arquivos_e_outra_configuracao_e_o_mesmo_mod()
+    {
+        var installed = Script("ue4ss/Luz", "luz minha", Config("Enabled=1\nTemperature=7500", "print(1)"));
+        var inventory = Inventory(installed, Script("ue4ss/Sangue", "sangue", Config("A=1", "print(9)")));
+        var download = Download(
+            Script("Luz", "luz do autor", Config("Enabled=0\nTemperature=7500", "print(1)")),
+            Script("Sangue", "sangue novo", Config("A=1", "print(10)")));
+
+        var inspected = Assert.Single(DownloadReport.Compare([download], inventory));
+
+        Assert.Equal([InstallState.OtherSettings, InstallState.Different], inspected.Mods.Select(m => m.State));
+        Assert.Equal(["Enabled: 1 no instalado, 0 no download"], inspected.Mods[0].Changes.Select(c => c.Text));
+        Assert.Empty(inspected.Mods[1].Changes);
+        Assert.Equal("todos instalados, 1 com outra configuração", DownloadText.StateOf(Assert.Single(DownloadReport.Compare([Download(download.Mods[0], Script("Sangue", "sangue", null))], inventory))));
+        Assert.Equal("instalado, com outra configuração", DownloadText.StateOf(InstallState.OtherSettings));
+        Assert.Equal(DownloadStatus.Installed, Assert.Single(DownloadReport.Compare([Download(download.Mods[0])], inventory)).Status);
+    }
+
+    [Fact]
+    public void Aponta_as_teclas_que_um_mod_ligado_tambem_usa()
+    {
+        var light = Script("ue4ss/Luz", "luz", Config("", "RegisterKeyBind(Key.F9, function() end)\nRegisterKeyBind(Key.F10, function() end)"));
+        var dumper = Script("ue4ss/Dumper", "dumper", Config("", "RegisterKeyBind(Key.F10, {ModifierKey.CONTROL}, function() end)"));
+        var off = Script("ue4ss/Desligado", "desligado", Config("", "RegisterKeyBind(Key.F11, function() end)")) with { Enabled = false };
+        var oldBlood = Script("ue4ss/Sangue", "sangue antigo", Config("", "RegisterKeyBind(Key.INS, function() end)"));
+        var inventory = Inventory(light, dumper, off, oldBlood);
+        var blood = Script("Sangue", "sangue novo", Config("", "RegisterKeyBind(Key.F10, function() end)\nRegisterKeyBind(Key.F11, function() end)\nRegisterKeyBind(Key.INS, function() end)\nRegisterKeyBind(k, m, f)"));
+
+        var inspected = Assert.Single(DownloadReport.Compare([Download(blood, light)], inventory));
+
+        // O Ctrl+F10 é outra tecla; o desligado não conta; e o Sangue instalado seria substituído por este.
+        Assert.Equal(["F10 também é usada pelo Luz, que está ligado"], inspected.Mods[0].SharedKeys.Select(ScriptText.SharedOf));
+        Assert.Empty(inspected.Mods[1].SharedKeys);
+        Assert.Equal(["Luz"], inspected.SharedKeys.Select(s => s.Mod.Name));
+        Assert.Equal([("Ctrl+F10", 1)], Inventory(light, dumper, Script("ue4ss/Outro", "o", Config("", "RegisterKeyBind(Key.F10, {ModifierKey.CONTROL}, f)"))).KeyClashes().Select(c => (c.Key.Text, c.Mods.Count - 1)));
+        Assert.Empty(inventory.KeyClashes());
+    }
+
+    private static ScriptConfig Config(string cfg, string main) =>
+        SbModKit.Scanner.ScriptConfigReader.Read([("Luz.cfg", System.Text.Encoding.UTF8.GetBytes(cfg)), ("Scripts/main.lua", System.Text.Encoding.UTF8.GetBytes(main))]);
+
+    private static ModPackage Script(string id, string fingerprint, ScriptConfig? config) => Mod(id, fingerprint, [], kind: ModKind.Ue4ssLua) with { Config = config };
+
+    [Fact]
     public void As_frases_contam_os_mods_de_cada_tipo()
     {
         var download = Assert.Single(DownloadReport.Compare(
