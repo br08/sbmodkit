@@ -50,6 +50,7 @@ internal static class ScanCommand
             winner = x.Precedence.Winner?.Id,
             doubt = x.Precedence.Doubt,
         }),
+        keyClashes = inventory.KeyClashes().Select(c => new { key = c.Key.Text, c.Key.Key, c.Key.Modifiers, mods = c.Mods.Select(m => m.Id) }),
         warnings = inventory.Warnings,
     };
 
@@ -67,9 +68,14 @@ internal static class ScanCommand
             AnsiConsole.MarkupLineInterpolated($"[bold]{title}[/]: {mods.Count}{(off > 0 ? $" ({off} desligado{(off > 1 ? "s" : "")})" : "")}");
             // Mods em pak costumam passar de cem; os outros tipos cabem na tela.
             if (!all && mods.Count > 20) continue;
-            foreach (var mod in mods.OrderBy(m => m.Id, StringComparer.OrdinalIgnoreCase)) PrintMod(mod);
+            foreach (var mod in mods.OrderBy(m => m.Id, StringComparer.OrdinalIgnoreCase))
+            {
+                PrintMod(mod);
+                if (mod.Config is { } config) PrintConfig(config, "    ");
+            }
         }
         PrintOverlaps(inventory);
+        PrintKeyClashes(inventory);
         PrintWarnings(inventory);
     }
 
@@ -82,6 +88,37 @@ internal static class ScanCommand
         if (!mod.Enabled) notes.Add($"desligado: {mod.EnabledSource}");
         var id = mod.Enabled ? Markup.Escape(mod.Id) : $"[grey]{Markup.Escape(mod.Id)}[/]";
         AnsiConsole.MarkupLine($"  {id}{(notes.Count > 0 ? $" [grey]({Markup.Escape(string.Join("; ", notes))})[/]" : "")}");
+    }
+
+    /// <summary>As configurações de um script, arquivo por arquivo, e as teclas dele.</summary>
+    /// <param name="limit">Quantas configurações mostrar de cada arquivo.</param>
+    public static void PrintConfig(ScriptConfig config, string indent, int limit = int.MaxValue)
+    {
+        foreach (var file in config.Settings.GroupBy(s => s.File))
+        {
+            AnsiConsole.MarkupLineInterpolated($"{indent}{file.Key}: {MergeReport.Count(file.Count(), "configuração", "configurações")}");
+            foreach (var setting in file.Take(limit))
+            {
+                var section = setting.Section is null ? "" : $"[{setting.Section}] ";
+                AnsiConsole.MarkupLine($"{indent}  {Markup.Escape(section + setting.Text)}{(setting.Comment is { } comment ? $" [grey]· {Markup.Escape(comment)}[/]" : "")}");
+            }
+            if (file.Count() > limit) AnsiConsole.MarkupLineInterpolated($"{indent}  [grey]… e mais {file.Count() - limit}[/]");
+        }
+        if (config.Keys.Count > 0) AnsiConsole.MarkupLineInterpolated($"{indent}Teclas: {ScriptText.KeysOf(config)}");
+    }
+
+    private static void PrintKeyClashes(Inventory inventory)
+    {
+        if (!inventory.Mods.Any(m => m.Enabled && m.Config is { Keys.Count: > 0 })) return;
+        var clashes = inventory.KeyClashes();
+        AnsiConsole.WriteLine();
+        if (clashes.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[green]Nenhuma tecla é usada por mais de um mod ligado do UE4SS.[/]");
+            return;
+        }
+        AnsiConsole.MarkupLineInterpolated($"[bold]{MergeReport.Count(clashes.Count, "tecla usada", "teclas usadas")} por mais de um mod ligado do UE4SS[/] (com ela, os dois agem juntos):");
+        foreach (var clash in clashes) AnsiConsole.MarkupLineInterpolated($"  [yellow]{clash.Key.Text}[/] ← {string.Join(", ", clash.Mods.Select(m => m.Id))}");
     }
 
     private static void PrintOverlaps(Inventory inventory)

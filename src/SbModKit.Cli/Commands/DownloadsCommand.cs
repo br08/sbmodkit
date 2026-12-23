@@ -23,9 +23,9 @@ internal static class DownloadsCommand
     public static Command Create()
     {
         var query = new Argument<string?>("arquivo") { Description = "O nome de um arquivo baixado ou de um mod que está dentro dele, ou um trecho: mostra cada mod do arquivo. Sem isto, lista todos.", Arity = ArgumentArity.ZeroOrOne };
-        var all = new Option<bool>("--all") { Description = "Mostra todos os assets de cada mod." };
+        var all = new Option<bool>("--all") { Description = "Mostra todos os assets e todas as configurações de cada mod." };
         var json = new Option<bool>("--json") { Description = "Imprime tudo em JSON." };
-        var command = new Command("downloads", "O que há nos arquivos baixados (zip, 7z e rar), antes de instalar: os mods de cada um, se já estão instalados e com que mods disputariam arquivos. Só lê.") { query, all, json };
+        var command = new Command("downloads", "O que há nos arquivos baixados (zip, 7z e rar), antes de instalar: os mods de cada um, se já estão instalados e com que mods disputariam arquivos ou teclas. Só lê.") { query, all, json };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var report = await workspace.ScanDownloadsAsync(cancellation: cancellation);
@@ -84,6 +84,9 @@ internal static class DownloadsCommand
                 m.State,
                 installed = m.Installed?.Id,
                 rivals = m.Rivals.Select(r => new { r.Mod.Id, files = r.Count }),
+                changes = m.Changes.Count == 0 ? null : m.Changes.Select(c => new { c.Setting.File, c.Setting.Section, c.Setting.Name, c.Kind, c.Installed, c.Downloaded }),
+                sharedKeys = m.SharedKeys.Count == 0 ? null : m.SharedKeys.Select(s => new { key = s.Key.Text, s.Key.Key, s.Key.Modifiers, mod = s.Mod.Id }),
+                m.Mod.Config,
                 siblings = m.Siblings.Select(r => new { r.Mod.Id, files = r.Count }),
                 m.Mod.Files,
                 m.Mod.Assets,
@@ -120,8 +123,9 @@ internal static class DownloadsCommand
         if (download.Archive.PublishedAt is { } date) notes.Add($"{date:yyyy-MM-dd}");
         if (inspected.Mods.Count > 0) notes.Add(DownloadText.ContentsOf(inspected));
         // Numa seção de "todos" ou "nenhum", a situação já está no título, a não ser que haja um desligado.
-        if (inspected.Status == DownloadStatus.Partial || inspected.Mods.Any(m => m.State == InstallState.Disabled)) notes.Add(DownloadText.StateOf(inspected));
+        if (inspected.Status == DownloadStatus.Partial || inspected.Mods.Any(m => m.State is InstallState.Disabled or InstallState.OtherSettings)) notes.Add(DownloadText.StateOf(inspected));
         if (inspected.Rivals.Count > 0) notes.Add($"arquivos em comum com {DownloadText.NamesOf(inspected.Rivals)}");
+        if (inspected.SharedKeys.Count > 0) notes.Add($"teclas em comum com {DownloadText.NamesOf([.. inspected.SharedKeys.Select(s => new SharedFiles(s.Mod, 1)).DistinctBy(s => s.Mod.Id)])}");
         AnsiConsole.MarkupLine($"  {Markup.Escape(download.Title)}{(notes.Count > 0 ? $" [grey]({Markup.Escape(string.Join("; ", notes))})[/]" : "")}{((download.Problem ?? download.Note) is { } reason ? $": {Markup.Escape(reason)}" : "")}");
     }
 
@@ -173,6 +177,14 @@ internal static class DownloadsCommand
         foreach (var asset in mod.Assets.OrderBy(a => a.GamePath, StringComparer.OrdinalIgnoreCase).Take(limit)) AnsiConsole.MarkupLineInterpolated($"  {asset.GamePath} [grey]{asset.AssetClass}{(asset.ClassIsGuess ? " (pelo nome)" : "")}[/]");
         if (mod.Assets.Count > limit) AnsiConsole.MarkupLineInterpolated($"  [grey]… e mais {mod.Assets.Count - limit}[/]");
         foreach (var rival in inspected.Rivals) AnsiConsole.MarkupLineInterpolated($"  [yellow]![/] {MergeReport.Count(rival.Count, "arquivo", "arquivos")} em comum com {rival.Mod.Id}, que está ligado");
+        if (inspected.State == InstallState.OtherSettings)
+        {
+            AnsiConsole.MarkupLineInterpolated($"  O {inspected.Installed!.Id} instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}.");
+            foreach (var change in inspected.Changes) AnsiConsole.MarkupLineInterpolated($"    {change.Setting.File}: {change.Text}");
+            AnsiConsole.MarkupLine("  [grey]Instalar este por cima troca esses valores pelos do download.[/]");
+        }
+        if (mod.Config is { } config) ScanCommand.PrintConfig(config, "  ", limit);
+        foreach (var shared in inspected.SharedKeys) AnsiConsole.MarkupLineInterpolated($"  [yellow]![/] A tecla {ScriptText.SharedOf(shared)}");
         if (inspected.Siblings.Count > 0) AnsiConsole.MarkupLineInterpolated($"  [grey]Neste download, {DownloadText.NamesOf(inspected.Siblings)} também {(inspected.Siblings.Count == 1 ? "traz" : "trazem")} arquivos dele.[/]");
     }
 }
