@@ -6,7 +6,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Nomes dos pacotes:** os dos testes 3, 4 e 7 começam com `ZZ_`, porque foram gerados antes do resultado do teste 1. Hoje o pacote de um merge começa com `00_`, já que vale o mod que vem primeiro em ordem alfabética. Nestes testes, o nome não muda nada: depois da instalação, nenhum mod ligado traz os mesmos arquivos que eles.
 
-**Para desfazer:** os testes 2 a 4, o 6 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 13 desfaz no próprio roteiro. O teste 5 desfaz pela própria interface. O teste 10 termina trocando de volta para o seu perfil. O teste 11 tem a própria limpeza, no fim dele. Nos testes 1, 8 e 10, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
+**Para desfazer:** os testes 2 a 4, o 6 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 13 desfaz no próprio roteiro, e o 14 termina de volta no perfil `Custom Mods`. O teste 5 desfaz pela própria interface. O teste 10 termina trocando de volta para o seu perfil. O teste 11 tem a própria limpeza, no fim dele. Nos testes 1, 8 e 10, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
 
 ## 1. Qual mod vence quando dois trazem o mesmo arquivo (F0)
 
@@ -560,3 +560,48 @@ Nos passos 4 a 6, os mods originais estão em `~mods_disabled`. Se o Protótipo,
 Se o 3º não mudar no passo 6, a edição não chegou ao jogo. Se os quatro trajes aparecerem como no jogo sem mods, os pacotes não foram carregados. Anote nos dois casos.
 
 **Resultado:** no jogo, um traje editado aparece como pedido, e um merge de trajes que usam a pele de outro mod aparece igual aos originais. Com os pacotes no lugar dos mods, o 3º voltou a ser como no jogo, sem salto, e os outros três trajes ficaram como antes, sem a pele cinza. Depois de desfazer, os quatro voltaram a ser como no passo 3, e `~mods` ficou com os três mods originais. Feito em 2026-12-22.
+
+## 14. O merge sem câmera lenta instalado de vez (F5)
+
+O `00_SemCameraLenta_P` junta o RemoveSlowMotion e o DeadEnemy na `CharacterDeadTable`, como o pacote do teste 3, e ficou instalado no perfil `Custom Mods`. São as mesmas 866 mudanças, mas o pacote foi gerado de novo em 2026-12-22, com o programa de hoje. Este teste confere que ele tira a câmera lenta das mortes pela espada e compara com o perfil sem ele, em que a câmera lenta tem de aparecer.
+
+**De onde vem a câmera lenta.** O golpe que mata escolhe o tipo de morte, e a linha do inimigo na `CharacterDeadTable` diz que show toca para esse tipo:
+
+| Morte                              | Tipo, pela `SkillTable` | Show do jogo                       | Câmera lenta no jogo           |
+| ---------------------------------- | ----------------------- | ---------------------------------- | ------------------------------ |
+| Golpe do ataque comum (□)          | `Step1`                 | `Dead_Monster_SkillType_Step1`     | 25% da velocidade, por 0,25 s  |
+| Golpe do ataque forte (△)          | `Step2`                 | `Dead_Monster_SkillType_Step2`     | 20% da velocidade, por 0,35 s  |
+| Tiro                               | `Custom6`               | `Dead_Monster_SkillType_Range1`    | 30% da velocidade, por 0,3 s   |
+| Rastejador, por golpe de espada    | `Step1` ou `Step2`      | `Dead_Monster_AnimalRank`          | 50% da velocidade, por 0,3 s   |
+
+O DeadEnemy troca esses shows pelas versões `NoTimeScale` do próprio jogo, que não têm câmera lenta. O RemoveSlowMotion troca só o do tiro. Sem o pacote, vale a tabela do RemoveSlowMotion inteira, e por isso as mortes pela espada mantêm a câmera lenta (veja o teste 1).
+
+**Os inimigos** são do Grande Deserto, onde foi a sua última sessão: o **Grilo Mutilador** (`M_ClriketB`), que tem as três mortes da tabela, e o **Rastejador** (`M_Antlion`), o inimigo mais comum de lá. Mate cada um com um golpe comum de combo, de pé: uma execução, um contra-ataque, uma habilidade Beta ou Burst e a investida têm outros golpes e outros shows. A investida, em especial, tem câmera lenta no próprio golpe (veja o teste 3).
+
+**Sem o pacote**, com o jogo fechado:
+
+1. Troque para o perfil de antes: `sbmod profile use "Antes dos testes 2026-12-22"`. O plano deve dizer `1 sai, 2 entram`: sai o `00_SemCameraLenta_P`, e entram o RemoveSlowMotion e o DeadEnemy.
+2. Abra o jogo, carregue o save no Grande Deserto e mate:
+   - um Grilo Mutilador com o golpe final do ataque comum;
+   - outro com o golpe final do ataque forte;
+   - um terceiro com a arma de fogo;
+   - um Rastejador com a espada.
+3. Feche o jogo.
+
+**Com o pacote:**
+
+4. Volte ao seu perfil: `sbmod profile use "Custom Mods"`. O plano deve dizer `2 saem, 1 entra`.
+5. Abra o jogo e mate os mesmos inimigos, do mesmo jeito. Feche o jogo.
+
+| Morte                                     | Sem o pacote, esperado  | Sem o pacote, visto | Com o pacote, esperado | Com o pacote, visto |
+| ----------------------------------------- | ----------------------- | ------------------- | ---------------------- | ------------------- |
+| Grilo Mutilador, golpe final comum (□)    | câmera lenta breve      |                     | nenhuma                |                     |
+| Grilo Mutilador, golpe final forte (△)    | câmera lenta mais longa |                     | nenhuma                |                     |
+| Grilo Mutilador, tiro                     | nenhuma                 |                     | nenhuma                |                     |
+| Rastejador, espada                        | câmera lenta leve       |                     | nenhuma                |                     |
+
+O teste só vale se a câmera lenta aparecer sem o pacote, em alguma das mortes pela espada: é ela que mostra que dá para vê-la. Se não aparecer em nenhuma, anote assim mesmo; o sinal é curto demais, e vale outra forma de medir. O tiro serve de comparação ao contrário: nos dois perfis, ele fica sem câmera lenta.
+
+Se uma morte pela espada tiver câmera lenta com o pacote, anote o inimigo e o golpe.
+
+**Depois do teste:** os mods ficam como antes, no perfil `Custom Mods`. Confira com `sbmod profile`: ele deve aparecer como o de agora.
