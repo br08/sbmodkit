@@ -11,6 +11,8 @@ public enum InstallState
     Disabled,
     /// <summary>Há um mod com este nome e outro conteúdo: outra versão, ou esta com algum arquivo mudado.</summary>
     Different,
+    /// <summary>Um script do UE4SS com este nome está instalado, com os mesmos arquivos e outra configuração.</summary>
+    OtherSettings,
 }
 
 /// <summary>Um mod e quantos arquivos ele tem em comum com outro.</summary>
@@ -25,7 +27,16 @@ public sealed record SharedFiles(ModPackage Mod, int Count);
 /// <param name="Siblings">Os outros mods do mesmo download que trazem algum dos arquivos dele.</param>
 public sealed record InspectedMod(ModPackage Mod, InstallState State, ModPackage? Installed, IReadOnlyList<SharedFiles> Rivals, IReadOnlyList<SharedFiles> Siblings)
 {
-    public bool IsInstalled => State is InstallState.Installed or InstallState.Disabled;
+    public bool IsInstalled => State is InstallState.Installed or InstallState.Disabled or InstallState.OtherSettings;
+
+    /// <summary>As configurações com outro valor no instalado, quando só a configuração difere; vazia nos outros casos.</summary>
+    public IReadOnlyList<SettingChange> Changes { get; init; } = [];
+
+    /// <summary>
+    /// As teclas dele que um mod ligado também usa. Vazia se ele já está ligado, como os <see cref="Rivals"/>. O de mesmo nome
+    /// não conta, porque instalar este o substituiria.
+    /// </summary>
+    public IReadOnlyList<SharedKey> SharedKeys { get; init; } = [];
 }
 
 /// <summary>O que há para fazer com um download.</summary>
@@ -55,6 +66,9 @@ public sealed record InspectedDownload(Download Download, IReadOnlyList<Inspecte
         _ => DownloadStatus.Partial,
     };
 
+    /// <summary>As teclas que algum dos mods dele usaria junto com um mod ligado.</summary>
+    public IReadOnlyList<SharedKey> SharedKeys { get; } = [.. Mods.SelectMany(m => m.SharedKeys).DistinctBy(s => (s.Key.Identity, s.Mod.Id))];
+
     /// <summary>Os mods ligados com que algum dos mods dele disputaria arquivos; primeiro os que têm mais arquivos em comum.</summary>
     public IReadOnlyList<SharedFiles> Rivals { get; } =
     [
@@ -79,6 +93,7 @@ public sealed record DownloadReport(string Folder, IReadOnlyList<InspectedDownlo
         var byContent = inventory.Mods.ToLookup(m => m.Fingerprint, StringComparer.Ordinal);
         var byName = inventory.Mods.ToLookup(m => (FamilyOf(m.Kind), m.Name.ToUpperInvariant()));
         var enabled = OwnersOf(inventory.Mods.Where(m => m.Enabled));
+        var scripts = inventory.Mods.Where(m => m.Enabled && m.Config is not null).ToList();
         return [.. downloads.Select(d =>
         {
             var siblings = OwnersOf(d.Mods);
@@ -93,10 +108,23 @@ public sealed record DownloadReport(string Folder, IReadOnlyList<InspectedDownlo
                     (_, not null) => InstallState.Different,
                     _ => InstallState.Absent,
                 };
-                return new InspectedMod(m, state, installed, state == InstallState.Installed ? [] : SharedWith(m, enabled, installed), SharedWith(m, siblings, m));
+                var changes = state == InstallState.Different && m.Config is { } mine && installed?.Config is { } theirs ? mine.ChangesFrom(theirs) : null;
+                if (changes is not null) state = InstallState.OtherSettings;
+                return new InspectedMod(m, state, installed, state == InstallState.Installed ? [] : SharedWith(m, enabled, installed), SharedWith(m, siblings, m))
+                {
+                    Changes = changes ?? [],
+                    SharedKeys = state == InstallState.Installed ? [] : KeysSharedWith(m, scripts, installed),
+                };
             })]);
         })];
     }
+
+    private static IReadOnlyList<SharedKey> KeysSharedWith(ModPackage mod, IReadOnlyList<ModPackage> scripts, ModPackage? except) => mod.Config is null ? [] :
+    [
+        .. mod.Config.KnownKeys.DistinctBy(k => k.Identity)
+            .SelectMany(k => scripts.Where(s => !ReferenceEquals(s, except) && s.Config!.KnownKeys.Any(k.IsSameAs)).Select(s => new SharedKey(k, s)))
+            .OrderBy(s => s.Mod.Name, StringComparer.OrdinalIgnoreCase),
+    ];
 
     private static ILookup<string, ModPackage> OwnersOf(IEnumerable<ModPackage> mods) => mods
         .SelectMany(m => m.Assets.Select(a => a.GamePath).Distinct(StringComparer.OrdinalIgnoreCase).Select(path => (Path: path, Mod: m)))

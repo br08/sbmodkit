@@ -37,6 +37,9 @@ public sealed partial class ModDetailViewModel : ObservableObject
     /// <summary>O mod mudou de lugar: os avisos da varredura são outros, e os da comparação continuam.</summary>
     partial void OnItemChanged(ModItem oldValue, ModItem newValue)
     {
+        OnPropertyChanged(nameof(ConfigFiles));
+        OnPropertyChanged(nameof(HasConfig));
+        OnPropertyChanged(nameof(KeysText));
         if (oldValue is null) return;
         foreach (var warning in oldValue.Warnings) Warnings.Remove(warning);
         for (var i = 0; i < newValue.Warnings.Count; i++) Warnings.Insert(i, newValue.Warnings[i]);
@@ -56,6 +59,14 @@ public sealed partial class ModDetailViewModel : ObservableObject
     public string FilesText => string.Join('\n', Item.Mod.Assets.Select(a => $"{a.GamePath}  ·  {a.AssetClass}").Order(StringComparer.OrdinalIgnoreCase));
 
     public bool HasFiles => Item.Mod.Assets.Count > 0;
+
+    /// <summary>Os arquivos de configuração de um script, com as configurações de cada um.</summary>
+    public IReadOnlyList<ScriptFileItem> ConfigFiles => ScriptFileItem.Of(Item.Mod.Config);
+
+    public bool HasConfig => Item.Mod.Config is { Settings.Count: > 0 };
+
+    /// <summary>"Teclas: F9, Page Up e F10"; nulo se o script não usa nenhuma.</summary>
+    public string? KeysText => Item.Mod.Config is { Keys.Count: > 0 } config ? $"Teclas: {ScriptText.KeysOf(config)}." : null;
 
     public ObservableCollection<GroupViewModel> Groups { get; } = [];
 
@@ -103,7 +114,12 @@ public sealed partial class ModDetailViewModel : ObservableObject
     {
         if (!Item.Mod.IsMergeable)
         {
-            Summary = "Este tipo de mod aparece aqui só para você saber que está instalado. O programa não compara nem edita o que ele faz.";
+            Summary = Item.Mod.Config switch
+            {
+                { Settings.Count: > 0 } => "O programa não compara nem edita o que um script faz. Abaixo estão as configurações que o autor deixa mudar, lidas sem rodar o script, e as teclas que ele usa.",
+                { Keys.Count: > 0 } => "O programa não compara nem edita o que um script faz. Este não tem configurações para mudar; abaixo estão as teclas que ele usa.",
+                _ => "Este tipo de mod aparece aqui só para você saber que está instalado. O programa não compara nem edita o que ele faz.",
+            };
             return;
         }
         IsLoading = true;

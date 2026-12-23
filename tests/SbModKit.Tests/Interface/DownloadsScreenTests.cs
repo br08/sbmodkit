@@ -84,6 +84,43 @@ public class DownloadsScreenTests
         screen.AssertNoBindingErrors();
     }
 
+    [AvaloniaFact]
+    public async Task Script_com_outra_configuracao_e_teclas_em_comum()
+    {
+        static ScriptConfig Config(string cfg, string main) =>
+            SbModKit.Scanner.ScriptConfigReader.Read([("Luz.cfg", System.Text.Encoding.UTF8.GetBytes(cfg)), ("Scripts/main.lua", System.Text.Encoding.UTF8.GetBytes(main))]);
+        var kit = new FakeKit();
+        var light = Samples.Script("CharacterLightControl") with { Name = "CharacterLightControl", Fingerprint = "minha", Config = Config("Enabled=1\nTemperature=7500\nAnglePitch=-10", "RegisterKeyBind(Key.F9, function() end)\nRegisterKeyBind(Key.F10, function() end)") };
+        kit.Mods.Add(light);
+        kit.Downloads.AddRange(
+        [
+            Samples.Download("CharacterLightControl 3972 4 2026-10-17T18-42Z GexC8iZpo.zip", 7, light with { Fingerprint = "do autor", Config = Config("Enabled=0\nTemperature=6500\nAnglePitch=0", "RegisterKeyBind(Key.F9, function() end)\nRegisterKeyBind(Key.F10, function() end)") }),
+            Samples.Download("UltraViolence-2.1.1.zip", 8, Samples.Script("UltraViolenceBlood") with { Name = "UltraViolenceBlood", Config = Config("", "-- SETTINGS\nlocal TOGGLE = Key.F10\nRegisterKeyBind(TOGGLE, function() end)\nRegisterKeyBind(Key.F11, function() end)") }),
+        ]);
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        screen.Pump();
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadsViewModel));
+        var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
+
+        Assert.Equal([("UltraViolence-2.1.1", true), ("CharacterLightControl", false)], downloads.Items.Select(d => (d.Title, d.HasSharedKeys)));
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadItem { Title: "CharacterLightControl" }));
+        var mod = Assert.Single(downloads.Detail!.Mods);
+        Assert.Equal("instalado, com outra configuração", mod.State);
+        Assert.Contains("só a configuração muda, em 3 valores: Enabled, Temperature e AnglePitch", mod.Difference);
+        screen.Click(screen.Find<ToggleButton>(b => b.DataContext == mod && b.IsVisible && ((b.Content as TextBlock)?.Text ?? "").Contains("configurações")));
+        Assert.True(mod.IsConfigOpen);
+        screen.Save("10e-downloads-configuracao-do-script");
+
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadItem { Title: "UltraViolence-2.1.1" }));
+        var blood = Assert.Single(downloads.Detail!.Mods);
+        Assert.Equal("Teclas: F10 e F11.", blood.Keys);
+        Assert.Equal("A tecla F10 também é usada pelo CharacterLightControl, que está ligado.", blood.SharedKeys);
+        screen.Save("10f-downloads-teclas-em-comum");
+        screen.AssertNoBindingErrors();
+    }
+
     [Fact]
     public async Task Os_mais_novos_vem_primeiro_com_a_situacao_de_cada_um()
     {

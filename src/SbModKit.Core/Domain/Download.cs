@@ -19,7 +19,8 @@ public sealed record ArchivedFile(string Path, long Size, DateTimeOffset? Date)
 /// <param name="Id">O caminho dele dentro do arquivo, sem extensão.</param>
 /// <param name="Files">Caminhos dentro do arquivo.</param>
 /// <param name="Detail">O que há de incomum nele, como um trio incompleto.</param>
-public sealed record ArchivedMod(string Id, string Name, ModKind Kind, IReadOnlyList<string> Files, string Fingerprint, string? Detail);
+/// <param name="Config">A configuração e as teclas de um mod do UE4SS; nula nos outros tipos, e num lido antes de o programa as ler.</param>
+public sealed record ArchivedMod(string Id, string Name, ModKind Kind, IReadOnlyList<string> Files, string Fingerprint, string? Detail, ScriptConfig? Config = null);
 
 /// <summary>O que já se sabe de um arquivo compactado, para não abri-lo de novo.</summary>
 public sealed record ArchiveContent

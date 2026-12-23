@@ -24,6 +24,9 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
 
     public bool HasWarnings => Warnings.Count > 0;
 
+    /// <summary>As teclas dele que outro mod ligado do UE4SS também usa, uma frase para cada.</summary>
+    public IReadOnlyList<string> SharedKeys { get; init; } = [];
+
     /// <summary>Dá para ligá-lo pelo programa.</summary>
     public bool CanTurnOn => Mod.CanToggle && IsOff;
 

@@ -56,8 +56,8 @@ dotnet run --project src/SbModKit.Cli -- <comando>
 
 | Comando | O que faz |
 |---|---|
-| `scan` | Inventário dos mods, dos arquivos que mais de um traz e de qual deles vale hoje; aponta os mods sem efeito nenhum. |
-| `downloads [arquivo]` | O que há nos arquivos baixados, com o motivo de cada um que não deu para ler; ou os mods de um deles, com os assets de cada um. |
+| `scan` | Inventário dos mods, dos arquivos que mais de um traz e de qual deles vale hoje; aponta os mods sem efeito nenhum. Dos scripts do UE4SS, mostra a configuração e as teclas, e aponta as teclas que mais de um usa. |
+| `downloads [arquivo]` | O que há nos arquivos baixados, com o motivo de cada um que não deu para ler; ou os mods de um deles, com os assets de cada um. Num script, diz se só a configuração difere da instalada e que teclas ele usaria junto com um mod ligado. |
 | `diff <mod>` | O que um mod muda, em grupos explicados. Aqui e nos comandos seguintes, o mod pode ser o caminho de um zip, 7z, rar ou `.utoc` que não está instalado; de um arquivo com vários, `Cores.zip/Azul_P` escolhe um. |
 | `conflicts [mods…]` | O que os mods disputam, qual vale hoje e o que um merge juntaria sozinho. Inclui os de LogicMods, que só são comparados pelo conteúdo. |
 | `edit <mod> --off <grupo> --set <entrada=valor>` | Gera uma versão do mod sem alguns grupos ou com valores trocados. Sem nenhum dos dois, gera o mod só com as células malformadas consertadas. |

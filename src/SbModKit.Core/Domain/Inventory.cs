@@ -82,6 +82,9 @@ public sealed record ModPackage
 
     public IReadOnlyList<ProvidedAsset> Assets { get; init; } = [];
 
+    /// <summary>A configuração e as teclas de um mod do UE4SS; nula nos outros tipos.</summary>
+    public ScriptConfig? Config { get; init; }
+
     /// <summary>Só trios Zen e paks legacy de <c>~mods</c> podem ser editados e mesclados.</summary>
     public bool IsMergeable => Kind is ModKind.Zen or ModKind.LegacyPak;
 
@@ -141,6 +144,20 @@ public sealed record Inventory(
             .Where(x => x.Mods.Count > 1)
             .Select(x => new AssetEntry(x.Asset.GamePath, (x.Exact ?? x.Asset).AssetClass, x.Exact is null, x.Mods))
             .OrderBy(e => e.GamePath, StringComparer.OrdinalIgnoreCase),
+    ];
+
+    /// <summary>As teclas que mais de um mod ligado do UE4SS usa, com os mesmos modificadores.</summary>
+    public IReadOnlyList<KeyClash> KeyClashes() => KeyClashesOf(Mods.Where(m => m.Enabled));
+
+    public static IReadOnlyList<KeyClash> KeyClashesOf(IEnumerable<ModPackage> mods) =>
+    [
+        .. mods
+            .Where(m => m.Config is not null)
+            .SelectMany(m => m.Config!.KnownKeys.DistinctBy(k => k.Identity).Select(k => (Mod: m, Key: k)))
+            .GroupBy(x => x.Key.Identity)
+            .Select(g => new KeyClash(g.First().Key, [.. g.Select(x => x.Mod).DistinctBy(m => m.Id)]))
+            .Where(c => c.Mods.Count > 1)
+            .OrderBy(c => c.Key.Text, StringComparer.OrdinalIgnoreCase),
     ];
 
     /// <summary>Procura mods por nome ou ID; aceita um trecho se ele não for ambíguo.</summary>

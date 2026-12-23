@@ -34,6 +34,8 @@ public sealed record DownloadItem(InspectedDownload Inspected)
 
     public bool HasRivals => Inspected.Rivals.Count > 0;
 
+    public bool HasSharedKeys => Inspected.SharedKeys.Count > 0;
+
     public bool IsUnreadable => Inspected.Status == DownloadStatus.Unreadable;
 
     /// <summary>O trecho está no nome do download ou no de um dos mods dele.</summary>
@@ -55,10 +57,30 @@ public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspect
 
     public string State => DownloadText.StateOf(inspected.State);
 
-    /// <summary>Há na instalação um mod com este nome, mas não é este.</summary>
-    public bool IsDifferent => inspected.State == InstallState.Different;
+    /// <summary>Há na instalação um mod com este nome, mas não é este, ou é este com outra configuração.</summary>
+    public bool IsDifferent => inspected.State is InstallState.Different or InstallState.OtherSettings;
 
-    public string? Difference => IsDifferent ? $"O {inspected.Installed!.Name} que está instalado tem outro conteúdo: é outra versão, ou é esta com algum arquivo mudado." : null;
+    public string? Difference => inspected.State switch
+    {
+        InstallState.Different => $"O {inspected.Installed!.Name} que está instalado tem outro conteúdo: é outra versão, ou é esta com algum arquivo mudado.",
+        InstallState.OtherSettings => $"O {inspected.Installed!.Name} que está instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}. Instalar este por cima troca esses valores pelos do download."
+            + string.Concat(inspected.Changes.Select(c => $"\n    {c.Text}")),
+        _ => null,
+    };
+
+    /// <summary>"Teclas: F6 e F7."; nulo se ele não usa nenhuma.</summary>
+    public string? Keys => _mod.Config is { Keys.Count: > 0 } config ? $"Teclas: {ScriptText.KeysOf(config)}." : null;
+
+    /// <summary>As teclas dele que um mod ligado também usa, uma por linha; nulo se não há nenhuma.</summary>
+    public string? SharedKeys => inspected.SharedKeys.Count == 0 ? null : string.Join('\n', inspected.SharedKeys.Select(s => $"A tecla {ScriptText.SharedOf(s)}."));
+
+    /// <summary>"13 configurações em CharacterLight.cfg"; nulo se ele não tem nenhuma.</summary>
+    public string? ConfigHeader => _mod.Config is { Settings.Count: > 0 } config ? ScriptText.SummaryOf(config) : null;
+
+    public string ConfigText => _mod.Config is { } config ? ScriptFileItem.TextOf(config) : "";
+
+    [ObservableProperty]
+    public partial bool IsConfigOpen { get; set; }
 
     /// <summary>Os mods ligados que trazem algum dos arquivos dele, um por linha; nulo se não há nenhum.</summary>
     public string? Rivals => inspected.Rivals.Count == 0 ? null

@@ -90,6 +90,45 @@ public sealed class DownloadScannerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_configuracao_do_script_e_lida_no_download_e_comparada_com_a_instalada()
+    {
+        (string Name, byte[] Content)[] script = [("Luz/Scripts/main.lua", "RegisterKeyBind(Key.F9, function() end)"u8.ToArray()), ("Luz/Luz.cfg", "Enabled=0\nTemperature=6500"u8.ToArray())];
+        var file = Download("Luz 3972 4 2026-10-17T18-42Z GexC8iZpo.zip");
+        Archives.Write(file, "zip", script);
+        var game = new GameLayout(_root.Combine("jogo"));
+        Install(game.Ue4ssMods, [script[0], ("Luz/Luz.cfg", "Enabled=1\nTemperature=6500"u8.ToArray()), ("mods.txt", "Luz : 1"u8.ToArray())]);
+
+        var installed = await new GameScanner(_fixture.Retoc, _fixture.Repak, FileHasher.Instance).ScanAsync(game, new GameBuild(new string('0', 64), DateTimeOffset.UnixEpoch), _downloads, Cancellation);
+        var download = Assert.Single(await Scanner().ScanAsync(_downloads, Cancellation));
+
+        var mod = Assert.Single(download.Mods);
+        Assert.Equal(["Enabled = 0", "Temperature = 6500"], mod.Config!.Settings.Select(s => s.Text));
+        Assert.Equal(["F9"], mod.Config.Keys.Select(k => k.Key));
+        var inspected = Assert.Single(Assert.Single(DownloadReport.Compare([download], installed)).Mods);
+        Assert.Equal(InstallState.OtherSettings, inspected.State);
+        Assert.Equal(["Enabled: 1 no instalado, 0 no download"], inspected.Changes.Select(c => c.Text));
+
+        // Da segunda vez, vem do cache, sem as ferramentas.
+        var blind = new DownloadScanner(null!, null!, null, new ModIndex(_database, "jogo"), new ArchiveIndex(_database), _root.Combine("cache", "tmp"));
+        Assert.Equal(mod.Config, Assert.Single(Assert.Single(await blind.ScanAsync(_downloads, Cancellation)).Mods).Config, new ConfigComparer());
+
+        // Um guardado antes de o programa ler configurações é lido de novo.
+        var index = new ArchiveIndex(_database);
+        var saved = index.Find(new FileInfo(file))!;
+        index.Save(new FileInfo(file), saved with { Mods = [.. saved.Mods!.Select(m => m with { Config = null })] });
+        Assert.NotNull(Assert.Single(Assert.Single(await Scanner().ScanAsync(_downloads, Cancellation)).Mods).Config);
+    }
+
+    /// <summary>Compara pelo conteúdo: as listas dentro da configuração não são iguais por referência.</summary>
+    private sealed class ConfigComparer : IEqualityComparer<ScriptConfig?>
+    {
+        public bool Equals(ScriptConfig? x, ScriptConfig? y) =>
+            x is not null && y is not null && x.CodeFingerprint == y.CodeFingerprint && x.Settings.SequenceEqual(y.Settings) && x.Keys.Select(k => k.Identity).SequenceEqual(y.Keys.Select(k => k.Identity));
+
+        public int GetHashCode(ScriptConfig? obj) => obj?.CodeFingerprint.GetHashCode() ?? 0;
+    }
+
+    [Fact]
     public async Task O_que_ja_foi_olhado_vem_do_cache_ate_o_arquivo_mudar()
     {
         var file = Download("Cores.zip");

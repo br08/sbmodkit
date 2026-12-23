@@ -32,6 +32,7 @@
                 <StackPanel Orientation="Horizontal">
                   <Border Classes="tag" IsVisible="{Binding State, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,2,6,0"><TextBlock Text="{Binding State}" /></Border>
                   <Border Classes="tag attention" IsVisible="{Binding HasRivals}" Margin="0,2,6,0"><TextBlock Text="arquivos em comum" /></Border>
+                  <Border Classes="tag attention" IsVisible="{Binding HasSharedKeys}" Margin="0,2,6,0"><TextBlock Text="teclas em comum" /></Border>
                   <Border Classes="tag attention" IsVisible="{Binding IsUnreadable}" Margin="0,2,6,0"><TextBlock Text="não deu para ler" /></Border>
                 </StackPanel>
               </StackPanel>
@@ -84,6 +85,10 @@
                             </Grid>
                             <TextBlock Classes="wrap" Text="{Binding Difference}" IsVisible="{Binding Difference, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Classes="warn" Text="{Binding Rivals}" IsVisible="{Binding Rivals, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Classes="wrap" Text="{Binding Keys}" IsVisible="{Binding Keys, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Classes="warn wrap" Text="{Binding SharedKeys}" IsVisible="{Binding SharedKeys, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <ToggleButton Classes="quiet" HorizontalAlignment="Left" IsChecked="{Binding IsConfigOpen}" IsVisible="{Binding ConfigHeader, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="Ver as configurações que o autor deixa mudar"><TextBlock Text="{Binding ConfigHeader}" /></ToggleButton>
+                            <SelectableTextBlock Text="{Binding ConfigText}" IsVisible="{Binding IsConfigOpen}" FontSize="12" TextWrapping="Wrap" />
                             <TextBlock Classes="muted small wrap" Text="{Binding Siblings}" IsVisible="{Binding Siblings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <SelectableTextBlock Text="{Binding FilesText}" IsVisible="{Binding IsOpen}" FontSize="12" TextWrapping="Wrap" />
                           </StackPanel>

@@ -110,6 +110,39 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    public async Task Script_com_configuracao_e_tecla_em_comum()
+    {
+        static ScriptConfig Config(string cfg, string main) =>
+            SbModKit.Scanner.ScriptConfigReader.Read([("CharacterLight.cfg", System.Text.Encoding.UTF8.GetBytes(cfg)), ("Scripts/main.lua", System.Text.Encoding.UTF8.GetBytes(main))]);
+        var kit = new FakeKit();
+        kit.Mods.AddRange(
+        [
+            Samples.Script("ue4ss/CharacterLightControl") with
+            {
+                Name = "CharacterLightControl",
+                Config = Config("Enabled=1\n; Brilho, de 0 a 10\nIntensity=0.5\nTemperature=7500", "RegisterKeyBindAsync(Key.F9, {}, function() end)\nRegisterKeyBindAsync(Key.PAGE_UP, {}, function() end)"),
+            },
+            Samples.Script("ue4ss/LineTraceMod") with { Name = "LineTraceMod", Config = Config("", "RegisterKeyBind(Key.F9, GetObjectName)") },
+        ]);
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        screen.Pump();
+        var mods = (ModsViewModel)shell.Page!;
+        mods.Selected = mods.Items.Single(i => i.Name == "CharacterLightControl");
+        screen.Pump();
+        var detail = mods.Detail!;
+
+        Assert.True(detail.HasConfig);
+        Assert.Equal("Teclas: F9 e Page Up.", detail.KeysText);
+        Assert.Equal(["F9 também é usada pelo LineTraceMod, que está ligado."], detail.Item.SharedKeys);
+        Assert.Equal(["Enabled = 1", "Intensity = 0.5", "Temperature = 7500"], detail.ConfigFiles.Single().Settings.Select(s => s.Text));
+        Assert.Equal("Brilho, de 0 a 10", detail.ConfigFiles.Single().Settings[1].Comment);
+        screen.Save("1c-mods-script-com-configuracao");
+        screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
     public async Task Instalar_compactando_os_mods_que_saem()
     {
         var (screen, shell, _) = await OpenAsync();

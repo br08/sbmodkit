@@ -58,6 +58,43 @@
         </Border>
         <TextBlock Classes="wrap" Text="{Binding Summary}" IsVisible="{Binding !CanEdit}" />
 
+        <Border Classes="card" IsVisible="{Binding KeysText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <StackPanel Spacing="4">
+            <SelectableTextBlock Text="{Binding KeysText}" TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{Binding Item.SharedKeys}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="warn wrap" Text="{Binding}" Margin="0,2" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding ConfigFiles}" IsVisible="{Binding HasConfig}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ScriptFileItem">
+              <Border Classes="card" Margin="0,0,0,10">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="subtitle" Text="{Binding Header}" Margin="0,0,0,6" />
+                  <ItemsControl ItemsSource="{Binding Settings}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ScriptSettingItem">
+                        <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,4">
+                          <StackPanel Spacing="2">
+                            <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted small wrap" Text="{Binding Comment}" IsVisible="{Binding HasComment}" />
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
         <Border Classes="card" IsVisible="{Binding HasDependents}" Background="{DynamicResource WarnBrush}" BorderThickness="0">
           <StackPanel Spacing="4">
             <TextBlock Classes="subtitle" Foreground="{DynamicResource WarnTextBrush}" Text="Isso também desfaz" />
