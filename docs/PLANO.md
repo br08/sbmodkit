@@ -324,7 +324,8 @@ Cada fase só termina quando os critérios de aceite passam.
 - Ligar e desligar mods pela tela **Mods**. **Feito** ([F9-LIGAR.md](F9-LIGAR.md)), conferido no jogo pelo teste 12.
   - **Aceite**: desligar e religar um mod pela tela deixa `~mods` igual ao que era, byte a byte, sempre com plano e confirmação.
 - Descrições por LLM (§6.5).
-- Leitura de configs Lua do UE4SS para o inventário.
+- Leitura de configs Lua do UE4SS para o inventário. **Desenhado** ([F9-UE4SS.md](F9-UE4SS.md)): as configurações e as teclas de cada mod, lidas sem executar nenhum script, a comparação com o download quando só a configuração muda e as teclas em comum.
+  - **Aceite**: os 6 mods com configuração, instalados ou baixados, mostram cada configuração com nome, valor e comentário do autor; o CharacterLightControl instalado aparece como o do download com 3 configurações diferentes; e as 4 teclas que os downloads disputariam com mods ligados são apontadas.
 - Editar e juntar os mods de traje que eram recusados por citar arquivos de outro mod. **Feito** ([F9-TRAJES.md](F9-TRAJES.md)), conferido no jogo pelo teste 13: a extração põe ao lado do mod os vizinhos que têm o que ele cita e descobre o nome da física que ninguém tem; a conferência relê com os mesmos vizinhos e não acusa diferença só na grafia de uma pasta; o programa avisa de que mods o pacote precisa ligados. Dos 97 mods em pak instalados, só 5 continuam recusados, com o motivo. Copiar o chunk Zen cru, sem conversão, como estava antes neste plano, foi descartado: o `pack-raw` do retoc não refaz o cabeçalho do container.
   - **Aceite**: os mods aceitos podem ser editados e juntados, com cada arquivo inteiro no pacote, e no jogo um traje editado aparece como pedido.
 - Medir no jogo o que o teste 1 não cobriu, para o programa dizer qual mod vale também nesses casos: caracteres especiais e acentos, pasta cujo nome é o começo do de outra, número antes do `_P`, pak sem `_P` ou sem container, `LogicMods` contra `~mods` e arquivos do `.pak` fora do container. **Feito** pelo teste 11 ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)).
@@ -363,10 +364,12 @@ Cada fase só termina quando os critérios de aceite passam.
 
 ## 12. Decisões em aberto
 
-1. **Stack**: C#/.NET 8 + UAssetAPI (recomendado) ou Python reaproveitando o StellarTool.
-2. **Interface**: Avalonia (multiplataforma; útil para quem joga no Linux/Steam Deck) ou WPF (só Windows, mais simples).
-3. **Escopo do merge de `SBShowData`**: entra na v1 ou fica para depois?
-4. **Nome do projeto.**
+Nenhuma. As quatro que estavam aqui foram decididas durante a implementação. Os números são os das decisões em [DECISOES.md](DECISOES.md), onde está o motivo de cada uma:
+
+1. **Stack**: C# com UAssetAPI, em .NET 10 em vez do .NET 8 (#1).
+2. **Interface**: Avalonia, que roda no Windows e no Linux/Steam Deck (#5).
+3. **Merge de `SBShowData`**: entrou, na F6, por objeto e propriedade (#26 a #28), e foi conferido no jogo pelo teste 4.
+4. **Nome do projeto**: SBModKit, com a linha de comando `sbmod`.
 
 ---
 
