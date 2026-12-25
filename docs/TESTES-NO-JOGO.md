@@ -653,10 +653,10 @@ Cada conferência mostra um dos mods funcionando:
 | Tempo dos inimigos marcados pelo drone     | 30 s, ou 31 s com a melhoria          | ~30 s                         |
 | Equilíbrio tirado por um Bloqueio Perfeito | 6                                     | 6                             |
 | O traje muda quando o escudo zera          | sim, uma troca só, como antes         | sim, uma vez só               |
-| O traje volta quando o escudo se recupera  | sim                                   | não anotado                   |
+| O traje volta quando o escudo se recupera  | sim                                   | sim                           |
 
 Se o traje mudar duas vezes seguidas, piscar ou não voltar, anote qual traje a EVE usava.
 
 **Depois do teste:** se tudo der certo, guarde o conjunto novo no seu perfil, com `sbmod profile save "Custom Mods" --replace`. Se algo der errado, `sbmod rollback 00_AllInOne_ESE_P` devolve o ESE-Shield e o Modified Execution Damage editado.
 
-**Resultado:** os três mods funcionam juntos num pacote só. A Taxa de Crít. e a varredura do drone mostram o All-in-One; o Bloqueio Perfeito, o Modified Execution Damage; e a troca de traje, o ESE-Shield, que mudou o traje uma vez só, sem a do All-in-One por cima. Os Componentes Mk2 não foram testados, porque só existem no Novo Jogo+, que você ainda não tem; no pacote, os valores deles são os da tabela. O jogo não travou. Feito em 2026-12-25.
+**Resultado:** os três mods funcionam juntos num pacote só. A Taxa de Crít. e a varredura do drone mostram o All-in-One; o Bloqueio Perfeito, o Modified Execution Damage; e a troca de traje, o ESE-Shield, que mudou o traje uma vez só, sem a do All-in-One por cima, e o devolveu quando o escudo se recuperou. Os Componentes Mk2 não foram testados, porque só existem no Novo Jogo+, que você ainda não tem; no pacote, os valores deles são os da tabela. O jogo não travou. O conjunto novo ficou guardado no perfil `Custom Mods`. Feito em 2026-12-25.
