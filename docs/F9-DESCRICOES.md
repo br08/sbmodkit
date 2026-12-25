@@ -1,6 +1,8 @@
-# F9: descrições escritas por um modelo de linguagem (desenho)
+# F9: descrições escritas por um modelo de linguagem (descartado)
 
-O item 5 da §6 do [PLANO](PLANO.md) prevê mandar um grupo de mudanças, com o contexto do grafo, a um modelo de linguagem, que escreve a descrição. As descrições ficam em cache e podem ser editadas. Este é o desenho, com o que foi medido em 2026-12-22.
+> **Descartado** por decisão do usuário, em 2026-12-25. Nada do que está aqui foi programado, e nada está pendente. O desenho fica só como registro.
+
+O item 5 da §6 do [PLANO](PLANO.md) previa mandar um grupo de mudanças, com o contexto do grafo, a um modelo de linguagem, que escreve a descrição. As descrições ficam em cache e podem ser editadas. Este é o desenho, com o que foi medido em 2026-12-22.
 
 **Aceite proposto:**
 
