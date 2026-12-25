@@ -615,6 +615,8 @@ Se uma morte pela espada tiver câmera lenta com o pacote, anote o inimigo e o g
 
 **Resultado:** o pacote tira a câmera lenta das mortes. Sem ele, o Espreitador e o Rastejador morreram em câmera lenta com todos os ataques, menos o tiro; com ele, não houve câmera lenta em nenhuma morte. O tiro ficou sem câmera lenta nos dois perfis, como esperado. A diferença de duração entre os ataques não foi anotada. Depois do teste, o `sbmod profile` mostrou o `Custom Mods` como o de agora. Feito em 2026-12-23.
 
+Na primeira abertura com o pacote, o jogo travou no menu, uns 15 s depois de abrir, antes de carregar o save. O registro aponta uma exceção lançada dentro do UE4SS, e não se repetiu na abertura seguinte, em que o teste foi feito.
+
 ## 15. O All-in-One junto com o ESE-Shield e o Modified Execution Damage (F5)
 
 O `00_AllInOne_ESE_P` junta três mods em duas tabelas, a `EffectTable` e a `SkillResultTable`, com 1 032 mudanças. Foi instalado em 2026-12-23, no lugar do ESE-Shield e do Modified Execution Damage editado. Do All-in-One, ficaram de fora a troca de traje, porque o ESE-Shield já tem a dele, os grupos 12, 13, 18 e 20 e uma mudança do grupo 2, que contaria em dobro. Nos 7 conflitos, vale o Modified Execution Damage.
@@ -626,14 +628,14 @@ Cada conferência mostra um dos mods funcionando:
 - **ESE-Shield, pela troca de traje:** quando o escudo chega a zero, o traje muda, e volta quando o escudo passa de 498 pontos, ou de 998 com a habilidade Mk2 que aumenta o Escudo Máximo.
 - **Modified Execution Damage, pelo Bloqueio Perfeito:** com a espada, fora do Modo Tachy, ele tira 6 pontos de Equilíbrio. Só com o All-in-One, tirava 2, como você contou no teste 1.
 
-| Descrição do Componente de Impulso Crít. | O que ele deve dar com o pacote |
-| ---------------------------------------- | ------------------------------- |
-| +4,5%                                    | +18%                            |
-| +6,5%                                    | +36%                            |
-| +8%                                      | +48%                            |
-| +7% (Mk2)                                | +35%                            |
-| +10% (Mk2)                               | +75%                            |
-| +12% (Mk2)                               | +95%                            |
+| Descrição do Componente de Impulso Crít. | O que ele deve dar com o pacote | Visto       |
+| ---------------------------------------- | ------------------------------- | ----------- |
+| +4,5%                                    | +18%                            | +18%        |
+| +6,5%                                    | +36%                            | +36%        |
+| +8%                                      | +48%                            | +48%        |
+| +7% (Mk2)                                | +35%                            | não testado |
+| +10% (Mk2)                               | +75%                            | não testado |
+| +12% (Mk2)                               | +95%                            | não testado |
 
 **No jogo:**
 
@@ -644,15 +646,17 @@ Cada conferência mostra um dos mods funcionando:
 5. Deixe os inimigos zerarem o seu escudo e veja se o traje muda. Espere o escudo voltar e veja se o traje volta.
 6. Feche o jogo.
 
-| Conferência                                      | Esperado                              | Visto |
-| ------------------------------------------------ | ------------------------------------- | ----- |
-| O jogo abre e o save carrega                     | sim                                   |       |
-| Taxa de Crít. que o Componente dá                | o valor da tabela, não o da descrição |       |
-| Tempo dos inimigos marcados pelo drone           | 30 s, ou 31 s com a melhoria          |       |
-| Equilíbrio tirado por um Bloqueio Perfeito       | 6                                     |       |
-| O traje muda quando o escudo zera                | sim, uma troca só, como antes         |       |
-| O traje volta quando o escudo se recupera        | sim                                   |       |
+| Conferência                                | Esperado                              | Visto                         |
+| ------------------------------------------ | ------------------------------------- | ----------------------------- |
+| O jogo abre e o save carrega               | sim                                   | sim                           |
+| Taxa de Crít. que o Componente dá          | o valor da tabela, não o da descrição | o da tabela, nos três sem Mk2 |
+| Tempo dos inimigos marcados pelo drone     | 30 s, ou 31 s com a melhoria          | ~30 s                         |
+| Equilíbrio tirado por um Bloqueio Perfeito | 6                                     | 6                             |
+| O traje muda quando o escudo zera          | sim, uma troca só, como antes         | sim, uma vez só               |
+| O traje volta quando o escudo se recupera  | sim                                   | não anotado                   |
 
 Se o traje mudar duas vezes seguidas, piscar ou não voltar, anote qual traje a EVE usava.
 
 **Depois do teste:** se tudo der certo, guarde o conjunto novo no seu perfil, com `sbmod profile save "Custom Mods" --replace`. Se algo der errado, `sbmod rollback 00_AllInOne_ESE_P` devolve o ESE-Shield e o Modified Execution Damage editado.
+
+**Resultado:** os três mods funcionam juntos num pacote só. A Taxa de Crít. e a varredura do drone mostram o All-in-One; o Bloqueio Perfeito, o Modified Execution Damage; e a troca de traje, o ESE-Shield, que mudou o traje uma vez só, sem a do All-in-One por cima. Os Componentes Mk2 não foram testados, porque só existem no Novo Jogo+, que você ainda não tem; no pacote, os valores deles são os da tabela. O jogo não travou. Feito em 2026-12-25.
