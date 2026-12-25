@@ -36,7 +36,7 @@ internal static class ScanCommand
         return command;
     }
 
-    private static object ToJson(Inventory inventory) => new
+    internal static object ToJson(Inventory inventory) => new
     {
         game = inventory.Game.Root,
         build = new { inventory.Build.Id, inventory.Build.CompiledAt },
@@ -50,7 +50,7 @@ internal static class ScanCommand
             winner = x.Precedence.Winner?.Id,
             doubt = x.Precedence.Doubt,
         }),
-        keyClashes = inventory.KeyClashes().Select(c => new { key = c.Key.Text, c.Key.Key, c.Key.Modifiers, mods = c.Mods.Select(m => m.Id) }),
+        keyClashes = inventory.KeyClashes().Select(c => new { c.Key.Text, c.Key.Key, c.Key.Modifiers, mods = c.Mods.Select(m => m.Id) }),
         warnings = inventory.Warnings,
     };
 

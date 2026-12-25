@@ -57,8 +57,9 @@ internal static class CliContext
     /// Imprime em JSON. No console do Windows, a codificação costuma ser uma em que faltam caracteres, e eles se perderiam;
     /// escritos em ASCII, chegam inteiros a qualquer leitor de JSON.
     /// </summary>
-    public static void WriteJson(object value) =>
-        Console.WriteLine(JsonSerializer.Serialize(value, Console.OutputEncoding.CodePage == Encoding.UTF8.CodePage ? Json : AsciiJson));
+    public static void WriteJson(object value) => Console.WriteLine(ToJsonText(value, Console.OutputEncoding.CodePage != Encoding.UTF8.CodePage));
+
+    internal static string ToJsonText(object value, bool ascii = false) => JsonSerializer.Serialize(value, ascii ? AsciiJson : Json);
 
     public static void AddGlobalOptions(RootCommand root)
     {

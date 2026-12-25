@@ -61,7 +61,7 @@ internal static class DownloadsCommand
         throw new WorkspaceException($"Nenhum arquivo em {report.Folder}, nem mod dentro de um deles, corresponde a \"{text}\".");
     }
 
-    private static object ToJson(DownloadReport report, IReadOnlyList<InspectedDownload> downloads) => new
+    internal static object ToJson(DownloadReport report, IReadOnlyList<InspectedDownload> downloads) => new
     {
         folder = report.Folder,
         downloads = downloads.Select(d => new
@@ -85,7 +85,7 @@ internal static class DownloadsCommand
                 installed = m.Installed?.Id,
                 rivals = m.Rivals.Select(r => new { r.Mod.Id, files = r.Count }),
                 changes = m.Changes.Count == 0 ? null : m.Changes.Select(c => new { c.Setting.File, c.Setting.Section, c.Setting.Name, c.Kind, c.Installed, c.Downloaded }),
-                sharedKeys = m.SharedKeys.Count == 0 ? null : m.SharedKeys.Select(s => new { key = s.Key.Text, s.Key.Key, s.Key.Modifiers, mod = s.Mod.Id }),
+                sharedKeys = m.SharedKeys.Count == 0 ? null : m.SharedKeys.Select(s => new { s.Key.Text, s.Key.Key, s.Key.Modifiers, mod = s.Mod.Id }),
                 m.Mod.Config,
                 siblings = m.Siblings.Select(r => new { r.Mod.Id, files = r.Count }),
                 m.Mod.Files,
