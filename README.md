@@ -46,7 +46,7 @@ dotnet test --filter "Categoria!=Integração"
 dotnet test
 ```
 
-O terceiro comando roda os testes que não precisam do jogo. O último roda todos; os de integração usam o jogo instalado e as ferramentas, com cache próprio em `cache/testes`, e só leem a pasta do jogo.
+O terceiro comando roda os testes que não precisam do jogo, os mesmos que o GitHub roda no Linux e no Windows a cada push que não seja só de documentação. O último roda todos; os de integração usam o jogo instalado e as ferramentas, com cache próprio em `cache/testes`, e só leem a pasta do jogo.
 
 ## Linha de comando
 
