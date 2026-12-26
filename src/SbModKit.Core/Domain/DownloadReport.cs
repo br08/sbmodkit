@@ -38,6 +38,7 @@ public sealed record InspectedMod(ModPackage Mod, InstallState State, ModPackage
         { State: InstallState.Installed } => "já está instalado.",
         { State: InstallState.Disabled, Installed.CanToggle: true } => "já está instalado, mas desligado. Basta ligá-lo.",
         { State: InstallState.Disabled } => $"já está instalado, mas desligado, em {Installed!.Folder}.",
+        { State: InstallState.OtherSettings } => $"já está instalado, com outra configuração, em {Installed!.Folder}.",
         { Mod.Kind: ModKind.DllProxy } => "é um carregador de mods, como o do UE4SS e o do CPS, e não funciona sozinho. Instale à mão o arquivo inteiro de onde ele vem.",
         { Mod.IsMergeable: false, Installed: not null } => $"já está instalado com outro conteúdo, em {Installed.Folder}, e o programa só troca a versão de mods em pak. Tire o de lá antes.",
         _ when IsPak && !IsWhole => "está incompleto: faltam arquivos do trio .pak, .utoc e .ucas.",

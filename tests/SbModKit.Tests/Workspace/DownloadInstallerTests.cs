@@ -166,6 +166,20 @@ public sealed class DownloadInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task Avisa_dos_arquivos_que_um_plugin_le_e_o_programa_nao_copia()
+    {
+        Directory.CreateDirectory(_game.CpsPlugins);
+        const string cps = "SB/Binaries/Win64/CPS";
+        var file = Archives.Write(
+            Path.Combine(Baixados, "Radar.zip"), "zip",
+            ($"{cps}/Plugins/sbr.cps", [1]), ($"{cps}/Configs/SBRadar/database.txt", [1]), ($"{cps}/Configs/SBRadar/settings.txt", [2]), ($"{cps}/THIRD_PARTY_NOTICES.md", [3]), ($"{cps}/readme.txt", [4]), ("安装说明.txt", [5]));
+
+        Assert.Equal(
+            ["O download também traz database.txt e settings.txt, que o programa não copia, porque não são parte de nenhum dos mods que ele reconhece. Veja na página do mod se eles fazem falta. Dentro do download, eles ficam em SB/Binaries/Win64/CPS/Configs/SBRadar."],
+            (await PlanAsync(file, [$"{cps}/Plugins/sbr"])).Notes);
+    }
+
+    [Fact]
     public async Task Recusa_o_que_nao_da_para_instalar()
     {
         var trio = await SyntheticMod.CreateAsync(_fixture.Retoc, "Azul_P", 1, Effects);

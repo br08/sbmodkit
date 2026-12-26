@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using SbModKit.Core;
 using SbModKit.Core.Domain;
 
 namespace SbModKit.Install;
@@ -174,6 +175,31 @@ public sealed record InstallPlan
                 (_, var count) => $"{Removed}, e {count} arquivos não existem iguais em nenhum outro lugar.",
             } + " Nenhum outro arquivo é apagado.";
         }
+    }
+
+    /// <summary>
+    /// Ao desfazer a instalação de um download: o que se perde, e por quê, para avisar antes. Nulo se não se perde nada, ou
+    /// se o plano é de um pacote.
+    /// </summary>
+    public string? DownloadLoss
+    {
+        get
+        {
+            if (Archive is null || UniqueFiles.Count == 0) return null;
+            const int shown = 3;
+            var names = string.Join(", ", UniqueFiles.Take(shown).Select(Path.GetFileName)) + (UniqueFiles.Count > shown ? $" e mais {UniqueFiles.Count - shown}" : "");
+            return (UniqueFiles.Count == 1 ? $"{names} não existe igual em nenhum outro lugar: mudou" : $"{UniqueFiles.Count} arquivos não existem iguais em nenhum outro lugar ({names}): mudaram")
+                + $" depois da instalação, ou {Path.GetFileName(Archive)} não está mais na pasta de downloads como era. Desfeita a instalação, {(UniqueFiles.Count == 1 ? "ele se perde" : "eles se perdem")}.";
+        }
+    }
+
+    /// <summary>A pasta mais funda que contém todos os arquivos dados, como a de um script com subpastas.</summary>
+    public static string FolderOf(IEnumerable<string> files)
+    {
+        var folders = files.Select(f => Path.GetDirectoryName(f)!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var common = folders.MinBy(f => f.Length)!;
+        while (Path.GetDirectoryName(common) is { } parent && !folders.TrueForAll(f => GameLayout.IsIn(common, f))) common = parent;
+        return common;
     }
 
     /// <summary>

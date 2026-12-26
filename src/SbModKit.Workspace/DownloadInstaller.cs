@@ -35,8 +35,11 @@ internal sealed class DownloadInstaller(
     Func<CancellationToken, Task<Inventory>> scan,
     Action<string>? notify = null)
 {
-    /// <summary>Um plano de que o usuário desistiu deixa os arquivos extraídos; eles saem depois deste tempo.</summary>
-    private static readonly TimeSpan LeftoverAge = TimeSpan.FromDays(1);
+    /// <summary>
+    /// Um plano de que o usuário desistiu deixa os arquivos extraídos, que podem ter centenas de MB. Eles saem no próximo
+    /// plano feito depois deste tempo; se ainda fizessem falta, seriam extraídos de novo, no mesmo lugar.
+    /// </summary>
+    private static readonly TimeSpan LeftoverAge = TimeSpan.FromHours(1);
 
     /// <summary>O que há num arquivo baixado e como cada mod dele está na instalação.</summary>
     /// <exception cref="WorkspaceException">O arquivo não existe, ou não deu para lê-lo.</exception>
@@ -74,10 +77,7 @@ internal sealed class DownloadInstaller(
         var notes = new List<string>(await advisor.FindInstallNotesAsync(entering, alsoDisable, [.. rivals.Select(r => r.Mod)], inventory.Mods, cancellation));
         notes.AddRange(DescribeRuntime(chosen));
         notes.AddRange(chosen.SelectMany(m => m.SharedKeys).DistinctBy(s => (s.Key.Identity, s.Mod.Id)).Select(s => $"A tecla {ScriptText.SharedOf(s)}."));
-        if (inspected.Download.Extras.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList() is { Count: > 0 } extras)
-        {
-            notes.Add($"O download também traz {ToggleText.Some(extras)}, que o programa não copia, porque não {(extras.Count == 1 ? "é" : "são")} parte de nenhum dos mods que ele reconhece. Veja na página do mod se {(extras.Count == 1 ? "ele faz" : "eles fazem")} falta.");
-        }
+        if (DescribeExtras(inspected.Download) is { } extras) notes.Add(extras);
         return new DownloadPreview(plan, entering, rivals, notes);
     }
 
@@ -114,6 +114,18 @@ internal sealed class DownloadInstaller(
         if (found.Count == 0) return null;
         if (found.Find(p => p.Winner is null) is { } unsure) return unsure;
         return found.Select(p => ReferenceEquals(p.Winner, rival)).Distinct().Count() == 1 ? found[0] : Precedence.Unknown("em alguns desses arquivos vale ele, e em outros, um dos mods baixados");
+    }
+
+    /// <summary>O que o download traz e o programa não copia, e pode fazer falta; nulo se não há nada.</summary>
+    private static string? DescribeExtras(Download download)
+    {
+        var extras = download.Extras.ToList();
+        if (extras.Count == 0) return null;
+        var isOne = extras.Count == 1;
+        // Quem monta o download com as pastas do jogo já diz onde cada arquivo vai.
+        var folders = extras.Where(Download.IsInGameFolder).Select(f => f.Path[..f.Path.LastIndexOf('/')]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return $"O download também traz {ToggleText.Some(extras.Select(f => f.Name))}, que o programa não copia, porque não {(isOne ? "é" : "são")} parte de nenhum dos mods que ele reconhece. Veja na página do mod se {(isOne ? "ele faz" : "eles fazem")} falta."
+            + (folders.Count == 0 ? "" : $" Dentro do download, {(isOne ? "ele fica" : "eles ficam")} em {ToggleText.Some(folders)}.");
     }
 
     /// <summary>O que falta para o jogo carregar um mod que não é de <c>~mods</c>.</summary>
