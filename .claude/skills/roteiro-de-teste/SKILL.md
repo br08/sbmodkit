@@ -61,7 +61,7 @@ Regras de texto:
 - Medidas que dá para fazer a olho: pontos de Equilíbrio, colunas do escudo, presença de câmera lenta. Diferenças de décimos de segundo, não.
 - O treinamento de habilidades tem energia infinita e um inimigo fixo. Quando `golpe` mostrar um `treino`, prefira-o.
 
-O roteiro não instala nada. Trocar de perfil ou instalar um pacote mexe na pasta do jogo e precisa da confirmação do usuário.
+O roteiro não instala nada. Trocar de perfil ou instalar um pacote mexe na pasta do jogo: siga a regra do `AGENTS.md` para ela.
 
 ## Quando o usuário contar o resultado
 

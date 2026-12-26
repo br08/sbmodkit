@@ -381,7 +381,7 @@ Cole como `AGENTS.md` ou `.github/copilot-instructions.md`:
 - Siga PLANO.md. Trabalhe fase a fase; não avance sem os critérios de aceite da fase atual.
 - Merge é por VALOR (caminho Asset/Export/RowName/FieldPath), nunca por arquivo. Arquivo ou linha em comum não é conflito. Siga a tabela da §5.1.
 - Todo merge/edição termina com a invariante anti-corrupção da §5.1; se falhar, não grave nem instale nada.
-- Nunca escreva, mova ou apague nada em D:\Games\Stellar Blade sem confirmação explícita do usuário no chat.
+- Nunca escreva, mova ou apague nada em D:\Games\Stellar Blade sem confirmação explícita do usuário no chat, salvo nas pastas de .claude/pastas-seguras.txt: essas ele já autorizou. Nelas, faça sem perguntar o que a tarefa exige, sem apagar mods (§4.2 do plano), e diga o que mudou. A lista é dele: só cresce quando ele autoriza a pergunta do hook ou a edita.
 - Nunca parseie bytes de .uasset/.uexp/.ucas manualmente; use UAssetAPI, retoc ou repak.
 - Toda escrita de asset: adicionar FNames novos ao NameMap, salvar, verificar que o arquivo existe, recarregar, rodar `retoc verify` no pak final.
 - Round-trip sem mudanças deve ser byte a byte idêntico (teste obrigatório).
