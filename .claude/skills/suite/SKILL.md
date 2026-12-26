@@ -1,6 +1,6 @@
 ---
 name: suite
-description: Roda a suíte completa do SBModKit, com os testes que usam o jogo. Troca para o perfil Testes, roda tudo, diz que mod faltou se algo for pulado e devolve os mods do usuário. Use quando pedirem para rodar a suíte, a suíte completa ou todos os testes.
+description: Roda a suíte completa do SBModKit, com os testes que usam o jogo. Troca para o perfil Testes, roda tudo, diz que mod faltou se algo for pulado e devolve os mods do usuário. Use quando pedirem para rodar a suíte, a suíte completa, todos os testes ou só os que foram pulados.
 ---
 
 # Suíte completa
@@ -41,6 +41,12 @@ python3 .claude/skills/suite/conferir.py testes $T/suite.trx
 
 - **Pulados:** diga o nome do mod que falta e onde ele está (`~mods_disabled`, LogicMods ou um zip dos downloads), e não só a contagem. O `QuickSprintAnywhere` fica em LogicMods, fora dos perfis, e precisa estar ligado. Um mod de `~mods` que um teste exige deve entrar no perfil `Testes`; proponha isso ao usuário.
 - **Falhas:** mostre a mensagem de cada uma. Se investigar exigir os mods de teste, pergunte se pode deixar o perfil `Testes` ligado enquanto isso; se não, faça a volta primeiro.
+- **Só os que faltaram:** se a suíte já rodou neste mesmo código e só alguns testes foram pulados ou falharam, rode só esses, com a mesma ida e volta, e some os resultados. Se o código mudou desde então, rode a suíte inteira.
+
+```bash
+dotnet test --no-build --filter "FullyQualifiedName~Classe.Teste|FullyQualifiedName~Outra.Teste" --logger "trx;LogFileName=faltaram.trx" --results-directory $T > $T/faltaram.log 2>&1
+python3 .claude/skills/suite/conferir.py testes $T/faltaram.trx
+```
 
 ## Volta
 
