@@ -320,7 +320,7 @@ Cada fase só termina quando os critérios de aceite passam.
 ### F9 — Extras (backlog)
 - Inspecionar zips/rars/7z de `D:\Modding\Stellar Blade\Downloads` **antes** de instalar. **Feito** ([F9-DOWNLOADS.md](F9-DOWNLOADS.md)).
   - **Aceite**: listar tudo o que há na pasta, sem instalar nem alterar nada, com um motivo claro para cada arquivo que não puder ser lido.
-- Instalar os mods a partir da pasta dos downloads, a pedido do usuário. **Feito** ([F9-DOWNLOADS.md](F9-DOWNLOADS.md#instalar)).
+- Instalar os mods a partir da pasta dos downloads, a pedido do usuário. **Feito** ([F9-DOWNLOADS.md](F9-DOWNLOADS.md#instalar)), conferido pelo usuário em 2026-12-26.
   - **Aceite**: o que vai para o jogo é igual, byte a byte, ao que está no download; nada é sobrescrito; desfazer deixa a pasta do jogo como era antes.
 - Perfis de mods (conjuntos ativáveis). **Feito** ([F9-PERFIS.md](F9-PERFIS.md)), conferido no jogo pelo teste 10.
   - **Aceite**: salvar o conjunto atual, trocar para outro perfil e voltar, com `~mods` idêntica ao que era, byte a byte.

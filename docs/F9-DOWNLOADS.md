@@ -138,6 +138,8 @@ Na pasta de hoje, com 94 zips, 26 7z e 12 rars:
 
 **Aceite da instalação:** o que vai para o jogo é igual, byte a byte, ao que está no download; nada é sobrescrito; e desfazer deixa a pasta do jogo como era antes. Os testes automáticos conferem isso com um zip, um 7z e um rar, extraídos com as ferramentas de verdade para uma pasta de jogo montada só para o teste.
 
-Com a pasta de verdade, foi feito só o plano, sem confirmar, de seis downloads: um traje num rar, um arquivo com dois mods, um plugin do CPS, um script do UE4SS, um Blueprint com script e um mod já instalado, mas desligado. Os arquivos iriam para os lugares certos, os avisos apareceram, e nada na pasta do jogo mudou. **Falta instalar um download na pasta de verdade e vê-lo no jogo.**
+Com a pasta de verdade, foi feito só o plano, sem confirmar, de seis downloads: um traje num rar, um arquivo com dois mods, um plugin do CPS, um script do UE4SS, um Blueprint com script e um mod já instalado, mas desligado. Os arquivos iriam para os lugares certos, os avisos apareceram, e nada na pasta do jogo mudou.
+
+Em 2026-12-26, o usuário instalou dois downloads pela janela, no Windows, e deu certo: um rar com um traje, que ele instalou e depois desfez, e um zip que entrou no lugar de um mod ligado, desligado na mesma instalação.
 
 Como a pasta não tem nenhum arquivo estragado, os motivos foram testados com cópias cortadas, com bytes trocados, vazias, cifradas e divididas. Em 440 cópias com um único bit trocado, entre 7z, rar e zip com LZMA, nenhuma saiu com o conteúdo errado.
