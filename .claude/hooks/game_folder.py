@@ -1,7 +1,10 @@
 """Pede a confirmação do usuário antes de uma chamada que gravaria na pasta do jogo (AGENTS.md) ou que
 apagaria ou moveria as versões do jogo guardadas em cache/dev/builds (docs/F7-ATUALIZACAO.md).
 
-Hook PreToolUse: lê a chamada em JSON na entrada e, nesses casos, responde "ask". Ler continua livre.
+Lê a chamada em JSON na entrada. No PreToolUse, responde "ask" nesses casos; ler continua livre. Se o usuário
+autoriza, a chamada roda, e o PostToolUse (ou o PostToolUseFailure, se ela falha) grava a pasta em
+.claude/pastas-seguras.txt, a lista do projeto em que não se pergunta mais. Recusada, a chamada não roda e nada é gravado.
+
 O que ele vê é o texto do comando; um programa que grave por conta própria, sem --confirm e sem a pasta
 nos argumentos, passa. Conferir depois de mudar: python3 .claude/hooks/game_folder_test.py
 """
@@ -11,6 +14,13 @@ import os
 import re
 import shlex
 import sys
+import tempfile
+import time
+from typing import NamedTuple
+
+GAME = "/mnt/d/Games/Stellar Blade"
+SBMOD_FOLDERS = (f"{GAME}/SB/Content/Paks/~mods", f"{GAME}/SB/Content/Paks/~mods_disabled")  # onde o --confirm grava
+MOD_FOLDERS = (*SBMOD_FOLDERS, f"{GAME}/SB/Content/Paks/LogicMods", f"{GAME}/SB/Binaries/Win64/ue4ss")
 
 INSIDE = re.compile(r"^(?:/mnt/d|d:)[\\/]+games[\\/]+stellar(?: blade|[*?])", re.I)
 PARENTS = {"/mnt/d", "/mnt/d/games", "d:", "d:\\games", "d:/games"}
@@ -57,6 +67,18 @@ RULE = "Só com a confirmação do usuário (AGENTS.md)."
 BUILDS_RULE = ("em cache/dev/builds ficam as versões do jogo, e a antiga não pode ser extraída de novo depois de uma atualização; "
                "o rebase precisa dela (docs/F7-ATUALIZACAO.md).")
 
+LIST_HEADER = """\
+# Pastas em que o hook .claude/hooks/game_folder.py não pergunta: cada uma e tudo o que há dentro dela.
+# Ele acrescenta uma quando você autoriza a primeira gravação nela. Para voltar a ser perguntado, apague a linha.
+# Também dá para escrever à mão, uma por linha: D:\\Games\\... ou /mnt/d/Games/...
+# Com ou sem a lista, ele pergunta antes de apagar ou mover uma destas pastas inteira e as versões de cache/dev/builds.
+"""
+
+
+class Ask(NamedTuple):
+    reason: str
+    folders: tuple = ()  # as que entram na lista se o usuário autorizar
+
 
 class Command:
     """Percorre um comando do shell, guardando as variáveis e a pasta atual, até achar uma escrita na pasta do jogo."""
@@ -66,14 +88,14 @@ class Command:
         self.variables = dict(os.environ if variables is None else variables)
         self.files = {} if files is None else files  # os que o próprio comando escreve antes de rodar
         self.substitutions = []
-        self.mentions = False
+        self.cited = []  # os caminhos do jogo que o comando cita, fora os das pastas seguras
         self.mentions_builds = False
 
     def nested(self, text, **variables):
         return Command(self.cwd, {**self.variables, **variables}, self.files).scan(text)
 
     def scan(self, text):
-        self.mentions = self.mentions or bool(MENTION.search(text)) or in_game(self.cwd)
+        self.cited += self.cites(text)
         self.mentions_builds = self.mentions_builds or bool(BUILDS.search(text)) or bool(BUILDS.search(self.cwd))
         text, bodies = take_heredocs(text)
         text, self.substitutions = take_substitutions(text)
@@ -100,7 +122,7 @@ class Command:
 
     def simple(self, raw, redirects, bodies):
         for target in redirects:
-            if self.is_game(target):
+            if self.is_guarded(target):
                 return writes("O redirecionamento", self.path(target))
         for number in SUBSTITUTION_MARK.findall(" ".join(raw)):
             if reason := self.nested(self.substitutions[int(number)]):
@@ -145,7 +167,7 @@ class Command:
                 game = m[1] or next(iter(args[i + 1:]), "")
                 if game and "$" not in game and not self.is_game(game):
                     return None
-        return f"O --confirm faz o sbmod gravar na pasta do jogo. {RULE}"
+        return sbmod_writes()
 
     def inline(self, program, args, heredocs):
         """Código que o comando roda: bash -c, cmd.exe /c, python3 - <<EOF ou um arquivo de script."""
@@ -161,16 +183,16 @@ class Command:
                     return reason
         text = "\n".join([*args, *heredocs])
         if program in WINDOWS:
-            if "--confirm" in text:
-                return f"O --confirm faz o sbmod gravar na pasta do jogo. {RULE}"
-            if (MENTION.search(text) or in_game(self.cwd)) and WINDOWS_WRITE.search(text):
-                return f"O comando do Windows cita a pasta do jogo e pode gravar nela. {RULE}"
+            if "--confirm" in text and (ask := sbmod_writes()):
+                return ask
+            if (cited := self.cites(text)) and WINDOWS_WRITE.search(text):
+                return Ask(f"O comando do Windows cita a pasta do jogo e pode gravar nela. {RULE}", folders_to_list(cited))
             if BUILDS.search(text) and WINDOWS_WRITE.search(text):
-                return f"O comando do Windows pode apagar ou mover o que não tem volta: {BUILDS_RULE}"
-        if script and (MENTION_LINUX.search(text) or in_game(self.cwd)) and SCRIPT_WRITE.search(text):
-            return f"O script usa a pasta do jogo e grava arquivos, talvez nela. {RULE}"
+                return Ask(f"O comando do Windows pode apagar ou mover o que não tem volta: {BUILDS_RULE}")
+        if script and (cited := self.cites(text, MENTION_LINUX)) and SCRIPT_WRITE.search(text):
+            return Ask(f"O script usa a pasta do jogo e grava arquivos, talvez nela. {RULE}", folders_to_list(cited))
         if script and (REMOVES_CACHE.search(text) or (BUILDS.search(text) or BUILDS.search(self.cwd)) and SCRIPT_REMOVE.search(text)):
-            return f"O script pode apagar ou mover o que não tem volta: {BUILDS_RULE}"
+            return Ask(f"O script pode apagar ou mover o que não tem volta: {BUILDS_RULE}")
         return None
 
     def read(self, name):
@@ -196,8 +218,11 @@ class Command:
             targets = named or operands[-1:]
         elif program in WRITERS or (program in {"sed", "perl"} and any(re.match(r"-[a-z]*i|--in-place", a) for a in args)):
             targets = operands
-            if piped and self.mentions:
-                return f"{program} recebe os caminhos de outro comando, que cita a pasta do jogo. {RULE}"
+            if piped and self.cited:
+                return Ask(f"{program} recebe os caminhos de outro comando, que cita a pasta do jogo. {RULE}", folders_to_list(self.cited))
+            for target in operands[:-1] if program == "mv" else operands if program in REMOVERS else []:
+                if linux(self.path(target)).lower() in SAFE:
+                    return Ask(f"{program} apagaria ou moveria a pasta inteira: {self.path(target)}. {RULE}")
         elif program == "dd":
             targets = [a[3:] for a in args if a.startswith("of=")]
         elif program in READERS:
@@ -219,10 +244,11 @@ class Command:
                 targets = [a for a in named if in_game(a)]
 
         for target in targets:
-            if self.is_game(target):
+            if self.is_guarded(target):
                 return writes(program, self.path(target))
-            if target.startswith("$") and self.mentions:
-                return f"{program} grava em {SUBSTITUTION_MARK.sub('$(…)', target)}, que não dá para saber qual é, num comando que cita a pasta do jogo. {RULE}"
+            if target.startswith("$") and self.cited:
+                return Ask(f"{program} grava em {SUBSTITUTION_MARK.sub('$(…)', target)}, que não dá para saber qual é, num comando que cita "
+                           f"a pasta do jogo. {RULE}", folders_to_list(self.cited))
         return None
 
     def removes_builds(self, program, args, piped):
@@ -243,13 +269,13 @@ class Command:
         elif program in REMOVERS:
             targets = operands
             if self.mentions_builds and (piped or any(t.startswith("$") for t in targets)):
-                return f"{program} recebe caminhos que não dá para saber quais são, e {BUILDS_RULE}"
+                return Ask(f"{program} recebe caminhos que não dá para saber quais são, e {BUILDS_RULE}")
         else:
             return None
         for target in targets:
             path = os.path.normpath(os.path.join(folder, os.path.expanduser(target)))
             if holds_builds(path):
-                return f"{program} apagaria ou moveria {path}: {BUILDS_RULE}"
+                return Ask(f"{program} apagaria ou moveria {path}: {BUILDS_RULE}")
         return None
 
     def expand(self, word):
@@ -263,9 +289,86 @@ class Command:
     def is_game(self, word):
         return in_game(self.path(word))
 
+    def is_guarded(self, word):
+        return self.is_game(word) or self.path(word) == LIST
+
+    def cites(self, text, pattern=MENTION):
+        return [*cited_paths(text, pattern), *([self.cwd] if in_game(self.cwd) else [])]
+
+
+def project_folder():
+    """A do repositório principal, também quando o hook roda numa worktree: a lista é uma só por projeto."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    try:
+        with open(os.path.join(root, ".git"), encoding="utf-8") as file:  # numa worktree é um arquivo
+            if m := re.match(r"gitdir: (.+)/\.git/worktrees/", file.read()):
+                return m[1]
+    except OSError:
+        pass
+    return root
+
+
+def read_list():
+    try:
+        with open(LIST, encoding="utf-8-sig") as file:
+            lines = [line.strip().strip("\"'") for line in file]
+    except OSError:
+        return set()
+    return {folder for line in lines if line and line[0] != "#" and (folder := linux(line).lower()).startswith("/")}
+
+
+def linux(path):
+    """O caminho como o WSL o vê, sem barras repetidas nem "..", para comparar os dos dois sistemas."""
+    path = re.sub(r"[\\/]+", "/", path)
+    return os.path.normpath(re.sub(r"^([A-Za-z]):(?=/|$)", lambda m: f"/mnt/{m[1].lower()}", path))
+
+
+def in_folder(path, folder):
+    return f"{path}/".lower().startswith(f"{folder}/".lower())
+
+
+def is_safe(path):
+    return any(in_folder(linux(path), folder) for folder in SAFE)
+
 
 def in_game(path):
-    return bool(INSIDE.match(path)) or path.lower().rstrip("/\\") in PARENTS
+    """Na pasta do jogo e fora das pastas seguras."""
+    return (bool(INSIDE.match(path)) or path.lower().rstrip("/\\") in PARENTS) and not is_safe(path)
+
+
+def cited_paths(text, pattern=MENTION):
+    """Os caminhos do jogo que o texto cita, fora os das pastas seguras. Sem aspas em volta, vão até o primeiro espaço."""
+    paths = []
+    for m in pattern.finditer(text):
+        before, rest = text[m.start() - 1:m.start()] or "\n", text[m.start():]
+        if before in "'\"\n":
+            path = rest.split(before, 1)[0]
+        else:
+            path = re.match(r"(?:\\[ ()&']|[^\s'\"();|&<>])+", rest)[0].replace("\\ ", " ")
+        if not is_safe(path):
+            paths.append(path)
+    return paths
+
+
+def folders_to_list(paths):
+    """As pastas que entram na lista quando o usuário autoriza gravar nestes caminhos.
+
+    Nenhuma, se algum deles é uma pasta do próprio jogo ou não dá para saber qual é: uma autorização não pode soltar o jogo inteiro."""
+    folders = {}
+    for path in map(linux, paths):
+        folder = next((f for f in MOD_FOLDERS if in_folder(path, f)), None) or (path if os.path.isdir(path) else os.path.dirname(path))
+        if not in_folder(folder, GAME) or re.search(r"[*?$\[{]", folder):
+            return ()
+        if folder not in MOD_FOLDERS and any(in_folder(f, folder) for f in MOD_FOLDERS):
+            return ()
+        folders[folder] = True
+    return tuple(folders)
+
+
+def sbmod_writes():
+    if all(map(is_safe, SBMOD_FOLDERS)):
+        return None
+    return Ask(f"O --confirm faz o sbmod gravar na pasta do jogo. {RULE}", SBMOD_FOLDERS)
 
 
 def holds_builds(path):
@@ -278,8 +381,10 @@ def holds_builds(path):
 
 
 def writes(who, path):
+    if path == LIST:
+        return Ask(f"{who} muda a lista de pastas em que não se pergunta: {path}. Quem decide o que entra nela é o usuário.")
     disabled = " A ~mods_disabled é só para mods desativados." if "~mods_disabled" in path else ""
-    return f"{who} grava na pasta do jogo: {path}.{disabled} {RULE}"
+    return Ask(f"{who} grava na pasta do jogo: {path}.{disabled} {RULE}", folders_to_list([path]))
 
 
 def take_heredocs(text):
@@ -358,24 +463,77 @@ def tokens(text):
     raise error
 
 
+def pending(call):
+    """Onde ficam, entre a pergunta e a resposta, as pastas que ela cita."""
+    folder = os.path.join(tempfile.gettempdir(), f"sbmodkit-hook-{os.getuid()}")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    return os.path.join(folder, re.sub(r"\W", "", call.get("tool_use_id") or "") + ".json")
+
+
+def question(call, ask):
+    """O texto da pergunta. Guarda as pastas para o caso de o usuário autorizar."""
+    # Nestes modos não é certo que alguém tenha respondido à pergunta
+    if not ask.folders or not call.get("tool_use_id") or call.get("permission_mode") in {"bypassPermissions", "dontAsk"}:
+        return f"{ask.reason} Autorizar vale só para esta vez."
+    try:
+        path = pending(call)
+        for old in glob.glob(os.path.join(glob.escape(os.path.dirname(path)), "*.json")):  # as recusadas
+            if time.time() - os.path.getmtime(old) > 86400:
+                os.remove(old)
+        with open(path, "w", encoding="utf-8") as file:
+            json.dump(ask.folders, file)
+    except OSError:
+        return f"{ask.reason} Autorizar vale só para esta vez."
+    return f"{ask.reason} Se você autorizar, não pergunto mais neste projeto por: {', '.join(ask.folders)}."
+
+
+def authorized(call):
+    """A chamada rodou. Se ela esperava uma resposta, o usuário autorizou: grava as pastas e devolve as novas."""
+    try:
+        path = pending(call)
+        with open(path, encoding="utf-8") as file:
+            folders = [f for f in json.load(file) if not is_safe(f)]
+        os.remove(path)
+    except (OSError, ValueError):
+        return []
+    if folders:
+        with open(LIST, "a+", encoding="utf-8") as file:
+            file.seek(0)
+            text = file.read()
+            file.write(("" if text.endswith("\n") else "\n" if text else LIST_HEADER) + "\n".join(folders) + "\n")
+    return folders
+
+
 def reason_to_ask(call):
     tool, data, cwd = call.get("tool_name"), call.get("tool_input") or {}, call.get("cwd") or "/"
     if tool in {"Edit", "Write", "NotebookEdit"}:
         path = Command(cwd).path(data.get("file_path") or data.get("notebook_path") or "")
-        return next((writes(tool, p) for p in (path, os.path.realpath(path)) if in_game(p)), None)
+        return next((writes(tool, p) for p in (path, os.path.realpath(path)) if in_game(p) or p == LIST), None)
     text = data.get("command") or ""
     try:
         return Command(cwd).scan(text)
     except Exception:
         # Não deu para entender o comando: na dúvida, pergunta se ele tem cara de gravar no jogo
         if BUILDS.search(text) and re.search(r"\b(?:" + "|".join(sorted(REMOVERS)) + r")\b|-delete\b", text):
-            return f"Não deu para ler o comando inteiro, e {BUILDS_RULE}"
+            return Ask(f"Não deu para ler o comando inteiro, e {BUILDS_RULE}")
         if re.search(r"\s--confirm\b", text) or (MENTION.search(text) and SHELL_WRITE.search(re.sub(r"\d?>\s*(?:&\d|/dev/null)", "", text))):
-            return f"Não deu para ler o comando inteiro, e ele pode gravar na pasta do jogo. {RULE}"
+            return Ask(f"Não deu para ler o comando inteiro, e ele pode gravar na pasta do jogo. {RULE}")
         return None
 
 
+def answer(call):
+    if call.get("hook_event_name") in {"PostToolUse", "PostToolUseFailure"}:
+        folders = authorized(call)
+        return {"systemMessage": f"Não pergunto mais por: {', '.join(folders)}. A lista está em {LIST}."} if folders else None
+    if ask := reason_to_ask(call):
+        return {"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": question(call, ask)}}
+    return None
+
+
+LIST = os.path.join(project_folder(), ".claude", "pastas-seguras.txt")
+SAFE = read_list()
+
 if __name__ == "__main__":
-    if reason := reason_to_ask(json.load(sys.stdin.buffer)):
-        print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": reason}}))
+    if result := answer(json.load(sys.stdin.buffer)):
+        print(json.dumps(result))

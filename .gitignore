@@ -22,3 +22,6 @@ TestResults/
 *.ucas
 *.pak
 *.usmap
+
+# As pastas em que cada um autorizou o hook a não perguntar
+/.claude/pastas-seguras.txt
