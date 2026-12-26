@@ -37,8 +37,10 @@ Rode no máximo duas consultas por vez: cada uma leva uns 5 s e usa perto de 750
    - a zona tem de ser uma a que o save do usuário chega (veja os registros das sessões em [tabelas.md](tabelas.md));
    - variantes com o mesmo nome podem usar linhas diferentes da `CharacterDeadTable`;
    - `Equilíbrio não tem` quer dizer que não dá para medir Equilíbrio nesse inimigo.
-5. **O efeito citado existe** na `EffectTable`: `linhas EffectTable <alias>`. Um alias que não existe não faz nada, com ou sem o mod.
-6. **Uma comparação** em que a diferença tem de aparecer, como o mesmo golpe sem o pacote. "Nada aconteceu" só vale ao lado de um caso em que algo deveria acontecer.
+5. **O save tem o que o teste usa**: habilidade, equipamento, traje e ponto da história. O usuário ainda não chegou ao Novo Jogo+ (em 25/12/2026): nada de Componentes Mk2 nem de inimigos que só existem nele.
+6. **O efeito citado existe** na `EffectTable`: `linhas EffectTable <alias>`. Um alias que não existe não faz nada, com ou sem o mod.
+7. **Uma comparação** em que a diferença tem de aparecer, como o mesmo golpe sem o pacote. "Nada aconteceu" só vale ao lado de um caso em que algo deveria acontecer.
+8. **Os passos no programa**, na janela ou no `sbmod`: simule antes, sem `--confirm`, com os mods de agora, e escreva o que deve aparecer. Se algo depende de uma condição, diga o mod e o grupo exatos. O teste 8 mandava ver se um quadro aparecia "quando cabe", e ele não aparecia com nenhum mod do usuário.
 
 Se uma dessas conferências falhar, mude o teste em vez de escrever o passo assim mesmo.
 
@@ -49,7 +51,7 @@ Escreva no fim de `docs/TESTES-NO-JOGO.md`, com o próximo número: `## N. Assun
 - **O que o teste confere** e com que pacote, em um ou dois parágrafos.
 - **Por que os passos são esses**: a tabela com golpe, linha e valor, e os inimigos, com aparência e zona pelos nomes dos acampamentos.
 - **Os passos**, numerados, em blocos `Sem o pacote` e `Com o pacote`. Diga quando fechar o jogo; só se troca mod com ele fechado.
-- **A tabela de respostas**, com o esperado já preenchido e uma coluna `Visto` vazia para cada condição.
+- **A tabela de respostas**, com o esperado já preenchido e uma coluna `Visto` vazia para cada condição. Embaixo dela, uma linha `Observações:` para o que ele notar fora da tabela.
 - **O que cada resultado quer dizer**, inclusive o inesperado, e o que anotar nesse caso.
 - **Depois do teste**: como voltar ao estado de antes (`profile use`, `rollback`) e como conferir.
 
@@ -58,6 +60,7 @@ Regras de texto:
 - Ações pelo nome do jogo em português: Ataque Rápido, Ataque Pesado, Comando Especial, Esquiva Perfeita. O usuário joga no PC: nada de ícone de PlayStation, botão de Xbox ou tecla.
 - Inimigos, habilidades e lugares pelo nome em pt-BR, com o alias entre parênteses na primeira vez. Se não achar o nome com `texto`, diga que não achou; não traduza por conta própria.
 - Diga o que olhar e o que **não** contar. No teste 1, a contagem saiu errada porque o roteiro não dizia para ignorar a onda da varredura.
+- Nada de "travamento" sozinho, que se confunde com engasgo: escreva "o jogo fecha ou congela" e diga que engasgo curto não conta.
 - Medidas que dá para fazer a olho: pontos de Equilíbrio, colunas do escudo, presença de câmera lenta. Diferenças de décimos de segundo, não.
 - O treinamento de habilidades tem energia infinita e um inimigo fixo. Quando `golpe` mostrar um `treino`, prefira-o.
 
@@ -68,4 +71,5 @@ O roteiro não instala nada. Trocar de perfil ou instalar um pacote mexe na past
 1. Preencha `Visto` com as palavras dele, sem arredondar para o esperado.
 2. Se não bater, desconfie primeiro do roteiro: refaça as conferências acima e veja nos registros das sessões por onde ele passou.
 3. Escreva o **Resultado**: a conclusão, o que ficou sem testar e a data. Se o erro era do roteiro, diga isso no próprio teste e corrija os passos.
+   Se uma parte ficou para depois, anote no teste o pacote que deve continuar instalado, os mods que não devem ser religados e o preparo, como copiar o save.
 4. Se a resposta muda uma decisão do projeto, registre em `docs/DECISOES.md`.
