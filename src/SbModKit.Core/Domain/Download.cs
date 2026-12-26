@@ -72,4 +72,15 @@ public sealed record Download
 
     /// <summary>O que o arquivo é, quando não há nenhum mod nele.</summary>
     public string? Note { get; init; }
+
+    private static readonly string[] Documents = [".txt", ".md", ".pdf", ".rtf", ".doc", ".docx", ".html", ".url", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"];
+
+    /// <summary>É um texto ou uma imagem, que acompanha o mod e não faz falta no jogo.</summary>
+    public static bool IsDocument(string name) => Documents.Contains(System.IO.Path.GetExtension(name), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Os de <see cref="Others"/> de que um mod pode precisar no jogo, como os <c>.json</c> que alguns trajes trazem. Os
+    /// vazios são recados do autor, escritos no nome do arquivo.
+    /// </summary>
+    public IEnumerable<ArchivedFile> Extras => Others.Where(f => f.Size > 0 && !IsDocument(f.Name));
 }

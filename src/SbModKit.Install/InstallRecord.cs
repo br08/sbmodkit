@@ -39,6 +39,14 @@ public sealed record InstallRecord
     /// <summary>Preenchido quando a instalação foi desfeita.</summary>
     public DateTimeOffset? UndoneAt { get; init; }
 
+    /// <summary>
+    /// O arquivo baixado de onde vieram os mods; nulo na instalação de um pacote gerado pelo programa. As cópias foram feitas
+    /// de arquivos extraídos para o cache, que não ficam lá.
+    /// </summary>
+    public string? Archive { get; init; }
+
+    public string? ArchiveSha256 { get; init; }
+
     public required IReadOnlyList<string> Disabled { get; init; }
 
     public required IReadOnlyList<InstallStep> Steps { get; init; }

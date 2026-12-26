@@ -396,13 +396,16 @@ public sealed partial class Installer
     }
 
     /// <summary>
-    /// A pasta em que o pacote de uma instalação está desativado, se uma troca de perfil o tirou de <c>~mods</c>; nula se
-    /// ele está no lugar ou não existe mais.
+    /// O pacote de uma instalação, ou um dos mods de um download, que está desativado porque uma troca de perfil o tirou de
+    /// <c>~mods</c>, e a pasta em que ele está; nulo se tudo está no lugar ou não existe mais.
     /// </summary>
-    private string? FindSwitchedOff(InstallRecord record)
+    private (string Mod, string Folder)? FindSwitchedOff(InstallRecord record) => record.FinishedAt is null ? null
+        : Copies(record).Where(c => IsForGame(c.Target)).GroupBy(c => c.Mod, StringComparer.OrdinalIgnoreCase)
+            .Select(g => FindSwitchedOff([.. g]) is { } folder ? (g.Key, folder) : ((string, string)?)null).FirstOrDefault(f => f is not null);
+
+    private string? FindSwitchedOff(IReadOnlyList<InstallStep> copies)
     {
-        var copies = Copies(record).Where(c => IsForGame(c.Target)).ToList();
-        if (record.FinishedAt is null || copies.Count == 0 || copies.Any(c => File.Exists(c.Target))) return null;
+        if (copies.Any(c => File.Exists(c.Target))) return null;
         var name = Path.GetFileName(copies[0].Target) + GameLayout.DisabledSuffix;
         var folders = new[] { game.Mods, game.DisabledMods }.Where(Directory.Exists).SelectMany(f => Directory.GetFiles(f, name, SearchOption.AllDirectories)).Select(f => Path.GetDirectoryName(f)!);
         // Todos os arquivos: o .pak que o SBModKit gera é igual em todo pacote.
