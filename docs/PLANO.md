@@ -112,7 +112,7 @@ Layout de staging para empacotar: `package\SB\Content\Local\Data\<Tabela>.uasset
 Alternativa: Python + PySide6 chamando UAssetGUI, como faz o StellarTool. Funciona, mas herda o JSON gigante e as falhas silenciosas. Só vale a pena se você quiser reaproveitar o código Python dele.
 
 ### 4.2 Regras invioláveis
-1. **Nunca escrever na pasta do jogo sem confirmação explícita** do usuário, e **nunca apagar**. Desativar um mod = mover para `Paks\~mods_disabled\` com `.disabled` no nome (o padrão), renomear no lugar com `.disabled` ou compactar num zip na pasta do mod. `~mods_disabled` é exclusivamente para mods desativados: nada mais vai para lá, nem cópias de pacotes desinstalados, nem a versão anterior de um pacote reinstalado, nem cópias de segurança, nem registros. Há três exceções ao "nunca apagar", todas pedidas pelo usuário. A do zip: os originais só saem depois que o zip é relido e o SHA-256 de cada arquivo confere, e, ao desfazer, o zip só sai depois que cada arquivo volta, conferido. A das pastas que ficam vazias: ao instalar, saem de `~mods` as dos mods que saíram de lá, e desfazer a instalação as cria de novo; ao desfazer, saem as que ela mesma criou. Uma troca de perfil segue a mesma regra, em `~mods` e em `~mods_disabled`, e só move arquivos. Uma pasta que já estava vazia, ou que tem qualquer coisa dentro, fica. A do pacote: ao desfazer, a cópia que a instalação pôs em `~mods` é apagada, e, numa reinstalação, a versão anterior também, porque reinstalar não é desativar. Nos dois casos, o usuário pode mandar antes uma cópia para uma pasta que escolher, fora do jogo, e o plano avisa quando não há outra igual em lugar nenhum, conferida pelo SHA-256. Tirar o pacote também da pasta de saída só acontece se o usuário pedir.
+1. **Nunca escrever na pasta do jogo sem confirmação explícita** do usuário, e **nunca apagar**. Desativar um mod = mover para `Paks\~mods_disabled\` com `.disabled` no nome (o padrão), renomear no lugar com `.disabled` ou compactar num zip na pasta do mod. `~mods_disabled` é exclusivamente para mods desativados: nada mais vai para lá, nem cópias de pacotes desinstalados, nem a versão anterior de um pacote reinstalado, nem cópias de segurança, nem registros. Há três exceções ao "nunca apagar", todas pedidas pelo usuário. A do zip: os originais só saem depois que o zip é relido e o SHA-256 de cada arquivo confere, e, ao desfazer, o zip só sai depois que cada arquivo volta, conferido. A das pastas que ficam vazias: ao instalar, saem de `~mods` as dos mods que saíram de lá, e desfazer a instalação as cria de novo; ao desfazer, saem as que ela mesma criou. Uma troca de perfil segue a mesma regra, em `~mods` e em `~mods_disabled`, e só move arquivos. Uma pasta que já estava vazia, ou que tem qualquer coisa dentro, fica. A do pacote: ao desfazer, a cópia que a instalação pôs em `~mods` é apagada, e, numa reinstalação, a versão anterior também, porque reinstalar não é desativar. Nos dois casos, o usuário pode mandar antes uma cópia para uma pasta que escolher, fora do jogo, e o plano avisa quando não há outra igual em lugar nenhum, conferida pelo SHA-256. Tirar o pacote também da pasta de saída só acontece se o usuário pedir. Os mods instalados de um arquivo baixado seguem a regra do pacote ao desfazer: sai do jogo o que a instalação copiou, o arquivo baixado nunca é tocado, e o plano avisa, com a oferta da cópia, quando um arquivo mudou ou o download não existe mais.
 2. **Nunca parsear binário de uasset à mão**: tudo passa por UAssetAPI, retoc ou repak.
 3. **Round-trip fiel**: carregar e salvar sem mudanças tem de produzir bytes idênticos. Há um teste automatizado para isso.
 4. **O original do mod é imutável**: edição e merge sempre geram pacotes novos.
@@ -250,6 +250,7 @@ sbmod conflicts                    # conflitos entre os mods ativos
 sbmod edit <mod> --off <grupo>     # gera <mod>_edited_P sem aquele grupo
 sbmod merge <mods…> --out ZZ_Merged_P [--resolutions res.json]
 sbmod install <pacote> [--disable <mods…>]   # pede confirmação, move originais
+sbmod install <arquivo baixado> [--mod <mod>…|--all]   # instala os mods de um zip, 7z ou rar
 sbmod rollback <manifest>          # desfaz uma instalação
 sbmod toggle [--on <mods…>] [--off <mods…>]  # liga e desliga mods, com plano e avisos
 sbmod profile [save|use|undo|rename|delete]  # guarda conjuntos de mods e troca de um para outro
@@ -319,6 +320,8 @@ Cada fase só termina quando os critérios de aceite passam.
 ### F9 — Extras (backlog)
 - Inspecionar zips/rars/7z de `D:\Modding\Stellar Blade\Downloads` **antes** de instalar. **Feito** ([F9-DOWNLOADS.md](F9-DOWNLOADS.md)).
   - **Aceite**: listar tudo o que há na pasta, sem instalar nem alterar nada, com um motivo claro para cada arquivo que não puder ser lido.
+- Instalar os mods a partir da pasta dos downloads, a pedido do usuário. **Feito** ([F9-DOWNLOADS.md](F9-DOWNLOADS.md#instalar)).
+  - **Aceite**: o que vai para o jogo é igual, byte a byte, ao que está no download; nada é sobrescrito; desfazer deixa a pasta do jogo como era antes.
 - Perfis de mods (conjuntos ativáveis). **Feito** ([F9-PERFIS.md](F9-PERFIS.md)), conferido no jogo pelo teste 10.
   - **Aceite**: salvar o conjunto atual, trocar para outro perfil e voltar, com `~mods` idêntica ao que era, byte a byte.
 - Ligar e desligar mods pela tela **Mods**. **Feito** ([F9-LIGAR.md](F9-LIGAR.md)), conferido no jogo pelo teste 12.
@@ -356,7 +359,7 @@ Cada fase só termina quando os critérios de aceite passam.
 | Escrita silenciosa vazia (NameMap) | Toda escrita é seguida de verificação de existência + reload + `retoc verify` |
 | Linhas novas que o jogo não registra | Lista de tabelas "sem linhas novas" no catálogo (começa com `ItemTable`) |
 | Merge de `SBShowData` quebrar timeline | F6 marcado como experimental; testar no jogo por skill |
-| Estragar a instalação do usuário | Regra 4.2: nada se perde (só saem originais já conferidos dentro de um zip, pastas que ficaram vazias e, ao desfazer, a cópia instalada do pacote, com aviso quando ela é a única daquela versão; o pacote só sai da pasta de saída se o usuário pedir), manifesto + `rollback` |
+| Estragar a instalação do usuário | Regra 4.2: nada se perde (só saem originais já conferidos dentro de um zip, pastas que ficaram vazias e, ao desfazer, a cópia instalada do pacote ou do mod baixado, com aviso quando ela é a única daquela versão; o pacote só sai da pasta de saída se o usuário pedir), manifesto + `rollback` |
 | Pak mesclado corrompido (o problema do StellarTool) | Invariante anti-corrupção da §5.1: o pak só é instalado se `diff(resultado, vanilla)` bater exatamente com as mudanças aceitas |
 | Conflitos falsos por tabela velha | Marca de suspeita + sugestão padrão para a mudança não suspeita (§5.1) |
 

@@ -1,6 +1,6 @@
 # F9: os arquivos baixados
 
-`sbmod downloads` mostra o que há em cada zip, 7z e rar da pasta de downloads, antes de instalar: os mods, se já estão instalados e com que mods ligados eles disputariam arquivos. Só lê. Nada é instalado, e nada muda na pasta. Na interface, é a tela **Downloads**.
+`sbmod downloads` mostra o que há em cada zip, 7z e rar da pasta de downloads: os mods, se já estão instalados e com que mods ligados eles disputariam arquivos. `sbmod install` põe no jogo os que você escolher, e `sbmod rollback` desfaz. Na interface, as duas coisas ficam na tela **Downloads**. A pasta dos downloads só é lida: nada nela é alterado nem apagado.
 
 ```text
 sbmod downloads                         todos os arquivos, separados pela situação
@@ -8,6 +8,8 @@ sbmod downloads "smooth combat"         os mods de um deles, com os assets de ca
 sbmod downloads deadenemy               o mesmo, pelo nome de um mod que está dentro
 sbmod downloads "smooth combat" --all   todos os assets, e não só os seis primeiros
 sbmod downloads --json                  tudo, para scripts
+
+sbmod install "smooth combat.zip"       mostra o plano de instalação e pede confirmação
 ```
 
 A pasta vem de `--downloads`, de `SBMODKIT_DOWNLOADS` ou de `downloads`, no `settings.json`. Sem nada disso, o programa procura `Modding\Stellar Blade\Downloads` em cada unidade. Na interface, **Mudar a pasta…** escolhe outra e a guarda no `settings.json`. As subpastas não são olhadas; elas e os arquivos de outros tipos aparecem no fim, numa lista do que ficou de fora.
@@ -26,7 +28,49 @@ A primeira leitura de 132 arquivos, com 3 GB, leva cerca de 30 s. As seguintes s
 
 Um arquivo sem nenhum mod diz o que é: um programa, configurações do jogo, só textos e imagens. Os scripts que ficam dentro de um programa, como os que o StellarTool põe nos pacotes que gera, são parte dele, e não mods.
 
-O programa não instala os mods originais, só os pacotes que ele mesmo gera. Para instalar um download como está, extraia-o à mão na pasta da tabela.
+Todos podem ser instalados pelo programa, menos as DLLs carregadoras.
+
+## Instalar
+
+Na tela **Downloads**, **Instalar…** mostra o plano e só copia depois da confirmação. Se o download traz mais de um mod, marque os que quer. Nenhum vem marcado, porque muitos downloads trazem versões do mesmo traje, e só uma delas valeria.
+
+```text
+sbmod install "2BThiccV2.rar"                       o arquivo, pelo nome na pasta ou pelo caminho
+sbmod install "Cabelos.zip/Azul_P"                  um dos mods dele
+sbmod install Cabelos.zip --mod Azul_P --mod Rosa_P alguns
+sbmod install Cabelos.zip --all                     todos os que ainda não estão instalados
+sbmod install Traje.zip --disable TrajeAntigo_P     desliga outro mod na mesma instalação
+sbmod rollback Traje                                desfaz
+```
+
+Com mais de um mod no arquivo e nenhuma escolha, o comando os lista e não faz nada. A confirmação é a mesma dos pacotes ([F5](F5-MERGE.md#instalar-e-desfazer)): você digita `sim`, ou repete o comando com `--confirm` e o código do plano.
+
+**Para onde vai cada um.** Os mods em pak vão para `~mods/<nome do download>`, e os Blueprints para `LogicMods/<nome do download>`. Se lá já há um arquivo com o mesmo nome, a pasta nova se chama `<nome do download> (2)`. Um script do UE4SS vai para uma pasta com o nome dele em `ue4ss/Mods`, e um plugin, para `CPS/Plugins`. Os arquivos são copiados como estão, com o mesmo nome e o mesmo conteúdo.
+
+**Nada é sobrescrito, e nenhum mod sai sem você pedir.** O plano mostra os mods ligados que trazem os mesmos arquivos, qual valeria neles, e se um deles é outra versão do que está entrando. Marque na janela, ou ponha em `--disable`, os que devem ser desligados. Eles saem do jeito escolhido, como numa instalação de pacote: para `~mods_disabled`, com `.disabled` no nome ou num zip.
+
+O plano também avisa quando:
+
+- o mod precisa de arquivos de outro que não está instalado ou está desligado;
+- um script usa a mesma tecla de um mod ligado, ou não traz o `enabled.txt`, sem o qual o UE4SS só o carrega se ele estiver no `mods.txt`;
+- um Blueprint precisa do UE4SS, e ele não está instalado;
+- o download traz arquivos que o programa não copia, porque não são parte de nenhum mod que ele reconhece. É o caso dos `.txt` que o SBItemRadarMap guarda em `CPS/Configs/SBRadar`. O aviso diz quais são e em que pasta do download estão.
+
+**Desfazer** tira do jogo o que a instalação copiou e devolve os mods que ela desligou. É o botão **Desfazer**, na tela **Pacotes**, ou o `sbmod rollback`. O arquivo baixado continua na pasta, e dá para instalar de novo. Se você mudou um arquivo depois de instalar, como a configuração de um script, ou se o download não está mais lá, o plano avisa o que se perde e oferece guardar uma cópia antes (`--backup <pasta>`). O que o próprio mod criou na pasta dele, e não veio do download, fica.
+
+### O que ele não instala
+
+O motivo aparece no cartão do mod e em `sbmod downloads`.
+
+| O quê | O que fazer |
+|---|---|
+| uma DLL carregadora, como as do UE4SS e do CPS | seguir as instruções do autor: ela muda como o jogo inteiro abre |
+| um mod que já está instalado | nada; se ele está desligado, **Ligar…** ou `sbmod toggle --on` |
+| um script já instalado com outra configuração | mudar os valores no arquivo instalado; o cartão diz quais são diferentes |
+| outra versão de um script, plugin ou Blueprint instalado | tirar a antiga à mão, guardando a configuração, se houver, e instalar a nova |
+| um mod com problema, como um trio incompleto | baixar de novo |
+
+Se falta a pasta do UE4SS ou a do CPS, a instalação do script ou do plugin é recusada, com o que instalar antes.
 
 ## A situação de cada mod
 
@@ -76,11 +120,12 @@ Um mod pode ter um problema só dele num arquivo bom, como um trio incompleto ou
 - **O .NET não confere o CRC de um zip, nem o SharpCompress o de um zip ou 7z.** Um byte trocado sairia como conteúdo bom. O programa confere por conta própria.
 - **O SharpCompress pergunta o tamanho do arquivo a cada byte de um zip com LZMA.** No WSL, cada pergunta vai até o Windows, e abrir um mod de 30 MB levaria mais de uma hora. O leitor do programa guarda o tamanho e lê em blocos.
 - **O formato vem do conteúdo, e não da extensão.** Há 7z com nome de zip.
+- **Os mods escolhidos passam pelo cache antes de ir para o jogo.** Só eles são extraídos, com o CRC de cada arquivo conferido, e saem do cache depois de instalados. Se você desiste, ficam lá até a próxima instalação planejada mais de uma hora depois.
 - **Pode haver um arquivo compactado dentro de outro.** O programa avisa, mas não o abre. Um sem extensão, como um `Outfit v2.0.2`, é reconhecido pelo começo do conteúdo. Num 7z ou rar sólido, isso obrigaria a descompactar tudo, e só a extensão conta.
 
 ## O que foi verificado
 
-**Aceite:** listar tudo o que há em `D:\Modding\Stellar Blade\Downloads`, sem instalar nem alterar nada, com um motivo claro para cada arquivo que não puder ser lido. Um teste de integração confere que cada arquivo da pasta aparece uma vez, com os mods, o que ele é ou o motivo, e que os nomes, tamanhos e datas da pasta são os mesmos antes e depois.
+**Aceite da leitura:** listar tudo o que há em `D:\Modding\Stellar Blade\Downloads`, sem instalar nem alterar nada, com um motivo claro para cada arquivo que não puder ser lido. Um teste de integração confere que cada arquivo da pasta aparece uma vez, com os mods, o que ele é ou o motivo, e que os nomes, tamanhos e datas da pasta são os mesmos antes e depois.
 
 Na pasta de hoje, com 94 zips, 26 7z e 12 rars:
 
@@ -90,5 +135,9 @@ Na pasta de hoje, com 94 zips, 26 7z e 12 rars:
 - os 132 arquivos foram extraídos por completo, 10,6 GB, com cada arquivo conferido, e nenhum foi recusado por engano;
 - a linha de comando rodou no Windows e no Linux, e os mods, a situação de cada um e os assets saíram iguais. No Windows, com o cache vazio, levou 31 s, já contando a indexação do jogo;
 - a tela foi conferida no Windows, no teste 9 do [roteiro](TESTES-NO-JOGO.md).
+
+**Aceite da instalação:** o que vai para o jogo é igual, byte a byte, ao que está no download; nada é sobrescrito; e desfazer deixa a pasta do jogo como era antes. Os testes automáticos conferem isso com um zip, um 7z e um rar, extraídos com as ferramentas de verdade para uma pasta de jogo montada só para o teste.
+
+Com a pasta de verdade, foi feito só o plano, sem confirmar, de seis downloads: um traje num rar, um arquivo com dois mods, um plugin do CPS, um script do UE4SS, um Blueprint com script e um mod já instalado, mas desligado. Os arquivos iriam para os lugares certos, os avisos apareceram, e nada na pasta do jogo mudou. **Falta instalar um download na pasta de verdade e vê-lo no jogo.**
 
 Como a pasta não tem nenhum arquivo estragado, os motivos foram testados com cópias cortadas, com bytes trocados, vazias, cifradas e divididas. Em 440 cópias com um único bit trocado, entre 7z, rar e zip com LZMA, nenhuma saiu com o conteúdo errado.

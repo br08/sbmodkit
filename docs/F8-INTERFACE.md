@@ -43,11 +43,13 @@ Mods de UE4SS, plugins do CPS e DLLs aparecem na lista para constar. O programa 
 
 ### Downloads
 
-O que há em cada arquivo baixado, antes de instalar ([F9](F9-DOWNLOADS.md)). A pasta só é lida. Na primeira vez, a leitura leva uns 30 s, com o andamento na janela; depois, só os arquivos novos são abertos.
+O que há em cada arquivo baixado, e a instalação dos mods que você escolher ([F9](F9-DOWNLOADS.md)). A pasta só é lida. Na primeira vez, a leitura leva uns 30 s, com o andamento na janela; depois, só os arquivos novos são abertos.
 
 À esquerda, os arquivos, do mais novo para o mais antigo, com a situação de cada um. A busca procura também nos nomes dos mods que estão dentro. Os filtros separam os não instalados, os instalados em parte ou com outro conteúdo, os instalados, os que trazem arquivos que um mod ligado também traz e os que não têm mods ou não deu para ler. O que há na pasta e não é zip, 7z nem rar aparece embaixo da lista.
 
-À direita, um cartão por mod, com a situação dele, os arquivos que traz e com que mods ligados os disputaria. **Ver o que muda** abre o mod na tela **Mods**, de dentro do arquivo, e de lá dá para editá-lo ou juntá-lo; um que já está instalado é mostrado onde está. Uma linha no alto diz em que pasta do jogo vai cada tipo de mod, porque o programa só instala os pacotes que ele gera.
+À direita, um cartão por mod, com a situação dele, os arquivos que traz e com que mods ligados os disputaria. **Ver o que muda** abre o mod na tela **Mods**, de dentro do arquivo, e de lá dá para editá-lo ou juntá-lo; um que já está instalado é mostrado onde está. Uma linha no alto diz em que pasta do jogo vai cada tipo de mod.
+
+**Instalar…** abre a mesma confirmação dos pacotes: o que é copiado e para onde, os mods ligados que disputam os mesmos arquivos, qual valeria em cada caso, e a outra versão, se houver uma instalada. Nenhum deles sai sem ser marcado. Se o download traz mais de um mod, cada cartão tem uma caixa, e só os marcados são instalados. Um mod já instalado e desligado tem **Ligar…** no lugar da caixa. Quando não dá para instalar, o cartão diz por quê. A instalação aparece em **Pacotes**, com "mods baixados" ao lado da data, e é de lá que se desfaz.
 
 Se o programa não acha a pasta dos downloads, a tela pede que você a escolha. **Mudar a pasta…** troca por outra. A escolha fica no `settings.json` e vale também para a linha de comando.
 

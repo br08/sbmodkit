@@ -63,7 +63,7 @@ Um mod que traz arquivos dependentes de outro mod, como quase todo traje, não p
 
 ## Instalar e desfazer
 
-`install`, `rollback` e a troca de perfil ([F9-PERFIS.md](F9-PERFIS.md)) são os únicos comandos que escrevem na pasta do jogo.
+`install`, `rollback` e a troca de perfil ([F9-PERFIS.md](F9-PERFIS.md)) são os únicos comandos que escrevem na pasta do jogo. O `install` também aceita um arquivo baixado; o que muda nesse caso está em [F9-DOWNLOADS.md](F9-DOWNLOADS.md#instalar).
 
 1. O programa mostra o plano: que arquivos se movem, de onde e para onde.
 2. Você digita `sim`. Sem terminal, é preciso repetir o comando com `--confirm` e o código do plano; se algo mudar no meio, o código deixa de valer.
