@@ -70,6 +70,46 @@ FREE = {
     "comum": "dotnet build SbModKit.sln -v q 2>&1 | tail -3",
 }
 
+# Também em partes, pelo mesmo motivo; {root} é uma cópia vazia das pastas do projeto
+CACHE = "cache/dev"
+BUILDS = f"{CACHE}/builds"
+
+REMOVES_BUILDS = {
+    "rm": f"rm -rf {BUILDS}/cd3d0b17e6ee",
+    "a pasta toda": f"rm -rf {BUILDS}/",
+    "mv": f"mv {BUILDS} /tmp/x",
+    "uma pasta que a contém": f"rm -rf {CACHE}",
+    "o cache todo": "rm -rf cache",
+    "o projeto todo": "rm -rf {root}",
+    "curinga": "rm -rf cache/*",
+    "cd": f"cd {CACHE} && rm -rf builds",
+    "variável": 'C={root}/cache; rm -rf "$C/dev"',
+    "find -delete": f"find {BUILDS} -type f -delete",
+    "xargs": f"ls -d {BUILDS}/* | xargs rm -rf",
+    "for": f'for b in $(ls {BUILDS}); do rm -rf "$b"; done',
+    "git clean -x": "git clean -fdx",
+    "git clean -X com -C": "cd /tmp; git -C {root} clean -fX",
+    "git clean só no cache": "git clean -fdx cache",
+    "python": f"python3 -c 'import shutil; shutil.rmtree(\"{BUILDS}/x\")'",
+    "python no cache todo": "python3 -c 'import shutil; shutil.rmtree(\"cache\")'",
+    "Windows": f"cmd.exe /c 'rd /s /q \\\\wsl.localhost\\Debian\\p\\{BUILDS.replace('/', chr(92))}'",
+    "aspas que não fecham": f'rm -rf "{BUILDS}',
+}
+
+KEEPS_BUILDS = {
+    "ler": f"ls {BUILDS} && du -sh {BUILDS}/*",
+    "copiar": f"cp -r {BUILDS}/x /tmp/",
+    "o banco do cache": f"rm -f {CACHE}/cache.db*",
+    "o cache dos testes": "rm -rf cache/testes",
+    "um link para o cache": "rm link",
+    "saídas da compilação": "rm -rf src/bin out",
+    "git clean sem -x": "git clean -fd",
+    "git clean que só mostra": "git clean -ndx",
+    "git clean noutra pasta": "git clean -fdx src",
+    "vanilla build": f"sbmod vanilla build --cache {CACHE}",
+    "commit que cita": f'git commit -m "não apagar {BUILDS} com rm"',
+}
+
 
 def bash(command, cwd="/tmp"):
     return {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd}
@@ -89,6 +129,20 @@ class GameFolderTests(unittest.TestCase):
     def test_a_pasta_atual_da_sessao_conta(self):
         self.assertIsNotNone(reason_to_ask(bash("rm x", GAME)))
         self.assertIsNone(reason_to_ask(bash("ls", GAME)))
+
+    def test_apagar_as_versoes_guardadas_pede_confirmacao(self):
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, BUILDS, "cd3d0b17e6ee").mkdir(parents=True)
+            Path(root, "cache/testes").mkdir()
+            Path(root, "src").mkdir()
+            Path(root, "link").symlink_to(Path(root, "cache"))
+            for cases, asks in ((REMOVES_BUILDS, True), (KEEPS_BUILDS, False)):
+                for name, command in cases.items():
+                    with self.subTest(name):
+                        reason = reason_to_ask(bash(command.replace("{root}", root), root))
+                        self.assertEqual(asks, reason is not None, reason)
+                        if asks:
+                            self.assertIn("rebase", reason)
 
     def test_ferramentas_de_edicao(self):
         def write(path):

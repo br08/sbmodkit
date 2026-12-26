@@ -1,9 +1,11 @@
-"""Pede a confirmação do usuário antes de uma chamada que gravaria na pasta do jogo (AGENTS.md).
+"""Pede a confirmação do usuário antes de uma chamada que gravaria na pasta do jogo (AGENTS.md) ou que
+apagaria ou moveria as versões do jogo guardadas em cache/dev/builds (docs/F7-ATUALIZACAO.md).
 
-Hook PreToolUse: lê a chamada em JSON na entrada e, se ela grava, responde "ask". Ler continua livre.
+Hook PreToolUse: lê a chamada em JSON na entrada e, nesses casos, responde "ask". Ler continua livre.
 O que ele vê é o texto do comando; um programa que grave por conta própria, sem --confirm e sem a pasta
 nos argumentos, passa. Conferir depois de mudar: python3 .claude/hooks/game_folder_test.py
 """
+import glob
 import json
 import os
 import re
@@ -26,6 +28,13 @@ ARCHIVERS = {"unzip", "zip", "tar", "bsdtar", "7z", "7za", "7zz", "7zr", "unrar"
 LISTS_ARCHIVE = re.compile(r"^(?:-[a-zA-Z]*[lptvZ][a-zA-Z]*|--list|[lt]|t[a-z]*f)$")
 PACKERS = {"to-zen", "to-legacy", "pack", "pack-raw", "unpack", "unpack-raw"}
 
+# As versões guardadas do jogo: gravar nelas é o trabalho do programa; o que não tem volta é apagar ou mover.
+REMOVERS = {"rm", "rmdir", "unlink", "shred", "truncate", "mv", "rename"}
+BUILDS = re.compile(r"cache[\\/]+dev[\\/]+builds(?![\w-])", re.I)
+SCRIPT_REMOVE = re.compile(r"shutil\.(?:rmtree|move)|os\.(?:remove|unlink|rename|replace|rmdir)|\.(?:unlink|rename|rmdir)\("
+                           r"|\b(?:rmSync|unlinkSync|renameSync)")
+REMOVES_CACHE = re.compile(r"(?:rmtree|move|rename|rmSync|renameSync)\(\s*['\"](?:[^'\"]*/)?cache(?:/dev)?/?['\"]")
+
 SHELLS = {"bash", "sh", "zsh", "dash", "eval"}
 WINDOWS = {"cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh", "pwsh.exe"}
 SCRIPTS = re.compile(r"^(?:python[\d.]*|node|perl|ruby)$")
@@ -45,6 +54,8 @@ HEREDOC = re.compile(r"(?<!<)<<-?\s*(['\"]?)([A-Za-z_]\w*)\1")
 HEREDOC_MARK = re.compile(r"^@@heredoc(\d+)$")
 SUBSTITUTION_MARK = re.compile(r"\$__substitution(\d+)__")
 RULE = "Só com a confirmação do usuário (AGENTS.md)."
+BUILDS_RULE = ("em cache/dev/builds ficam as versões do jogo, e a antiga não pode ser extraída de novo depois de uma atualização; "
+               "o rebase precisa dela (docs/F7-ATUALIZACAO.md).")
 
 
 class Command:
@@ -56,12 +67,14 @@ class Command:
         self.files = {} if files is None else files  # os que o próprio comando escreve antes de rodar
         self.substitutions = []
         self.mentions = False
+        self.mentions_builds = False
 
     def nested(self, text, **variables):
         return Command(self.cwd, {**self.variables, **variables}, self.files).scan(text)
 
     def scan(self, text):
         self.mentions = self.mentions or bool(MENTION.search(text)) or in_game(self.cwd)
+        self.mentions_builds = self.mentions_builds or bool(BUILDS.search(text)) or bool(BUILDS.search(self.cwd))
         text, bodies = take_heredocs(text)
         text, self.substitutions = take_substitutions(text)
         words, redirects, operator = [], [], ""
@@ -120,7 +133,8 @@ class Command:
         if program in {"cd", "pushd"}:
             self.cwd = self.path(next((a for a in args if not a.startswith("-")), "~"))
             return None
-        return self.confirms(program, args) or self.inline(program, args, heredocs) or self.writes_to_game(program, args, piped)
+        return (self.confirms(program, args) or self.inline(program, args, heredocs)
+                or self.writes_to_game(program, args, piped) or self.removes_builds(program, args, piped))
 
     def confirms(self, program, args):
         """O sbmod grava sem citar a pasta: ele mesmo a acha. Com --game em outra pasta, é um teste."""
@@ -151,8 +165,12 @@ class Command:
                 return f"O --confirm faz o sbmod gravar na pasta do jogo. {RULE}"
             if (MENTION.search(text) or in_game(self.cwd)) and WINDOWS_WRITE.search(text):
                 return f"O comando do Windows cita a pasta do jogo e pode gravar nela. {RULE}"
+            if BUILDS.search(text) and WINDOWS_WRITE.search(text):
+                return f"O comando do Windows pode apagar ou mover o que não tem volta: {BUILDS_RULE}"
         if script and (MENTION_LINUX.search(text) or in_game(self.cwd)) and SCRIPT_WRITE.search(text):
             return f"O script usa a pasta do jogo e grava arquivos, talvez nela. {RULE}"
+        if script and (REMOVES_CACHE.search(text) or (BUILDS.search(text) or BUILDS.search(self.cwd)) and SCRIPT_REMOVE.search(text)):
+            return f"O script pode apagar ou mover o que não tem volta: {BUILDS_RULE}"
         return None
 
     def read(self, name):
@@ -207,6 +225,33 @@ class Command:
                 return f"{program} grava em {SUBSTITUTION_MARK.sub('$(…)', target)}, que não dá para saber qual é, num comando que cita a pasta do jogo. {RULE}"
         return None
 
+    def removes_builds(self, program, args, piped):
+        operands, folder = [a for a in args if not a.startswith("-")], self.cwd
+        if program == "git" and "clean" in operands:
+            # Só com -x ou -X ele apaga o que o .gitignore ignora, como o cache
+            options = args[args.index("clean") + 1:]
+            if not any(re.match(r"-[a-zA-Z]*[xX]", a) for a in options) or any(re.match(r"-[a-zA-Z]*n|--dry-run", a) for a in options):
+                return None
+            if "-C" in args[:args.index("clean")]:
+                folder = self.path(args[args.index("-C") + 1])
+            targets = [a for a in options if not a.startswith("-")] or ["."]
+        elif program == "find":
+            action = next((args[i + 1] for i, a in enumerate(args[:-1]) if a in {"-exec", "-execdir", "-ok", "-okdir"}), "")
+            if "-delete" not in args and os.path.basename(action) not in REMOVERS | SHELLS:
+                return None
+            targets = args[:next((i for i, a in enumerate(args) if a[:1] in {"-", "(", "!"}), len(args))] or ["."]
+        elif program in REMOVERS:
+            targets = operands
+            if self.mentions_builds and (piped or any(t.startswith("$") for t in targets)):
+                return f"{program} recebe caminhos que não dá para saber quais são, e {BUILDS_RULE}"
+        else:
+            return None
+        for target in targets:
+            path = os.path.normpath(os.path.join(folder, os.path.expanduser(target)))
+            if holds_builds(path):
+                return f"{program} apagaria ou moveria {path}: {BUILDS_RULE}"
+        return None
+
     def expand(self, word):
         return VARIABLE.sub(lambda m: self.variables.get(m[1] or m[2], m[0]), word)
 
@@ -221,6 +266,15 @@ class Command:
 
 def in_game(path):
     return bool(INSIDE.match(path)) or path.lower().rstrip("/\\") in PARENTS
+
+
+def holds_builds(path):
+    """A pasta das versões guardadas, algo de dentro dela ou uma pasta que a contém. Apagar um link para ela não a apaga."""
+    if BUILDS.search(path):
+        return True
+    found = glob.glob(path) if re.search(r"[*?\[]", path) else [path]
+    inside = [f"{p}/{inner}" for p in found if not os.path.islink(p) for inner in ("builds", "dev/builds", "cache/dev/builds")]
+    return any(BUILDS.search(p) and os.path.isdir(p) for p in inside)
 
 
 def writes(who, path):
@@ -314,6 +368,8 @@ def reason_to_ask(call):
         return Command(cwd).scan(text)
     except Exception:
         # Não deu para entender o comando: na dúvida, pergunta se ele tem cara de gravar no jogo
+        if BUILDS.search(text) and re.search(r"\b(?:" + "|".join(sorted(REMOVERS)) + r")\b|-delete\b", text):
+            return f"Não deu para ler o comando inteiro, e {BUILDS_RULE}"
         if re.search(r"\s--confirm\b", text) or (MENTION.search(text) and SHELL_WRITE.search(re.sub(r"\d?>\s*(?:&\d|/dev/null)", "", text))):
             return f"Não deu para ler o comando inteiro, e ele pode gravar na pasta do jogo. {RULE}"
         return None
