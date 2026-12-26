@@ -7,7 +7,7 @@ description: Roda a suíte completa do SBModKit, com os testes que usam o jogo. 
 
 A suíte só roda inteira com os mods do perfil `Testes` ligados. O trabalho termina quando todos os testes passaram, nenhum foi pulado e `~mods` voltou a ser o que era.
 
-**Pedir a suíte não autoriza as trocas de perfil.** As duas gravam na pasta do jogo, e cada uma só acontece depois que o usuário vê o plano e confirma no chat. O pedido que o hook mostra no `--confirm` não substitui isso.
+**As duas trocas de perfil gravam em `~mods` e `~mods_disabled`.** Se as duas pastas estão em `.claude/pastas-seguras.txt`, o usuário já autorizou: faça a ida, os testes e a volta sem perguntar. Se falta alguma, pedir a suíte não autoriza as trocas: cada uma só acontece depois que ele vê o plano e confirma no chat.
 
 Se bastarem os testes que não usam o jogo, não troque nada: `dotnet test --filter "Categoria!=Integração"`.
 
@@ -27,8 +27,8 @@ Nos comandos abaixo, `sbmod` é `dotnet src/SbModKit.Cli/bin/Debug/net10.0/sbmod
    - Em qualquer outro caso, o conjunto não está guardado. Guarde-o com `sbmod profile save "Antes dos testes AAAA-MM-DD"`, que não mexe no jogo. Se o nome já existir, acrescente a hora; nunca use `--replace`.
    - Se não houver perfil `Testes`, pare e diga isso.
 2. `sbmod scan --json > $T/antes.json`
-3. `sbmod profile use Testes` mostra o plano e o código, sem trocar (a saída 2 é esperada). Mostre ao usuário o que sai e o que entra, diga que depois haverá a volta para o perfil anterior, e espere a confirmação. Os mods que "não estão mais em ~mods" são esperados: nenhum teste os usa.
-4. Confirmado, repita com `--confirm <código>`. Se o código for recusado, o plano mudou: mostre o novo e pergunte outra vez.
+3. `sbmod profile use Testes` mostra o plano e o código, sem trocar (a saída 2 é esperada). Diga ao usuário quantos saem e quantos entram, e que depois haverá a volta para o perfil anterior. Sem as pastas na lista, mostre os mods que saem e os que entram e espere a confirmação. Os mods que "não estão mais em ~mods" são esperados: nenhum teste os usa.
+4. Repita com `--confirm <código>`. Se o código for recusado, os mods mudaram depois do plano: recomece a ida do passo 1.
 
 ## Testes
 
@@ -46,8 +46,9 @@ python3 .claude/skills/suite/conferir.py testes $T/suite.trx
 
 Faça a volta mesmo que a suíte tenha falhado ou sido interrompida.
 
-1. `sbmod profile use "<perfil anterior>"`, com o plano, a confirmação e o `--confirm`, como na ida. Não use `profile undo`: se o usuário ligou ou desligou um mod nesse meio-tempo, é essa mudança que ele desfaria.
-2. Confira que tudo voltou:
+1. Veja de novo se o jogo está fechado, porque o `sbmod` não confere isso. Se estiver aberto, peça ao usuário para fechar e espere.
+2. `sbmod profile use "<perfil anterior>"`, com o plano e o `--confirm`, como na ida. O plano deve ser o inverso do da ida; se não for, alguém mexeu nos mods durante os testes: mostre a diferença e pergunte, mesmo com as pastas na lista. Não use `profile undo`: se o usuário ligou ou desligou um mod nesse meio-tempo, é essa mudança que ele desfaria.
+3. Confira que tudo voltou:
 
 ```bash
 sbmod scan --json > $T/depois.json

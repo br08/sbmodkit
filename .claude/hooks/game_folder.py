@@ -68,8 +68,8 @@ BUILDS_RULE = ("em cache/dev/builds ficam as versões do jogo, e a antiga não p
                "o rebase precisa dela (docs/F7-ATUALIZACAO.md).")
 
 LIST_HEADER = """\
-# Pastas em que o hook .claude/hooks/game_folder.py não pergunta: cada uma e tudo o que há dentro dela.
-# Ele acrescenta uma quando você autoriza a primeira gravação nela. Para voltar a ser perguntado, apague a linha.
+# Pastas do jogo em que o Claude grava sem perguntar, nem no chat (AGENTS.md): cada uma e tudo o que há dentro dela.
+# O hook .claude/hooks/game_folder.py acrescenta uma quando você autoriza a primeira gravação nela. Para voltar a ser perguntado, apague a linha.
 # Também dá para escrever à mão, uma por linha: D:\\Games\\... ou /mnt/d/Games/...
 # Com ou sem a lista, ele pergunta antes de apagar ou mover uma destas pastas inteira e as versões de cache/dev/builds.
 """
