@@ -1,0 +1,51 @@
+# Os testes que não precisam do jogo, no Linux e no Windows. Os de integração só rodam onde o jogo está instalado.
+name: Testes
+
+on:
+  push:
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Um push novo na mesma branch cancela o que ainda estava rodando
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  testes:
+    name: ${{ matrix.sistema }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 20
+    strategy:
+      # Uma falha num sistema não esconde o resultado do outro
+      fail-fast: false
+      matrix:
+        sistema: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # No Windows, o git trocaria LF por CRLF, e há teste que procura "\n" no texto que está no próprio código
+      - name: Manter o fim de linha do repositório
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Compilar
+        run: dotnet build
+
+      - name: Testar
+        run: dotnet test --no-build --filter "Categoria!=Integração"

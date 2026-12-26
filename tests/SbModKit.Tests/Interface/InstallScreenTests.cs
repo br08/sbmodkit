@@ -430,7 +430,7 @@ public class InstallScreenTests
         Assert.True(dialog.OffersBackup);
         Assert.False(dialog.WarnsLoss);
         Assert.True(dialog.OffersQuietly);
-        Assert.Equal("A versão de ZZ_Merged_P instalada hoje é apagada de ~mods. Fica uma cópia igual em /saida antiga/ZZ_Merged_P.", dialog.BackupOffer);
+        Assert.Equal($"A versão de ZZ_Merged_P instalada hoje é apagada de ~mods. Fica uma cópia igual em {Path.GetDirectoryName(kit.Previous)}.", dialog.BackupOffer);
     }
 
     [Fact]

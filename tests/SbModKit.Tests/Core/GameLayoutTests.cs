@@ -33,7 +33,7 @@ public class GameLayoutTests
     {
         Assert.Equal(below, GameLayout.IsBelow("/jogo", path));
         // Sem diferenciar maiúsculas, como o disco do Windows.
-        Assert.Equal(relative, GameLayout.RelativeTo("/jogo", path).TrimEnd('/'));
+        Assert.Equal(relative.Replace('/', Path.DirectorySeparatorChar), GameLayout.RelativeTo("/jogo", path).TrimEnd('/'));
     }
 
     [Fact]

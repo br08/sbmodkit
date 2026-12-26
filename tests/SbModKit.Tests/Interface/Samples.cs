@@ -151,7 +151,7 @@ internal static class Samples
             {
                 DisableMethod.Move => new InstallStep(StepKind.Move, m.Id, f, f.Replace("~mods", "~mods_disabled", StringComparison.Ordinal) + GameLayout.DisabledSuffix),
                 DisableMethod.Rename => new InstallStep(StepKind.Move, m.Id, f, f + GameLayout.DisabledSuffix),
-                _ => new InstallStep(StepKind.Compress, m.Id, f, Path.Combine(Path.GetDirectoryName(f)!, m.Name + ".zip"), "hash"),
+                _ => new InstallStep(StepKind.Compress, m.Id, f, $"{f[..f.LastIndexOf('/')]}/{m.Name}.zip", "hash"),
             })),
             new InstallStep(StepKind.Copy, package, $"/saida/{package}/{package}.utoc", $"/jogo/SB/Content/Paks/~mods/{package}/{package}.utoc"),
         ],
