@@ -29,6 +29,29 @@ public sealed record InspectedMod(ModPackage Mod, InstallState State, ModPackage
 {
     public bool IsInstalled => State is InstallState.Installed or InstallState.Disabled or InstallState.OtherSettings;
 
+    /// <summary>
+    /// Por que o programa não instala este mod, para completar "O X …"; nulo se instala. De um pak, outra versão pode ficar
+    /// no jogo ou ser desligada; os outros tipos têm um lugar só, e o programa não os liga nem desliga.
+    /// </summary>
+    public string? Obstacle => this switch
+    {
+        { State: InstallState.Installed } => "já está instalado.",
+        { State: InstallState.Disabled, Installed.CanToggle: true } => "já está instalado, mas desligado. Basta ligá-lo.",
+        { State: InstallState.Disabled } => $"já está instalado, mas desligado, em {Installed!.Folder}.",
+        { State: InstallState.OtherSettings } => $"já está instalado, com outra configuração, em {Installed!.Folder}.",
+        { Mod.Kind: ModKind.DllProxy } => "é um carregador de mods, como o do UE4SS e o do CPS, e não funciona sozinho. Instale à mão o arquivo inteiro de onde ele vem.",
+        { Mod.IsMergeable: false, Installed: not null } => $"já está instalado com outro conteúdo, em {Installed.Folder}, e o programa só troca a versão de mods em pak. Tire o de lá antes.",
+        _ when IsPak && !IsWhole => "está incompleto: faltam arquivos do trio .pak, .utoc e .ucas.",
+        _ => null,
+    };
+
+    private bool IsPak => Mod.IsMergeable || Mod.Kind == ModKind.LogicMod;
+
+    /// <summary>O trio inteiro, ou só o <c>.pak</c> de um mod antigo.</summary>
+    private bool IsWhole => Has(".pak") && Has(".utoc") == Has(".ucas");
+
+    private bool Has(string extension) => Mod.Files.Any(f => GameLayout.ActiveName(f).EndsWith(extension, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>As configurações com outro valor no instalado, quando só a configuração difere; vazia nos outros casos.</summary>
     public IReadOnlyList<SettingChange> Changes { get; init; } = [];
 

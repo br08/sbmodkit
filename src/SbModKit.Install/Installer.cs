@@ -7,7 +7,7 @@ using SbModKit.Core.Domain;
 namespace SbModKit.Install;
 
 /// <summary>
-/// Põe um pacote em <c>~mods</c> e tira os mods que ele substitui. É a única classe que escreve na pasta do jogo.
+/// Põe um pacote em <c>~mods</c> e tira os mods que ele substitui, ou instala mods baixados (<see cref="PlanDownloadAsync"/>). É a única classe que escreve na pasta do jogo.
 /// Regras da §4.2: só age com a confirmação do plano, e nunca apaga. Um mod que sai de <c>~mods</c> vai para
 /// <c>~mods_disabled</c>, ganha <c>.disabled</c> no nome ou vira um zip, conforme o <see cref="DisableMethod"/>.
 /// <c>~mods_disabled</c> é só para mods desativados: nada mais vai para lá. As exceções ao "nunca apagar" foram pedidas
@@ -110,7 +110,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// foi desfeita: o caminho em <c>~mods</c> e o arquivo copiado.
     /// </summary>
     private Dictionary<string, string> InstalledFrom(string package) =>
-        Records().Where(r => r.Record.UndoneAt is null && string.Equals(r.Record.Package, package, StringComparison.OrdinalIgnoreCase)).Select(r => r.Record).FirstOrDefault() is { } record
+        Records().Where(r => r.Record is { UndoneAt: null, Archive: null } && string.Equals(r.Record.Package, package, StringComparison.OrdinalIgnoreCase)).Select(r => r.Record).FirstOrDefault() is { } record
             ? Copies(record).GroupBy(s => s.Target, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Source, StringComparer.OrdinalIgnoreCase)
             : new(StringComparer.OrdinalIgnoreCase);
 
@@ -161,6 +161,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         var record = new InstallRecord
         {
             Package = plan.Package, StartedAt = started, Disabled = plan.Disabled, Steps = plan.Steps, Method = plan.Method, CreatedFolders = FoldersCreatedBy(plan.Steps),
+            Archive = plan.Archive, ArchiveSha256 = plan.ArchiveSha256,
         };
         // Antes do primeiro passo: se a energia cair no meio, o registro diz o que desfazer.
         record.Save(path);
@@ -201,8 +202,11 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         var record = InstallRecord.Load(recordPath);
         if (record.UndoneAt is not null) throw new InstallException($"Esta instalação já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
         EnsureNoInterruptedSwitch();
-        if (FindSwitchedOff(record) is { } off)
+        // Um registro editado à mão não consegue apontar outra pasta.
+        if (record.Archive is not null && Copies(record).Any(s => !IsDownloadPlace(s.Target))) throw new InstallException($"{recordPath} aponta para fora das pastas de mods.");
+        if (FindSwitchedOff(record) is var (mod, off))
         {
+            if (record.Archive is not null) throw new InstallException($"O {mod[(mod.LastIndexOf('/') + 1)..]}, desta instalação, está desligado, em {off}. Desfazer agora o deixaria perdido ali. Ligue-o antes, ou volte a um perfil em que ele esteja ligado.");
             throw new InstallException($"{record.Package} está desligado, em {off}. Desfazer agora traria de volta os mods que a instalação tirou e deixaria o pacote perdido ali. Ligue-o antes, ou volte a um perfil em que ele esteja ligado.");
         }
         var backup = backupFolder is null ? null : BackupDirectory(backupFolder, record.Package);
@@ -213,6 +217,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         var folder = isSame ? null : PackageFolder(record);
         if (deletePackage && folder is null)
         {
+            if (record.Archive is not null) throw new InstallException("Esta instalação veio de um arquivo baixado, e não de um pacote: o programa não apaga nada na pasta de downloads. Desfaça sem apagar o pacote.");
             throw new InstallException(isSame
                 ? "O pacote continua no jogo, porque a versão anterior tem os mesmos arquivos de jogo. Desfaça sem apagar o pacote da pasta de saída."
                 : "A pasta de saída não guarda mais a versão instalada deste pacote, então não há o que apagar lá. Desfaça sem apagar o pacote.");
@@ -222,6 +227,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
             Package = record.Package, Steps = steps, Disabled = [record.Package], Method = DisableMethod.Move, IsUndo = true, IsSameVersion = isSame, EmptyFolders = WillBeEmpty(FoldersToRemove(record), steps),
             PackageFolder = folder, PackageFiles = deletePackage ? [.. Copies(record).Select(s => s.Source)] : [],
             UniqueFiles = unique, MissingFiles = missing, BackupFolder = backupFolder is null ? null : Path.GetFullPath(backupFolder), BackupDirectory = backup,
+            Archive = record.Archive, ArchiveSha256 = record.ArchiveSha256,
         };
     }
 
@@ -384,8 +390,11 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         // O manifesto de agora descreve os mesmos arquivos de jogo: ele serve para a versão anterior.
         if (isSame) stays.UnionWith(lost);
         // Um arquivo que mudou depois da instalação também sai, mas não é mais igual ao que foi copiado, e o plano avisa.
-        var installed = Copies(record).Where(s => File.Exists(s.Target)).Select(s => Current(s.Target, s.Source)).ToList();
-        var (steps, unique) = Remove(record.Package, Path.Combine(game.Mods, record.Package), installed, backup, stays);
+        // De um download, a origem é uma cópia no cache, que não dura: quem guarda os mods é o arquivo baixado.
+        var installed = Copies(record).Where(s => File.Exists(s.Target)).Select(s => Current(s.Target, record.Archive is null ? s.Source : null)).ToList();
+        // Os mods de um download podem estar em mais de uma pasta do jogo, e a cópia guardada repete o caminho inteiro.
+        var (steps, unique) = Remove(record.Package, record.Archive is null ? Path.Combine(game.Mods, record.Package) : game.Root, installed, backup, stays);
+        if (record.Archive is not null) (steps, unique) = OfDownload(record, steps, unique);
         // A versão anterior volta depois que a nova saiu, porque os caminhos são os mesmos; os mods, por último.
         steps.AddRange(back);
         foreach (var unit in Units(record.Steps).Reverse())
@@ -479,7 +488,8 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     private string? PackageFolder(InstallRecord record)
     {
         var copies = Copies(record).ToList();
-        if (copies.Count == 0) return null;
+        // As cópias de um download vieram do cache, e não da pasta de saída.
+        if (copies.Count == 0 || record.Archive is not null) return null;
         var folder = Path.GetDirectoryName(copies[0].Source)!;
         if (game.Contains(folder) || copies.Any(c => !string.Equals(Path.GetDirectoryName(c.Source), folder, StringComparison.OrdinalIgnoreCase))) return null;
         try
@@ -631,11 +641,12 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         (folders ?? []).Where(IsRemovable).OrderByDescending(f => f.Count(c => c is '/' or '\\')).ThenBy(f => f, StringComparer.Ordinal);
 
     /// <summary>
-    /// Uma pasta dentro de <c>~mods</c>, mas não ela, ou <c>~mods_disabled</c> e o que está dentro dela. <c>~mods</c>
-    /// nunca sai; <c>~mods_disabled</c> sai se a instalação a criou para os mods que tirou e ela ficou vazia.
+    /// Uma pasta dentro de <c>~mods</c> ou da dos mods do UE4SS, mas não elas, ou <c>~mods_disabled</c>, <c>LogicMods</c> e
+    /// o que está dentro delas. <c>~mods</c> nunca sai; <c>~mods_disabled</c> e <c>LogicMods</c> saem se a instalação as
+    /// criou e elas ficaram vazias.
     /// </summary>
     private bool IsRemovable(string folder) =>
-        GameLayout.IsBelow(game.Mods, folder) || GameLayout.IsIn(game.DisabledMods, folder);
+        GameLayout.IsBelow(game.Mods, folder) || GameLayout.IsIn(game.DisabledMods, folder) || GameLayout.IsIn(game.LogicMods, folder) || GameLayout.IsBelow(game.Ue4ssMods, folder);
 
     /// <summary>
     /// O primeiro passo cujo destino já tem outra coisa. Um destino que um passo anterior do plano esvazia não conta: ao

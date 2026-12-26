@@ -91,7 +91,7 @@ public sealed partial class InstallationItem(IShell shell, string path, InstallR
 {
     public string Package => record.Package;
 
-    public string Text => $"{record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}" + (record.Disabled.Count == 0 ? "" : $" · tirou {string.Join(", ", record.Disabled.Select(ModReference.NameOf))}");
+    public string Text => $"{record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}" + (record.Archive is null ? "" : " · mods baixados") + (record.Disabled.Count == 0 ? "" : $" · tirou {string.Join(", ", record.Disabled.Select(ModReference.NameOf))}");
 
     public string State => record switch
     {

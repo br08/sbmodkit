@@ -72,4 +72,24 @@ public sealed record Download
 
     /// <summary>O que o arquivo é, quando não há nenhum mod nele.</summary>
     public string? Note { get; init; }
+
+    private static readonly string[] Documents = [".txt", ".md", ".pdf", ".rtf", ".doc", ".docx", ".html", ".url", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"];
+
+    /// <summary>É um texto ou uma imagem, que acompanha o mod e não faz falta no jogo.</summary>
+    public static bool IsDocument(string name) => Documents.Contains(System.IO.Path.GetExtension(name), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Os de <see cref="Others"/> de que um mod pode precisar no jogo, como os <c>.json</c> que alguns trajes trazem e os
+    /// <c>.txt</c> de configuração que um plugin do CPS lê. Os vazios são recados do autor, escritos no nome do arquivo.
+    /// </summary>
+    public IEnumerable<ArchivedFile> Extras => Others.Where(f => f.Size > 0 && (!IsDocument(f.Name) || IsGameText(f)));
+
+    private static readonly string[] GameFolders = ["Binaries", "Content", "CPS", "ue4ss", "~mods", "LogicMods"];
+
+    /// <summary>Um texto que o autor pôs numa das pastas do jogo não é um leia-me, a não ser que diga isso.</summary>
+    private static bool IsGameText(ArchivedFile file) =>
+        file.Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) && !file.Name.StartsWith("readme", StringComparison.OrdinalIgnoreCase) && IsInGameFolder(file);
+
+    /// <summary>O caminho dentro do arquivo passa por uma das pastas do jogo em que há mods.</summary>
+    public static bool IsInGameFolder(ArchivedFile file) => file.Path.Split('/')[..^1].Intersect(GameFolders, StringComparer.OrdinalIgnoreCase).Any();
 }

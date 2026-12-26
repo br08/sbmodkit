@@ -33,6 +33,10 @@ public interface IShell
     /// <param name="notes">O que o usuário deve saber sobre o pacote antes de instalar.</param>
     Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null);
 
+    /// <summary>Mostra o plano de instalação de mods de um arquivo baixado e, se o usuário confirmar, o executa.</summary>
+    /// <param name="mods">Os IDs dos mods, dentro do arquivo.</param>
+    Task InstallDownloadAsync(string archive, IReadOnlyCollection<string> mods);
+
     /// <summary>Mostra o que desfazer uma instalação faria e, se o usuário confirmar, a desfaz.</summary>
     Task RollbackAsync(string record);
 

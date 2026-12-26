@@ -6,7 +6,7 @@ using SbModKit.Toolchain;
 namespace SbModKit.Workspace;
 
 /// <summary>
-/// O que o usuário precisa saber antes de ligar ou desligar mods: quem fica sem um arquivo de que precisa, quem passa a
+/// O que o usuário precisa saber antes de ligar, desligar ou instalar mods: quem fica sem um arquivo de que precisa, quem passa a
 /// valer nos arquivos que mais de um mod traz, e o que já está dentro de um pacote. Só lê.
 /// </summary>
 /// <param name="gameIndex">Os pacotes do jogo.</param>
@@ -61,6 +61,29 @@ public sealed class ToggleAdvisor(
             // No lugar em que ele vai ficar, que é o que decide quem vale.
             return mod with { Id = Path.ChangeExtension(GameLayout.RelativeTo(game.Mods, target), null).Replace('\\', '/'), Enabled = true, Assets = opened.Assets };
         }
+    }
+
+    /// <summary>Os avisos de instalar mods baixados.</summary>
+    /// <param name="entering">Os que entram, com o ID do lugar em que vão ficar e os arquivos já extraídos.</param>
+    /// <param name="leaving">Os instalados que o usuário mandou desligar.</param>
+    /// <param name="asked">Os que continuam ligados e aparecem à parte, para o usuário escolher: deles, não é preciso avisar.</param>
+    /// <param name="mods">Todos os mods da instalação, como estão agora.</param>
+    public async Task<IReadOnlyList<string>> FindInstallNotesAsync(
+        IReadOnlyList<ModPackage> entering, IReadOnlyList<ModPackage> leaving, IReadOnlyList<ModPackage> asked, IReadOnlyList<ModPackage> mods, CancellationToken cancellation = default)
+    {
+        var gone = leaving.Select(m => m.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var staying = mods.Where(m => m.Enabled && !gone.Contains(m.Id)).ToList();
+        var off = mods.Where(m => !m.Enabled).ToList();
+        List<ModPackage> after = [.. staying, .. entering];
+        var provided = after.SelectMany(PackagesOf).ToHashSet();
+        var others = after.Where(m => !asked.Contains(m, ReferenceEqualityComparer.Instance)).ToList();
+        return
+        [
+            .. await FindStrandedAsync(leaving, after, provided, cancellation),
+            .. await FindNeedsAsync(entering, off, provided, cancellation),
+            .. DescribePackages(entering, leaving, staying, off),
+            .. entering.SelectMany(m => DescribeRivals(m, others)),
+        ];
     }
 
     /// <summary>Os mods que continuam ligados e usam um arquivo que só um dos que saem traz.</summary>

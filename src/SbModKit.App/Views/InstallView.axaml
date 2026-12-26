@@ -99,13 +99,14 @@
             <SelectableTextBlock Text="{Binding FilesText}" FontSize="12" TextWrapping="Wrap" />
           </Expander>
           <StackPanel Spacing="6" IsVisible="{Binding HasRivals}">
-            <TextBlock Classes="wrap" Text="Estes mods continuariam ligados e trazem arquivos do pacote. Em cada arquivo desses, só um dos dois vale. Marque os que devem sair também:" />
+            <TextBlock Classes="wrap" Text="{Binding RivalsText}" />
             <ItemsControl ItemsSource="{Binding Rivals}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:RivalViewModel">
                   <CheckBox IsChecked="{Binding IsLeaving}" Margin="0,2">
                     <StackPanel Spacing="2">
                       <TextBlock Text="{Binding Name}" />
+                      <TextBlock Classes="muted small wrap" Text="{Binding Location}" IsVisible="{Binding Location, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <TextBlock Classes="muted small wrap" Text="{Binding Effect}" />
                     </StackPanel>
                   </CheckBox>

@@ -9,7 +9,7 @@ The program's interface, its messages and the documents in `docs/` are in Portug
 ## What it does
 
 - **Inventory** of the installed mods (paks, LogicMods, UE4SS, CPS) and of the files that more than one of them ships, LogicMods included, showing which mod currently wins for each file and which mods have no effect at all.
-- **Downloads:** what is inside each downloaded zip, 7z and rar before you install it: the mods, whether they are already installed, and which mods they would compete with for files. You can compare, edit and merge a mod straight from the archive.
+- **Downloads:** what is inside each downloaded zip, 7z and rar: the mods, whether they are already installed, and which mods they would compete with for files. You can install the ones you choose, or compare, edit and merge a mod straight from the archive. The downloads folder is only ever read.
 - **Explained diff:** what a mod changes, in groups that explain the effect in the game, such as "when the shield runs out, EVE's outfit changes".
 - **Broken references:** points out changes that refer to shows or other files that exist neither in the game nor in the mod. When merging, `--ignore-suspect` or the **Ignorar…** ("Ignore…") checkbox leaves them out.
 - **Editing:** a version of the mod without some of the groups, or with different values. Whatever depends on what you turned off is removed with it.
@@ -22,7 +22,7 @@ The program's interface, its messages and the documents in `docs/` are in Portug
 
 ## Rules the program follows
 
-- It only writes to the game folder after you have seen the plan and confirmed it, and nothing is lost. If you choose the zip, the originals are only removed after the zip has been read back and every file matches; with the other methods, no file is deleted. If a disabled mod leaves an empty folder in `~mods`, that folder is removed too, and it comes back when you undo. Undoing an installation deletes the package's copy from `~mods`, along with any folders the installation created that are now empty. If that version of the package doesn't exist anywhere else, the program warns you first and offers to keep a copy. Deleting the package from the output folder as well is optional.
+- It only writes to the game folder after you have seen the plan and confirmed it, and nothing is lost. If you choose the zip, the originals are only removed after the zip has been read back and every file matches; with the other methods, no file is deleted. If a disabled mod leaves an empty folder in `~mods`, that folder is removed too, and it comes back when you undo. Undoing an installation deletes from the game what it copied there, along with any folders it created that are now empty; a downloaded archive stays where it is. If what would be deleted doesn't exist anywhere else, the program warns you first and offers to keep a copy. Deleting the package from the output folder as well is optional.
 - `~mods_disabled` is only for disabled mods. Installation records are kept in the program's settings folder.
 - The original mods are never changed; editing and merging build new packages.
 - Every package is checked before it is saved: read back, compared with what was requested and verified with `retoc`. If the check fails, nothing is saved.
@@ -65,8 +65,8 @@ dotnet run --project src/SbModKit.Cli -- <command>
 | `edit <mod> --off <group> --set <entry=value>` | Builds a version of the mod without some of the groups or with different values. With neither option, builds the mod with only its malformed cells repaired. |
 | `merge <mods…>` | Merges the mods into one package, `00_Merged_P` unless `--out` gives another name; conflicts are decided in a `res.json` or with `--prefer`; `--ignore-suspect <mod>` leaves out a mod's suspicious changes. Here and in `edit`, `--keep-broken-json` copies malformed cells as they are. |
 | `rebase [package]` | Lists the packages that need to be rebuilt, or rebuilds one for the current game version. |
-| `install <package>` | Shows the plan and, once confirmed, installs. `--disable-method move\|rename\|zip` sets how the replaced mods are disabled (default: `move`). |
-| `rollback [package]` | Lists the installations made, or undoes a package's most recent one; also accepts the path of the installation record. |
+| `install <package or archive>` | Shows the plan and, once confirmed, installs a package you built, or mods from a downloaded zip, 7z or rar. For an archive with several mods, `--mod <name>` picks which ones and `--all` takes every one that isn't installed yet. `--disable <mod>` also turns off an installed mod. `--disable-method move\|rename\|zip` sets how the replaced mods are disabled (default: `move`). |
+| `rollback [package]` | Lists the installations made, or undoes the most recent one of a package or downloaded archive; also accepts the path of the installation record. |
 | `toggle --off <mod> --on <mod>` | Shows the plan and, once confirmed, turns mods in `~mods` off and on. Warns you which other mods use the one being turned off and which mod wins afterwards. To undo, use `profile undo`. |
 | `profile` | Lists the profiles and what switching to each would do. `save <name>` stores the mods that are on now, `use <name>` shows the plan and, once confirmed, switches, and `undo` reverts the last switch or the last `toggle`; `rename` and `delete` only affect the profile. |
 | `vanilla build` | Extracts the game's tables to the cache. |
@@ -102,7 +102,7 @@ All of these are in Portuguese.
 | [F6-SHOWS.md](docs/F6-SHOWS.md) | Skill shows |
 | [F7-ATUALIZACAO.md](docs/F7-ATUALIZACAO.md) | What to do when the game is updated |
 | [F8-INTERFACE.md](docs/F8-INTERFACE.md) | The interface |
-| [F9-DOWNLOADS.md](docs/F9-DOWNLOADS.md) | What is inside the downloaded archives, before installing |
+| [F9-DOWNLOADS.md](docs/F9-DOWNLOADS.md) | The downloaded archives: what is inside them, and how to install from them |
 | [F9-PERFIS.md](docs/F9-PERFIS.md) | Mod profiles: how to use them and the rules for switching |
 | [F9-LIGAR.md](docs/F9-LIGAR.md) | Turning mods on and off: how to do it, the warnings and the rules |
 | [TESTES-NO-JOGO.md](docs/TESTES-NO-JOGO.md) | What can only be checked with the game running |

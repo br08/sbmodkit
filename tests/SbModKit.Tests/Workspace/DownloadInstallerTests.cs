@@ -1,0 +1,236 @@
+using Microsoft.Data.Sqlite;
+using SbModKit.Cache;
+using SbModKit.Core;
+using SbModKit.Core.Domain;
+using SbModKit.Install;
+using SbModKit.Scanner;
+using SbModKit.Tests.Interface;
+using SbModKit.Tests.Support;
+using SbModKit.Toolchain;
+using SbModKit.Workspace;
+
+namespace SbModKit.Tests.Workspace;
+
+/// <summary>Da pasta de downloads ao jogo, com as ferramentas de verdade, num jogo falso em pasta temporária.</summary>
+public sealed class DownloadInstallerTests : IDisposable
+{
+    private const string Effects = "/Game/Local/Data/EffectTable";
+    private const string Skills = "/Game/Local/Data/SkillResultTable";
+
+    private readonly GameFixture _fixture;
+    private readonly TempDirectory _root = new(Path.GetTempPath(), "sbmodkit-do-download");
+    private readonly GameLayout _game;
+    private readonly Installer _installer;
+    private readonly GameScanner _scanner;
+    private readonly DownloadInstaller _downloads;
+
+    public DownloadInstallerTests(GameFixture fixture)
+    {
+        fixture.RequireTools();
+        _fixture = fixture;
+        _game = new GameLayout(_root.Combine("Stellar Blade"));
+        Directory.CreateDirectory(_game.Mods);
+        Directory.CreateDirectory(_game.Ue4ssMods);
+        File.WriteAllText(Path.Combine(_game.Ue4ssMods, "mods.txt"), "Keybinds : 1");
+        Directory.CreateDirectory(Baixados);
+        var database = new CacheDatabase(_root.Combine("cache", "cache.db"));
+        var (index, archives) = (new ModIndex(database, "jogo"), new ArchiveIndex(database));
+        _scanner = new GameScanner(fixture.Retoc, fixture.Repak, FileHasher.Instance, known: index, archives: archives);
+        var downloads = new DownloadScanner(fixture.Retoc, fixture.Repak, null, index, archives, _root.Combine("cache", "tmp"));
+        _installer = new Installer(_game, FileHasher.Instance, _root.Combine("registros"));
+        var imports = new ModImports(fixture.Retoc, new ImportStore(database), (mod, _) => Task.FromResult(mod));
+        var advisor = new ToggleAdvisor(_game, _ => Task.FromResult<IPackageIndex>(new PackageIndex([])), (mod, _) => Task.FromResult(mod), imports.OfAsync);
+        _downloads = new DownloadInstaller(_game, _installer, FileHasher.Instance, advisor, Store, downloads.InspectAsync, ScanAsync);
+    }
+
+    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    private string Baixados => _root.Combine("baixados");
+
+    private string Store => _root.Combine("cache", "instalando");
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        _root.Dispose();
+    }
+
+    [Theory]
+    [InlineData("zip", "zip")]
+    [InlineData("7z", "7z")]
+    [InlineData("rar", "rar")]
+    public async Task Instala_o_que_esta_em_cada_formato_igual_ao_do_download(string format, string extension)
+    {
+        var trio = await SyntheticMod.CreateAsync(_fixture.Retoc, "Azul_P", 1, Effects);
+        var file = Archives.Write(Path.Combine(Baixados, $"Cabelo Azul-77-1-0-1755820800.{extension}"), format, [.. trio.In("Pasta"), ("Luz/Scripts/main.lua", [1, 2]), ("Luz/enabled.txt", []), ("leia.txt", [1])]);
+        var (game, downloads) = (DiskMods.Snapshot(_game.Root), DiskMods.Snapshot(Baixados));
+
+        var preview = await PlanAsync(file, ["Pasta/Azul_P", "Luz"]);
+        // Só o cache mudou.
+        Assert.Equal(game, DiskMods.Snapshot(_game.Root));
+        Assert.Equal(["Cabelo Azul/Azul_P", "Luz"], preview.Mods.Select(m => m.Id));
+        Assert.Empty(preview.Rivals);
+        Assert.Empty(preview.Notes);
+        var record = _downloads.Execute(preview.Plan, preview.Plan.Code);
+
+        foreach (var (name, content) in trio) Assert.Equal(content, File.ReadAllBytes(Path.Combine(_game.Mods, "Cabelo Azul", name)));
+        Assert.Equal([1, 2], File.ReadAllBytes(Path.Combine(_game.Ue4ssMods, "Luz", "Scripts", "main.lua")));
+        Assert.True(File.Exists(Path.Combine(_game.Ue4ssMods, "Luz", "enabled.txt")));
+        // O que foi extraído já não está no cache, e o download está como era.
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Store));
+        Assert.Equal(downloads, DiskMods.Snapshot(Baixados));
+
+        // O programa reconhece que são os mesmos mods, e que estão ligados.
+        var inspected = await _downloads.InspectAsync(file, Cancellation);
+        Assert.Equal(DownloadStatus.Installed, inspected.Status);
+        Assert.All(inspected.Mods, m => Assert.Equal((InstallState.Installed, "já está instalado."), (m.State, m.Obstacle)));
+        Assert.Equal("O Azul_P já está instalado.", await FailAsync(file, "Pasta/Azul_P"));
+
+        _installer.Rollback(record, _installer.PlanRollback(record).Code);
+        Assert.Equal(game, DiskMods.Snapshot(_game.Root));
+    }
+
+    [Fact]
+    public async Task Planejar_de_novo_reaproveita_o_que_foi_extraido_e_o_codigo_nao_muda()
+    {
+        var file = await ZipAsync("Cores.zip", ("Azul_P", 1, Effects), ("Rosa_P", 2, Skills));
+
+        var first = await PlanAsync(file, ["Azul_P"]);
+        var extracted = Assert.Single(Directory.GetDirectories(Store));
+        var written = File.GetLastWriteTimeUtc(first.Plan.Steps[0].Source);
+        var second = await PlanAsync(file, ["Azul_P"]);
+
+        Assert.Equal(first.Plan.Code, second.Plan.Code);
+        Assert.Equal(written, File.GetLastWriteTimeUtc(second.Plan.Steps[0].Source));
+        // Só o mod escolhido foi extraído, e a escolha de outro não se mistura com ele.
+        Assert.Equal(3, Directory.EnumerateFiles(extracted, "*", SearchOption.AllDirectories).Count());
+        var both = await PlanAsync(file, ["Rosa_P", "Azul_P"]);
+        Assert.NotEqual(first.Plan.Code, both.Plan.Code);
+        Assert.Equal(["Azul_P", "Rosa_P"], both.Plan.Steps.Select(s => s.Mod).Distinct().Order());
+
+        // Uma sobra pela metade é refeita.
+        File.Delete(first.Plan.Steps[0].Source);
+        Assert.Equal(first.Plan.Code, (await PlanAsync(file, ["Azul_P"])).Plan.Code);
+        Assert.True(File.Exists(first.Plan.Steps[0].Source));
+    }
+
+    [Fact]
+    public async Task A_versao_antiga_continua_ligada_se_o_usuario_nao_a_marcar()
+    {
+        await PutAsync("Azul Antigo/Azul_P", "Azul_P", 9, Effects);
+        await PutAsync("AAA/Outro_P", "Outro_P", 5, Effects);
+        await PutAsync("Longe/Longe_P", "Longe_P", 6, Skills);
+        var file = await ZipAsync("Cores.zip", ("Azul_P", 1, Effects));
+
+        var preview = await PlanAsync(file, ["Azul_P"]);
+
+        Assert.Equal([("Azul Antigo/Azul_P", true), ("AAA/Outro_P", false)], preview.Rivals.Select(r => (r.Mod.Id, r.IsOtherVersion)));
+        // O que decide é o lugar em que o mod vai ficar: Cores/Azul_P vem depois dos dois.
+        Assert.All(preview.Rivals, r => Assert.Same(r.Mod, r.Precedence!.Winner));
+        Assert.All(preview.Plan.Steps, s => Assert.Equal(StepKind.Copy, s.Kind));
+
+        var replacing = await PlanAsync(file, ["Azul_P"], [.. preview.Rivals.Select(r => r.Mod)]);
+        Assert.Empty(replacing.Rivals);
+        Assert.Equal(["Azul Antigo/Azul_P", "AAA/Outro_P"], replacing.Plan.Disabled);
+        _downloads.Execute(replacing.Plan, replacing.Plan.Code);
+        Assert.Equal(["Cores/Azul_P", "Longe/Longe_P"], (await ScanAsync(Cancellation)).Mods.Where(m => m is { Enabled: true, IsMergeable: true }).Select(m => m.Id).Order(StringComparer.Ordinal));
+        Assert.True(File.Exists(Path.Combine(_game.DisabledMods, "Azul Antigo", "Azul_P.pak.disabled")));
+    }
+
+    [Fact]
+    public async Task Avisa_dos_mods_do_proprio_download_que_nao_teriam_efeito()
+    {
+        var file = await ZipAsync("Cores.zip", ("Azul_P", 1, Effects), ("Rosa_P", 2, Effects));
+
+        var preview = await PlanAsync(file, ["Azul_P", "Rosa_P"]);
+
+        Assert.Contains("O Rosa_P não vai ter efeito: no único arquivo dele, vale o Azul_P.", preview.Notes);
+    }
+
+    [Fact]
+    public async Task Avisa_do_que_falta_para_o_mod_funcionar()
+    {
+        var file = Archives.Write(
+            Path.Combine(Baixados, "Luzes.zip"), "zip",
+            ("Luz/Scripts/main.lua", "RegisterKeyBind(Key.F9, function() end)"u8.ToArray()), ("Traje.dekcns.json", [1, 2, 3]), ("vazio.dat", []), ("leia.txt", [1]));
+        Directory.CreateDirectory(Path.Combine(_game.Ue4ssMods, "Outra", "Scripts"));
+        File.WriteAllText(Path.Combine(_game.Ue4ssMods, "Outra", "Scripts", "main.lua"), "RegisterKeyBind(Key.F9, function() end)");
+        File.WriteAllText(Path.Combine(_game.Ue4ssMods, "Outra", "enabled.txt"), "");
+
+        var notes = (await PlanAsync(file, ["Luz"])).Notes;
+
+        Assert.Equal(3, notes.Count);
+        Assert.StartsWith("O Luz não traz um enabled.txt, e o UE4SS só o carrega se houver a linha \"Luz : 1\" em ", notes[0]);
+        Assert.Equal("A tecla F9 também é usada pelo Outra, que está ligado.", notes[1]);
+        Assert.StartsWith("O download também traz Traje.dekcns.json, que o programa não copia", notes[2]);
+    }
+
+    [Fact]
+    public async Task Avisa_dos_arquivos_que_um_plugin_le_e_o_programa_nao_copia()
+    {
+        Directory.CreateDirectory(_game.CpsPlugins);
+        const string cps = "SB/Binaries/Win64/CPS";
+        var file = Archives.Write(
+            Path.Combine(Baixados, "Radar.zip"), "zip",
+            ($"{cps}/Plugins/sbr.cps", [1]), ($"{cps}/Configs/SBRadar/database.txt", [1]), ($"{cps}/Configs/SBRadar/settings.txt", [2]), ($"{cps}/THIRD_PARTY_NOTICES.md", [3]), ($"{cps}/readme.txt", [4]), ("安装说明.txt", [5]));
+
+        Assert.Equal(
+            ["O download também traz database.txt e settings.txt, que o programa não copia, porque não são parte de nenhum dos mods que ele reconhece. Veja na página do mod se eles fazem falta. Dentro do download, eles ficam em SB/Binaries/Win64/CPS/Configs/SBRadar."],
+            (await PlanAsync(file, [$"{cps}/Plugins/sbr"])).Notes);
+    }
+
+    [Fact]
+    public async Task Recusa_o_que_nao_da_para_instalar()
+    {
+        var trio = await SyntheticMod.CreateAsync(_fixture.Retoc, "Azul_P", 1, Effects);
+        var half = Archives.Write(Path.Combine(Baixados, "Metade.zip"), "zip", [.. trio.Where(f => !f.Name.EndsWith(".ucas", StringComparison.Ordinal))]);
+        Assert.Contains("está incompleto", await FailAsync(half, "Azul_P"));
+
+        var loader = Archives.Write(Path.Combine(Baixados, "UE4SS.zip"), "zip", ("dwmapi.dll", [1]), ("ue4ss/UE4SS.dll", [2]));
+        Assert.Contains("O dwmapi.dll é um carregador de mods", await FailAsync(loader, "dwmapi"));
+
+        var script = Archives.Write(Path.Combine(Baixados, "Luz.zip"), "zip", ("Luz/Scripts/main.lua", [1]));
+        Directory.CreateDirectory(Path.Combine(_game.Ue4ssMods, "Luz", "Scripts"));
+        File.WriteAllText(Path.Combine(_game.Ue4ssMods, "Luz", "Scripts", "main.lua"), "outra versão");
+        Assert.Contains("já está instalado com outro conteúdo", await FailAsync(script, "Luz"));
+
+        Assert.StartsWith("Não há nenhum mod \"Verde_P\"", await FailAsync(script, "Verde_P"));
+        Assert.Contains("não está mais na pasta", await FailAsync(Path.Combine(Baixados, "Sumiu.zip"), "Azul_P"));
+        var broken = Path.Combine(Baixados, "Quebrado.zip");
+        File.WriteAllText(broken, "não é um zip");
+        Assert.StartsWith("Não consegui ler ", await FailAsync(broken, "Azul_P"));
+        Assert.False(Directory.Exists(Store));
+    }
+
+    [Fact]
+    public async Task Um_download_danificado_nao_chega_ao_jogo()
+    {
+        var trio = await SyntheticMod.CreateAsync(_fixture.Retoc, "Azul_P", 1, Effects);
+        var padded = trio.Select(f => f.Name.EndsWith(".ucas", StringComparison.Ordinal) ? (f.Name, [.. f.Content, .. Archives.Noise(100_000, 5)]) : f).ToArray();
+        var file = Archives.Write(Path.Combine(Baixados, "Mod.zip"), "zip", padded);
+        var bytes = File.ReadAllBytes(file);
+        bytes[bytes.Length / 2] ^= 1;
+        File.WriteAllBytes(file, bytes);
+        var before = DiskMods.Snapshot(_game.Root);
+
+        await Assert.ThrowsAsync<ModArchiveException>(() => PlanAsync(file, ["Azul_P"]));
+
+        Assert.Equal(before, DiskMods.Snapshot(_game.Root));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Store));
+    }
+
+    private Task<Inventory> ScanAsync(CancellationToken cancellation) => _scanner.ScanAsync(_game, Samples.Build, cancellation: cancellation);
+
+    private Task<DownloadPreview> PlanAsync(string file, string[] mods, ModPackage[]? disable = null) => _downloads.PlanAsync(file, mods, disable ?? [], DisableMethod.Move, Cancellation);
+
+    private async Task<string> FailAsync(string file, string mod) => (await Assert.ThrowsAsync<WorkspaceException>(() => PlanAsync(file, [mod]))).Message;
+
+    private async Task<string> ZipAsync(string name, params (string Mod, int Seed, string Table)[] mods)
+    {
+        var files = new List<(string, byte[])>();
+        foreach (var (mod, seed, table) in mods) files.AddRange(await SyntheticMod.CreateAsync(_fixture.Retoc, mod, seed, table));
+        return Archives.Write(Path.Combine(Baixados, name), "zip", [.. files]);
+    }
+
+    private async Task PutAsync(string id, string name, int seed, string table) => DiskMods.Put(_game, "~mods/" + id, await SyntheticMod.CreateAsync(_fixture.Retoc, name, seed, table));
+}

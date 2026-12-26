@@ -297,7 +297,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         InstallPreview? preview = null;
         if (!await PlanAsync()) return;
         foreach (var mod in preview!.NotInstalled) dialog.Notes.Add($"{ModReference.NameOf(mod)} não está em ~mods, então não há o que tirar.");
-        foreach (var mod in preview.Overlapping) dialog.Rivals.Add(new RivalViewModel(mod, preview.Against(mod), ReplanAsync));
+        foreach (var mod in preview.Overlapping) dialog.Rivals.Add(RivalViewModel.OfPackage(mod, preview.Against(mod), ReplanAsync));
         // Logo depois de gerar, a janela de instalar é onde o usuário fica sabendo de que mods o pacote precisa.
         foreach (var note in preview.MissingNeeds.Count > 0 ? preview.MissingNeeds : PackageNeeds.Describe(preview.Manifest)) dialog.Notes.Add(note);
         Dialog = dialog;
@@ -325,6 +325,45 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             if (!await WriteGameAsync("Instalando…", () => _kit!.InstallAsync(plan))) return;
             await FinishAsync(Installed(plan));
+        }
+    }
+
+    public async Task InstallDownloadAsync(string archive, IReadOnlyCollection<string> mods)
+    {
+        DownloadPreview? preview = null;
+        var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
+        dialog.MethodChanged = ChangeMethodAsync;
+        if (!await PlanAsync()) return;
+        foreach (var rival in preview!.Rivals) dialog.Rivals.Add(RivalViewModel.OfDownload(rival, ReplanAsync));
+        Dialog = dialog;
+
+        Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
+        {
+            preview = await _kit!.PlanDownloadAsync(archive, mods, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, cancellation);
+            dialog.Show(preview.Plan);
+            // Desligar um mod pode fazer falta a outro: os avisos são os do plano que está na tela.
+            dialog.Notes.Clear();
+            foreach (var note in preview.Notes) dialog.Notes.Add(note);
+        });
+
+        // A escolha fica guardada para a próxima instalação.
+        async Task ChangeMethodAsync()
+        {
+            _platform.DisableMethod = dialog.Method;
+            await ReplanAsync();
+        }
+
+        async Task ReplanAsync()
+        {
+            // Sem um plano novo, a janela mostraria um plano diferente do que o usuário marcou.
+            if (!await PlanAsync()) Dialog = null;
+        }
+
+        async Task ConfirmAsync(InstallPlan plan)
+        {
+            if (!await WriteGameAsync("Instalando…", () => _kit!.InstallAsync(plan))) return;
+            var what = preview!.Mods is [var only] ? $"O {only.Name} foi instalado." : $"{preview.Mods.Count} mods de {plan.Package} foram instalados.";
+            await FinishAsync($"{what} Para voltar atrás, use Desfazer em {plan.Package}, na tela Pacotes.");
         }
     }
 
@@ -368,7 +407,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         var dialog = new InstallViewModel("Desfazer a instalação", "Desfazer", _kit!.GameFolder, ConfirmAsync, () => Dialog = null);
         dialog.DeletePackageChanged = ReplanAsync;
-        OfferBackup(dialog, "Escolha onde guardar a cópia do pacote", PlanAsync);
+        OfferBackup(dialog, "Escolha onde guardar a cópia do que foi instalado", PlanAsync);
         dialog.Show(await _kit.PlanRollbackAsync(record, deletePackage: false, backupFolder: null, cancellation));
         Dialog = dialog;
 
@@ -393,7 +432,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         var text = $"A instalação de {plan.Package} foi desfeita.";
         if (plan.IsSameVersion) text += " O pacote continua no jogo, porque a versão anterior tem os mesmos arquivos de jogo.";
         if (plan.MissingFiles.Count > 0) text += " A versão anterior não voltou, porque não ficou uma cópia dela, e o pacote saiu do jogo.";
-        if (plan.BackupDirectory is not null) text += $" A cópia da versão instalada ficou em {plan.BackupDirectory}.";
+        if (plan.BackupDirectory is not null) text += $" A cópia {(plan.Archive is null ? "da versão instalada" : "do que foi instalado")} ficou em {plan.BackupDirectory}.";
         return result.UndeletedFiles.Count switch
         {
             0 when plan.PackageFiles.Count > 0 => $"{text} O pacote também foi apagado de {plan.PackageFolder}.",

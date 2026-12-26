@@ -98,12 +98,15 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
     public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation) =>
         RunAsync(() => workspace.PlanInstallAsync(package, alsoDisable, method, backupFolder, cancellation), cancellation);
 
+    public Task<DownloadPreview> PlanDownloadAsync(string archive, IReadOnlyCollection<string> mods, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation) =>
+        RunAsync(() => workspace.PlanDownloadAsync(archive, mods, alsoDisable, method, cancellation), cancellation);
+
     public Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Installer.Records()), cancellation);
 
     public Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation) =>
         RunAsync(() => Task.FromResult(workspace.Installer.PlanRollback(record, deletePackage, backupFolder)), cancellation);
 
-    public Task InstallAsync(InstallPlan confirmed) => RunAsync(() => Task.FromResult(workspace.Installer.Execute(confirmed, confirmed.Code)), CancellationToken.None);
+    public Task InstallAsync(InstallPlan confirmed) => RunAsync(() => Task.FromResult(workspace.Install(confirmed, confirmed.Code)), CancellationToken.None);
 
     public Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed) =>
         RunAsync(() => Task.FromResult(workspace.Installer.Rollback(record, confirmed.Code, confirmed.PackageFiles.Count > 0, confirmed.BackupFolder)), CancellationToken.None);

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
+using SbModKit.Scanner;
 using SbModKit.Tests.Support;
 using SbModKit.Toolchain;
 using SbModKit.Workspace;
@@ -17,14 +18,17 @@ internal sealed class DiskKit : FakeKit, IDisposable
     private readonly TempDirectory _root = new(Path.GetTempPath(), "sbmodkit-janela");
     private readonly Installer _installer;
     private readonly ModProfiles _profiles;
+    private readonly DownloadInstaller _downloads;
 
     public DiskKit()
     {
         Game = new GameLayout(_root.Combine("Stellar Blade"));
         Directory.CreateDirectory(Game.Mods);
         _installer = new Installer(Game, FileHasher.Instance, _root.Combine("registros"));
-        _profiles = new ModProfiles(Game, _installer, new ProfileStore(_root.Combine("perfis")), (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>(Scan()),
-            new ToggleAdvisor(Game, _ => Task.FromResult<IPackageIndex>(new PackageIndex([])), (m, _) => Task.FromResult(m), (m, _) => Task.FromResult<IReadOnlySet<ulong>>(Uses.GetValueOrDefault(m.Fingerprint) ?? [])));
+        var advisor = new ToggleAdvisor(Game, _ => Task.FromResult<IPackageIndex>(new PackageIndex([])), (m, _) => Task.FromResult(m), (m, _) => Task.FromResult<IReadOnlySet<ulong>>(Uses.GetValueOrDefault(m.Fingerprint) ?? []));
+        _profiles = new ModProfiles(Game, _installer, new ProfileStore(_root.Combine("perfis")), (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>(Scan()), advisor);
+        _downloads = new DownloadInstaller(
+            Game, _installer, FileHasher.Instance, advisor, _root.Combine("cache"), (file, _) => Task.FromResult(Downloads.Single(d => d.File == file.FullName)), token => ScanAsync(true, token));
     }
 
     public GameLayout Game { get; }
@@ -41,8 +45,36 @@ internal sealed class DiskKit : FakeKit, IDisposable
     public override Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation) =>
         Mods.Count > 0 ? base.ScanAsync(refresh, cancellation) : Task.FromResult(new Inventory(Game, Samples.Build, Scan(), []));
 
-    private List<ModPackage> Scan() =>
-        [.. DiskMods.Scan(Game).Select(m => m with { Assets = [.. Brings.GetValueOrDefault(m.Fingerprint, []).Select(a => new ProvidedAsset(a.GamePath, a.GamePath, a.Id, "SkeletalMesh", false, 1000, false, $"{m.Fingerprint}-{a.Id}"))] })];
+    private List<ModPackage> Scan() => [.. DiskMods.Scan(Game).Select(m => m with { Assets = AssetsOf(m.Fingerprint) })];
+
+    private ProvidedAsset[] AssetsOf(string fingerprint) =>
+        [.. Brings.GetValueOrDefault(fingerprint, []).Select(a => new ProvidedAsset(a.GamePath, a.GamePath, a.Id, "SkeletalMesh", false, 1000, false, $"{fingerprint}-{a.Id}"))];
+
+    /// <summary>Põe um zip de verdade na pasta de downloads. O conteúdo de um mod em pak é um texto, como em <see cref="DiskMods"/>.</summary>
+    /// <param name="mods">O caminho de cada mod em pak dentro do zip, sem extensão, e o conteúdo dele.</param>
+    /// <param name="others">Os outros arquivos, inclusive os de um script do UE4SS.</param>
+    public Download AddDownload(string fileName, int day, (string Id, string Content)[] mods, params string[] others)
+    {
+        var folder = Directory.CreateDirectory(_root.Combine("baixados")).FullName;
+        DownloadsFolder = folder;
+        var contents = mods.SelectMany(m => DiskMods.Extensions.Select(e => (Name: m.Id + e, Text: m.Content + e))).Concat(others.Select(o => (Name: o, Text: o))).ToArray();
+        Archives.Write(Path.Combine(folder, fileName), "zip", [.. contents.Select(c => (c.Name, System.Text.Encoding.UTF8.GetBytes(c.Text)))]);
+        var texts = mods.ToDictionary(m => m.Id, m => m.Content);
+        var files = contents.Select(c => new ArchivedFile(c.Name, c.Text.Length, null)).ToList();
+        var sample = Samples.Download(fileName, day);
+        var found = ArchivedModFinder.Find(files, sample.Title).Select(m => new ModPackage
+        {
+            Id = m.Id, Name = m.Name, Kind = m.Kind, Folder = Path.Combine(folder, fileName), Files = [.. m.Files.Select(f => f.Path)], Fingerprint = texts.GetValueOrDefault(m.Id, m.Id),
+            Enabled = false, EnabledSource = ModPackage.NotInstalled, Archive = sample.Archive, Assets = AssetsOf(texts.GetValueOrDefault(m.Id, "")),
+        }).ToList();
+        var own = found.SelectMany(m => m.Files).ToHashSet();
+        var download = sample with { File = Path.Combine(folder, fileName), Mods = found, Others = [.. files.Where(f => !own.Contains(f.Path))] };
+        Downloads.Add(download);
+        return download;
+    }
+
+    public override async Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation) =>
+        new(DownloadsFolder!, DownloadReport.Compare(Downloads, await ScanAsync(refresh, cancellation)), []);
 
     /// <summary>Uma pasta fora do jogo.</summary>
     public string Outside(params string[] parts) => _root.Combine(parts);
@@ -70,9 +102,13 @@ internal sealed class DiskKit : FakeKit, IDisposable
         return new InstallPreview { Plan = plan, Manifest = manifest, Overlapping = InstallPreview.FindOverlapping(plan, manifest, Overlapping), NotInstalled = [] };
     }
 
+    public override Task<DownloadPreview> PlanDownloadAsync(string archive, IReadOnlyCollection<string> mods, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation) =>
+        _downloads.PlanAsync(archive, mods, alsoDisable, method, cancellation);
+
     public override Task InstallAsync(InstallPlan confirmed)
     {
-        _installer.Execute(confirmed, confirmed.Code);
+        if (confirmed.Archive is null) _installer.Execute(confirmed, confirmed.Code);
+        else _downloads.Execute(confirmed, confirmed.Code);
         Installed.Add(confirmed);
         return Task.CompletedTask;
     }

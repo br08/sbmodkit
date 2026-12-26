@@ -28,6 +28,7 @@ public sealed class SbWorkspace
     private readonly PackageWriter _writer;
     private readonly AssetDiffer _assetDiffer;
     private readonly ContentComparer _contents;
+    private readonly DownloadInstaller _downloads;
     private Inventory? _inventory;
 
     private SbWorkspace(
@@ -71,8 +72,11 @@ public sealed class SbWorkspace
         _writer = new PackageWriter(new PackageBuilder(Loader, Vanilla, Packager, Retoc, Repak, _assetDiffer, TempRoot), modAssets, Loader, Retoc, hasher);
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
         Installer = new Installer(game, hasher, WorkspaceOptions.RecordsFolder);
-        Profiles = new ModProfiles(game, Installer, new ProfileStore(WorkspaceOptions.ProfilesFolder), async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods,
-            new ToggleAdvisor(game, Vanilla.GetIndexAsync, OpenAsync, imports.OfAsync));
+        var advisor = new ToggleAdvisor(game, Vanilla.GetIndexAsync, OpenAsync, imports.OfAsync);
+        Profiles = new ModProfiles(game, Installer, new ProfileStore(WorkspaceOptions.ProfilesFolder), async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods, advisor);
+        _downloads = new DownloadInstaller(
+            game, Installer, hasher, advisor, Path.Combine(cacheDirectory, "instalando"),
+            async (file, token) => await (await DownloadScannerAsync(token)).InspectAsync(file, token), token => ScanAsync(refresh: true, token), notify);
         _texts = new GameTextStore(Repak, game.Paks, Snapshots.DirectoryOf(build));
     }
 
@@ -200,6 +204,34 @@ public sealed class SbWorkspace
             .Order(StringComparer.OrdinalIgnoreCase);
         return new DownloadReport(folder, DownloadReport.Compare(downloads, inventory), [.. ignored]);
     }
+
+    /// <summary>
+    /// Separa o arquivo baixado do mod pedido, como em <c>Cabelos.zip/Azul_P</c>: um caminho, ou o nome de um arquivo da
+    /// pasta de downloads. Nulo se não é nenhum dos dois.
+    /// </summary>
+    public (string Archive, string? Mod)? FindDownload(string query) =>
+        LooseMods.SplitPath(Path.GetFullPath(HostPath.FromUser(query))) ?? (DownloadsDirectory is { } folder ? LooseMods.SplitPath(Path.GetFullPath(Path.Combine(folder, query.Replace('\\', '/')))) : null);
+
+    /// <summary>O que há num arquivo baixado e como cada mod dele está na instalação, lida de novo.</summary>
+    /// <exception cref="WorkspaceException">O arquivo não existe, ou não deu para lê-lo.</exception>
+    public Task<InspectedDownload> InspectDownloadAsync(string archive, CancellationToken cancellation = default) => _downloads.InspectAsync(archive, cancellation);
+
+    /// <summary>
+    /// Planeja a instalação de mods de um arquivo baixado, como estão. Extrai os escolhidos para o cache, e não toca no jogo
+    /// nem na pasta de downloads.
+    /// </summary>
+    /// <param name="mods">Os IDs dos mods, dentro do arquivo.</param>
+    /// <param name="alsoDisable">Mods instalados que devem ser desligados.</param>
+    /// <param name="method">Como eles deixam de valer.</param>
+    /// <exception cref="WorkspaceException">Um dos mods não pode ser instalado.</exception>
+    public Task<DownloadPreview> PlanDownloadAsync(
+        string archive, IReadOnlyCollection<string> mods, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method = DisableMethod.Move, CancellationToken cancellation = default) =>
+        _downloads.PlanAsync(archive, mods, alsoDisable, method, cancellation);
+
+    /// <summary>Executa a instalação de um pacote ou de um download, que o usuário viu e confirmou. Escreve na pasta do jogo.</summary>
+    /// <param name="confirmation">O código do plano.</param>
+    /// <returns>O caminho do registro da instalação.</returns>
+    public string Install(InstallPlan plan, string confirmation) => plan.Archive is null ? Installer.Execute(plan, confirmation) : _downloads.Execute(plan, confirmation);
 
     /// <summary>
     /// O mod em pak que corresponde ao nome, ao ID ou a um trecho sem ambiguidade. Também aceita o

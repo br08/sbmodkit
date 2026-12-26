@@ -82,6 +82,7 @@ internal static class DownloadsCommand
                 m.Mod.Kind,
                 m.Mod.Detail,
                 m.State,
+                m.Obstacle,
                 installed = m.Installed?.Id,
                 rivals = m.Rivals.Select(r => new { r.Mod.Id, files = r.Count }),
                 changes = m.Changes.Count == 0 ? null : m.Changes.Select(c => new { c.Setting.File, c.Setting.Section, c.Setting.Name, c.Kind, c.Installed, c.Downloaded }),
@@ -154,6 +155,7 @@ internal static class DownloadsCommand
             if (inspected.Mods.Count > 0 && download.Others.FirstOrDefault(o => o.IsArchive) is { } inner) AnsiConsole.MarkupLineInterpolated($"  [red]![/] {inner.Name} é outro arquivo compactado, e não olhei o que há dentro dele. Extraia-o para a pasta de downloads para ver.");
         }
 
+        PrintHowToInstall(inspected);
         var paks = download.Mods.Where(m => m.IsMergeable || m.Kind == ModKind.LogicMod).ToList();
         if (paks.Find(m => m.IsMergeable) is not { } example) return;
         AnsiConsole.WriteLine();
@@ -161,6 +163,17 @@ internal static class DownloadsCommand
         // Dois mods de pastas diferentes podem ter o mesmo nome; aí só o caminho os distingue.
         var name = paks.Count(m => m.Name.Equals(example.Name, StringComparison.OrdinalIgnoreCase)) == 1 ? example.Name : example.Id;
         CliContext.WriteUnwrapped($"  sbmod diff \"{download.File}{(paks.Count == 1 ? "" : $"/{name}")}\"");
+    }
+
+    private static void PrintHowToInstall(InspectedDownload inspected)
+    {
+        var possible = inspected.Mods.Where(m => m.Obstacle is null).ToList();
+        if (possible.Count == 0) return;
+        AnsiConsole.WriteLine();
+        AnsiConsole.MarkupLine(inspected.Mods.Count == 1 ? "Para instalá-lo:" : possible.Count == 1 ? "Para instalar o que falta:" : "Para instalar um deles; com --all, todos os que faltam:");
+        // Dois mods de pastas diferentes podem ter o mesmo nome; aí só o caminho os distingue.
+        var name = inspected.Mods.Count(m => m.Mod.Name.Equals(possible[0].Mod.Name, StringComparison.OrdinalIgnoreCase)) == 1 ? possible[0].Mod.Name : possible[0].Mod.Id;
+        CliContext.WriteUnwrapped($"  sbmod install \"{inspected.Download.File}\"{(inspected.Mods.Count == 1 ? "" : $" --mod \"{name}\"")}");
     }
 
     private static void PrintMod(InspectedMod inspected, int limit)
@@ -174,6 +187,7 @@ internal static class DownloadsCommand
         AnsiConsole.WriteLine();
         var color = inspected.State switch { InstallState.Installed => "green", InstallState.Absent => "grey", _ => "yellow" };
         AnsiConsole.MarkupLine($"{Markup.Escape(mod.Id)} [{color}]{DownloadText.StateOf(inspected.State)}[/] [grey]({Markup.Escape(string.Join("; ", notes))})[/]");
+        if (inspected is { State: not (InstallState.Installed or InstallState.OtherSettings), Obstacle: { } obstacle }) AnsiConsole.MarkupLineInterpolated($"  O {mod.Name} {obstacle}");
         foreach (var asset in mod.Assets.OrderBy(a => a.GamePath, StringComparer.OrdinalIgnoreCase).Take(limit)) AnsiConsole.MarkupLineInterpolated($"  {asset.GamePath} [grey]{asset.AssetClass}{(asset.ClassIsGuess ? " (pelo nome)" : "")}[/]");
         if (mod.Assets.Count > limit) AnsiConsole.MarkupLineInterpolated($"  [grey]… e mais {mod.Assets.Count - limit}[/]");
         foreach (var rival in inspected.Rivals) AnsiConsole.MarkupLineInterpolated($"  [yellow]![/] {MergeReport.Count(rival.Count, "arquivo", "arquivos")} em comum com {rival.Mod.Id}, que está ligado");
@@ -181,7 +195,7 @@ internal static class DownloadsCommand
         {
             AnsiConsole.MarkupLineInterpolated($"  O {inspected.Installed!.Id} instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}.");
             foreach (var change in inspected.Changes) AnsiConsole.MarkupLineInterpolated($"    {change.Setting.File}: {change.Text}");
-            AnsiConsole.MarkupLine("  [grey]Instalar este por cima troca esses valores pelos do download.[/]");
+            AnsiConsole.MarkupLine("  [grey]O programa não o instala por cima, porque trocaria esses valores pelos do download.[/]");
         }
         if (mod.Config is { } config) ScanCommand.PrintConfig(config, "  ", limit);
         foreach (var shared in inspected.SharedKeys) AnsiConsole.MarkupLineInterpolated($"  [yellow]![/] A tecla {ScriptText.SharedOf(shared)}");

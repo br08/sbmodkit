@@ -18,8 +18,6 @@ internal static partial class ArchivedModFinder
     /// <summary>Configurações da Unreal, que ficam na pasta do usuário, e não na do jogo.</summary>
     private static readonly string[] EngineSettings = ["Engine.ini", "Game.ini", "GameUserSettings.ini", "Input.ini", "Scalability.ini", "DeviceProfiles.ini"];
 
-    private static readonly string[] Documents = [".txt", ".md", ".pdf", ".rtf", ".doc", ".docx", ".html", ".url", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"];
-
     /// <param name="title">O nome do download, para um script que está na raiz, sem uma pasta com o nome dele.</param>
     public static IReadOnlyList<FoundMod> Find(IReadOnlyList<ArchivedFile> files, string title)
     {
@@ -74,7 +72,7 @@ internal static partial class ArchivedModFinder
         if (files.FirstOrDefault(f => f.IsArchive) is { } inner) return $"só há outro arquivo compactado dentro ({inner.Name}). Extraia-o para a pasta de downloads para ver o que há nele.";
         if (files.FirstOrDefault(f => EngineSettings.Contains(f.Name, StringComparer.OrdinalIgnoreCase)) is { } settings) return $"são configurações do jogo ({settings.Name}), que o programa não gerencia.";
         if (files.Any(f => GamePath.IsAssetFile(f.Name))) return "são assets soltos, que o jogo só lê dentro de um pak.";
-        if (files.All(f => Documents.Contains(Path.GetExtension(f.Name), StringComparer.OrdinalIgnoreCase)))
+        if (files.All(f => Download.IsDocument(f.Name)))
         {
             return files.Count == 1 ? $"só há um arquivo de texto ou imagem ({files[0].Name})." : "só há textos e imagens.";
         }

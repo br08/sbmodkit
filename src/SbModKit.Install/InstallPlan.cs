@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using SbModKit.Core;
 using SbModKit.Core.Domain;
 
 namespace SbModKit.Install;
@@ -78,6 +79,15 @@ public sealed record InstallPlan
     public bool IsUndo { get; init; }
 
     /// <summary>
+    /// O arquivo baixado de onde vieram os mods; nulo se o que entra, ou sai, é um pacote gerado pelo programa. O programa
+    /// só o lê.
+    /// </summary>
+    public string? Archive { get; init; }
+
+    /// <summary>O hash de <see cref="Archive"/> quando o plano foi feito. Ao desfazer, diz se ele ainda guarda os mods.</summary>
+    public string? ArchiveSha256 { get; init; }
+
+    /// <summary>
     /// Numa reinstalação, a versão instalada tem os mesmos arquivos de jogo que a nova; ao desfazer uma, a anterior tem os
     /// mesmos que a instalada. Para o jogo, nada muda: só o manifesto, que ele não lê, é outro.
     /// </summary>
@@ -139,6 +149,7 @@ public sealed record InstallPlan
         get
         {
             if (!IsUndo) return null;
+            if (Archive is not null) return DownloadRemoval;
             var package = PackageFiles.Count > 0
                 ? "O pacote é apagado de ~mods e, como você pediu, da pasta de saída."
                 : Removal("A cópia do pacote em ~mods é apagada", "e esta versão dele não existe em nenhum outro lugar");
@@ -147,6 +158,48 @@ public sealed record InstallPlan
                 : package is null ? "Nenhum arquivo é apagado." : "Nenhum outro arquivo é apagado.";
             return package is null ? rest : $"{package} {rest}";
         }
+    }
+
+    /// <summary>Ao desfazer a instalação de um download: o que ela pôs no jogo sai, e o que ela desligou volta.</summary>
+    private string DownloadRemoval
+    {
+        get
+        {
+            if (Steps.All(s => s.Kind != StepKind.Delete)) return "Nenhum arquivo é apagado.";
+            const string Removed = "O que a instalação copiou é apagado do jogo";
+            return (BackupDirectory, UniqueFiles.Count) switch
+            {
+                (not null, _) => $"{Removed} depois de guardado em {BackupDirectory}.",
+                (_, 0) => $"{Removed}, e o arquivo baixado continua em {Archive}.",
+                (_, 1) => $"{Removed}, e um dos arquivos não existe igual em nenhum outro lugar.",
+                (_, var count) => $"{Removed}, e {count} arquivos não existem iguais em nenhum outro lugar.",
+            } + " Nenhum outro arquivo é apagado.";
+        }
+    }
+
+    /// <summary>
+    /// Ao desfazer a instalação de um download: o que se perde, e por quê, para avisar antes. Nulo se não se perde nada, ou
+    /// se o plano é de um pacote.
+    /// </summary>
+    public string? DownloadLoss
+    {
+        get
+        {
+            if (Archive is null || UniqueFiles.Count == 0) return null;
+            const int shown = 3;
+            var names = string.Join(", ", UniqueFiles.Take(shown).Select(Path.GetFileName)) + (UniqueFiles.Count > shown ? $" e mais {UniqueFiles.Count - shown}" : "");
+            return (UniqueFiles.Count == 1 ? $"{names} não existe igual em nenhum outro lugar: mudou" : $"{UniqueFiles.Count} arquivos não existem iguais em nenhum outro lugar ({names}): mudaram")
+                + $" depois da instalação, ou {Path.GetFileName(Archive)} não está mais na pasta de downloads como era. Desfeita a instalação, {(UniqueFiles.Count == 1 ? "ele se perde" : "eles se perdem")}.";
+        }
+    }
+
+    /// <summary>A pasta mais funda que contém todos os arquivos dados, como a de um script com subpastas.</summary>
+    public static string FolderOf(IEnumerable<string> files)
+    {
+        var folders = files.Select(f => Path.GetDirectoryName(f)!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var common = folders.MinBy(f => f.Length)!;
+        while (Path.GetDirectoryName(common) is { } parent && !folders.TrueForAll(f => GameLayout.IsIn(common, f))) common = parent;
+        return common;
     }
 
     /// <summary>

@@ -6,7 +6,7 @@
   <Panel>
     <StackPanel IsVisible="{Binding NeedsFolder}" Spacing="14" MaxWidth="520" HorizontalAlignment="Center" VerticalAlignment="Center">
       <TextBlock Classes="title" Text="Onde ficam os mods que você baixa?" />
-      <TextBlock Classes="wrap" Text="Escolha a pasta, e o programa mostra o que há em cada zip, 7z e rar: os mods, se já estão instalados e com que mods disputariam arquivos. Nada é instalado nem alterado." />
+      <TextBlock Classes="wrap" Text="Escolha a pasta, e o programa mostra o que há em cada zip, 7z e rar: os mods, se já estão instalados e com que mods disputariam arquivos. Daqui também dá para instalá-los. O programa só lê essa pasta: nada nela é alterado nem apagado." />
       <Button Classes="accent" Command="{Binding ChangeFolderCommand}">Escolher a pasta…</Button>
     </StackPanel>
 
@@ -47,9 +47,10 @@
           <DataTemplate x:DataType="vm:DownloadDetailViewModel">
             <DockPanel Margin="12,20,20,14">
               <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
-                <Grid ColumnDefinitions="*,Auto">
+                <Grid ColumnDefinitions="*,Auto,Auto">
                   <SelectableTextBlock Text="{Binding Item.Title}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
                   <Button Grid.Column="1" Classes="quiet" Margin="12,0,0,0" VerticalAlignment="Top" Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).ShowFolderCommand}">Abrir a pasta</Button>
+                  <Button Grid.Column="2" Classes="accent" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" Content="{Binding InstallText}" ToolTip.Tip="Ver o que muda no jogo antes de confirmar" />
                 </Grid>
                 <SelectableTextBlock Text="{Binding Item.FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
                 <TextBlock Classes="muted wrap" Text="{Binding Facts}" />
@@ -64,13 +65,18 @@
                   <TextBlock Classes="muted small wrap" Text="{Binding RivalsNote}" IsVisible="{Binding RivalsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   <Border Classes="warning" IsVisible="{Binding Inner, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Inner}" /></Border>
 
+                  <CheckBox IsChecked="{Binding ChoosesAll}" IsVisible="{Binding Chooses}">Marcar todos os que faltam</CheckBox>
+
                   <ItemsControl ItemsSource="{Binding Mods}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:DownloadedModItem">
                         <Border Classes="card" Margin="0,0,0,10">
                           <StackPanel Spacing="6">
-                            <Grid ColumnDefinitions="*,Auto">
-                              <StackPanel Spacing="3">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                              <Panel VerticalAlignment="Top" IsVisible="{Binding CanInstall}">
+                                <CheckBox IsChecked="{Binding IsChosen}" Margin="0,-5,8,0" MinWidth="0" IsVisible="{Binding $parent[ItemsControl].((vm:DownloadDetailViewModel)DataContext).Chooses}" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="Marcar para instalar" />
+                              </Panel>
+                              <StackPanel Grid.Column="1" Spacing="3">
                                 <WrapPanel>
                                   <TextBlock Classes="subtitle" Text="{Binding Name}" Margin="0,0,10,0" />
                                   <Border Classes="tag" Classes.attention="{Binding IsDifferent}" Margin="0"><TextBlock Text="{Binding State}" /></Border>
@@ -78,12 +84,14 @@
                                 <TextBlock Classes="muted small wrap" Text="{Binding Location}" IsVisible="{Binding Location, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 <TextBlock Classes="muted wrap" Text="{Binding Summary}" />
                               </StackPanel>
-                              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="12,0,0,0">
+                              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="12,0,0,0">
+                                <Button Classes="quiet" Command="{Binding TurnOnCommand}" IsVisible="{Binding CanTurnOn}" ToolTip.Tip="Ele já está instalado, só que desligado">Ligar…</Button>
                                 <ToggleButton Classes="quiet" IsChecked="{Binding IsOpen}" ToolTip.Tip="Ver os arquivos que ele traz"><TextBlock Text="{Binding FilesHeader}" /></ToggleButton>
                                 <Button Classes="quiet" Command="{Binding ShowCommand}" IsVisible="{Binding CanShow}" ToolTip.Tip="Comparar com o jogo na tela Mods, onde também dá para desligar partes dele">Ver o que muda</Button>
                               </StackPanel>
                             </Grid>
                             <TextBlock Classes="wrap" Text="{Binding Difference}" IsVisible="{Binding Difference, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Classes="wrap" Text="{Binding Obstacle}" IsVisible="{Binding Obstacle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Classes="warn" Text="{Binding Rivals}" IsVisible="{Binding Rivals, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Classes="wrap" Text="{Binding Keys}" IsVisible="{Binding Keys, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Classes="warn wrap" Text="{Binding SharedKeys}" IsVisible="{Binding SharedKeys, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

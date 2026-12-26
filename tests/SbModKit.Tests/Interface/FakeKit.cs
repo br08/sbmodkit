@@ -41,7 +41,7 @@ internal class FakeKit : IModKit
         return Task.CompletedTask;
     }
 
-    public Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation)
+    public virtual Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation)
     {
         DownloadScans.Add(refresh);
         return Task.FromResult(new DownloadReport(DownloadsFolder!, DownloadReport.Compare(Downloads, Samples.Inventory([.. Mods])), [.. Ignored]));
@@ -200,6 +200,8 @@ internal class FakeKit : IModKit
             NotInstalled = [],
         });
     }
+
+    public virtual Task<DownloadPreview> PlanDownloadAsync(string archive, IReadOnlyCollection<string> mods, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation) => throw new NotSupportedException();
 
     /// <summary>Mods que a instalação tira por serem as entradas do pacote.</summary>
     public List<ModPackage> Leaving { get; } = [];
