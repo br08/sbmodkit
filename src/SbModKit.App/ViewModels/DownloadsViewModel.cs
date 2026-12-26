@@ -60,10 +60,28 @@ public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspect
     /// <summary>Há na instalação um mod com este nome, mas não é este, ou é este com outra configuração.</summary>
     public bool IsDifferent => inspected.State is InstallState.Different or InstallState.OtherSettings;
 
+    /// <summary>O programa pode instalá-lo como está.</summary>
+    public bool CanInstall => inspected.Obstacle is null;
+
+    /// <summary>O usuário marcou este, num download com mais de um mod.</summary>
+    [ObservableProperty]
+    public partial bool IsChosen { get; set; }
+
+    /// <summary>Por que não dá para instalá-lo; nulo se dá, ou se a situação dele já o diz.</summary>
+    public string? Obstacle => inspected.State is InstallState.Installed or InstallState.OtherSettings || CanTurnOn || inspected.Obstacle is not { } obstacle ? null : $"O {Name} {obstacle}";
+
+    /// <summary>Já está instalado, só que desligado: ligá-lo é o que falta.</summary>
+    public bool CanTurnOn => inspected is { State: InstallState.Disabled, Installed.CanToggle: true };
+
+    [RelayCommand]
+    private Task TurnOnAsync() => shell.ToggleModAsync(inspected.Installed!, true);
+
+    public string Id => _mod.Id;
+
     public string? Difference => inspected.State switch
     {
         InstallState.Different => $"O {inspected.Installed!.Name} que está instalado tem outro conteúdo: é outra versão, ou é esta com algum arquivo mudado.",
-        InstallState.OtherSettings => $"O {inspected.Installed!.Name} que está instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}. Instalar este por cima troca esses valores pelos do download."
+        InstallState.OtherSettings => $"O {inspected.Installed!.Name} que está instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}. O programa não o instala por cima, porque trocaria esses valores pelos do download."
             + string.Concat(inspected.Changes.Select(c => $"\n    {c.Text}")),
         _ => null,
     };
@@ -108,9 +126,28 @@ public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspect
 }
 
 /// <summary>O que há dentro de um arquivo baixado.</summary>
-public sealed class DownloadDetailViewModel(IShell shell, DownloadItem item)
+public sealed partial class DownloadDetailViewModel : ObservableObject
 {
-    public DownloadItem Item { get; } = item;
+    private readonly IShell _shell;
+
+    public DownloadDetailViewModel(IShell shell, DownloadItem item)
+    {
+        _shell = shell;
+        Item = item;
+        Mods = [.. item.Inspected.Mods.Select(m => new DownloadedModItem(shell, m))];
+        foreach (var mod in Mods)
+        {
+            mod.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(DownloadedModItem.IsChosen)) return;
+                OnPropertyChanged(nameof(InstallText));
+                OnPropertyChanged(nameof(ChoosesAll));
+                InstallCommand.NotifyCanExecuteChanged();
+            };
+        }
+    }
+
+    public DownloadItem Item { get; }
 
     private Download Download => Item.Inspected.Download;
 
@@ -125,12 +162,34 @@ public sealed class DownloadDetailViewModel(IShell shell, DownloadItem item)
     /// <summary>"Nenhum instalado."; nulo se não há mais de um mod: a situação de um só já está no cartão dele.</summary>
     public string? State => Item.Inspected.Mods.Count > 1 && DownloadText.StateOf(Item.Inspected) is var state ? $"{char.ToUpperInvariant(state[0])}{state[1..]}." : null;
 
-    /// <summary>
-    /// Onde pôr à mão o que ainda não está instalado, porque o programa só instala os pacotes que ele gera; nulo se já está
-    /// tudo lá.
-    /// </summary>
-    public string? Destinations => Item.Inspected.Mods.Where(m => !m.IsInstalled).Select(m => m.Mod.Kind).Distinct().Select(k => DownloadText.DestinationOf(k)).Distinct().ToList() is { Count: > 0 } places
-        ? $"Para instalar à mão: {string.Join("; ", places)}."
+    /// <summary>Há algum mod que o programa pode instalar.</summary>
+    public bool CanInstall => Mods.Any(m => m.CanInstall);
+
+    /// <summary>Com mais de um mod no download, o usuário marca os que quer: muitos trazem versões do mesmo traje, e só uma vale.</summary>
+    public bool Chooses => CanInstall && Mods.Count > 1;
+
+    /// <summary>Todos os que dá para instalar estão marcados.</summary>
+    public bool ChoosesAll
+    {
+        get => CanInstall && Mods.Where(m => m.CanInstall).All(m => m.IsChosen);
+        set
+        {
+            foreach (var mod in Mods.Where(m => m.CanInstall)) mod.IsChosen = value;
+        }
+    }
+
+    private IReadOnlyList<DownloadedModItem> Chosen => [.. Mods.Where(m => m.CanInstall && (m.IsChosen || !Chooses))];
+
+    public string InstallText => !Chooses ? "Instalar…" : Chosen.Count == 0 ? "Instalar os marcados…" : $"Instalar {Counted.Of(Chosen.Count, "marcado", "marcados")}…";
+
+    private bool HasChosen => Chosen.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(HasChosen))]
+    private Task InstallAsync() => _shell.InstallDownloadAsync(Download.File, [.. Chosen.Select(m => m.Id)]);
+
+    /// <summary>Para onde vai o que dá para instalar; nulo se não há nada.</summary>
+    public string? Destinations => Item.Inspected.Mods.Where(m => m.Obstacle is null).Select(m => m.Mod.Kind).Distinct().Select(k => DownloadText.DestinationOf(k)).Distinct().ToList() is { Count: > 0 } places
+        ? $"Ao instalar, {string.Join("; ", places)}."
         : null;
 
     public string? Problem => Download.Problem is { } problem ? $"Não deu para ler: {problem}" : null;
@@ -142,7 +201,7 @@ public sealed class DownloadDetailViewModel(IShell shell, DownloadItem item)
         ? $"Em cada arquivo em comum, o jogo usa só a versão de um dos mods: {LoadOrder.Rule}."
         : null;
 
-    public IReadOnlyList<DownloadedModItem> Mods { get; } = [.. item.Inspected.Mods.Select(m => new DownloadedModItem(shell, m))];
+    public IReadOnlyList<DownloadedModItem> Mods { get; }
 
     /// <summary>Outro arquivo compactado dentro deste; nulo se não há, ou se a <see cref="Note"/> já fala dele.</summary>
     public string? Inner => Mods.Count > 0 && Download.Others.FirstOrDefault(f => f.IsArchive) is { } inner
@@ -156,7 +215,7 @@ public sealed class DownloadDetailViewModel(IShell shell, DownloadItem item)
     public string OthersText => string.Join('\n', Download.Others.Select(f => $"{f.Path}  ·  {DownloadText.SizeOf(f.Size)}"));
 }
 
-/// <summary>O que há em cada arquivo baixado, antes de instalar.</summary>
+/// <summary>O que há em cada arquivo baixado, e a instalação dele.</summary>
 public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
 {
     private List<DownloadItem> _all = [];

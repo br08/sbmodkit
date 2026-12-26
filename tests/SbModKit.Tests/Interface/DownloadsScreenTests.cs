@@ -75,7 +75,7 @@ public class DownloadsScreenTests
         screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadItem { Title: "Kasim's Signature Hair Colors" }));
         Assert.Equal("Kasim's Signature Hair Colors", downloads.Detail?.Item.Title);
         var blue = downloads.Detail!.Mods.Single(m => m.Name == "KasimSignatureBlue_P");
-        screen.Click(screen.Find<ToggleButton>(b => b.DataContext == blue));
+        screen.Click(screen.Find<ToggleButton>(b => b.DataContext == blue && b is not CheckBox));
         Assert.True(blue.IsOpen);
         screen.Save("10-downloads");
 
@@ -109,6 +109,8 @@ public class DownloadsScreenTests
         var mod = Assert.Single(downloads.Detail!.Mods);
         Assert.Equal("instalado, com outra configuração", mod.State);
         Assert.Contains("só a configuração muda, em 3 valores: Enabled, Temperature e AnglePitch", mod.Difference);
+        // Instalar por cima apagaria a configuração do usuário.
+        Assert.Equal((false, null), (downloads.Detail.CanInstall, mod.Obstacle));
         screen.Click(screen.Find<ToggleButton>(b => b.DataContext == mod && b.IsVisible && ((b.Content as TextBlock)?.Text ?? "").Contains("configurações")));
         Assert.True(mod.IsConfigOpen);
         screen.Save("10e-downloads-configuracao-do-script");
@@ -148,7 +150,8 @@ public class DownloadsScreenTests
         Assert.Equal("1 arquivo em comum com o ESE-Shield_P, que está ligado.", aio.Rivals);
         // Com um mod só, a situação está no cartão dele.
         Assert.Equal((null, "instalado com outro conteúdo"), (downloads.Detail.State, aio.State));
-        Assert.Equal(@"Para instalar à mão: mods em pak vão em SB\Content\Paks\~mods.", downloads.Detail.Destinations);
+        Assert.Equal(@"Ao instalar, mods em pak vão em SB\Content\Paks\~mods.", downloads.Detail.Destinations);
+        Assert.Equal((true, false, "Instalar…", null), (downloads.Detail.CanInstall, downloads.Detail.Chooses, downloads.Detail.InstallText, aio.Obstacle));
 
         downloads.Selected = downloads.Items.Single(d => d.Title.StartsWith("Kasim", StringComparison.Ordinal));
         var detail = downloads.Detail!;
@@ -165,7 +168,7 @@ public class DownloadsScreenTests
         downloads.Selected = downloads.Items.Single(d => d.Title == "Luz");
         var script = Assert.Single(downloads.Detail!.Mods);
         Assert.Equal((false, "2 arquivos", "main.lua\nconfig.lua"), (script.CanShow, script.FilesHeader, script.FilesText));
-        Assert.Equal(@"Para instalar à mão: mods do UE4SS vão em SB\Binaries\Win64\ue4ss\Mods.", downloads.Detail.Destinations);
+        Assert.Equal(@"Ao instalar, mods do UE4SS vão em SB\Binaries\Win64\ue4ss\Mods.", downloads.Detail.Destinations);
 
         downloads.Selected = downloads.Items.Single(d => d.Title == "StellarTool-0.6.10");
         Assert.Equal(("Não traz nenhum mod: é um programa (StellarTool.exe).", "Arquivos dentro dele (1)", null), (downloads.Detail!.Note, downloads.Detail.OthersHeader, downloads.Detail.State));

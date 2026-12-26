@@ -5,6 +5,7 @@ using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
 using SbModKit.Merge;
+using SbModKit.Workspace;
 
 namespace SbModKit.App.ViewModels;
 
@@ -18,19 +19,39 @@ public sealed record InstallLine(string Mod, bool IsEntering, string Text)
     public string Sign => IsStaying ? "=" : IsEntering ? "+" : "−";
 }
 
-/// <summary>Um mod que continuaria ligado e disputaria arquivos com o pacote.</summary>
-/// <param name="precedence">Quem valeria nos arquivos em comum se ele ficar.</param>
-public sealed partial class RivalViewModel(ModPackage mod, Precedence precedence, Func<Task> changed) : ObservableObject
+/// <summary>Um mod que continuaria ligado e disputaria arquivos com o que entra.</summary>
+/// <param name="effect">O que acontece se ele ficar.</param>
+public sealed partial class RivalViewModel(ModPackage mod, string effect, Func<Task> changed) : ObservableObject
 {
+    /// <param name="precedence">Quem valeria nos arquivos em comum se ele ficar.</param>
+    public static RivalViewModel OfPackage(ModPackage mod, Precedence precedence, Func<Task> changed) => new(
+        mod,
+        precedence.Winner is null
+            ? $"Não dá para saber qual dos dois valeria: {precedence.Doubt}."
+            : precedence.Winner.Id == mod.Id
+                ? "Se ficar ligado, vale ele nesses arquivos, e não o pacote."
+                : "Se ficar ligado, vale o pacote nesses arquivos.",
+        changed);
+
+    public static RivalViewModel OfDownload(DownloadRival rival, Func<Task> changed) => new(
+        rival.Mod,
+        (rival.IsOtherVersion ? "É outra versão de um dos mods que entram. " : "") + rival.Precedence switch
+        {
+            null => "Se ficar ligado, valem os dois: eles não têm nenhum arquivo em comum.",
+            { Winner: null } doubt => $"Não dá para saber qual dos dois valeria nos arquivos em comum: {doubt.Doubt}.",
+            { Winner: { } winner } when winner.Id == rival.Mod.Id => "Se ficar ligado, vale ele nos arquivos em comum, e não o mod baixado.",
+            _ => "Se ficar ligado, vale o mod baixado nos arquivos em comum.",
+        },
+        changed);
+
     public ModPackage Mod { get; } = mod;
 
     public string Name => Mod.Name;
 
-    public string Effect { get; } = precedence.Winner is null
-        ? $"Não dá para saber qual dos dois valeria: {precedence.Doubt}."
-        : precedence.Winner.Id == mod.Id
-            ? "Se ficar ligado, vale ele nesses arquivos, e não o pacote."
-            : "Se ficar ligado, vale o pacote nesses arquivos.";
+    /// <summary>A pasta dele em <c>~mods</c>, que distingue dois mods de mesmo nome; nula se não diz mais que o nome.</summary>
+    public string? Location => Mod.Id.Contains('/') ? Mod.Id : null;
+
+    public string Effect { get; } = effect;
 
     [ObservableProperty]
     public partial bool IsLeaving { get; set; }
@@ -83,6 +104,13 @@ public sealed partial class InstallViewModel : ObservableObject
     public ObservableCollection<RivalViewModel> Rivals { get; } = [];
 
     public bool HasRivals => Rivals.Count > 0;
+
+    public string RivalsText => IsDownload
+        ? "Estes mods estão ligados e trazem arquivos do que você vai instalar, ou são outra versão dele. Em cada arquivo em comum, só um vale. Marque os que devem ser desligados:"
+        : "Estes mods continuariam ligados e trazem arquivos do pacote. Em cada arquivo desses, só um dos dois vale. Marque os que devem sair também:";
+
+    /// <summary>O que entra, ou sai, são mods de um arquivo baixado, e não um pacote gerado pelo programa.</summary>
+    private bool IsDownload => Plan?.Archive is not null;
 
     /// <summary>
     /// Refaz o plano com o método escolhido. Só a instalação deixa escolher; ao desfazer, os mods voltam de onde
@@ -157,6 +185,7 @@ public sealed partial class InstallViewModel : ObservableObject
     public string BackupOffer => Plan switch
     {
         null => "",
+        { DownloadLoss: { } loss } => loss,
         { IsUndo: true } => $"A versão instalada de {Plan.Package} não existe em nenhum outro lugar, nem na pasta de saída. Desfeita a instalação, ela se perde.",
         { IsSameVersion: true } => $"A versão de {Plan.Package} instalada hoje tem os mesmos arquivos de jogo que esta. Instalar de novo não muda nada no jogo.",
         { UniqueFiles.Count: > 0 } => $"A versão de {Plan.Package} instalada hoje não existe em nenhum outro lugar. Com a nova, ela é apagada de ~mods e se perde.",
@@ -165,7 +194,9 @@ public sealed partial class InstallViewModel : ObservableObject
 
     public bool HasBackup => Plan?.BackupDirectory is not null;
 
-    public string BackupText => Plan?.IsUndo == true
+    public string BackupText => IsDownload
+        ? $"Ao desfazer, uma cópia do que foi instalado vai para {Plan!.BackupDirectory}, antes de sair do jogo."
+        : Plan?.IsUndo == true
         ? $"Ao desfazer, uma cópia da versão instalada vai para {Plan.BackupDirectory}, antes de ela sair de ~mods."
         : $"Ao instalar, a versão anterior vai para {Plan?.BackupDirectory}, antes de a nova entrar.";
 
@@ -240,7 +271,8 @@ public sealed partial class InstallViewModel : ObservableObject
             if (plan.IsSameVersion && group.Key.Mod == plan.Package) continue;
             // Ao desfazer com cópia guardada, o que diz o que acontece com o pacote é o passo que o apaga.
             var first = group.FirstOrDefault(s => s.Kind == StepKind.Delete) ?? group.First();
-            var text = group.Key.IsEntering ? Entering(first) : Leaving(first, current: entering.Contains(group.Key.Mod), plan.PackageFiles.Count > 0);
+            var ofDownload = IsDownload && first.Kind is (StepKind.Copy or StepKind.Delete) ? OfDownload(first.Kind, [.. group.Where(s => s.Kind == first.Kind)]) : null;
+            var text = ofDownload ?? (group.Key.IsEntering ? Entering(first) : Leaving(first, current: entering.Contains(group.Key.Mod), plan.PackageFiles.Count > 0));
             Lines.Add(new InstallLine(ModReference.NameOf(group.Key.Mod), group.Key.IsEntering, text));
         }
         if (plan.IsSameVersion)
@@ -255,6 +287,7 @@ public sealed partial class InstallViewModel : ObservableObject
         // O método vale para os mods que saem; a versão anterior do pacote sai apagada, qualquer que seja ele.
         ShowsMethods = CanChooseMethod && plan.Steps.Any(s => s.Kind is StepKind.Move or StepKind.Compress);
         Promise = PromiseOf(plan);
+        OnPropertyChanged(nameof(RivalsText));
         OnPropertyChanged(nameof(CanDeletePackage));
         OnPropertyChanged(nameof(DeletePackageText));
         OnPropertyChanged(nameof(OffersBackup));
@@ -278,6 +311,29 @@ public sealed partial class InstallViewModel : ObservableObject
         _ => !GameLayout.IsDisabledName(step.Target),
     };
 
+    /// <summary>O que acontece com um mod baixado: entra na pasta do tipo dele ou, ao desfazer, sai dela.</summary>
+    private string OfDownload(StepKind kind, IReadOnlyList<InstallStep> steps)
+    {
+        if (kind == StepKind.Copy) return $"entra em {Place(steps.Select(s => s.Target))}";
+        var lost = steps.Count(s => Plan!.UniqueFiles.Contains(s.Source));
+        return $"é apagado de {Place(steps.Select(s => s.Source))}" + (Plan!.BackupDirectory, lost) switch
+        {
+            ({ } backup, _) => $"; antes, uma cópia vai para {backup}",
+            (_, 0) => "; o arquivo baixado continua na pasta de downloads",
+            _ when lost == steps.Count => ", e não fica outra cópia",
+            (_, 1) => "; de um dos arquivos, não fica outra cópia",
+            _ => $"; de {lost} dos arquivos, não fica outra cópia",
+        };
+
+        // Dentro de Paks, o caminho a partir dela, que é como o usuário conhece ~mods.
+        string Place(IEnumerable<string> files)
+        {
+            var folder = InstallPlan.FolderOf(files);
+            var paks = new GameLayout(_root).Paks;
+            return GameLayout.IsBelow(paks, folder) ? GameLayout.RelativeTo(paks, folder) : Shorten(folder);
+        }
+    }
+
     /// <param name="current">Outra cópia do mesmo pacote entra no lugar desta.</param>
     /// <param name="deletesPackage">O pacote sai também da pasta de saída.</param>
     private string Leaving(InstallStep step, bool current, bool deletesPackage)
@@ -300,6 +356,9 @@ public sealed partial class InstallViewModel : ObservableObject
 
     private string Describe(InstallStep step) => step.Kind switch
     {
+        // A origem é uma cópia no cache, com um número no lugar do nome.
+        StepKind.Copy when IsDownload && !Plan!.IsUndo => $"copia {Shorten(step.Target)}",
+        StepKind.Delete when IsDownload && step.Target.Length == 0 && !Plan!.UniqueFiles.Contains(step.Source) => $"apaga {Shorten(step.Source)}  (o arquivo baixado guarda uma cópia igual)",
         StepKind.Delete when step.Target.Length == 0 => $"apaga {Shorten(step.Source)}  (não fica outra cópia)",
         StepKind.Delete => $"apaga {Shorten(step.Source)}  (fica uma cópia igual em {Shorten(step.Target)})",
         _ => $"{Verb(step)} {Shorten(step.Source)}  →  {Shorten(step.Target)}",
@@ -335,6 +394,7 @@ public sealed partial class InstallViewModel : ObservableObject
     private static string PromiseOf(InstallPlan plan)
     {
         // Com pastas saindo, "nada é apagado" deixaria de ser verdade; nenhum arquivo é, e as pastas estão vazias.
+        if (plan is { Archive: not null, IsUndo: false, Disabled.Count: 0 }) return "Nenhum mod instalado muda: os arquivos do download só são copiados, e a tela Pacotes desfaz a instalação.";
         var nothing = plan.EmptyFolders.Count == 0 ? "Nada é apagado" : "Nenhum arquivo é apagado";
         var promise = plan.UndoPromise ?? Previous(plan, plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
             ? "Nada se perde: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que tudo o que está nele volta para o lugar, conferido. A tela Pacotes desfaz a instalação."

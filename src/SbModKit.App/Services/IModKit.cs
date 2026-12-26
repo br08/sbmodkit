@@ -75,6 +75,12 @@ public interface IModKit
     /// <param name="backupFolder">Pasta para onde vai a versão do pacote que já está instalada; nula para não guardá-la.</param>
     Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation);
 
+    /// <summary>Planeja a instalação de mods de um arquivo baixado, como estão. Não toca no jogo.</summary>
+    /// <param name="mods">Os IDs dos mods, dentro do arquivo.</param>
+    /// <param name="alsoDisable">Mods instalados que devem ser desligados.</param>
+    /// <param name="method">Como eles deixam de valer.</param>
+    Task<DownloadPreview> PlanDownloadAsync(string archive, IReadOnlyCollection<string> mods, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation);
+
     Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation);
 
     /// <param name="deletePackage">Tira o pacote também da pasta de saída.</param>
