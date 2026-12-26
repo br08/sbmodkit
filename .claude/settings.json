@@ -1,5 +1,10 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "MSBUILDDISABLENODEREUSE": "1",
+    "UseSharedCompilation": "false",
+    "DOTNET_CLI_USE_MSBUILD_SERVER": "0"
+  },
   "hooks": {
     "PreToolUse": [
       {
@@ -8,10 +13,7 @@
           {
             "type": "command",
             "command": "python3",
-            "args": [
-              "-I",
-              "${CLAUDE_PROJECT_DIR}/.claude/hooks/game_folder.py"
-            ],
+            "args": ["-I", "${CLAUDE_PROJECT_DIR}/.claude/hooks/game_folder.py"],
             "timeout": 10
           }
         ]
