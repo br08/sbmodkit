@@ -45,6 +45,8 @@ public sealed class GameFixture
             Output = Path.Combine(WorkDirectory, "saida"),
             // Os testes não dependem da internet.
             Nexus = false,
+            // Nem dos nomes que o usuário deu aos mods dele.
+            NamesFile = Path.Combine(WorkDirectory, "nomes.json"),
         }));
 
         var tools = Path.Combine(RepositoryRoot, "tools");

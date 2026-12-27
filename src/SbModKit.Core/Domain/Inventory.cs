@@ -67,17 +67,24 @@ public sealed record ModPackage
     [JsonIgnore]
     public string? PageName => Archive?.PageName;
 
-    /// <summary>Nenhum outro mod da instalação veio da mesma página, então o nome dela basta para saber qual é.</summary>
+    /// <summary>O nome que o usuário deu; nulo se ele não deu nenhum.</summary>
+    public string? CustomName { get; init; }
+
+    /// <summary>O nome que o usuário deu ou, sem ele, o da página; nulo se só há o do arquivo.</summary>
     [JsonIgnore]
-    public bool IsOnlyOfPage { get; init; }
+    public string? KnownName => CustomName ?? PageName;
+
+    /// <summary>Nenhum outro mod da instalação tem o mesmo <see cref="KnownName"/>, então ele basta para saber qual é.</summary>
+    [JsonIgnore]
+    public bool IsOnlyOfName { get; init; }
 
     /// <summary>O nome para o alto de uma lista, em que o do arquivo aparece embaixo.</summary>
     [JsonIgnore]
-    public string Title => PageName ?? Name;
+    public string Title => KnownName ?? Name;
 
-    /// <summary>O nome para uma frase: o da página, com o do arquivo junto se só ele não diz qual é.</summary>
+    /// <summary>O nome para uma frase: o de <see cref="Title"/>, com o do arquivo junto se só ele não diz qual é.</summary>
     [JsonIgnore]
-    public string Label => PageName is null || IsOnlyOfPage ? Title : $"{PageName} ({Name})";
+    public string Label => KnownName is null || IsOnlyOfName ? Title : $"{KnownName} ({Name})";
 
     /// <summary>Pasta em disco.</summary>
     public required string Folder { get; init; }
@@ -181,7 +188,7 @@ public sealed record Inventory(
             .OrderBy(c => c.Key.Text, StringComparer.OrdinalIgnoreCase),
     ];
 
-    /// <summary>Procura mods por nome ou ID e, se nenhum tem esse, pelo nome na página; aceita um trecho se ele não for ambíguo.</summary>
+    /// <summary>Procura mods por nome ou ID e, se nenhum tem esse, pelo nome que o usuário deu ou pelo da página; aceita um trecho se ele não for ambíguo.</summary>
     public IReadOnlyList<ModPackage> Find(string query) => Find(Mods, query);
 
     public static IReadOnlyList<ModPackage> Find(IEnumerable<ModPackage> mods, string query)
@@ -193,8 +200,9 @@ public sealed record Inventory(
                      m => m.Id.Equals(wanted, StringComparison.OrdinalIgnoreCase),
                      m => m.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase) || m.Name.Equals(wanted + "_P", StringComparison.OrdinalIgnoreCase),
                      m => m.Id.Contains(wanted, StringComparison.OrdinalIgnoreCase),
+                     m => query.Trim().Equals(m.CustomName, StringComparison.OrdinalIgnoreCase),
                      m => query.Trim().Equals(m.PageName, StringComparison.OrdinalIgnoreCase),
-                     m => m.PageName?.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase) == true,
+                     m => m.CustomName?.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase) == true || m.PageName?.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase) == true,
                  ])
         {
             var found = mods.Where(match).ToList();

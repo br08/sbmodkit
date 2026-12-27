@@ -30,11 +30,12 @@ public sealed class SbWorkspace
     private readonly AssetDiffer _assetDiffer;
     private readonly ContentComparer _contents;
     private readonly DownloadInstaller _downloads;
+    private readonly GivenNameStore _names;
     private Inventory? _inventory;
 
     private SbWorkspace(
         GameLayout game, GameBuild build, ToolSet tools, KnowledgeBase knowledge, CacheDatabase database, IFileHasher hasher,
-        string cacheDirectory, string outputDirectory, string? downloads, INexusClient? nexus, Action<string> notify)
+        string cacheDirectory, string outputDirectory, string? downloads, INexusClient? nexus, GivenNameStore names, Action<string> notify)
     {
         Game = game;
         Build = build;
@@ -45,6 +46,7 @@ public sealed class SbWorkspace
         OutputDirectory = outputDirectory;
         DownloadsDirectory = downloads;
         _notify = notify;
+        _names = names;
         Retoc = new Retoc(tools);
         Repak = new Repak(tools);
         Loader = new AssetLoader(tools.Usmap);
@@ -171,7 +173,7 @@ public sealed class SbWorkspace
         var database = new CacheDatabase(Path.Combine(cache, "cache.db"));
         var hasher = new CachedFileHasher(database);
         var build = await BuildIdentifier.IdentifyAsync(game, hasher, cancellation);
-        return new SbWorkspace(game, build, tools, await knowledge, database, hasher, cache, output, resolved.Downloads ?? GameLocator.FindDownloads(), resolved.Nexus == false ? null : new NexusClient(), notify ?? (_ => { }));
+        return new SbWorkspace(game, build, tools, await knowledge, database, hasher, cache, output, resolved.Downloads ?? GameLocator.FindDownloads(), resolved.Nexus == false ? null : new NexusClient(), new GivenNameStore(resolved.NamesFile!), notify ?? (_ => { }));
     }
 
     /// <summary>Inventário da instalação; refeito a cada execução e guardado enquanto o workspace existir.</summary>
@@ -179,18 +181,70 @@ public sealed class SbWorkspace
     {
         if (_inventory is not null && !refresh) return _inventory;
         _inventory = await (await ScannerAsync(cancellation)).ScanAsync(Game, Build, DownloadsDirectory, cancellation);
-        Names = new ModNames(_inventory.Mods.OrderByDescending(m => m.Enabled));
+        Names = new ModNames(_inventory.Mods.OrderByDescending(m => m.Enabled), ReadGivenNames());
         return _inventory;
     }
 
     /// <summary>Como chamar os mods de que só se tem o ID, pela última leitura da instalação.</summary>
     public ModNames Names { get; private set; } = ModNames.None;
 
+    /// <summary>
+    /// Dá a um mod, ou a um pacote gerado, o nome com que ele aparece no programa. Os arquivos não mudam: é pelo nome deles
+    /// que o jogo decide qual mod vale, e é ele que os perfis e os manifestos guardam.
+    /// </summary>
+    /// <param name="file">O nome dos arquivos dele, sem extensão.</param>
+    /// <param name="name">Nulo ou em branco para voltar ao da página do Nexus ou, se ela não é conhecida, ao do arquivo.</param>
+    /// <returns>O nome com que ele aparece agora.</returns>
+    /// <exception cref="WorkspaceException">O nome é longo demais, ou o arquivo em que os nomes ficam não pode ser lido.</exception>
+    public string Rename(string file, string? name)
+    {
+        var usual = _inventory?.Mods.FirstOrDefault(m => m.Name.Equals(file, StringComparison.OrdinalIgnoreCase))?.PageName ?? file;
+        // O nome que ele já teria não é guardado: se a página mudar o dela, ele acompanha.
+        var names = _names.Save(file, GivenNameStore.Clean(name) is { } wanted && wanted != usual ? wanted : null);
+        if (_inventory is not null) _inventory = _inventory with { Mods = names.ApplyTo(_inventory.Mods) };
+        Names = new ModNames((_inventory?.Mods ?? []).OrderByDescending(m => m.Enabled), names);
+        return names.Of(file) ?? usual;
+    }
+
+    /// <summary>O nome do arquivo do mod instalado, ou do pacote gerado, que o usuário quer renomear.</summary>
+    /// <param name="query">O nome do arquivo, o ID, o nome que ele tem no programa ou um trecho sem ambiguidade.</param>
+    /// <exception cref="WorkspaceException">Nenhum corresponde, ou mais de um.</exception>
+    public async Task<string> FindFileToRenameAsync(string query, CancellationToken cancellation = default)
+    {
+        var inventory = await ScanAsync(cancellation: cancellation);
+        var found = inventory.Find(query).Select(m => m.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (found.Count == 0)
+        {
+            var packages = FindPackages().Select(p => p.Manifest.Package).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            found = packages.Where(p => p.Equals(query, StringComparison.OrdinalIgnoreCase) || query.Equals(Names.GivenTo(p), StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        return found.Count switch
+        {
+            1 => found[0],
+            0 => throw new WorkspaceException($"Nenhum mod instalado, nem pacote gerado, corresponde a \"{query}\". Use sbmod scan --all para ver os nomes."),
+            _ => throw new WorkspaceException($"\"{query}\" corresponde a mais de um mod:\n" + string.Join('\n', found.Select(f => "  " + f))),
+        };
+    }
+
+    /// <summary>Um arquivo de nomes estragado não impede de usar o programa: até ele ser consertado, valem os outros nomes.</summary>
+    private GivenNames ReadGivenNames()
+    {
+        try
+        {
+            return _names.Load();
+        }
+        catch (Exception e) when (e.IsForUser())
+        {
+            _notify(e.Message);
+            return GivenNames.None;
+        }
+    }
+
     private async Task<GameScanner> ScannerAsync(CancellationToken cancellation) =>
-        new(Retoc, Repak, Hasher, await Vanilla.GetIndexAsync(cancellation), _modIndex, _archiveIndex, _pages);
+        new(Retoc, Repak, Hasher, await Vanilla.GetIndexAsync(cancellation), _modIndex, _archiveIndex, _pages, ReadGivenNames());
 
     private async Task<DownloadScanner> DownloadScannerAsync(CancellationToken cancellation) =>
-        new(Retoc, Repak, await Vanilla.GetIndexAsync(cancellation), _modIndex, _archiveIndex, TempRoot, _notify, _pages);
+        new(Retoc, Repak, await Vanilla.GetIndexAsync(cancellation), _modIndex, _archiveIndex, TempRoot, _notify, _pages, ReadGivenNames());
 
     /// <summary>
     /// O que há em cada arquivo da pasta de downloads e como cada mod dele está na instalação. Não instala nada e só lê as

@@ -53,6 +53,13 @@ public sealed record WorkspaceOptions
     /// <summary>Onde ficam os perfis de mods, ao lado do <c>settings.json</c>.</summary>
     public static string ProfilesFolder => Path.Combine(Path.GetDirectoryName(SettingsPath)!, "perfis");
 
+    /// <summary>
+    /// Onde ficam os nomes que o usuário deu a mods e pacotes; nulo para o lugar de sempre, ao lado do <c>settings.json</c>.
+    /// Não ficam no cache, que pode ser apagado sem perder nada que não dê para refazer.
+    /// </summary>
+    [JsonIgnore]
+    public string? NamesFile { get; init; }
+
     public WorkspaceOptions Resolve()
     {
         var file = ReadSettings();
@@ -64,6 +71,7 @@ public sealed record WorkspaceOptions
             Output = Pick(Output, "SBMODKIT_OUT", file?.Output) ?? DefaultOutput,
             Downloads = Pick(Downloads, "SBMODKIT_DOWNLOADS", file?.Downloads),
             Nexus = Nexus ?? (Environment.GetEnvironmentVariable("SBMODKIT_NEXUS")?.Trim() == "0" ? false : (bool?)null) ?? file?.Nexus,
+            NamesFile = NamesFile ?? Path.Combine(Path.GetDirectoryName(SettingsPath)!, "nomes.json"),
         };
     }
 

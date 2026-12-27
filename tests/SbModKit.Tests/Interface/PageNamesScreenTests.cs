@@ -179,7 +179,7 @@ public class PageNamesScreenTests
 
     private static List<string?> Texts(Screen screen) => [.. screen.All<TextBlock>().Select(t => t.Text)];
 
-    private static ModPackage Named(ModPackage mod, string page, int id) => mod with { IsOnlyOfPage = page != Colors, Archive = mod.Archive! with { NexusId = id, PageName = page } };
+    private static ModPackage Named(ModPackage mod, string page, int id) => mod with { IsOnlyOfName = page != Colors, Archive = mod.Archive! with { NexusId = id, PageName = page } };
 
     private static Download Page(Download download, string page)
     {

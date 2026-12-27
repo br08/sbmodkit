@@ -47,7 +47,7 @@ internal sealed class LooseMods(GameScanner scanner, DownloadScanner downloads, 
         var opened = Single(archive, await ScanAsync(await ExtractAsync(archive, mod, Path.Combine(storeDirectory, key), cancellation), cancellation));
         // Quem compactou um mod desativado guardou os arquivos com o final que os desativa.
         if (opened.Files.Any(GameLayout.IsDisabledName)) opened = await OpenDisabledAsync(opened, cancellation);
-        return opened with { Id = mod.Id, Kind = mod.Kind, Archive = mod.Archive };
+        return opened with { Id = mod.Id, Kind = mod.Kind, Archive = mod.Archive, IsOnlyOfName = mod.IsOnlyOfName };
     }
 
     /// <summary>

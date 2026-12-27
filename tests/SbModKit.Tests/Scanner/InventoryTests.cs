@@ -66,6 +66,19 @@ public class InventoryTests
         static SourceArchive From(string page) => new("a.zip", null, 1) { PageName = page };
     }
 
+    [Fact]
+    public void O_nome_que_o_usuario_deu_tambem_acha_o_mod_e_o_da_pagina_continua_achando()
+    {
+        var inventory = Inventory(
+            Mod("00_AllInOne_P/00_AllInOne_P", []) with { CustomName = "Meu pacote" },
+            Mod("KH/KH_v2_P", []) with { CustomName = "Rabo de cavalo", Archive = new SourceArchive("a.zip", null, 1) { PageName = "Beautiful Hair" } });
+
+        Assert.Equal(["00_AllInOne_P/00_AllInOne_P"], inventory.Find("meu pacote").Select(m => m.Id));
+        Assert.Equal(["00_AllInOne_P/00_AllInOne_P"], inventory.Find("allinone").Select(m => m.Id));
+        Assert.Equal(["KH/KH_v2_P"], inventory.Find("de cavalo").Select(m => m.Id));
+        Assert.Equal(["KH/KH_v2_P"], inventory.Find("Beautiful").Select(m => m.Id));
+    }
+
     private static Inventory Inventory(params ModPackage[] mods) =>
         new(new GameLayout("/jogo"), new GameBuild(new string('0', 64), DateTimeOffset.UnixEpoch), mods, []);
 
