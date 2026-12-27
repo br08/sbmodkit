@@ -11,6 +11,9 @@ public sealed class GivenNames(IEnumerable<KeyValuePair<string, string>> names)
     /// <summary>O nome dado ao mod ou pacote com este nome de arquivo; nulo se nenhum foi dado.</summary>
     public string? Of(string file) => _byFile.GetValueOrDefault(file);
 
+    /// <summary>Os mesmos nomes e mais este, no lugar do que o mod ou pacote tinha.</summary>
+    public GivenNames With(string file, string name) => new(_byFile.Where(n => !n.Key.Equals(file, StringComparison.OrdinalIgnoreCase)).Append(new(file, name)));
+
     /// <summary>Os mesmos mods, com os nomes dados e a conta de quais deles bastam para saber qual é.</summary>
     public IReadOnlyList<ModPackage> ApplyTo(IEnumerable<ModPackage> mods) => ModNames.Distinguish([.. mods.Select(m => m with { CustomName = Of(m.Name) })]);
 }

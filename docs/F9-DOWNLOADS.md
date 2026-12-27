@@ -27,7 +27,7 @@ O nome do arquivo nem sempre diz que mod é aquele: `59WDblck_P` é o "WarDress 
 
 Muitas páginas têm vários mods, e todos eles ficam com o mesmo nome, como as partes do Panties Remover. Nas frases, o do arquivo aparece entre parênteses quando outro mod instalado veio da mesma página: "Stellar Blade Panties Remover (SkinSuit_P)".
 
-Continuam só com o nome do arquivo os pacotes gerados pelo programa, os mods cujo download não está mais na pasta e os que o Nexus não conhece. O nome do arquivo também continua sendo o que decide qual mod vale no jogo e o que vai nos comandos, embora a busca e os comandos aceitem os dois.
+Os pacotes gerados pelo programa aparecem com o nome digitado ao gerá-los. Continuam só com o nome do arquivo os mods cujo download não está mais na pasta e os que o Nexus não conhece. O nome do arquivo também continua sendo o que decide qual mod vale no jogo e o que vai nos comandos, embora a busca e os comandos aceitem os dois.
 
 ### Dar outro nome a um mod
 

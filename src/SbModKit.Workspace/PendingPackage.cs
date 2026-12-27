@@ -24,6 +24,9 @@ public sealed class PendingPackage(BuiltPackage built, string destination, bool 
 
     public bool Replaces { get; } = replaces;
 
+    /// <summary>O nome que o usuário digitou, para o pacote aparecer com ele depois de instalado; nulo se é o dos arquivos.</summary>
+    public string? Title { get; init; }
+
     /// <summary>
     /// Põe o pacote na pasta de saída, de onde o plano o copia, e o instala. Se algo falha, ele sai de lá, e volta o que
     /// estava no lugar dele.

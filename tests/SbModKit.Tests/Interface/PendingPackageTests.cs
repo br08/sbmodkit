@@ -141,6 +141,24 @@ public sealed class PendingPackageTests : IDisposable
         Assert.False(Directory.Exists(pending.Built.Directory));
     }
 
+    /// <summary>O final _P é só dos arquivos: a janela, a pasta em ~mods e o recado do fim usam o nome que o usuário digitou.</summary>
+    [Fact]
+    public async Task O_pacote_aparece_com_o_nome_digitado_ja_antes_de_instalar()
+    {
+        const string file = "Combate do meu jeito_P", title = "Combate do meu jeito";
+        await _shell.StartAsync();
+        await _shell.InstallAsync(_kit.Prepare(Output, file, "v1", title));
+        Assert.Equal(title, Assert.Single(_shell.Dialog!.Lines).Mod);
+        // Sem instalar, o nome não fica guardado.
+        Assert.Empty(_kit.Given);
+
+        await _shell.Dialog.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.StartsWith($"{title} foi instalado.", _shell.Notice!.Text, StringComparison.Ordinal);
+        Assert.Equal(["manifest.json", $"{file}.pak", $"{file}.ucas", $"{file}.utoc"], Contents(Path.Combine(_kit.Game.Mods, title)).Keys.Order(StringComparer.OrdinalIgnoreCase).OrderBy(f => f != "manifest.json"));
+        Assert.True(File.Exists(Path.Combine(Output, file, $"{file}.utoc")));
+    }
+
     [Fact]
     public async Task Com_o_jogo_aberto_nada_vai_para_a_pasta_de_saida()
     {

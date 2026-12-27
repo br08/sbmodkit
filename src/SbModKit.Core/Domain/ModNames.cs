@@ -35,6 +35,14 @@ public sealed class ModNames
     /// <summary>Como chamar um pacote gerado pelo programa: pelo nome que o usuário deu ou pelo do arquivo.</summary>
     public string OfPackage(string package) => GivenTo(package) ?? package;
 
+    /// <summary>Os mesmos mods, com o nome que um pacote vai ter e que ainda não foi guardado.</summary>
+    /// <param name="package">O nome dos arquivos dele.</param>
+    public ModNames With(string package, string name)
+    {
+        var given = _given.With(package, name);
+        return new ModNames(given.ApplyTo(_byId.Values), given);
+    }
+
     /// <summary>Na ordem dada, com os de mesmo nome juntos: "Cabelos (Azul_P, Rosa_P)", "Traje".</summary>
     public IReadOnlyList<string> ListOf(IEnumerable<string> ids) =>
     [

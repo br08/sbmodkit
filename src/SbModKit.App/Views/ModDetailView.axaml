@@ -42,7 +42,7 @@
         </StackPanel>
         <Grid ColumnDefinitions="Auto,*,Auto">
           <TextBlock Classes="muted" Text="Nome do pacote" VerticalAlignment="Center" Margin="0,0,10,0" />
-          <TextBox Grid.Column="1" Text="{Binding PackageName}" AutomationProperties.Name="Nome do pacote" />
+          <TextBox Grid.Column="1" Text="{Binding PackageName}" ToolTip.Tip="O pacote aparece com este nome no programa e na pasta dele. Os arquivos levam também o final _P: sem ele, o jogo dá preferência aos outros mods." AutomationProperties.Name="Nome do pacote" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
             <Button Command="{Binding UndoAllCommand}">Desfazer tudo</Button>
             <Button Classes="accent" Command="{Binding GenerateCommand}">Gerar pacote</Button>

@@ -18,6 +18,7 @@ internal static class MergeFlow
 
     /// <summary>Completa as decisões que faltam e gera o pacote; se não der para decidir aqui, escreve o modelo a preencher.</summary>
     /// <returns>Código de saída do comando.</returns>
+    /// <param name="package">O nome do pacote, como o usuário o digitou.</param>
     /// <param name="replace">Grava por cima de outro pacote com o mesmo nome.</param>
     public static async Task<int> FinishAsync(SbWorkspace workspace, MergePlan plan, string package, Dictionary<string, Choice> choices, string? prefer, bool replace, CancellationToken cancellation)
     {
@@ -26,7 +27,7 @@ internal static class MergeFlow
         if (choices.Count < conflicts.Count && AnsiConsole.Profile.Capabilities.Interactive && !Console.IsInputRedirected) Ask(conflicts, choices);
         if (choices.Count < conflicts.Count)
         {
-            var template = Path.Combine(workspace.OutputDirectory, package, ResolutionFile.DefaultName);
+            var template = Path.Combine(workspace.OutputDirectory, PackageName.Normalize(package), ResolutionFile.DefaultName);
             ResolutionFile.For(conflicts, choices).Save(template);
             AnsiConsole.WriteLine();
             AnsiConsole.MarkupLineInterpolated($"[yellow]Falta decidir {MergeReport.Count(conflicts.Count - choices.Count, "conflito", "conflitos")}.[/] Nada foi gerado. Preencha \"choice\" em cada um e rode de novo com:");
@@ -42,7 +43,7 @@ internal static class MergeFlow
         AnsiConsole.MarkupLineInterpolated($"[green]Pacote conferido:[/] difere do jogo exatamente {(merge.Accepted.Count == 1 ? "pela mudança aceita" : $"pelas {merge.Accepted.Count} mudanças aceitas")}.");
         foreach (var output in built.Files) AnsiConsole.MarkupLineInterpolated($"  {output}");
         foreach (var note in PackageNeeds.Describe(built.Manifest, workspace.Names)) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {note}");
-        AnsiConsole.MarkupLineInterpolated($"Nada foi instalado. Para pôr no jogo no lugar dos mods que ele junta: sbmod install {package}");
+        AnsiConsole.MarkupLineInterpolated($"Nada foi instalado. Para pôr no jogo no lugar dos mods que ele junta: sbmod install {built.Manifest.Package}");
         return CliContext.Ok;
     }
 

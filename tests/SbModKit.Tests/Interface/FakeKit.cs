@@ -331,14 +331,14 @@ internal class FakeKit : IModKit
     public virtual Task SwitchAsync(SwitchPreview confirmed) => throw new NotSupportedException();
 
     /// <param name="work">A pasta temporária do pacote; nula se ele não está num disco.</param>
-    protected PendingPackage Hold(BuiltPackage built, string destination, bool replaces, IDisposable? work = null)
+    protected PendingPackage Hold(BuiltPackage built, string destination, bool replaces, IDisposable? work = null, string? title = null)
     {
         PendingPackage? package = null;
         package = new PendingPackage(built, destination, replaces, new Discard(() =>
         {
             Pending.Remove(package!);
             work?.Dispose();
-        }));
+        })) { Title = title };
         Pending.Add(package);
         return package;
     }

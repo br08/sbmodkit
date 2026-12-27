@@ -13,7 +13,7 @@ internal static class MergeCommand
         var mods = new Argument<string[]>("mods") { Description = "Mods a juntar: nomes, ou caminhos de um zip, 7z, rar ou .utoc que não estão instalados. Se o arquivo traz mais de um mod, ponha o nome dele no fim: Cabelos.zip/Azul_P.", Arity = ArgumentArity.OneOrMore };
         var name = new Option<string>("--out")
         {
-            Description = $"Nome do pacote. O padrão, {PackageName.DefaultMerge}, vem antes dos outros mods em ordem alfabética, e por isso o pacote vale nos arquivos que eles também trazem.",
+            Description = $"Nome do pacote. O padrão, {PackageName.DefaultMerge}, vem antes dos outros mods em ordem alfabética, e por isso o pacote vale nos arquivos que eles também trazem. O pacote aparece no programa com o nome dado; os arquivos levam também o final {PackageName.Suffix}, se faltar.",
             HelpName = "nome",
             DefaultValueFactory = _ => PackageName.DefaultMerge,
         };
@@ -27,7 +27,9 @@ internal static class MergeCommand
         var command = new Command("merge", "Junta vários mods num pacote só, valor a valor. Os mods originais não são tocados.") { mods, name, resolutions, prefer, ignore, keepBroken, all, dryRun, replace };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
-            var package = PackageName.Normalize(parse.GetRequiredValue(name));
+            var package = parse.GetRequiredValue(name);
+            // Um nome que não serve é recusado já, e não depois da comparação, que demora.
+            PackageName.Normalize(package);
             var chosen = new List<ModPackage>();
             foreach (var query in parse.GetRequiredValue(mods)) chosen.Add(await workspace.FindModAsync(query, cancellation));
             var ids = chosen.Select(m => m.Id).ToList();

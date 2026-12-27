@@ -1,5 +1,6 @@
 using SbModKit.Core;
 using SbModKit.Core.Domain;
+using SbModKit.Install;
 using SbModKit.Merge;
 using SbModKit.Tests.Interface;
 using SbModKit.Tests.Support;
@@ -62,6 +63,43 @@ public sealed class RenameTests(GameFixture fixture) : IDisposable
         Assert.Equal("Zz_Pacote_de_teste_P", await workspace.FindFileToRenameAsync("combate do meu jeito", Cancellation));
         Assert.Equal("Zz_Pacote_de_teste_P", Assert.Single(workspace.FindPackages(), p => !p.IsInstalled).Manifest.Package);
         await Assert.ThrowsAsync<WorkspaceException>(() => workspace.FindFileToRenameAsync("não existe nenhum assim", Cancellation));
+    }
+
+    /// <summary>O final _P é só dos arquivos, que precisam dele. O pacote aparece com o nome digitado, até o usuário dar outro.</summary>
+    [Fact]
+    public async Task Um_merge_aparece_com_o_nome_digitado_e_os_arquivos_levam_o_final()
+    {
+        const string file = "Zz Combate do meu jeito_P", title = "Zz Combate do meu jeito";
+        ModPackage[] mods =
+        [
+            await fixture.RequireModAsync("Better Gunplay - Remove only the slow motion effect/RemoveSlowMotion_P"),
+            await fixture.RequireModAsync("Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P"),
+        ];
+        var workspace = await OpenAsync();
+        var merge = await workspace.FinishMergeAsync(await workspace.PlanMergeAsync(new MergeRequest { Mods = mods }, Cancellation), new Dictionary<string, Choice>(), Cancellation);
+
+        // Antes de instalar, a pasta do plano já é a do nome digitado, e nada fica guardado.
+        using (var pending = await workspace.PrepareMergeAsync(merge, title, cancellation: Cancellation))
+        {
+            var preview = await workspace.PlanInstallAsync(pending, [], cancellation: Cancellation);
+            Assert.Equal((file, title), (preview.Manifest.Package, preview.NewName));
+            Assert.All(preview.Plan.Steps.Where(s => s.Kind == StepKind.Copy), s => Assert.Equal(Path.Combine(workspace.Game.Mods, title), Path.GetDirectoryName(s.Target)));
+        }
+        Assert.Equal(file, workspace.Names.OfPackage(file));
+
+        var built = await workspace.BuildMergeAsync(merge, title, cancellation: Cancellation);
+        Assert.All(built.Files, f => Assert.Equal(file, Path.GetFileNameWithoutExtension(f)));
+        Assert.Equal(title, workspace.Names.OfPackage(file));
+
+        // O nome que o usuário deu depois continua valendo quando o pacote é gerado de novo, também em outra execução.
+        workspace.Rename(file, "Outro nome");
+        var other = await OpenAsync();
+        await other.BuildMergeAsync(merge, title, cancellation: Cancellation);
+        Assert.Equal("Outro nome", other.Names.OfPackage(file));
+
+        // Quem digita o final quer o nome dos arquivos.
+        await other.BuildMergeAsync(merge, "Zz_Com_final_P", cancellation: Cancellation);
+        Assert.Null(other.Names.GivenTo("Zz_Com_final_P"));
     }
 
     [Fact]

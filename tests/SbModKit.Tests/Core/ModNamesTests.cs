@@ -88,6 +88,19 @@ public class ModNamesTests
         Assert.Null(names.GivenTo("Traje_P"));
     }
 
+    [Fact]
+    public void O_nome_que_um_pacote_vai_ter_vale_antes_de_ser_guardado_e_nao_muda_os_outros()
+    {
+        var before = new ModNames([Mod("Traje_P", "Traje"), Mod("Combate_P/Combate_P", null)], Given(("Outro_P", "Meu outro")));
+
+        var names = before.With("Combate_P", "Combate");
+
+        // O instalado com os mesmos arquivos é a versão anterior dele.
+        Assert.Equal(["Combate", "Combate", "Traje", "Meu outro"], new[] { "Combate_P", "Combate_P/Combate_P", "Traje_P", "Outro_P" }.Select(names.Of));
+        Assert.Equal("Combate_P", before.Of("Combate_P"));
+        Assert.Equal("Novo", names.With("combate_p", "Novo").OfPackage("Combate_P"));
+    }
+
     private static GivenNames Given(params (string File, string Name)[] names) => new(names.Select(n => KeyValuePair.Create(n.File, n.Name)));
 
     private static ModPackage Mod(string id, string? page) => new()
