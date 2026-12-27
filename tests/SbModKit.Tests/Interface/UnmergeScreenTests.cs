@@ -37,10 +37,10 @@ public sealed class UnmergeScreenTests : IDisposable
 
         Assert.Equal(
         [
-            new MergedMod("Golpes", "Golpes_P", "desligado", IsOff: true, IsMissing: false, null),
-            new MergedMod("ESE-Shield_P", null, "desligado", IsOff: true, IsMissing: false, null),
-            new MergedMod("Sem Câmera Lenta", "00_SemLenta_P", "desligado", IsOff: true, IsMissing: false, "Também é uma junção, de Tiros_P e Mortes_P"),
-        ], Merge.Mods);
+            ("Golpes", "Golpes_P", "desligado", true, false, null),
+            ("ESE-Shield_P", null, "desligado", true, false, null),
+            ("Sem Câmera Lenta", "00_SemLenta_P", "desligado", true, false, "Também é uma junção, de Tiros_P e Mortes_P"),
+        ], Merge.Mods.Select(m => (m.Name, m.FileName, m.State, m.IsOff, m.IsMissing, m.Detail)));
         Assert.Equal("Junção de Golpes, ESE-Shield_P e Sem Câmera Lenta", Merge.Text);
         Assert.Contains("Junção de 3 mods", Texts());
         Assert.Contains("Desfazer desliga este pacote e liga de volta os mods originais.", Texts());
@@ -116,6 +116,54 @@ public sealed class UnmergeScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
+    /// <summary>Vale na linha inteira do mod, e abre também um que a busca ou o filtro da lista esconde.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Dois_cliques_num_dos_originais_abrem_o_mod()
+    {
+        Combat();
+        await OpenAsync();
+        Page.Query = "do meu jeito";
+        Select("Combate do meu jeito");
+        Assert.Single(Page.Items);
+
+        Screen.Click(Row("Sem Câmera Lenta"));
+        await Screen.WaitAsync();
+        Assert.Equal("Combate do meu jeito", Page.Detail!.Item.Name);
+
+        Screen.DoubleClick(Row("Golpes"));
+        await Screen.WaitAsync();
+        Assert.Equal(("Golpes", "Golpes", ""), (Page.Selected?.Name, Page.Detail.Item.Name, Page.Query));
+        Assert.DoesNotContain(Texts(), t => t.StartsWith("Junção de ", StringComparison.Ordinal));
+
+        // Um que também é uma junção abre com o cartão dele, e de lá se chega aos que ele junta.
+        Select("Combate do meu jeito");
+        Screen.DoubleClick(Screen.Find<SelectableTextBlock>(t => t.DataContext is MergedMod && t.Text == "Sem Câmera Lenta"));
+        await Screen.WaitAsync();
+        Assert.Equal("Sem Câmera Lenta", Page.Selected?.Name);
+        Assert.Contains("Junção de 2 mods", Texts());
+        Screen.Save("45-original-aberto-com-dois-cliques");
+        Screen.DoubleClick(Row("Mortes_P"));
+        await Screen.WaitAsync();
+        Assert.Equal("Mortes_P", Page.Selected?.Name);
+        Screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Dois_cliques_num_que_nao_esta_mais_no_jogo_nao_fazem_nada()
+    {
+        DiskMods.Add(_kit.Game, "Escudo/ESE-Shield_P", "ese", "~mods_disabled");
+        DiskMods.AddMerge(_kit.Game, "Combate/00_Combate_P", "combate", [("Sumiu_P", "x", null), ("ESE/ESE-Shield_P", "ese", null)]);
+        await OpenAsync();
+        Select("00_Combate_P");
+
+        Assert.Equal([null, "Clique duas vezes para abrir este mod"], Merge.Mods.Select(m => m.Tip));
+        Screen.DoubleClick(Row("Sumiu_P"));
+        await Screen.WaitAsync();
+        Assert.Equal("00_Combate_P", Page.Selected?.Name);
+        Assert.Null(_shell.Notice);
+        Screen.AssertNoBindingErrors();
+    }
+
     /// <summary>Um pacote feito de três mods desligados, um deles também um pacote, e um mod que não tem a ver com eles.</summary>
     private void Combat()
     {
@@ -132,6 +180,9 @@ public sealed class UnmergeScreenTests : IDisposable
     }
 
     private MergeDescription Merge => Page.Detail!.Item.Merge!;
+
+    /// <summary>A linha de um dos mods, no cartão. O meio dela é a parte vazia, entre o nome e o estado.</summary>
+    private Border Row(string name) => Screen.Find<Border>(b => b.Name == "MergedRow" && b.DataContext is MergedMod mod && mod.Name == name);
 
     private async Task OpenAsync(int width = 1280, int height = 820)
     {

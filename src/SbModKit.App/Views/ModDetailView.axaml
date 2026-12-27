@@ -80,7 +80,7 @@
                   <ItemsControl ItemsSource="{Binding Mods}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:MergedMod">
-                        <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,8">
+                        <Border Name="MergedRow" Background="Transparent" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,8" ToolTip.Tip="{Binding Tip}" DoubleTapped="OnMergedModDoubleTapped">
                           <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Spacing="1">
                               <SelectableTextBlock Text="{Binding Name}" TextWrapping="Wrap" />

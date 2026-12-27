@@ -4,9 +4,15 @@ using SbModKit.Workspace;
 namespace SbModKit.App.ViewModels;
 
 /// <summary>Um dos mods que um pacote junta, como ele está agora.</summary>
+/// <param name="Mod">Ele, para abri-lo; nulo se não está mais no jogo.</param>
 /// <param name="FileName">O nome do arquivo, embaixo do outro; nulo se o de cima já é ele.</param>
 /// <param name="Detail">O que mais há a dizer dele: de onde veio, se mudou, ou de que ele próprio é feito; nulo se nada.</param>
-public sealed record MergedMod(string Name, string? FileName, string State, bool IsOff, bool IsMissing, string? Detail);
+public sealed record MergedMod(ModPackage? Mod, string Name, string? FileName, string State, bool IsOff, string? Detail)
+{
+    public bool IsMissing => Mod is null;
+
+    public string? Tip => IsMissing ? null : "Clique duas vezes para abrir este mod";
+}
 
 /// <summary>De que mods um resultado de junção foi feito, e se dá para voltar a eles.</summary>
 public sealed class MergeDescription
@@ -59,13 +65,13 @@ public sealed class MergeDescription
         {
             var file = source.Input.Mod[(source.Input.Mod.LastIndexOf('/') + 1)..];
             var name = names.OfPackage(file);
-            return new MergedMod(name, name == file ? null : file, "não está mais no jogo", IsOff: false, IsMissing: true, source.Input.Archive is { } archive ? $"Veio de {archive}" : null);
+            return new MergedMod(null, name, name == file ? null : file, "não está mais no jogo", IsOff: false, source.Input.Archive is { } archive ? $"Veio de {archive}" : null);
         }
         var made = mod.MadeFrom.Count == 0 ? null : (mod.GeneratedAs == PackageKind.Merge ? "Também é uma junção, de " : "Versão editada de ") + ListOf(PackageSource.Find(mod, mods), names);
         var changed = source.IsSame ? null : "Foi atualizado ou trocado depois da junção; este é o de agora";
         var detail = string.Join(". ", new[] { made, changed }.OfType<string>());
         var item = new ModItem(mod);
-        return new MergedMod(item.Name, item.FileName, item.State, item.IsOff, IsMissing: false, detail.Length == 0 ? null : detail);
+        return new MergedMod(mod, item.Name, item.FileName, item.State, item.IsOff, detail.Length == 0 ? null : detail);
     }
 
     private static string ListOf(IEnumerable<PackageSource> sources, ModNames names) => ToggleText.List(names.ListOf(sources.Select(s => s.Mod?.Id ?? s.Input.Mod)), "e");

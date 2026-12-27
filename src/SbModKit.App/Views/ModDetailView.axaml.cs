@@ -13,4 +13,10 @@ public sealed partial class ModDetailView : UserControl
     {
         if (DataContext is ModDetailViewModel { Rename: { IsOpen: false } rename }) rename.StartCommand.Execute(null);
     }
+
+    /// <summary>Abre um dos mods que o pacote junta. O que não está mais no jogo não tem o que abrir.</summary>
+    private void OnMergedModDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: MergedMod { Mod: { } mod } } && DataContext is ModDetailViewModel detail) detail.ShowSourceCommand.Execute(mod);
+    }
 }
