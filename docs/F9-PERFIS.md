@@ -18,7 +18,7 @@ Na linha de comando:
 sbmod profile                          lista os perfis, qual está em uso e o que cada troca faria
 sbmod profile save "Combate"           guarda os mods ligados agora (--replace guarda por cima)
 sbmod profile use "Combate"            mostra o plano e, confirmado, troca
-sbmod profile undo                     desfaz a última troca, ou o último sbmod toggle
+sbmod profile undo                     desfaz a última troca, ou o último toggle, folders ou rename
 sbmod profile rename "Combate" "Luta"  muda o nome
 sbmod profile delete "Luta"            apaga o perfil; os mods ficam onde estão
 ```
@@ -38,7 +38,7 @@ Cada perfil é um JSON em `%APPDATA%\SbModKit\perfis` (no Linux, `~/.config/SbMo
 ## O que a troca faz
 
 1. O que está ligado e não é do perfil vai para `~mods_disabled`, com `.disabled` no nome.
-2. Cada mod do perfil é achado pelo conteúdo, onde quer que esteja, e volta para o lugar exato que tinha.
+2. Cada mod do perfil é achado pelo conteúdo, onde quer que esteja, e volta para o lugar exato que tinha. A exceção é o que já está na [pasta com o nome dele](F9-DOWNLOADS.md#a-pasta-de-cada-mod): essa pasta vale no lugar da guardada, e um perfil antigo não traz de volta os nomes de antes.
 3. Saem as pastas que ficaram vazias, em `~mods` e em `~mods_disabled`. As que já estavam vazias quando o perfil foi guardado ficam.
 
 Só há movimentos: nenhum arquivo é apagado, copiado nem recompactado. Como na instalação, o plano é mostrado antes, só vale com o código de confirmação dele, e, se um passo falha, os que já foram feitos são desfeitos.
@@ -60,7 +60,7 @@ Se dois mods trocaram de lugar entre si, um deles espera com um nome que o jogo 
 
 ## Voltar atrás
 
-Voltar é trocar para o perfil de antes. Para quem não o guardou, a última troca também pode ser desfeita (**Desfazer…**, ou `sbmod profile undo`), se nada mudou de lugar depois. Um mod ligado ou desligado na tela **Mods** entra na mesma fila e conta como a última mudança. Os registros ficam em `instalacoes`, com o final `.sbmodkit-troca.json`, que as versões anteriores do programa ignoram.
+Voltar é trocar para o perfil de antes. Para quem não o guardou, a última troca também pode ser desfeita (**Desfazer…**, ou `sbmod profile undo`), se nada mudou de lugar depois. Um mod ligado, desligado ou renomeado na tela **Mods** e a mudança do nome das pastas entram na mesma fila, e contam como a última mudança. Os registros ficam em `instalacoes`, com o final `.sbmodkit-troca.json`, que as versões anteriores do programa ignoram.
 
 ## O que foi verificado
 

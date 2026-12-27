@@ -31,17 +31,35 @@ Continuam só com o nome do arquivo os pacotes gerados pelo programa, os mods cu
 
 ### Dar outro nome a um mod
 
-**Renomear…**, na tela **Mods** e nos cartões da tela **Pacotes**, escolhe o nome com que o mod ou pacote aparece no programa. Serve para os pacotes feitos aqui, que não têm página no Nexus, e para qualquer outro. Na linha de comando:
+**Renomear…**, na tela **Mods** e nos cartões da tela **Pacotes**, escolhe o nome com que o mod ou pacote aparece no programa. Serve para os pacotes feitos aqui, que não têm página no Nexus, e para qualquer outro. Se ele está em `~mods`, a [pasta dele](#a-pasta-de-cada-mod) também muda de nome, e por isso há uma confirmação antes. Na linha de comando:
 
 ```text
 sbmod rename 00_AllInOne_ESE_P "Combate do meu jeito"
 sbmod rename 00_AllInOne_ESE_P --reset
 ```
 
-- **Os arquivos não mudam.** O jogo decide qual mod vale pelo nome deles: sem o `00_` do começo, um pacote poderia perder para os mods que ele junta. Os perfis, os manifestos e os registros também guardam o do arquivo, que aparece embaixo do nome escolhido.
-- **O nome acompanha o mod.** Ele fica ligado ao nome do arquivo, e continua valendo se o mod muda de pasta, é desligado, ganha outra versão com o mesmo nome de arquivo ou, no caso de um pacote, é gerado de novo.
-- **Para voltar atrás,** o campo tem **Usar o nome do Nexus** ou **Usar o nome do arquivo**.
+Com uma pasta a mudar, o comando mostra o plano e só guarda o nome depois de confirmado, com `sim` ou com `--confirm` e o código.
+
+- **Os arquivos continuam com o nome deles.** O jogo decide qual mod vale pelo nome deles: sem o `00_` do começo, um pacote poderia perder para os mods que ele junta. Os perfis, os manifestos e os registros também guardam o do arquivo, que aparece embaixo do nome escolhido.
+- **O nome acompanha o mod.** Ele fica ligado ao nome do arquivo, e continua valendo se o mod é desligado, ganha outra versão com o mesmo nome de arquivo ou, no caso de um pacote, é gerado de novo.
+- **Para voltar atrás,** o campo tem **Usar o nome do Nexus** ou **Usar o nome do arquivo**. Se a pasta mudou junto, **Desfazer…**, na tela **Perfis**, devolve os dois nomes de uma vez.
 - **Onde fica.** Em `nomes.json`, ao lado do `settings.json`, e não no cache. Se o arquivo não puder ser lido, os mods aparecem com os outros nomes, e o programa não grava por cima dele.
+
+### A pasta de cada mod
+
+A pasta de um mod em `~mods`, ou em `~mods_disabled`, tem o nome com que ele aparece no programa: o que você deu, o da página do Nexus ou o do arquivo, nessa ordem. É assim com o que o programa instala e com o que você renomeia.
+
+Para os mods que já estavam lá com outra pasta, a tela **Mods** diz quantos são e tem **Dar às pastas o nome dos mods…**. Na linha de comando, `sbmod folders` mostra o plano e, confirmado, muda. Os dois mostram cada pasta, com o nome de antes e o novo, e dá para desfazer na tela **Perfis** ou com `sbmod profile undo`.
+
+- **Só a primeira pasta muda.** As que há dentro dela continuam, com o mesmo nome. Os arquivos são movidos como estão, e nenhum é apagado.
+- **Mods com o mesmo nome dividem a pasta,** como os que vieram da mesma página. Se dois deles têm um arquivo com o mesmo nome, o segundo fica em `<nome> (2)`.
+- **O que não é mod vai junto,** como um texto de instruções, se todos os mods da pasta vão para o mesmo lugar. Se eles se separam, fica onde está.
+- **O Windows não aceita alguns caracteres** no nome de uma pasta, como `:` e `?`. Eles viram `_`. No programa, o nome aparece inteiro.
+- **A pasta conta na ordem de carga.** Entre dois mods que trazem o mesmo arquivo, com o mesmo final de nome, vale o que vem primeiro em ordem alfabética, e a pasta conta antes do arquivo. Se por isso outro mod passa a valer, o plano diz em quantos arquivos, qual passa a valer e se o outro fica sem efeito.
+- **Os perfis continuam servindo.** Um mod que já está na pasta com o nome dele fica nela, mesmo que o perfil o tenha guardado noutra.
+- **Se uma página muda de nome no Nexus,** a pasta fica com o antigo até você usar o botão de novo.
+
+Os mods de LogicMods, do UE4SS e do CPS ficam nas pastas que têm: o UE4SS acha os scripts pelo nome da pasta. Renomear um deles só muda o nome no programa. Trocar só maiúsculas por minúsculas também não muda a pasta, porque para o Windows os dois nomes são o mesmo.
 
 ## O que ele reconhece
 
@@ -72,7 +90,7 @@ sbmod rollback Traje                                desfaz
 
 Com mais de um mod no arquivo e nenhuma escolha, o comando os lista e não faz nada. A confirmação é a mesma dos pacotes ([F5](F5-MERGE.md#instalar-e-desfazer)): você digita `sim`, ou repete o comando com `--confirm` e o código do plano.
 
-**Para onde vai cada um.** Os mods em pak vão para `~mods/<nome do download>`, e os Blueprints para `LogicMods/<nome do download>`. Se lá já há um arquivo com o mesmo nome, a pasta nova se chama `<nome do download> (2)`. Um script do UE4SS vai para uma pasta com o nome dele em `ue4ss/Mods`, e um plugin, para `CPS/Plugins`. Os arquivos são copiados como estão, com o mesmo nome e o mesmo conteúdo.
+**Para onde vai cada um.** Os mods em pak vão para `~mods/<nome do mod>`, e os Blueprints para `LogicMods/<nome do mod>`, com o [nome que o mod tem no programa](#a-pasta-de-cada-mod). Se lá já há um arquivo com o mesmo nome, a pasta nova se chama `<nome do mod> (2)`. Um script do UE4SS vai para uma pasta com o nome dele em `ue4ss/Mods`, e um plugin, para `CPS/Plugins`. Os arquivos são copiados como estão, com o mesmo nome e o mesmo conteúdo.
 
 **Nada é sobrescrito, e nenhum mod sai sem você pedir.** O plano mostra os mods ligados que trazem os mesmos arquivos, qual valeria neles, e se um deles é outra versão do que está entrando. Marque na janela, ou ponha em `--disable`, os que devem ser desligados. Eles saem do jeito escolhido, como numa instalação de pacote: para `~mods_disabled`, com `.disabled` no nome ou num zip.
 

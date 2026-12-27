@@ -67,7 +67,7 @@ Um mod que traz arquivos dependentes de outro mod, como quase todo traje, não p
 
 1. O programa mostra o plano: que arquivos se movem, de onde e para onde.
 2. Você digita `sim`. Sem terminal, é preciso repetir o comando com `--confirm` e o código do plano; se algo mudar no meio, o código deixa de valer.
-3. O pacote é copiado para `~mods/<nome>/`. Os mods que ele junta e os de `--disable` saem de um destes jeitos, escolhido com `--disable-method`. Uma versão anterior do mesmo pacote é apagada de `~mods`, porque reinstalar não é desativar; com `--backup <pasta>`, ela vai antes para a pasta escolhida, e o plano avisa quando ela não existe em nenhum outro lugar. Só saem os arquivos do pacote: outra coisa que você tenha posto na pasta dele fica. Se a versão instalada tem os mesmos arquivos de jogo que a nova, como um pacote gerado de novo com as mesmas escolhas, o plano diz que para o jogo nada muda:
+3. O pacote é copiado para `~mods/<nome>/`, com o [nome que ele tem no programa](F9-DOWNLOADS.md#a-pasta-de-cada-mod). Se ele já está instalado, fica na pasta em que está. Os mods que ele junta e os de `--disable` saem de um destes jeitos, escolhido com `--disable-method`. Uma versão anterior do mesmo pacote é apagada de `~mods`, porque reinstalar não é desativar; com `--backup <pasta>`, ela vai antes para a pasta escolhida, e o plano avisa quando ela não existe em nenhum outro lugar. Só saem os arquivos do pacote: outra coisa que você tenha posto na pasta dele fica. Se a versão instalada tem os mesmos arquivos de jogo que a nova, como um pacote gerado de novo com as mesmas escolhas, o plano diz que para o jogo nada muda:
 
 | Método | O que acontece com cada mod que sai |
 |---|---|

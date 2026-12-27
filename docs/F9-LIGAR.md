@@ -64,7 +64,7 @@ Os arquivos que um mod usa vêm da lista do `retoc` (`list --store`) e ficam no 
 | Um pacote do SBModKit está desligado | Desfazer a instalação dele é recusado até ele ser ligado de novo, como nos perfis. |
 | Um mod que uma instalação tirou é religado à parte | Ele fica ligado. Desfazer a instalação só tira o pacote. |
 | Uma troca ou instalação parou pela metade | Nada muda até ela ser desfeita. Se quem parou foi o botão, **Desfazer** continua de onde ele parou. |
-| Desfazer | Ligar, desligar e trocar de perfil entram na mesma fila, e só a última mudança pode ser desfeita. |
+| Desfazer | Ligar, desligar, trocar de perfil e mudar o nome das pastas entram na mesma fila, e só a última mudança pode ser desfeita. |
 
 ## O que foi verificado
 
