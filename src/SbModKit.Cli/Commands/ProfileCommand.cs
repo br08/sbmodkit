@@ -77,15 +77,17 @@ internal static class ProfileCommand
 
     private static Command CreateUndo()
     {
-        var command = new Command("undo", "Desfaz a última mudança dos mods ligados, uma troca de perfil ou um sbmod toggle, se os mods não mudaram de lugar depois dela. Mostra o plano e pede confirmação.") { Confirmation.Option };
+        var command = new Command("undo", "Desfaz a última mudança dos mods ligados, uma troca de perfil, um sbmod toggle ou uma mudança de nome das pastas, se os mods não mudaram de lugar depois dela. Mostra o plano e pede confirmação.") { Confirmation.Option };
         command.SetWorkspaceAction((workspace, parse, _) =>
         {
             var preview = workspace.Profiles.PlanUndo();
             var plan = preview.Plan;
             var record = SwitchRecord.Load(preview.Record!);
-            if (record.IsToggle) AnsiConsole.MarkupLineInterpolated($"Desfazer a última mudança ({ToggleText.Done(record.Mods, workspace.Names)}, em {record.StartedAt:yyyy-MM-dd HH:mm}):");
+            if (record.IsFolders) AnsiConsole.MarkupLineInterpolated($"Desfazer a última mudança ({FolderText.Done(record, workspace.Names)}, em {record.StartedAt:yyyy-MM-dd HH:mm}):");
+            else if (record.IsToggle) AnsiConsole.MarkupLineInterpolated($"Desfazer a última mudança ({ToggleText.Done(record.Mods, workspace.Names)}, em {record.StartedAt:yyyy-MM-dd HH:mm}):");
             else AnsiConsole.MarkupLineInterpolated($"Desfazer a troca para o perfil [bold]{plan.Profile}[/], feita em {record.StartedAt:yyyy-MM-dd HH:mm}: {Summary(plan)}");
-            SwitchReport.Print(plan, workspace.Game.Paks);
+            if (record.IsFolders) FoldersCommand.Print(plan, workspace.Game);
+            else SwitchReport.Print(plan, workspace.Game.Paks);
             if (!Confirmation.IsGiven(parse, plan.Code, Promise(plan))) return Task.FromResult(CliContext.NeedsDecision);
             workspace.Profiles.Execute(preview, plan.Code);
             AnsiConsole.MarkupLine("[green]Desfeito.[/] Os mods estão como antes da mudança.");
@@ -141,7 +143,8 @@ internal static class ProfileCommand
         }
         if (view.LastSwitch is not { } last) return;
         var after = last.Problem ?? "Para desfazê-la: sbmod profile undo";
-        if (last.Record.IsToggle) AnsiConsole.MarkupLineInterpolated($"Última mudança: {ToggleText.Done(last.Record.Mods, names)}, em {last.Record.StartedAt:yyyy-MM-dd HH:mm}. {after}");
+        if (last.Record.IsFolders) AnsiConsole.MarkupLineInterpolated($"Última mudança: {FolderText.Done(last.Record, names)}, em {last.Record.StartedAt:yyyy-MM-dd HH:mm}. {after}");
+        else if (last.Record.IsToggle) AnsiConsole.MarkupLineInterpolated($"Última mudança: {ToggleText.Done(last.Record.Mods, names)}, em {last.Record.StartedAt:yyyy-MM-dd HH:mm}. {after}");
         else AnsiConsole.MarkupLineInterpolated($"Última troca: para [bold]{last.Record.Profile}[/], em {last.Record.StartedAt:yyyy-MM-dd HH:mm}. {after}");
     }
 

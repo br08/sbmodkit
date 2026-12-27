@@ -1,5 +1,6 @@
 using System.CommandLine;
 using SbModKit.Core.Domain;
+using SbModKit.Install;
 using Spectre.Console;
 
 namespace SbModKit.Cli.Commands;
@@ -76,6 +77,7 @@ internal static class ScanCommand
         }
         PrintOverlaps(inventory);
         PrintKeyClashes(inventory);
+        if (inventory.Mods.Count(Installer.IsInOtherFolder) is > 0 and var misplaced) AnsiConsole.MarkupLineInterpolated($"[yellow]{MergeReport.Count(misplaced, "mod está numa pasta", "mods estão em pastas")} com outro nome.[/] Para dar às pastas o nome dos mods: sbmod folders");
         PrintWarnings(inventory);
     }
 
