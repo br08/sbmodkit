@@ -56,7 +56,7 @@
                     <TextBlock Classes="muted small wrap" Text="{Binding Text}" />
                   </StackPanel>
                   <Border Grid.Column="1" Classes="tag" Margin="12,0"><TextBlock Text="{Binding State}" /></Border>
-                  <Button Grid.Column="2" Classes="quiet" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}">Desfazer…</Button>
+                  <Button Grid.Column="2" Classes="quiet" Command="{Binding UndoCommand}">Desfazer…</Button>
                 </Grid>
               </Border>
             </DataTemplate>

@@ -94,7 +94,7 @@ public sealed partial class PackageItem : ObservableObject
     });
 }
 
-/// <summary>Uma instalação feita pelo programa.</summary>
+/// <summary>Uma instalação feita pelo programa que ainda pode ser desfeita.</summary>
 public sealed partial class InstallationItem(IShell shell, string path, InstallRecord record, ModNames names) : ObservableObject
 {
     /// <summary>O pacote instalado, com o nome que o usuário deu a ele, ou o arquivo baixado de onde vieram os mods.</summary>
@@ -102,20 +102,13 @@ public sealed partial class InstallationItem(IShell shell, string path, InstallR
 
     public string Text => $"{record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}" + (record.Archive is null ? "" : " · mods baixados") + (record.Disabled.Count == 0 ? "" : $" · tirou {string.Join(", ", names.ListOf(record.Disabled))}");
 
-    public string State => record switch
-    {
-        { UndoneAt: not null } => "Desfeita",
-        { FinishedAt: null } => "Interrompida",
-        _ => "Feita",
-    };
-
-    public bool CanUndo => record.UndoneAt is null;
+    public string State => record.FinishedAt is null ? "Interrompida" : "Feita";
 
     [RelayCommand]
     private Task UndoAsync() => shell.RollbackAsync(path);
 }
 
-/// <summary>Pacotes gerados e instalações feitas.</summary>
+/// <summary>Pacotes gerados e instalações que ainda podem ser desfeitas.</summary>
 public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
 {
     public override string Title => "Pacotes";
@@ -149,7 +142,8 @@ public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageV
         Packages.Clear();
         foreach (var same in packages.GroupBy(p => p.Manifest.Package, StringComparer.OrdinalIgnoreCase)) Packages.Add(new PackageItem(Shell, Kit, same.FirstOrDefault(p => !p.IsInstalled), same.FirstOrDefault(p => p.IsInstalled)));
         Installations.Clear();
-        foreach (var (path, record) in installations) Installations.Add(new InstallationItem(Shell, path, record, Kit.Names));
+        // Numa já desfeita não há mais nada a fazer. O registro dela continua guardado: é ele que diz onde há cópias.
+        foreach (var (path, record) in installations.Where(i => i.Record.UndoneAt is null)) Installations.Add(new InstallationItem(Shell, path, record, Kit.Names));
         IsEmpty = Packages.Count == 0;
         HasInstallations = Installations.Count > 0;
         // A pasta pode ter mudado desde a última leitura.
