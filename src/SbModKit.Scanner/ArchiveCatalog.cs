@@ -17,14 +17,22 @@ public sealed partial class ArchiveCatalog
     public static ArchiveCatalog Empty { get; } = new();
 
     /// <param name="known">O que já se leu de cada arquivo; sem ele, todos são abertos.</param>
-    public static ArchiveCatalog Load(string? directory, IArchiveIndex? known = null)
+    /// <param name="pages">As páginas do Nexus; sem elas, os mods ficam só com o nome dos arquivos.</param>
+    public static async Task<ArchiveCatalog> LoadAsync(string? directory, IArchiveIndex? known, INexusPages? pages, CancellationToken cancellation)
+    {
+        if (pages is not null && directory is not null && Directory.Exists(directory)) await pages.UpdateAsync(FilesIn(directory), cancellation);
+        return Load(directory, known, pages);
+    }
+
+    /// <summary>Como <see cref="LoadAsync"/>, só com as páginas que já são conhecidas.</summary>
+    public static ArchiveCatalog Load(string? directory, IArchiveIndex? known = null, INexusPages? pages = null)
     {
         if (directory is null || !Directory.Exists(directory)) return Empty;
         var catalog = new ArchiveCatalog();
         foreach (var (file, content) in FilesIn(directory).AsParallel().AsOrdered().Select(f => (File: f, Content: Read(f, known))).ToList())
         {
             var entries = content.Files;
-            var archive = Describe(file.Name, DateOf(entries));
+            var archive = Describe(file, DateOf(entries), pages);
             catalog._byTitle.Add((Simplify(TitleOf(archive.FileName)), archive));
             foreach (var entry in entries)
             {
@@ -70,10 +78,7 @@ public sealed partial class ArchiveCatalog
     public SourceArchive? Match(IReadOnlyList<FileInfo> modFiles, string modName, string modFolder)
     {
         var main = modFiles.FirstOrDefault(f => GameLayout.ActiveName(f.Name).EndsWith(".ucas", StringComparison.OrdinalIgnoreCase)) ?? modFiles.FirstOrDefault();
-        if (main is { Exists: true } && _byContent.TryGetValue((GameLayout.ActiveName(main.Name).ToLowerInvariant(), main.Length), out var exact))
-        {
-            return exact.MaxBy(a => a.PublishedAt ?? DateTimeOffset.MinValue);
-        }
+        if (main is not null && MatchContent(main) is { } exact) return exact;
         foreach (var name in (string[])[modFolder, modName])
         {
             var wanted = Simplify(name);
@@ -82,6 +87,19 @@ public sealed partial class ArchiveCatalog
             if (found is not null) return found;
         }
         return null;
+    }
+
+    /// <summary>O arquivo baixado em que há um com este nome e este tamanho; de vários, o mais novo.</summary>
+    public SourceArchive? MatchContent(FileInfo file) =>
+        file.Exists && _byContent.TryGetValue((GameLayout.ActiveName(file.Name).ToLowerInvariant(), file.Length), out var found)
+            ? found.MaxBy(a => a.PublishedAt ?? DateTimeOffset.MinValue)
+            : null;
+
+    /// <summary>O que o nome do arquivo diz dele, com a página do Nexus, se ela é conhecida.</summary>
+    internal static SourceArchive Describe(FileInfo file, DateTimeOffset? fallback, INexusPages? pages)
+    {
+        var archive = Describe(file.Name, fallback);
+        return pages?.Find(file) is { } page ? archive with { NexusId = page.Id, PageName = page.Name } : archive;
     }
 
     /// <summary>Interpreta os dois padrões de nome do Nexus; sem eles, usa a data dada.</summary>

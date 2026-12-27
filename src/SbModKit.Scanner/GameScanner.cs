@@ -8,19 +8,21 @@ namespace SbModKit.Scanner;
 /// <param name="vanilla">Índice do jogo, para saber que asset cada pacote substitui.</param>
 /// <param name="known">Mods já lidos antes; sem ele, tudo é lido de novo.</param>
 /// <param name="archives">Arquivos baixados já abertos antes; sem ele, todos são abertos de novo.</param>
-public sealed class GameScanner(Retoc retoc, Repak repak, IFileHasher hasher, IPackageIndex? vanilla = null, IModIndex? known = null, IArchiveIndex? archives = null)
+/// <param name="pages">As páginas do Nexus, que dão nome aos mods; sem elas, vale o nome dos arquivos.</param>
+public sealed class GameScanner(
+    Retoc retoc, Repak repak, IFileHasher hasher, IPackageIndex? vanilla = null, IModIndex? known = null, IArchiveIndex? archives = null, INexusPages? pages = null)
 {
     public async Task<Inventory> ScanAsync(GameLayout game, GameBuild build, string? downloadsDirectory = null, CancellationToken cancellation = default)
     {
-        var catalog = Task.Run(() => ArchiveCatalog.Load(downloadsDirectory, archives), cancellation);
+        var catalog = Task.Run(() => ArchiveCatalog.LoadAsync(downloadsDirectory, archives, pages, cancellation), cancellation);
         var paks = new PakModScanner(retoc, repak, vanilla, known, catalog);
         var results = await Task.WhenAll(
             Task.Run(() => PaksAsync(game.Mods, logicMods: false, enabled: true), cancellation),
             Task.Run(() => PaksAsync(game.LogicMods, logicMods: true, enabled: true), cancellation),
-            Task.Run(() => new RuntimeModScanner(hasher).ScanAsync(game, cancellation), cancellation),
+            Task.Run(() => new RuntimeModScanner(hasher, catalog).ScanAsync(game, cancellation), cancellation),
             Task.Run(() => PaksAsync(game.DisabledMods, logicMods: false, enabled: false), cancellation));
 
-        var mods = results.SelectMany(r => r.Mods).ToList();
+        var mods = ModNames.Distinguish([.. results.SelectMany(r => r.Mods)]);
         var warnings = results.SelectMany(r => r.Warnings).ToList();
         foreach (var copies in mods.Where(m => m.IsMergeable && m.Enabled).GroupBy(m => m.Fingerprint).Where(g => g.Count() > 1))
         {

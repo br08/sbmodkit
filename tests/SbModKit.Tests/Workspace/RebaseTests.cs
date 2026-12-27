@@ -141,7 +141,7 @@ public sealed class RebaseTests(GameFixture fixture) : IDisposable
             await SaveOldTableAsync(Path.Combine(store.DirectoryOf(old), "legacy", "SB", "Content", "Local", "Data", "CharacterLevelTable.uasset"));
         }
         // Os mods ficam na pasta de downloads do workspace, que é onde o rebase os procura se não estiverem instalados.
-        var workspace = await SbWorkspace.OpenAsync(new WorkspaceOptions { Game = fixture.GameRoot, Tools = Path.Combine(fixture.RepositoryRoot, "tools"), Cache = _root.Combine("cache"), Output = _root.Combine("saida"), Downloads = _root.Combine("mods") }, cancellation: Cancellation);
+        var workspace = await SbWorkspace.OpenAsync(new WorkspaceOptions { Game = fixture.GameRoot, Tools = Path.Combine(fixture.RepositoryRoot, "tools"), Cache = _root.Combine("cache"), Output = _root.Combine("saida"), Downloads = _root.Combine("mods"), Nexus = false }, cancellation: Cancellation);
         return (workspace, old);
     }
 

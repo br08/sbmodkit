@@ -154,11 +154,44 @@ public sealed class GameScannerTests : IDisposable
         Assert.Null(mods["dll/dwmapi"].Detail);
     }
 
-    private Task<Inventory> ScanAsync()
+    [Fact]
+    public async Task Scripts_plugins_e_DLLs_tambem_levam_o_nome_da_pagina_mas_so_pelo_conteudo()
+    {
+        var downloads = Directory.CreateDirectory(_root.Combine("Downloads")).FullName;
+        Archives.Write(Path.Combine(downloads, "Luz.zip"), "zip", ("Luz/Scripts/main.lua", "print('luz')"u8.ToArray()), ("Luz/enabled.txt", []));
+        Archives.Write(Path.Combine(downloads, "Camera.zip"), "zip", ("camera.cps", [9, 9]));
+        // Uma versão antiga do UE4SS: o Keybinds instalado é igual ao dela, e mesmo assim não é "o UE4SS".
+        Archives.Write(Path.Combine(downloads, "UE4SS.zip"), "zip", ("Mods/Keybinds/Scripts/main.lua", "print('teclas')"u8.ToArray()));
+        WriteText(Path.Combine(_game.Ue4ssMods, "mods.txt"), "Keybinds : 1");
+        WriteText(Path.Combine(_game.Ue4ssMods, "Luz", "Scripts", "main.lua"), "print('luz')");
+        WriteText(Path.Combine(_game.Ue4ssMods, "Luz", "enabled.txt"), "");
+        WriteText(Path.Combine(_game.Ue4ssMods, "Meu", "Scripts", "main.lua"), "print('feito em casa')");
+        // O enabled.txt vazio é igual ao do download, e não quer dizer nada.
+        WriteText(Path.Combine(_game.Ue4ssMods, "Meu", "enabled.txt"), "");
+        WriteText(Path.Combine(_game.Ue4ssMods, "Keybinds", "Scripts", "main.lua"), "print('teclas')");
+        Directory.CreateDirectory(_game.CpsPlugins);
+        File.WriteAllBytes(Path.Combine(_game.CpsPlugins, "camera.cps"), [9, 9]);
+        var pages = new FakePages { ["Luz.zip"] = new NexusPage(3972, "Character Light"), ["Camera.zip"] = new NexusPage(11, "Free Camera"), ["UE4SS.zip"] = new NexusPage(1, "UE4SS") };
+
+        var mods = (await ScanAsync(downloads, pages)).Mods.ToDictionary(m => m.Name);
+
+        Assert.Equal(("Character Light", "Character Light"), (mods["Luz"].Title, mods["Luz"].Label));
+        Assert.Equal("Free Camera", mods.Values.Single(m => m.Kind == ModKind.CpsPlugin).Title);
+        Assert.Null(mods["Meu"].Archive);
+        Assert.Equal("Keybinds", mods["Keybinds"].Title);
+
+        static void WriteText(string path, string text)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, text);
+        }
+    }
+
+    private Task<Inventory> ScanAsync(string? downloads = null, INexusPages? pages = null)
     {
         _fixture.RequireTools();
         var build = new GameBuild(new string('0', 64), DateTimeOffset.UnixEpoch);
-        return new GameScanner(_fixture.Retoc, _fixture.Repak, FileHasher.Instance).ScanAsync(_game, build, cancellation: TestContext.Current.CancellationToken);
+        return new GameScanner(_fixture.Retoc, _fixture.Repak, FileHasher.Instance, pages: pages).ScanAsync(_game, build, downloads, cancellation: TestContext.Current.CancellationToken);
     }
 
     private static void Write(string directory, params string[] files)

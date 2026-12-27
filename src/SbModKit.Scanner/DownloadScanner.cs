@@ -12,8 +12,9 @@ namespace SbModKit.Scanner;
 /// <param name="known">Guarda os assets de cada mod, pela impressão digital: a mesma do mod instalado.</param>
 /// <param name="workDirectory">Onde criar a pasta temporária.</param>
 /// <param name="notify">Recebe o andamento, de tempos em tempos.</param>
+/// <param name="pages">As páginas do Nexus, que dão nome aos downloads.</param>
 public sealed class DownloadScanner(
-    Retoc retoc, Repak repak, IPackageIndex? vanilla, IModIndex known, IArchiveIndex archives, string workDirectory, Action<string>? notify = null)
+    Retoc retoc, Repak repak, IPackageIndex? vanilla, IModIndex known, IArchiveIndex archives, string workDirectory, Action<string>? notify = null, INexusPages? pages = null)
 {
     private const int Parallelism = 4;
 
@@ -23,6 +24,7 @@ public sealed class DownloadScanner(
     public async Task<IReadOnlyList<Download>> ScanAsync(string directory, CancellationToken cancellation = default)
     {
         var files = ArchiveCatalog.FilesIn(directory);
+        if (pages is not null) await pages.UpdateAsync(files, cancellation);
         var downloads = new Download[files.Count];
         var clock = Stopwatch.StartNew();
         var (done, noticed) = (0, TimeSpan.Zero);
@@ -32,7 +34,7 @@ public sealed class DownloadScanner(
             new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellation },
             async (i, token) =>
             {
-                downloads[i] = await InspectAsync(files[i], token);
+                downloads[i] = await ReadAsync(files[i], token);
                 lock (files)
                 {
                     done++;
@@ -46,6 +48,12 @@ public sealed class DownloadScanner(
 
     public async Task<Download> InspectAsync(FileInfo file, CancellationToken cancellation = default)
     {
+        if (pages is not null) await pages.UpdateAsync([file], cancellation);
+        return await ReadAsync(file, cancellation);
+    }
+
+    private async Task<Download> ReadAsync(FileInfo file, CancellationToken cancellation)
+    {
         var content = ArchiveCatalog.Read(file, archives);
         var assets = AssetsOf(content);
         // Falta algum mod no índice: ninguém olhou este arquivo ainda, o jogo foi atualizado ou as ferramentas não leram o mod.
@@ -56,7 +64,7 @@ public sealed class DownloadScanner(
             assets = AssetsOf(content);
         }
 
-        var archive = ArchiveCatalog.Describe(file.Name, ArchiveCatalog.DateOf(content.Files));
+        var archive = ArchiveCatalog.Describe(file, ArchiveCatalog.DateOf(content.Files), pages);
         var mods = content.Mods ?? [];
         var own = mods.SelectMany(m => m.Files).ToHashSet(StringComparer.Ordinal);
         return new Download
@@ -66,7 +74,7 @@ public sealed class DownloadScanner(
             SavedAt = file.LastWriteTime,
             Title = ArchiveCatalog.TitleOf(file.Name),
             Archive = archive,
-            Mods = [.. mods.Select(m => new ModPackage
+            Mods = ModNames.Distinguish([.. mods.Select(m => new ModPackage
             {
                 Id = m.Id,
                 Name = m.Name,
@@ -80,7 +88,7 @@ public sealed class DownloadScanner(
                 Config = m.Config,
                 Archive = archive,
                 Assets = [.. assets.GetValueOrDefault(m.Fingerprint, []).Select(a => PakModScanner.Classify(a, known))],
-            })],
+            })]),
             Others = [.. content.Files.Where(f => !own.Contains(f.Path))],
             Problem = content.Problem,
             Note = content.Problem is null && mods.Count == 0 ? ArchivedModFinder.DescribeOther(content.Files) : null,

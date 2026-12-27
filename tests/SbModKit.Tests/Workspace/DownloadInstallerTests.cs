@@ -19,6 +19,7 @@ public sealed class DownloadInstallerTests : IDisposable
 
     private readonly GameFixture _fixture;
     private readonly TempDirectory _root = new(Path.GetTempPath(), "sbmodkit-do-download");
+    private readonly FakePages _pages = [];
     private readonly GameLayout _game;
     private readonly Installer _installer;
     private readonly GameScanner _scanner;
@@ -35,8 +36,8 @@ public sealed class DownloadInstallerTests : IDisposable
         Directory.CreateDirectory(Baixados);
         var database = new CacheDatabase(_root.Combine("cache", "cache.db"));
         var (index, archives) = (new ModIndex(database, "jogo"), new ArchiveIndex(database));
-        _scanner = new GameScanner(fixture.Retoc, fixture.Repak, FileHasher.Instance, known: index, archives: archives);
-        var downloads = new DownloadScanner(fixture.Retoc, fixture.Repak, null, index, archives, _root.Combine("cache", "tmp"));
+        _scanner = new GameScanner(fixture.Retoc, fixture.Repak, FileHasher.Instance, known: index, archives: archives, pages: _pages);
+        var downloads = new DownloadScanner(fixture.Retoc, fixture.Repak, null, index, archives, _root.Combine("cache", "tmp"), pages: _pages);
         _installer = new Installer(_game, FileHasher.Instance, _root.Combine("registros"));
         var imports = new ModImports(fixture.Retoc, new ImportStore(database), (mod, _) => Task.FromResult(mod));
         var advisor = new ToggleAdvisor(_game, _ => Task.FromResult<IPackageIndex>(new PackageIndex([])), (mod, _) => Task.FromResult(mod), imports.OfAsync);
@@ -53,6 +54,25 @@ public sealed class DownloadInstallerTests : IDisposable
     {
         SqliteConnection.ClearAllPools();
         _root.Dispose();
+    }
+
+    [Fact]
+    public async Task Os_mods_de_um_download_sao_chamados_pelo_nome_da_pagina_e_pelo_do_arquivo_so_se_preciso()
+    {
+        var (blue, pink) = (await SyntheticMod.CreateAsync(_fixture.Retoc, "Azul_P", 1, Effects), await SyntheticMod.CreateAsync(_fixture.Retoc, "Rosa_P", 2, Skills));
+        var single = Archives.Write(Path.Combine(Baixados, "KH-77-1-0-1755820800.zip"), "zip", blue);
+        var several = Archives.Write(Path.Combine(Baixados, "Cores-78-1-0-1755820800.zip"), "zip", [.. blue.In("Azul"), .. pink.In("Rosa")]);
+        (_pages["KH-77-1-0-1755820800.zip"], _pages["Cores-78-1-0-1755820800.zip"]) = (new NexusPage(77, "Cabelo Bonito"), new NexusPage(78, "Cores de Cabelo"));
+
+        var one = await PlanAsync(single, ["Azul_P"]);
+        Assert.Equal("Cabelo Bonito", Assert.Single(one.Mods).Label);
+        Assert.Equal(["Cabelo Bonito"], one.Plan.Steps.Select(s => one.Names.Of(s.Mod)).Distinct());
+        // A pasta continua com o nome do download, que é o que o usuário vê no disco.
+        Assert.Equal("KH/Azul_P", one.Mods[0].Id);
+
+        var another = await PlanAsync(several, ["Rosa/Rosa_P"]);
+        Assert.Equal("Cores de Cabelo (Rosa_P)", Assert.Single(another.Mods).Label);
+        Assert.Equal(["Cores de Cabelo (Rosa_P)"], another.Plan.Steps.Select(s => another.Names.Of(s.Mod)).Distinct());
     }
 
     [Theory]

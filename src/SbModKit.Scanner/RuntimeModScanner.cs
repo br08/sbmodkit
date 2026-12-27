@@ -7,7 +7,8 @@ using SbModKit.Core.Domain;
 namespace SbModKit.Scanner;
 
 /// <summary>Mods que não são paks: UE4SS (Lua), plugins do CPS e DLLs que se passam por DLLs do Windows.</summary>
-internal sealed class RuntimeModScanner(IFileHasher hasher)
+/// <param name="archives">Os arquivos baixados, para saber de qual veio cada mod.</param>
+internal sealed class RuntimeModScanner(IFileHasher hasher, Task<ArchiveCatalog> archives)
 {
     /// <summary>Mods que já vêm no pacote do UE4SS.</summary>
     private static readonly HashSet<string> BundledUe4ss = new(StringComparer.OrdinalIgnoreCase)
@@ -65,9 +66,10 @@ internal sealed class RuntimeModScanner(IFileHasher hasher)
         Files = [file],
         Fingerprint = await hasher.Sha256Async(file, cancellation),
         Detail = detail,
+        Archive = (await archives).MatchContent(new FileInfo(file)),
     };
 
-    private static Task<ModPackage[]> ScanUe4ssAsync(string root, List<ScanWarning> warnings, CancellationToken cancellation)
+    private Task<ModPackage[]> ScanUe4ssAsync(string root, List<ScanWarning> warnings, CancellationToken cancellation)
     {
         var text = ReadModsTxt(Path.Combine(root, "mods.txt"));
         var json = ReadModsJson(Path.Combine(root, "mods.json"), warnings);
@@ -101,8 +103,14 @@ internal sealed class RuntimeModScanner(IFileHasher hasher)
                 Enabled = forced || (inText ?? inJson ?? false),
                 EnabledSource = forced ? "enabled.txt" : inText is not null ? "mods.txt" : inJson is not null ? "mods.json" : "não está em mods.txt",
                 Detail = DescribeUe4ss(name, Directory.Exists(Path.Combine(folder, "dlls"))),
+                Archive = await ArchiveOfAsync(name, files),
             };
         }
+
+        // Os que vêm com o UE4SS são partes dele, e o nome de cada um diz mais que o da página. Dos outros, vale o maior
+        // arquivo: os pequenos, como o enabled.txt, são iguais em muitos mods.
+        async Task<SourceArchive?> ArchiveOfAsync(string name, IReadOnlyList<string> files) =>
+            BundledUe4ss.Contains(name) || files.Select(f => new FileInfo(f)).MaxBy(f => f.Length) is not { } largest ? null : (await archives).MatchContent(largest);
     }
 
     internal static Dictionary<string, bool> ReadModsTxt(string path)

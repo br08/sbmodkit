@@ -28,6 +28,12 @@ public sealed record WorkspaceOptions
     /// <summary>Pasta dos arquivos baixados: o programa mostra o que há neles e descobre por eles a data de cada mod. Só a lê.</summary>
     public string? Downloads { get; init; }
 
+    /// <summary>
+    /// Buscar no Nexus o nome dos mods baixados. Falso para o programa nunca usar a internet: aí valem os nomes que já estão
+    /// no cache e, para os outros mods, os dos arquivos.
+    /// </summary>
+    public bool? Nexus { get; init; }
+
     /// <summary>Como a interface desativa os mods que saem numa instalação: a última escolha do usuário.</summary>
     [JsonConverter(typeof(JsonStringEnumConverter<DisableMethod>))]
     public DisableMethod? DisableMethod { get; init; }
@@ -57,6 +63,7 @@ public sealed record WorkspaceOptions
             Cache = Pick(Cache, "SBMODKIT_CACHE", file?.Cache),
             Output = Pick(Output, "SBMODKIT_OUT", file?.Output) ?? DefaultOutput,
             Downloads = Pick(Downloads, "SBMODKIT_DOWNLOADS", file?.Downloads),
+            Nexus = Nexus ?? (Environment.GetEnvironmentVariable("SBMODKIT_NEXUS")?.Trim() == "0" ? false : (bool?)null) ?? file?.Nexus,
         };
     }
 

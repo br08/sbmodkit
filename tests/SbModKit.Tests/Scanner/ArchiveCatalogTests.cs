@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using SbModKit.Core.Domain;
 using SbModKit.Scanner;
 using SbModKit.Tests.Support;
 using SbModKit.Toolchain;
@@ -55,6 +56,26 @@ public class ArchiveCatalogTests
         Archives.Write(directory.Combine($"Mod Bonito-77-1-0-1755820800.{format}"), format, ("pasta/Outro nome_P.ucas", Archives.Noise(1234, 1)));
 
         Assert.Equal(77, ArchiveCatalog.Load(directory.Path).Match([new FileInfo(installed)], "Outro nome_P", "pasta")?.NexusId);
+    }
+
+    [Fact]
+    public async Task Mod_instalado_ganha_o_nome_da_pagina_do_seu_download()
+    {
+        using var directory = new TempDirectory(Path.GetTempPath(), "sbmodkit-downloads");
+        var installed = directory.Combine("KH_v2_P.ucas");
+        File.WriteAllBytes(installed, new byte[1234]);
+        Archives.Write(directory.Combine("KH-77-1-0-1755820800.zip"), "zip", ("KH_v2_P.ucas", new byte[1234]));
+        Archives.Write(directory.Combine("Renomeado.zip"), "zip", ("Outro_P.ucas", new byte[99]));
+        var pages = new FakePages { ["KH-77-1-0-1755820800.zip"] = new NexusPage(77, "Cabelo Bonito"), ["Renomeado.zip"] = new NexusPage(1123, "Traje") };
+
+        var catalog = await ArchiveCatalog.LoadAsync(directory.Path, null, pages, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["KH-77-1-0-1755820800.zip", "Renomeado.zip"], pages.Updated.Order());
+        Assert.Equal((77, "Cabelo Bonito"), PageOf(catalog.Match([new FileInfo(installed)], "KH_v2_P", "KH")));
+        // O número da página vem do Nexus quando o nome do arquivo não o diz.
+        Assert.Equal((1123, "Traje"), PageOf(catalog.Match([], "Renomeado", "~mods")));
+
+        static (int?, string?) PageOf(SourceArchive? archive) => (archive?.NexusId, archive?.PageName);
     }
 
     [Fact]

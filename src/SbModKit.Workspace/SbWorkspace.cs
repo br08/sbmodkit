@@ -21,6 +21,7 @@ public sealed class SbWorkspace
 {
     private readonly ModIndex _modIndex;
     private readonly ArchiveIndex _archiveIndex;
+    private readonly NexusPages _pages;
     private readonly GameTextStore _texts;
     private readonly Action<string> _notify;
     private readonly EditPlanner _editPlanner;
@@ -33,7 +34,7 @@ public sealed class SbWorkspace
 
     private SbWorkspace(
         GameLayout game, GameBuild build, ToolSet tools, KnowledgeBase knowledge, CacheDatabase database, IFileHasher hasher,
-        string cacheDirectory, string outputDirectory, string? downloads, Action<string> notify)
+        string cacheDirectory, string outputDirectory, string? downloads, INexusClient? nexus, Action<string> notify)
     {
         Game = game;
         Build = build;
@@ -49,6 +50,7 @@ public sealed class SbWorkspace
         Loader = new AssetLoader(tools.Usmap);
         _modIndex = new ModIndex(database, build.Id);
         _archiveIndex = new ArchiveIndex(database);
+        _pages = new NexusPages(new NexusStore(database), nexus, notify);
         var packages = new PackageIndexStore(database, Retoc, notify);
         Snapshots = new SnapshotStore(Path.Combine(cacheDirectory, "builds"));
         if (Snapshots.Register(build) && Snapshots.Before(build) is [{ } previous, ..])
@@ -169,21 +171,26 @@ public sealed class SbWorkspace
         var database = new CacheDatabase(Path.Combine(cache, "cache.db"));
         var hasher = new CachedFileHasher(database);
         var build = await BuildIdentifier.IdentifyAsync(game, hasher, cancellation);
-        return new SbWorkspace(game, build, tools, await knowledge, database, hasher, cache, output, resolved.Downloads ?? GameLocator.FindDownloads(), notify ?? (_ => { }));
+        return new SbWorkspace(game, build, tools, await knowledge, database, hasher, cache, output, resolved.Downloads ?? GameLocator.FindDownloads(), resolved.Nexus == false ? null : new NexusClient(), notify ?? (_ => { }));
     }
 
     /// <summary>Inventário da instalação; refeito a cada execução e guardado enquanto o workspace existir.</summary>
     public async Task<Inventory> ScanAsync(bool refresh = false, CancellationToken cancellation = default)
     {
         if (_inventory is not null && !refresh) return _inventory;
-        return _inventory = await (await ScannerAsync(cancellation)).ScanAsync(Game, Build, DownloadsDirectory, cancellation);
+        _inventory = await (await ScannerAsync(cancellation)).ScanAsync(Game, Build, DownloadsDirectory, cancellation);
+        Names = new ModNames(_inventory.Mods.OrderByDescending(m => m.Enabled));
+        return _inventory;
     }
 
+    /// <summary>Como chamar os mods de que só se tem o ID, pela última leitura da instalação.</summary>
+    public ModNames Names { get; private set; } = ModNames.None;
+
     private async Task<GameScanner> ScannerAsync(CancellationToken cancellation) =>
-        new(Retoc, Repak, Hasher, await Vanilla.GetIndexAsync(cancellation), _modIndex, _archiveIndex);
+        new(Retoc, Repak, Hasher, await Vanilla.GetIndexAsync(cancellation), _modIndex, _archiveIndex, _pages);
 
     private async Task<DownloadScanner> DownloadScannerAsync(CancellationToken cancellation) =>
-        new(Retoc, Repak, await Vanilla.GetIndexAsync(cancellation), _modIndex, _archiveIndex, TempRoot, _notify);
+        new(Retoc, Repak, await Vanilla.GetIndexAsync(cancellation), _modIndex, _archiveIndex, TempRoot, _notify, _pages);
 
     /// <summary>
     /// O que há em cada arquivo da pasta de downloads e como cada mod dele está na instalação. Não instala nada e só lê as
@@ -518,7 +525,7 @@ public sealed class SbWorkspace
             Manifest = manifest,
             Overlapping = InstallPreview.FindOverlapping(plan, manifest, enabled),
             NotInstalled = [.. inputs[null].Select(i => i.Mod)],
-            MissingNeeds = PackageNeeds.FindMissing(manifest, [.. enabled.Where(m => !disable.Any(d => d.Id == m.Id))], disable),
+            MissingNeeds = PackageNeeds.FindMissing(manifest, [.. enabled.Where(m => !disable.Any(d => d.Id == m.Id))], disable, Names),
         };
     }
 
@@ -530,7 +537,7 @@ public sealed class SbWorkspace
         // O mesmo pacote é gerado de novo por cima sem perguntar; outro, ou uma cópia guardada, só com o pedido do usuário.
         if (!replace && FindPackageClash(plan.Name, plan.Kind, plan.Inputs.Select(m => m.Id)) is { } clash)
         {
-            throw new WorkspaceException($"Já existe {clash.Folder}, {clash.Description}. Gerar este pacote com o mesmo nome passaria por cima do que está lá. Escolha outro nome ou outra pasta para os pacotes, ou peça para substituir: na janela, marque Substituir; na linha de comando, use --replace.");
+            throw new WorkspaceException($"Já existe {clash.Folder}, {clash.Describe(Names)}. Gerar este pacote com o mesmo nome passaria por cima do que está lá. Escolha outro nome ou outra pasta para os pacotes, ou peça para substituir: na janela, marque Substituir; na linha de comando, use --replace.");
         }
         var recipe = new BuildManifest
         {
@@ -566,7 +573,7 @@ public sealed class SbWorkspace
         {
             // A impressão digital vem do conteúdo: é o mesmo mod, ainda que os arquivos tenham outro nome e outra pasta.
             var found = inventory.Mods.FirstOrDefault(m => m.Fingerprint == mod.Fingerprint)
-                ?? throw new WorkspaceException($"{mod.Name} não está mais onde estava quando os mods foram comparados. Escolha os mods e compare de novo.");
+                ?? throw new WorkspaceException($"{mod.Label} não está mais onde estava quando os mods foram comparados. Escolha os mods e compare de novo.");
             now[mod.Fingerprint] = await OpenAsync(found, cancellation) with { Id = mod.Id };
         }
         return plan with
