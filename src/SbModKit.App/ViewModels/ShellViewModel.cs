@@ -525,19 +525,25 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         Confirm(preview, "Trocando os mods…", $"Os mods ligados agora são os do perfil {preview.Plan.Profile}. Para voltar atrás, use Desfazer na tela Perfis.");
     });
 
-    public Task ToggleModAsync(ModPackage mod, bool isOn) => RunAsync("Vendo o que muda…", async cancellation =>
+    public async Task ToggleModAsync(ModPackage mod, bool isOn, Action? givenUp = null)
     {
-        var preview = await _kit!.PlanToggleAsync(mod, isOn, cancellation);
-        if (preview.Plan.Steps.Count == 0)
+        var isAsking = false;
+        await RunAsync("Vendo o que muda…", async cancellation =>
         {
-            // A pasta mudou depois que a lista foi lida.
-            Refresh();
-            if (Page is not null) await Page.ShowAsync();
-            Tell($"O {mod.Label} já está {(isOn ? "ligado" : "desligado")}.");
-            return;
-        }
-        Confirm(preview, isOn ? "Ligando o mod…" : "Desligando o mod…", $"{ToggleText.Done(preview.Plan.Mods, _kit.Names)}. Para voltar atrás, use {(isOn ? "Desligar" : "Ligar")} neste mod, ou Desfazer na tela Perfis.");
-    });
+            var preview = await _kit!.PlanToggleAsync(mod, isOn, cancellation);
+            if (preview.Plan.Steps.Count == 0)
+            {
+                // A pasta mudou depois que a lista foi lida.
+                Refresh();
+                if (Page is not null) await Page.ShowAsync();
+                Tell($"O {mod.Label} já está {(isOn ? "ligado" : "desligado")}.");
+                return;
+            }
+            Confirm(preview, isOn ? "Ligando o mod…" : "Desligando o mod…", $"{ToggleText.Done(preview.Plan.Mods, _kit.Names)}. Para voltar atrás, {(isOn ? "desligue-o" : "ligue-o")} na tela Mods, ou use Desfazer na tela Perfis.", givenUp: givenUp);
+            isAsking = true;
+        });
+        if (!isAsking) givenUp?.Invoke();
+    }
 
     public Task UndoSwitchAsync() => RunAsync("Vendo o que há para desfazer…", async cancellation =>
     {
@@ -552,10 +558,17 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     /// <param name="writing">O que aparece enquanto os arquivos são movidos.</param>
     /// <param name="done">O recado do fim.</param>
     /// <param name="finished">O que fazer antes de ler os mods de novo.</param>
-    private void Confirm(SwitchPreview preview, string writing, string done, Action? finished = null)
+    /// <param name="givenUp">O que fazer se o usuário fechar a janela sem a mudança.</param>
+    private void Confirm(SwitchPreview preview, string writing, string done, Action? finished = null, Action? givenUp = null)
     {
         Notice = null;
-        SwitchDialog = new SwitchViewModel(preview, new GameLayout(_kit!.GameFolder), ConfirmAsync, SaveAsync, () => SwitchDialog = null, _kit.Names);
+        SwitchDialog = new SwitchViewModel(preview, new GameLayout(_kit!.GameFolder), ConfirmAsync, SaveAsync, Close, _kit.Names);
+
+        void Close()
+        {
+            SwitchDialog = null;
+            givenUp?.Invoke();
+        }
 
         async Task ConfirmAsync()
         {

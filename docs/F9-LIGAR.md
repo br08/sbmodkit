@@ -1,6 +1,6 @@
 # F9: ligar e desligar mods
 
-Um botão na tela **Mods**, e um comando, para ligar e desligar cada mod sem mexer nos arquivos à mão.
+Uma chave na tela **Mods**, e um comando, para ligar e desligar cada mod sem mexer nos arquivos à mão.
 
 **Aceite:** desligar e religar um mod pela tela deixa `~mods` igual ao que era, byte a byte, sempre com plano e confirmação.
 
@@ -8,9 +8,9 @@ Um botão na tela **Mods**, e um comando, para ligar e desligar cada mod sem mex
 
 Na janela, tela **Mods**:
 
-1. Escolha o mod e use **Desligar…** ou **Ligar…**, ao lado do nome dele. O filtro **Desligados** mostra só os que estão desligados.
-2. A confirmação diz o que muda em outros mods e mostra cada arquivo. Se o jogo estiver aberto quando você confirmar, a janela avisa e nada muda.
-3. Para voltar atrás, use o botão contrário no mesmo mod, ou **Desfazer…** em **Última mudança**, na tela **Perfis**.
+1. Escolha o mod e mude a chave **Ligado**/**Desligado**, ao lado do nome dele. O filtro **Desligados** mostra só os que estão desligados.
+2. A confirmação diz o que muda em outros mods e mostra cada arquivo. Se o jogo estiver aberto quando você confirmar, a janela avisa e nada muda. Se você desistir, a chave volta para onde estava.
+3. Para voltar atrás, mude a chave de novo, ou **Desfazer…** em **Última mudança**, na tela **Perfis**.
 
 Na tela **Arquivos em comum**, quando a frase do cartão diz para desligar um mod, há um botão que faz isso.
 
@@ -59,11 +59,11 @@ Os arquivos que um mod usa vêm da lista do `retoc` (`list --store`) e ficam no 
 |---|---|
 | O lugar em `~mods_disabled` está ocupado, por outra versão do mod | Vai para a pasta `outra cópia 2`. Ao religar, volta para a pasta original. |
 | O lugar em `~mods` está ocupado, por outra versão ligada | É recusado, com a explicação. Desligar uma e ligar a outra no mesmo `sbmod toggle` funciona; na janela, desligue a que está lá antes. |
-| O mod está em `~mods_disabled` sem `.disabled` no nome, e o jogo ainda o carrega | Desligar acrescenta o `.disabled`. Ligar o leva para `~mods`. A tela mostra os dois botões. |
+| O mod está em `~mods_disabled` sem `.disabled` no nome, e o jogo ainda o carrega | Desligar acrescenta o `.disabled`. Ligar o leva para `~mods`. Na tela, a chave aparece em **Desligado**, e ao lado dela fica **Desligar de vez…**. |
 | O mod está em `~mods` com `.disabled` no nome | Ligar tira o `.disabled`, ali mesmo. Desligado pelo programa, ele vai para `~mods_disabled`, como os outros. |
 | Um pacote do SBModKit está desligado | Desfazer a instalação dele é recusado até ele ser ligado de novo, como nos perfis. |
 | Um mod que uma instalação tirou é religado à parte | Ele fica ligado. Desfazer a instalação só tira o pacote. |
-| Uma troca ou instalação parou pela metade | Nada muda até ela ser desfeita. Se quem parou foi o botão, **Desfazer** continua de onde ele parou. |
+| Uma troca ou instalação parou pela metade | Nada muda até ela ser desfeita. Se quem parou foi a chave, **Desfazer** continua de onde ele parou. |
 | Desfazer | Ligar, desligar, trocar de perfil e mudar o nome das pastas entram na mesma fila, e só a última mudança pode ser desfeita. |
 
 ## O que foi verificado
