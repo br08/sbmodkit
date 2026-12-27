@@ -448,7 +448,10 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         async Task ConfirmAsync(InstallPlan plan)
         {
             if (!await WriteGameAsync("Instalando…", () => install(plan))) return;
-            await FinishAsync(Installed(plan, _kit!.Names));
+            // A tela Juntar mods continuaria igual à de antes de gerar o pacote, como se nada tivesse acontecido.
+            var packages = Page is MergeViewModel ? PageOf<PackagesViewModel>() : null;
+            await FinishAsync(Installed(plan, _kit!.Names), packages);
+            packages?.ShowNewest();
         }
     }
 
@@ -654,12 +657,15 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     }
 
     /// <summary>A pasta de mods mudou: fecha a janela de confirmação e lê tudo de novo.</summary>
-    private async Task FinishAsync(string text)
+    /// <param name="next">A tela que mostra o resultado; nula para continuar na de agora.</param>
+    private async Task FinishAsync(string text, PageViewModel? next = null)
     {
         Dialog = null;
         SwitchDialog = null;
         Refresh();
         await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
+        // Só depois da leitura: a tela seguinte já aparece com o que mudou.
+        if (next is not null) Page = next;
         if (Page is not null) await Page.ShowAsync();
         Tell(text);
     }

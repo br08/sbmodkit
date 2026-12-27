@@ -205,6 +205,55 @@ public class ScreenTests
         screen.AssertNoBindingErrors();
     }
 
+    /// <summary>A tela Juntar mods continuava igual à de antes de gerar, e parecia que nada tinha acontecido.</summary>
+    [AvaloniaFact]
+    public async Task Instalado_o_merge_a_tela_Pacotes_abre_com_ele_no_alto()
+    {
+        const string package = "00_Merged_P";
+        var kit = Kit();
+        kit.Packages.AddRange(Enumerable.Range(1, 12).Select(i => new GeneratedPackage($"/saida/Antigo{i}_P", Samples.Manifest($"Antigo{i}_P", PackageKind.Merge, Samples.Build, Aio, Med), true, false)));
+        var platform = new FakePlatform(_ => kit);
+        var shell = new ShellViewModel(platform);
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        screen.Pump();
+        // A lista de pacotes ficou rolada até o fim.
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        var packages = Assert.IsType<PackagesViewModel>(shell.Page);
+        var list = screen.Find<ScrollViewer>(s => s.DataContext == packages && s.Classes.Contains("page"));
+        list.ScrollToEnd();
+        screen.Pump();
+        Assert.True(list.Offset.Y > 0);
+
+        await shell.MergeAsync([kit.Mods[0], kit.Mods[1]]);
+        var merge = Assert.IsType<MergeViewModel>(shell.Page);
+        merge.Prefer(Aio);
+        screen.Pump();
+        screen.Click(screen.Button("Gerar pacote"));
+
+        // Enquanto a instalação não acontece, a revisão continua onde estava.
+        platform.IsGameRunning = true;
+        screen.Click(screen.Button("Instalar"));
+        await screen.WaitAsync();
+        Assert.NotNull(shell.Dialog);
+        Assert.Same(merge, shell.Page);
+
+        platform.IsGameRunning = false;
+        kit.Packages.Add(new GeneratedPackage($"/saida/{package}", Samples.Manifest(package, PackageKind.Merge, Samples.Build, Aio, Med), true, true));
+        kit.Installations.Add(("/r2.sbmodkit.json", new InstallRecord { Package = package, StartedAt = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero), FinishedAt = DateTimeOffset.Now, Disabled = [Aio, Med], Steps = [] }));
+        screen.Click(screen.Button("Instalar"));
+        await screen.WaitAsync();
+
+        Assert.Null(shell.Dialog);
+        Assert.Same(packages, shell.Page);
+        Assert.Same(packages, screen.Find<ListBox>(l => l.Classes.Contains("nav")).SelectedItem);
+        Assert.Equal(package, packages.Packages[0].Name);
+        Assert.Equal(0, list.Offset.Y);
+        Assert.StartsWith($"{package} foi instalado.", shell.Notice?.Text);
+        screen.Save("4c-juntar-instalado");
+        screen.AssertNoBindingErrors();
+    }
+
     [AvaloniaFact]
     public async Task Pacotes_e_instalacoes()
     {
