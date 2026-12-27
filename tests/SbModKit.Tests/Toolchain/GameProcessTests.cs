@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SbModKit.Core;
 using SbModKit.Toolchain;
 
 namespace SbModKit.Tests.Toolchain;

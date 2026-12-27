@@ -25,6 +25,44 @@ public class ShellTests
     }
 
     [Fact]
+    public async Task O_que_muda_fora_da_janela_aparece_quando_o_usuario_volta_para_ela()
+    {
+        var kit = new FakeKit();
+        kit.Mods.Add(Samples.Mod("A/A_P", Samples.Effects));
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        // Antes de o jogo abrir, não há o que comparar.
+        shell.Left();
+        await shell.ReturnedAsync();
+        await shell.StartAsync();
+        var mods = (ModsViewModel)shell.Page!;
+        var scans = kit.Scans;
+
+        shell.Left();
+        await shell.ReturnedAsync();
+        Assert.Equal(scans, kit.Scans);
+
+        shell.Left();
+        kit.Mods.Add(Samples.Mod("B/B_P", Samples.Effects));
+        kit.Mark = "instalou o B";
+        await shell.ReturnedAsync();
+        Assert.Equal(["A/A_P", "B/B_P"], mods.Items.Select(i => i.Mod.Id));
+
+        // Com algo em andamento, a leitura fica para a próxima volta, sem esquecer que algo mudou.
+        shell.Left();
+        kit.Mods.RemoveAt(0);
+        kit.Mark = "tirou o A";
+        var gate = new TaskCompletionSource();
+        var busy = shell.RunAsync("Demorando…", _ => gate.Task);
+        await shell.ReturnedAsync();
+        Assert.Equal(2, mods.Items.Count);
+        gate.SetResult();
+        await busy;
+        shell.Left();
+        await shell.ReturnedAsync();
+        Assert.Equal(["B/B_P"], mods.Items.Select(i => i.Mod.Id));
+    }
+
+    [Fact]
     public async Task Sem_o_jogo_pede_a_pasta_e_guarda_a_escolhida()
     {
         var kit = new FakeKit();

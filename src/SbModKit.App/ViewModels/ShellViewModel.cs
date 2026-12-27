@@ -76,6 +76,36 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         return !IsWritingGame;
     }
 
+    /// <summary>Como estava tudo quando o usuário foi para outra janela; nulo enquanto ele está nesta.</summary>
+    private Task<string>? _left;
+
+    /// <summary>O usuário foi para outra janela, como a de um terminal.</summary>
+    public void Left() => _left ??= _kit?.MarkAsync();
+
+    /// <summary>
+    /// O usuário voltou. Se algo foi instalado, trocado ou renomeado enquanto isso, como pela linha de comando, as telas são
+    /// lidas de novo. Com algo em andamento ou uma confirmação aberta, isso fica para a próxima volta.
+    /// </summary>
+    public async Task ReturnedAsync()
+    {
+        if (_left is not { } left || !IsFree) return;
+        _left = null;
+        var hasChanged = false;
+        try
+        {
+            hasChanged = await left != await _kit!.MarkAsync();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Uma pasta que sumiu ou não abre: a leitura da tela diz qual.
+            hasChanged = true;
+        }
+        if (!hasChanged || !IsFree) return;
+        Refresh();
+        await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
+        if (Page is not null) await Page.ShowAsync();
+    }
+
     /// <summary>A janela fechou. Com a confirmação de uma instalação aberta, é o mesmo que desistir dela.</summary>
     public void Closed() => Dialog = null;
 

@@ -41,6 +41,9 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation) => RunAsync(() => workspace.ScanDownloadsAsync(refresh, cancellation), cancellation);
 
+    /// <summary>Fora da vez das outras operações: só olha nomes e datas, e uma comparação demorada não a atrasa.</summary>
+    public Task<string> MarkAsync() => Task.Run(() => workspace.Mark);
+
     public ModNames Names => workspace.Names;
 
     public Task RenameAsync(string file, string? name, CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Rename(file, name)), cancellation);
