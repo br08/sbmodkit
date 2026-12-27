@@ -288,6 +288,19 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         return mods.SelectAsync(mod);
     }
 
+    public async Task<bool> RenameAsync(string file, string? name)
+    {
+        if (!await RunAsync("Mudando o nome…", cancellation => _kit!.RenameAsync(file, name, cancellation))) return false;
+        // Os abertos de um arquivo não vêm da leitura da instalação.
+        for (var i = 0; i < _looseMods.Count; i++)
+        {
+            if (_looseMods[i].Name.Equals(file, StringComparison.OrdinalIgnoreCase)) _looseMods[i] = _looseMods[i] with { CustomName = _kit!.Names.GivenTo(file) };
+        }
+        Refresh();
+        if (Page is not null) await Page.ShowAsync();
+        return true;
+    }
+
     public async Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null)
     {
         var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
@@ -325,7 +338,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         async Task ConfirmAsync(InstallPlan plan)
         {
             if (!await WriteGameAsync("Instalando…", () => _kit!.InstallAsync(plan))) return;
-            await FinishAsync(Installed(plan));
+            await FinishAsync(Installed(plan, _kit!.Names));
         }
     }
 
@@ -394,7 +407,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     }
 
     /// <summary>O recado do fim da instalação. Numa reinstalação, diz o que foi feito da versão anterior.</summary>
-    private static string Installed(InstallPlan plan)
+    private static string Installed(InstallPlan plan, ModNames names)
     {
         var previous = plan switch
         {
@@ -402,7 +415,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             { UniqueFiles.Count: > 0 } => " A versão anterior foi apagada, sem cópia.",
             _ => "",
         };
-        return $"{plan.Package} foi instalado.{previous} Para voltar atrás, use Desfazer na tela Pacotes.";
+        return $"{names.OfPackage(plan.Package)} foi instalado.{previous} Para voltar atrás, use Desfazer na tela Pacotes.";
     }
 
     public Task RollbackAsync(string record) => RunAsync("Vendo o que há para desfazer…", async cancellation =>
@@ -425,13 +438,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             RollbackResult? result = null;
             if (!await WriteGameAsync("Desfazendo a instalação…", async () => result = await _kit!.RollbackAsync(record, plan))) return;
-            await FinishAsync(RolledBack(plan, result!));
+            await FinishAsync(RolledBack(plan, result!, _kit!.Names));
         }
     });
 
-    private static string RolledBack(InstallPlan plan, RollbackResult result)
+    private static string RolledBack(InstallPlan plan, RollbackResult result, ModNames names)
     {
-        var text = $"A instalação de {plan.Package} foi desfeita.";
+        var text = $"A instalação de {(plan.Archive is null ? names.OfPackage(plan.Package) : plan.Package)} foi desfeita.";
         if (plan.IsSameVersion) text += " O pacote continua no jogo, porque a versão anterior tem os mesmos arquivos de jogo.";
         if (plan.MissingFiles.Count > 0) text += " A versão anterior não voltou, porque não ficou uma cópia dela, e o pacote saiu do jogo.";
         if (plan.BackupDirectory is not null) text += $" A cópia {(plan.Archive is null ? "da versão instalada" : "do que foi instalado")} ficou em {plan.BackupDirectory}.";

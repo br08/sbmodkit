@@ -9,11 +9,13 @@
       <Grid ColumnDefinitions="*,Auto">
         <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="12,0,0,0">
+          <Button Command="{Binding Rename.StartCommand}" IsVisible="{Binding !Rename.IsOpen}" ToolTip.Tip="Escolher o nome com que este mod aparece no programa">Renomear…</Button>
           <Button Command="{Binding TurnOffCommand}" IsVisible="{Binding Item.CanTurnOff}" ToolTip.Tip="Tirar este mod do jogo, sem apagar nada">Desligar…</Button>
           <Button Command="{Binding TurnOnCommand}" IsVisible="{Binding Item.CanTurnOn}" ToolTip.Tip="Pôr este mod de volta em ~mods">Ligar…</Button>
         </StackPanel>
       </Grid>
       <SelectableTextBlock Text="{Binding Item.FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <v:RenameView DataContext="{Binding Rename}" />
       <TextBlock Classes="muted wrap" Text="{Binding Item.Subtitle}" />
       <TextBlock Classes="wrap" Classes.warn="{Binding Item.HasNoEffect}" Text="{Binding Item.Effect}" IsVisible="{Binding Item.Effect, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Expander IsVisible="{Binding HasWarnings}" HorizontalAlignment="Stretch" Margin="0,6,0,0">

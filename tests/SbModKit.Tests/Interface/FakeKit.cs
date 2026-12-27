@@ -49,7 +49,22 @@ internal class FakeKit : IModKit
 
     public List<ModPackage> Mods { get; } = [];
 
-    public ModNames Names => new(Mods);
+    /// <summary>Os nomes que o usuário deu, pelo nome do arquivo.</summary>
+    public Dictionary<string, string> Given { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public ModNames Names => new(Mods, new GivenNames(Given));
+
+    public Task RenameAsync(string file, string? name, CancellationToken cancellation)
+    {
+        // Como o workspace: um nome longo demais é recusado.
+        if (name?.Length > GivenNameStore.MaxLength) throw new WorkspaceException("O nome é longo demais.");
+        if (GivenNameStore.Clean(name) is { } given) Given[file] = given;
+        else Given.Remove(file);
+        var named = new GivenNames(Given).ApplyTo(Mods);
+        Mods.Clear();
+        Mods.AddRange(named);
+        return Task.CompletedTask;
+    }
 
     public Dictionary<string, GroupedDiff> Diffs { get; } = [];
 

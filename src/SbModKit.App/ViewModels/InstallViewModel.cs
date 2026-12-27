@@ -49,7 +49,7 @@ public sealed partial class RivalViewModel(ModPackage mod, string effect, Func<T
     public string Name => Mod.Title;
 
     /// <summary>O arquivo dele em <c>~mods</c>, com a pasta, que distingue dois mods de mesmo nome; nulo se não diz mais que o nome.</summary>
-    public string? Location => Mod.Id.Contains('/') || Mod.PageName is not null ? Mod.Id : null;
+    public string? Location => Mod.Id.Contains('/') || Mod.KnownName is not null ? Mod.Id : null;
 
     public string Effect { get; } = effect;
 
@@ -91,6 +91,9 @@ public sealed partial class InstallViewModel : ObservableObject
     public ModNames Names { get; set; } = ModNames.None;
 
     public InstallPlan? Plan { get; private set; }
+
+    /// <summary>O pacote do plano, com o nome que o usuário deu a ele.</summary>
+    private string PackageName => Names.OfPackage(Plan!.Package);
 
     public ObservableCollection<InstallLine> Lines { get; } = [];
 
@@ -189,10 +192,10 @@ public sealed partial class InstallViewModel : ObservableObject
     {
         null => "",
         { DownloadLoss: { } loss } => loss,
-        { IsUndo: true } => $"A versão instalada de {Plan.Package} não existe em nenhum outro lugar, nem na pasta de saída. Desfeita a instalação, ela se perde.",
-        { IsSameVersion: true } => $"A versão de {Plan.Package} instalada hoje tem os mesmos arquivos de jogo que esta. Instalar de novo não muda nada no jogo.",
-        { UniqueFiles.Count: > 0 } => $"A versão de {Plan.Package} instalada hoje não existe em nenhum outro lugar. Com a nova, ela é apagada de ~mods e se perde.",
-        _ => $"A versão de {Plan.Package} instalada hoje é apagada de ~mods. {KeptCopy(Plan)}",
+        { IsUndo: true } => $"A versão instalada de {PackageName} não existe em nenhum outro lugar, nem na pasta de saída. Desfeita a instalação, ela se perde.",
+        { IsSameVersion: true } => $"A versão de {PackageName} instalada hoje tem os mesmos arquivos de jogo que esta. Instalar de novo não muda nada no jogo.",
+        { UniqueFiles.Count: > 0 } => $"A versão de {PackageName} instalada hoje não existe em nenhum outro lugar. Com a nova, ela é apagada de ~mods e se perde.",
+        _ => $"A versão de {PackageName} instalada hoje é apagada de ~mods. {KeptCopy(Plan)}",
     };
 
     public bool HasBackup => Plan?.BackupDirectory is not null;
@@ -206,7 +209,7 @@ public sealed partial class InstallViewModel : ObservableObject
     /// <summary>Ao desfazer uma reinstalação, a versão anterior não volta, porque não ficou uma cópia dela.</summary>
     public bool WarnsMissing => Plan?.MissingFiles.Count > 0;
 
-    public string MissingText => $"A versão anterior de {Plan?.Package} não volta para ~mods, porque não ficou uma cópia dela, ou a que ficou mudou. Desfeita esta instalação, o pacote sai do jogo.";
+    public string MissingText => Plan is null ? "" : $"A versão anterior de {PackageName} não volta para ~mods, porque não ficou uma cópia dela, ou a que ficou mudou. Desfeita esta instalação, o pacote sai do jogo.";
 
     [RelayCommand]
     private Task ChooseBackupAsync() => ChooseBackup?.Invoke() ?? Task.CompletedTask;
@@ -280,7 +283,7 @@ public sealed partial class InstallViewModel : ObservableObject
         }
         if (plan.IsSameVersion)
         {
-            Lines.Add(new InstallLine(plan.Package, true, plan.IsUndo
+            Lines.Add(new InstallLine(Names.Of(plan.Package), true, plan.IsUndo
                 ? "continua em ~mods: a versão anterior tem os mesmos arquivos de jogo"
                 : "já está em ~mods com os mesmos arquivos de jogo: para o jogo, nada muda") { IsStaying = true });
         }

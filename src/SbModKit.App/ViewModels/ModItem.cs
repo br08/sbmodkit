@@ -12,17 +12,17 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     {
     }
 
-    /// <summary>O nome na página do Nexus ou, se ela não é conhecida, o do arquivo.</summary>
+    /// <summary>O nome que o usuário deu, o da página do Nexus ou, sem nenhum dos dois, o do arquivo.</summary>
     public string Name => Mod.Title;
 
-    /// <summary>O nome do arquivo, embaixo do da página; nulo se o de cima já é ele.</summary>
-    public string? FileName => Mod.PageName is null ? null : Mod.Name;
+    /// <summary>O nome do arquivo, embaixo do outro; nulo se o de cima já é ele.</summary>
+    public string? FileName => Name == Mod.Name ? null : Mod.Name;
 
-    /// <summary>O nome inteiro, que a lista corta se é longo, e a pasta em que ele está.</summary>
-    public string Tip => Mod.PageName is null ? Mod.Id : $"{Name}\n{Mod.Id}";
+    /// <summary>O nome inteiro, que a lista corta se é longo, o da página, se o usuário deu outro, e a pasta em que ele está.</summary>
+    public string Tip => string.Join('\n', new[] { FileName is null ? null : Name, Mod.PageName == Name ? null : Mod.PageName, Mod.Id }.OfType<string>());
 
-    /// <summary>O trecho está no nome da página, no do arquivo ou no da pasta.</summary>
-    public bool Matches(string query) => Mod.Id.Contains(query, StringComparison.OrdinalIgnoreCase) || Name.Contains(query, StringComparison.OrdinalIgnoreCase);
+    /// <summary>O trecho está no nome que aparece, no da página, no do arquivo ou no da pasta.</summary>
+    public bool Matches(string query) => new[] { Mod.Id, Name, Mod.PageName }.Any(n => n?.Contains(query, StringComparison.OrdinalIgnoreCase) == true);
 
     /// <summary>Muda tabelas ou shows, então tem o que mostrar por dentro.</summary>
     public bool HasValues => Mod.Assets.Any(a => IsTable(a) || IsShow(a));

@@ -35,6 +35,11 @@ public interface IModKit
     /// <summary>Como chamar os mods de que só se tem o ID, pela última leitura da instalação.</summary>
     ModNames Names => ModNames.None;
 
+    /// <summary>Dá a um mod, ou a um pacote gerado, o nome com que ele aparece no programa. Não mexe nos arquivos dele.</summary>
+    /// <param name="file">O nome dos arquivos dele, sem extensão.</param>
+    /// <param name="name">Nulo para voltar ao da página do Nexus ou ao do arquivo.</param>
+    Task RenameAsync(string file, string? name, CancellationToken cancellation);
+
     Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation);
 
     /// <summary>Abre um mod que não está instalado.</summary>
