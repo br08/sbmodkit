@@ -150,6 +150,9 @@ public class ModsScreenTests
         // Instalado por cima do outro, ele passa a ser o que está lá, e o aviso não vale mais.
         kit.Clashes.Clear();
         await shell.Dialog!.ConfirmCommand.ExecuteAsync(null);
+        // A instalação leva à tela Pacotes; o nome é conferido na volta a esta.
+        shell.Page = mods;
+        await mods.ShowAsync();
 
         Assert.Equal(["/saida/Meu_P"], kit.Published);
         Assert.Empty(kit.Pending);

@@ -255,6 +255,42 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    public async Task Instalada_a_edicao_de_um_mod_a_tela_Pacotes_abre_com_ela_no_alto()
+    {
+        const string package = "Eve-All-in-One-Mod_edited_P";
+        var (screen, shell, kit) = await OpenAsync();
+        using var _ = screen;
+        var mods = (ModsViewModel)shell.Page!;
+        mods.Selected = mods.Items.Single(i => i.Mod.Id == Aio);
+        screen.Pump();
+        var detail = mods.Detail!;
+        detail.Groups[0].IsOn = false;
+        screen.Pump();
+
+        // Desistir deixa a tela, e o que foi desligado, como estavam.
+        screen.Click(screen.Button("Gerar pacote"));
+        await screen.WaitAsync();
+        screen.Click(screen.Button("Agora não"));
+        Assert.Null(shell.Dialog);
+        Assert.Same(mods, shell.Page);
+        Assert.False(detail.Groups[0].IsOn);
+
+        screen.Click(screen.Button("Gerar pacote"));
+        await screen.WaitAsync();
+        Assert.Equal([package, package], kit.Edits.Select(e => e.Name));
+        kit.Installations.Add(("/r2.sbmodkit.json", new InstallRecord { Package = package, StartedAt = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero), FinishedAt = DateTimeOffset.Now, Disabled = [Aio], Steps = [] }));
+        screen.Click(screen.Button("Instalar"));
+        await screen.WaitAsync();
+
+        Assert.Null(shell.Dialog);
+        var packages = Assert.IsType<PackagesViewModel>(shell.Page);
+        Assert.Equal(package, packages.Packages[0].Name);
+        Assert.StartsWith($"{package} foi instalado.", shell.Notice?.Text);
+        screen.Save("6c-edicao-instalada");
+        screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
     public async Task Pacotes_e_instalacoes()
     {
         var (screen, shell, kit) = await OpenAsync();
