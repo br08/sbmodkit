@@ -23,6 +23,8 @@ sbmod profile rename "Combate" "Luta"  muda o nome
 sbmod profile delete "Luta"            apaga o perfil; os mods ficam onde estão
 ```
 
+Aqui também a troca só acontece com o jogo fechado: com ele aberto, o comando avisa e não muda nada.
+
 Para desligar um mod à mão, sem tirá-lo de `Paks`, ponha `.disabled` no fim do nome dos três arquivos dele. Arrastá-lo para `~mods_disabled` sem mudar o nome não basta: o jogo procura mods em todas as subpastas de `Paks`. O programa aponta os que estão assim.
 
 Se o conjunto de agora não está em nenhum perfil, a troca avisa e, na janela, oferece guardá-lo antes. Sem isso, só dá para voltar a ele desfazendo a última troca.

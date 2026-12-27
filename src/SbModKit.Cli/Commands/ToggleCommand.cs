@@ -35,7 +35,7 @@ internal static class ToggleCommand
             AnsiConsole.MarkupLineInterpolated($"[bold]{ToggleText.ToDo(plan.Mods, workspace.Names)}[/]:");
             SwitchReport.Print(plan, workspace.Game.Paks);
             foreach (var note in preview.Notes) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {note}");
-            if (!Confirmation.IsGiven(parse, plan.Code, ToggleText.Promise)) return CliContext.NeedsDecision;
+            if (!await Confirmation.IsGivenAsync(parse, plan.Code, ToggleText.Promise, cancellation)) return CliContext.NeedsDecision;
 
             workspace.Profiles.Execute(preview, plan.Code);
             AnsiConsole.MarkupLineInterpolated($"[green]Feito.[/] {ToggleText.Done(plan.Mods, workspace.Names)}. Para desfazer:");

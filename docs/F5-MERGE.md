@@ -66,7 +66,7 @@ Um mod que traz arquivos dependentes de outro mod, como quase todo traje, não p
 `install`, `rollback` e a troca de perfil ([F9-PERFIS.md](F9-PERFIS.md)) são os únicos comandos que escrevem na pasta do jogo. O `install` também aceita um arquivo baixado; o que muda nesse caso está em [F9-DOWNLOADS.md](F9-DOWNLOADS.md#instalar).
 
 1. O programa mostra o plano: que arquivos se movem, de onde e para onde.
-2. Você digita `sim`. Sem terminal, é preciso repetir o comando com `--confirm` e o código do plano; se algo mudar no meio, o código deixa de valer.
+2. Você digita `sim`. Sem terminal, é preciso repetir o comando com `--confirm` e o código do plano; se algo mudar no meio, o código deixa de valer. Se o Stellar Blade estiver aberto nessa hora, o programa avisa e não muda nada: feche o jogo e confirme de novo.
 3. O pacote é copiado para `~mods/<nome>/`, com o [nome que ele tem no programa](F9-DOWNLOADS.md#a-pasta-de-cada-mod). Se ele já está instalado, fica na pasta em que está. Os mods que ele junta e os de `--disable` saem de um destes jeitos, escolhido com `--disable-method`. Uma versão anterior do mesmo pacote é apagada de `~mods`, porque reinstalar não é desativar; com `--backup <pasta>`, ela vai antes para a pasta escolhida, e o plano avisa quando ela não existe em nenhum outro lugar. Só saem os arquivos do pacote: outra coisa que você tenha posto na pasta dele fica. Se a versão instalada tem os mesmos arquivos de jogo que a nova, como um pacote gerado de novo com as mesmas escolhas, o plano diz que para o jogo nada muda:
 
 | Método | O que acontece com cada mod que sai |

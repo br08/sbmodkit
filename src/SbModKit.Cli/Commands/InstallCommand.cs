@@ -62,7 +62,7 @@ internal static class InstallCommand
                 AnsiConsole.MarkupLineInterpolated($"[red]![/] {mod.Id} continua ligado e traz arquivos que também estão no pacote; {effect}. Para tirá-lo: --disable \"{mod.Name}\"");
             }
             foreach (var note in preview.MissingNeeds) AnsiConsole.MarkupLineInterpolated($"[red]![/] {note}");
-            if (!Confirmation.IsGiven(parse, preview.Plan.Code, Promise(preview.Plan))) return CliContext.NeedsDecision;
+            if (!await Confirmation.IsGivenAsync(parse, preview.Plan.Code, Promise(preview.Plan), cancellation)) return CliContext.NeedsDecision;
 
             workspace.Install(preview.Plan, preview.Plan.Code);
             AnsiConsole.MarkupLine("[green]Instalado.[/] Para desfazer:");
@@ -93,7 +93,7 @@ internal static class InstallCommand
             AnsiConsole.MarkupLineInterpolated($"[red]![/] {rival.Id} continua ligado; {(isOtherVersion ? "é outra versão de um dos mods que entram, " : "")}{effect}. Para desligá-lo: --disable \"{rival.Id}\"");
         }
         foreach (var note in preview.Notes) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {note}");
-        if (!Confirmation.IsGiven(parse, preview.Plan.Code, preview.Plan.Disabled.Count == 0 ? "Nenhum mod instalado muda: os arquivos do download só são copiados." : Promise(preview.Plan))) return CliContext.NeedsDecision;
+        if (!await Confirmation.IsGivenAsync(parse, preview.Plan.Code, preview.Plan.Disabled.Count == 0 ? "Nenhum mod instalado muda: os arquivos do download só são copiados." : Promise(preview.Plan), cancellation)) return CliContext.NeedsDecision;
 
         workspace.Install(preview.Plan, preview.Plan.Code);
         AnsiConsole.MarkupLine("[green]Instalado.[/] Para desfazer:");
@@ -154,12 +154,12 @@ internal static class InstallCommand
             HelpName = "pasta",
         };
         var command = new Command("rollback", "Desfaz uma instalação: o que ela copiou é apagado do jogo, os mods que ela tirou voltam, e saem as pastas que ela criou e que ficaram vazias.") { record, deletePackage, backup, Confirmation.Option };
-        command.SetWorkspaceAction((workspace, parse, _) =>
+        command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             if (parse.GetValue(record) is not { } argument)
             {
                 List(workspace.Installer);
-                return Task.FromResult(CliContext.Ok);
+                return CliContext.Ok;
             }
             var path = workspace.Installer.FindRecord(Toolchain.HostPath.FromUser(argument));
             var backupFolder = parse.GetValue(backup) is { } given ? Toolchain.HostPath.FromUser(given) : null;
@@ -175,7 +175,7 @@ internal static class InstallCommand
             {
                 AnsiConsole.MarkupLineInterpolated($"[yellow]Atenção:[/] a versão anterior de {plan.Package} não volta para ~mods, porque não ficou uma cópia dela, ou a que ficou mudou.");
             }
-            if (!Confirmation.IsGiven(parse, plan.Code, Promise(plan))) return Task.FromResult(CliContext.NeedsDecision);
+            if (!await Confirmation.IsGivenAsync(parse, plan.Code, Promise(plan), cancellation)) return CliContext.NeedsDecision;
             var result = workspace.Installer.Rollback(path, plan.Code, plan.PackageFiles.Count > 0, backupFolder);
             AnsiConsole.MarkupLine("[green]Desfeito.[/]");
             PrintKept(plan.EmptyFolders.Except(result.RemovedFolders, StringComparer.OrdinalIgnoreCase), workspace.Game);
@@ -188,7 +188,7 @@ internal static class InstallCommand
             {
                 AnsiConsole.MarkupLineInterpolated($"[grey]O pacote continua em {folder}. Para apagá-lo também, desfaça com --delete-package.[/]");
             }
-            return Task.FromResult(CliContext.Ok);
+            return CliContext.Ok;
         });
         return command;
     }

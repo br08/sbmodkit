@@ -23,7 +23,7 @@ sbmod toggle --off "Azul_P" --on "Verde_P"   troca um pelo outro, na mesma mudan
 sbmod profile undo                           desfaz a última mudança
 ```
 
-`--on` e `--off` aceitam vários mods, cada um pelo nome, por um trecho dele ou pelo caminho do `.pak`.
+`--on` e `--off` aceitam vários mods, cada um pelo nome, por um trecho dele ou pelo caminho do `.pak`. Com o jogo aberto, o comando também avisa e não muda nada.
 
 ## O que acontece com os arquivos
 

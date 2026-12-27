@@ -65,7 +65,7 @@ internal static class ProfileCommand
             SwitchReport.Print(plan, workspace.Game.Paks);
             PrintDifferences(preview, workspace.Game.Paks);
             if (!preview.IsSaved) AnsiConsole.MarkupLine("[yellow]Atenção:[/] o conjunto de agora não está guardado em nenhum perfil. Para poder voltar a ele quando quiser, guarde-o antes: sbmod profile save <nome>");
-            if (!Confirmation.IsGiven(parse, plan.Code, Promise(plan))) return CliContext.NeedsDecision;
+            if (!await Confirmation.IsGivenAsync(parse, plan.Code, Promise(plan), cancellation)) return CliContext.NeedsDecision;
 
             workspace.Profiles.Execute(preview, plan.Code);
             AnsiConsole.MarkupLine("[green]Trocado.[/] Para desfazer esta troca:");
@@ -78,7 +78,7 @@ internal static class ProfileCommand
     private static Command CreateUndo()
     {
         var command = new Command("undo", "Desfaz a última mudança dos mods ligados, uma troca de perfil, um sbmod toggle ou uma mudança de nome das pastas, se os mods não mudaram de lugar depois dela. Mostra o plano e pede confirmação.") { Confirmation.Option };
-        command.SetWorkspaceAction((workspace, parse, _) =>
+        command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var preview = workspace.Profiles.PlanUndo();
             var plan = preview.Plan;
@@ -88,10 +88,10 @@ internal static class ProfileCommand
             else AnsiConsole.MarkupLineInterpolated($"Desfazer a troca para o perfil [bold]{plan.Profile}[/], feita em {record.StartedAt:yyyy-MM-dd HH:mm}: {Summary(plan)}");
             if (record.IsFolders) FoldersCommand.Print(plan, workspace.Game);
             else SwitchReport.Print(plan, workspace.Game.Paks);
-            if (!Confirmation.IsGiven(parse, plan.Code, Promise(plan))) return Task.FromResult(CliContext.NeedsDecision);
+            if (!await Confirmation.IsGivenAsync(parse, plan.Code, Promise(plan), cancellation)) return CliContext.NeedsDecision;
             workspace.Profiles.Execute(preview, plan.Code);
             AnsiConsole.MarkupLine("[green]Desfeito.[/] Os mods estão como antes da mudança.");
-            return Task.FromResult(CliContext.Ok);
+            return CliContext.Ok;
         });
         return command;
     }

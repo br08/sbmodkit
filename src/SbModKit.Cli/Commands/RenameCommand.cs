@@ -21,7 +21,7 @@ internal static class RenameCommand
             if (await workspace.PlanRenameAsync(file, given, cancellation) is { } preview)
             {
                 AnsiConsole.MarkupLineInterpolated($"Mudar o nome do {file} para [bold]{preview.NewName}[/]:");
-                if (!FoldersCommand.Confirm(preview, workspace.Game, parse)) return CliContext.NeedsDecision;
+                if (!await FoldersCommand.ConfirmAsync(preview, workspace.Game, parse, cancellation)) return CliContext.NeedsDecision;
                 workspace.Profiles.Execute(preview, preview.Plan.Code);
                 AnsiConsole.MarkupLineInterpolated($"[green]Feito.[/] {file} agora aparece como [bold]{preview.NewName}[/], e a pasta dele tem esse nome. Para desfazer:");
                 CliContext.WriteUnwrapped("  sbmod profile undo");

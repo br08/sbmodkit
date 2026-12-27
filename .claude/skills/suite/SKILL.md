@@ -52,7 +52,7 @@ python3 .claude/skills/suite/conferir.py testes $T/faltaram.trx
 
 Faça a volta mesmo que a suíte tenha falhado ou sido interrompida.
 
-1. Veja de novo se o jogo está fechado, porque o `sbmod` não confere isso. Se estiver aberto, peça ao usuário para fechar e espere.
+1. Veja de novo se o jogo está fechado. Com ele aberto, o `sbmod` recusa a troca mesmo com o código certo: peça ao usuário para fechar e espere.
 2. `sbmod profile use "<perfil anterior>"`, com o plano e o `--confirm`, como na ida. O plano deve ser o inverso do da ida; se não for, alguém mexeu nos mods durante os testes: mostre a diferença e pergunte, mesmo com as pastas na lista. Não use `profile undo`: se o usuário ligou ou desligou um mod nesse meio-tempo, é essa mudança que ele desfaria.
 3. Confira que tudo voltou:
 
