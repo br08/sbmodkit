@@ -19,6 +19,8 @@ public sealed class App : Application
             var shell = new ShellViewModel(new DesktopPlatform(() => window));
             window.DataContext = shell;
             window.Opened += (_, _) => _ = shell.StartAsync();
+            window.Deactivated += (_, _) => shell.Left();
+            window.Activated += (_, _) => _ = shell.ReturnedAsync();
             desktop.MainWindow = window;
         }
         base.OnFrameworkInitializationCompleted();

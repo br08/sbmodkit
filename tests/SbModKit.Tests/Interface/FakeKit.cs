@@ -67,6 +67,11 @@ internal class FakeKit : IModKit
     }
 
     /// <summary>Sem um disco, nenhuma pasta muda junto; no <see cref="DiskKit"/>, sim.</summary>
+    /// <summary>Muda quando algo é feito fora da janela.</summary>
+    public string Mark { get; set; } = "";
+
+    public Task<string> MarkAsync() => Task.FromResult(Mark);
+
     public virtual Task<SwitchPreview?> PlanRenameAsync(string file, string? name, CancellationToken cancellation) => Task.FromResult<SwitchPreview?>(null);
 
     public virtual Task<SwitchPreview> PlanFoldersAsync(CancellationToken cancellation) => throw new NotSupportedException();

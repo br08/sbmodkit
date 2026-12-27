@@ -32,6 +32,9 @@ public interface IModKit
     /// <param name="refresh">Lê de novo a pasta do jogo.</param>
     Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation);
 
+    /// <summary>Um texto que muda quando os mods, os perfis, os nomes ou os pacotes mudam, também pela linha de comando.</summary>
+    Task<string> MarkAsync();
+
     /// <summary>Como chamar os mods de que só se tem o ID, pela última leitura da instalação.</summary>
     ModNames Names => ModNames.None;
 

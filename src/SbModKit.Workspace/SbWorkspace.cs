@@ -111,6 +111,15 @@ public sealed class SbWorkspace
         OutputDirectory = full;
     }
 
+    /// <summary>
+    /// Um texto que muda quando algo é instalado, desfeito, ligado, renomeado, guardado num perfil ou gerado, neste processo
+    /// ou em outro: a janela e a linha de comando usam os mesmos arquivos.
+    /// </summary>
+    public string Mark => string.Join('|', new[] { WorkspaceOptions.RecordsFolder, WorkspaceOptions.ProfilesFolder, OutputDirectory }
+        .Where(Directory.Exists)
+        .SelectMany(f => new DirectoryInfo(f).EnumerateFileSystemInfos().OrderBy(e => e.Name, StringComparer.Ordinal).Select(e => $"{e.Name}:{e.LastWriteTimeUtc.Ticks}"))
+        .Append($"{_names.SavedAt.Ticks}"));
+
     /// <summary>A pasta dos arquivos baixados, configurada ou achada nos lugares de costume; nula se não há. O programa só a lê.</summary>
     public string? DownloadsDirectory { get; private set; }
 

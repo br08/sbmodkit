@@ -16,6 +16,9 @@ public sealed class GivenNameStore(string path)
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    /// <summary>Quando um nome foi dado ou tirado pela última vez.</summary>
+    public DateTime SavedAt => File.GetLastWriteTimeUtc(path);
+
     /// <exception cref="WorkspaceException">O arquivo não é um JSON de nomes.</exception>
     public GivenNames Load() => new(Read());
 
