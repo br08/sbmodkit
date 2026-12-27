@@ -4,16 +4,32 @@
              xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.ModDetailView"
              x:DataType="vm:ModDetailViewModel">
+  <UserControl.Styles>
+    <Style Selector="WrapPanel#Actions">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Margin" Value="12,0,0,0" />
+    </Style>
+    <!-- Numa janela estreita, os botões não cabem ao lado do nome e vão para baixo dele. -->
+    <ContainerQuery Name="header" Query="max-width:600">
+      <Style Selector="WrapPanel#Actions">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+        <Setter Property="Margin" Value="0,6,0,2" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
   <DockPanel Margin="12,20,20,14">
-    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
-      <Grid ColumnDefinitions="*,Auto">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12" Container.Name="header" Container.Sizing="Width">
+      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
         <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. -->
         <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Left" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="Clique duas vezes para renomear" />
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="12,0,0,0">
+        <WrapPanel Name="Actions" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
           <Button Command="{Binding Rename.StartCommand}" IsVisible="{Binding !Rename.IsOpen}" ToolTip.Tip="Escolher o nome com que este mod aparece no programa">Renomear…</Button>
+          <Button Command="{Binding ShowFolderCommand}" IsVisible="{Binding Item.HasFolder}">Abrir a pasta</Button>
           <Button Command="{Binding TurnOffForGoodCommand}" IsVisible="{Binding Item.IsStillLoaded}" ToolTip.Tip="O jogo ainda carrega este mod, mesmo em ~mods_disabled">Desligar de vez…</Button>
           <ToggleSwitch Name="Power" IsChecked="{Binding IsOn}" IsVisible="{Binding Item.CanToggle}" OnContent="Ligado" OffContent="Desligado" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="Mod ligado" ToolTip.Tip="Ligar ou desligar este mod no jogo, sem apagar nada" />
-        </StackPanel>
+        </WrapPanel>
       </Grid>
       <SelectableTextBlock Text="{Binding Item.FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <v:RenameView DataContext="{Binding Rename}" />

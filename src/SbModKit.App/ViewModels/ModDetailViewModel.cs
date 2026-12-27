@@ -77,6 +77,10 @@ public sealed partial class ModDetailViewModel : ObservableObject
     [RelayCommand]
     private Task TurnOffForGoodAsync() => _shell.ToggleModAsync(Item.Mod, isOn: false);
 
+    /// <summary>A pasta em que o mod está agora, ligado ou desligado.</summary>
+    [RelayCommand]
+    private Task ShowFolderAsync() => _shell.ShowFolderAsync(Item.Mod.Folder);
+
     [ObservableProperty]
     public partial ModItem Item { get; set; }
 

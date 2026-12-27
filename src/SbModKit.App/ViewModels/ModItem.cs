@@ -35,6 +35,12 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// <summary>Se ele está no jogo, para uma lista que mistura os ligados, os desligados e os abertos de um arquivo.</summary>
     public string State => IsTurnedOff ? "desligado" : IsOff ? "não instalado" : "ligado";
 
+    /// <summary>
+    /// Há uma pasta com os arquivos dele. Um aberto de um arquivo baixado só tem o próprio arquivo e a cópia que o programa
+    /// extrai para o cache, que não é para o usuário mexer.
+    /// </summary>
+    public bool HasFolder => Mod.EnabledSource != ModPackage.NotInstalled || Mod.Archive is null;
+
     /// <summary>É um pacote que o programa fez juntando outros mods.</summary>
     public bool IsMerge => Mod.GeneratedAs == PackageKind.Merge;
 
