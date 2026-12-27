@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SbModKit.Core;
 
 namespace SbModKit.Install;
 
@@ -50,7 +51,7 @@ public sealed record SwitchRecord
     public void Save(string path)
     {
         var temp = path + Installer.TempSuffix;
-        File.WriteAllText(temp, JsonSerializer.Serialize(this, InstallRecord.Options));
+        File.WriteAllText(temp, JsonSerializer.Serialize(WithPaths(HostPath.ForRecord), InstallRecord.Options));
         File.Move(temp, path, overwrite: true);
     }
 
@@ -60,11 +61,14 @@ public sealed record SwitchRecord
         try
         {
             var record = JsonSerializer.Deserialize<SwitchRecord>(File.ReadAllText(path), InstallRecord.Options);
-            return record is { Format: CurrentFormat } ? record : throw new InstallException($"{path} não é um registro de troca de perfil que esta versão entenda.");
+            return record is { Format: CurrentFormat } ? record.WithPaths(HostPath.FromRecord) : throw new InstallException($"{path} não é um registro de troca de perfil que esta versão entenda.");
         }
         catch (Exception e) when (e is JsonException or IOException)
         {
             throw new InstallException($"Não consegui ler o registro de troca de perfil {path}: {e.Message}", e);
         }
     }
+
+    /// <summary>Como em <see cref="InstallRecord"/>: os caminhos guardados são os do Windows.</summary>
+    private SwitchRecord WithPaths(Func<string, string> translate) => this with { Steps = [.. Steps.Select(s => s.WithPaths(translate))], CreatedFolders = [.. CreatedFolders.Select(translate)] };
 }

@@ -64,7 +64,7 @@ public static partial class GameLocator
     {
         if (!File.Exists(vdf)) return [];
         return LibraryPathPattern().Matches(File.ReadAllText(vdf))
-            .Select(m => Toolchain.HostPath.FromUser(m.Groups[1].Value.Replace(@"\\", @"\")));
+            .Select(m => HostPath.FromUser(m.Groups[1].Value.Replace(@"\\", @"\")));
     }
 
     [GeneratedRegex("\"path\"\\s+\"([^\"]+)\"")]

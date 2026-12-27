@@ -34,7 +34,7 @@ internal static class InstallCommand
         {
             var mods = new List<ModPackage>();
             foreach (var name in parse.GetValue(disable) ?? []) mods.Add(await workspace.FindModAsync(name, cancellation));
-            var backupFolder = parse.GetValue(backup) is { } given ? Toolchain.HostPath.FromUser(given) : null;
+            var backupFolder = parse.GetValue(backup) is { } given ? HostPath.FromUser(given) : null;
             var chosen = parse.GetValue(mod) ?? [];
             if (workspace.FindDownload(parse.GetRequiredValue(package)) is var (archive, inside))
             {
@@ -161,8 +161,8 @@ internal static class InstallCommand
                 List(workspace.Installer);
                 return CliContext.Ok;
             }
-            var path = workspace.Installer.FindRecord(Toolchain.HostPath.FromUser(argument));
-            var backupFolder = parse.GetValue(backup) is { } given ? Toolchain.HostPath.FromUser(given) : null;
+            var path = workspace.Installer.FindRecord(HostPath.FromUser(argument));
+            var backupFolder = parse.GetValue(backup) is { } given ? HostPath.FromUser(given) : null;
             var plan = workspace.Installer.PlanRollback(path, parse.GetValue(deletePackage), backupFolder);
             AnsiConsole.MarkupLineInterpolated($"Desfazer a instalação de [bold]{plan.Package}[/] feita em {InstallRecord.Load(path).StartedAt:yyyy-MM-dd HH:mm}");
             Print(plan, workspace.Game);

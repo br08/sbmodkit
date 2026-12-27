@@ -31,6 +31,20 @@ public class ToolchainUnitTests
     public void Caminho_do_wsl_vira_caminho_do_windows(string linux, string windows) =>
         Assert.Equal(windows, HostPath.ToWindows(linux, "Ubuntu"));
 
+    [Theory]
+    [InlineData(@"D:\Games\Stellar Blade", "/mnt/d/Games/Stellar Blade")]
+    [InlineData("d:/Games", "/mnt/d/Games")]
+    [InlineData(@"\\wsl.localhost\Ubuntu\home\eu\x", "/home/eu/x")]
+    [InlineData(@"\\wsl$\ubuntu\home\eu\x", "/home/eu/x")]
+    // De outra distribuição, ou da rede, não há como traduzir.
+    [InlineData(@"\\wsl.localhost\Ubuntu-24.04\home\eu", @"\\wsl.localhost\Ubuntu-24.04\home\eu")]
+    [InlineData(@"\\servidor\mods", @"\\servidor\mods")]
+    [InlineData("/home/eu/x", "/home/eu/x")]
+    [InlineData("Pacote_P", "Pacote_P")]
+    [InlineData("", "")]
+    public void Caminho_do_windows_vira_caminho_do_wsl(string windows, string linux) =>
+        Assert.Equal(linux, HostPath.FromWindows(windows, "Ubuntu"));
+
     [Fact]
     public void Listagem_do_retoc_aceita_nome_de_container_com_espacos()
     {

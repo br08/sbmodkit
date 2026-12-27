@@ -58,7 +58,10 @@ public enum DisableMethod
 /// Hash do arquivo. Nos passos de zip e nos que apagam, é com ele que tudo é conferido; nas cópias, registra o que foi
 /// instalado.
 /// </param>
-public sealed record InstallStep(StepKind Kind, string Mod, string Source, string Target, string? Sha256 = null);
+public sealed record InstallStep(StepKind Kind, string Mod, string Source, string Target, string? Sha256 = null)
+{
+    internal InstallStep WithPaths(Func<string, string> translate) => this with { Source = translate(Source), Target = translate(Target) };
+}
 
 /// <summary>Tudo o que uma instalação faria, para mostrar antes de pedir a confirmação.</summary>
 public sealed record InstallPlan

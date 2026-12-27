@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SbModKit.Core;
 
 namespace SbModKit.Install;
 
@@ -66,7 +67,7 @@ public sealed record InstallRecord
     /// </summary>
     public IReadOnlyList<string>? CreatedFolders { get; init; }
 
-    public void Save(string path) => File.WriteAllText(path, JsonSerializer.Serialize(this, Options));
+    public void Save(string path) => File.WriteAllText(path, JsonSerializer.Serialize(WithPaths(HostPath.ForRecord), Options));
 
     /// <exception cref="InstallException">O arquivo não é um registro de instalação.</exception>
     public static InstallRecord Load(string path)
@@ -74,11 +75,20 @@ public sealed record InstallRecord
         try
         {
             var record = JsonSerializer.Deserialize<InstallRecord>(File.ReadAllText(path), Options);
-            return record is { Format: >= 1 and <= CurrentFormat } ? record : throw new InstallException($"{path} não é um registro de instalação que esta versão entenda.");
+            return record is { Format: >= 1 and <= CurrentFormat } ? record.WithPaths(HostPath.FromRecord) : throw new InstallException($"{path} não é um registro de instalação que esta versão entenda.");
         }
         catch (Exception e) when (e is JsonException or IOException)
         {
             throw new InstallException($"Não consegui ler o registro de instalação {path}: {e.Message}", e);
         }
     }
+
+    /// <summary>Os registros guardam os caminhos do Windows: os feitos no WSL valem na janela do programa, e os dela no WSL.</summary>
+    private InstallRecord WithPaths(Func<string, string> translate) => this with
+    {
+        Archive = Archive is null ? null : translate(Archive),
+        Steps = [.. Steps.Select(s => s.WithPaths(translate))],
+        UndoSteps = UndoSteps is null ? null : [.. UndoSteps.Select(s => s.WithPaths(translate))],
+        CreatedFolders = CreatedFolders is null ? null : [.. CreatedFolders.Select(translate)],
+    };
 }
