@@ -81,6 +81,29 @@ public class MergeScreenTests
     }
 
     [Fact]
+    public async Task A_lista_diz_quais_estao_ligados_e_quais_sao_resultado_de_juncao()
+    {
+        var kit = new FakeKit { Loose = Samples.Mod("Baixado_P", Samples.Skills) with { Enabled = false, EnabledSource = ModPackage.NotInstalled } };
+        kit.Mods.AddRange(
+        [
+            // Uma edição também é um pacote do programa, mas não junta nada.
+            Samples.Mod("AiO_edited_P", Samples.Skills) with { GeneratedAs = PackageKind.Edit },
+            Samples.Mod(Ese, Samples.Effects) with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder },
+            Samples.Mod("Junto/ZZ_Junto_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge },
+            Samples.Mod("Velho/ZZ_Velho_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge, Enabled = false, EnabledSource = ModPackage.InDisabledFolder },
+        ]);
+        var shell = new ShellViewModel(new FakePlatform(_ => kit) { PickedMod = "/baixados/Baixado.zip" });
+        await shell.StartAsync();
+        var merge = shell.Pages.OfType<MergeViewModel>().Single();
+        shell.Page = merge;
+        await merge.AddFileCommand.ExecuteAsync(null);
+
+        Assert.Equal(
+            [("Baixado_P", "não instalado", false), ("AiO_edited_P", "ligado", false), (Ese, "desligado", false), ("ZZ_Junto_P", "ligado", true), ("ZZ_Velho_P", "desligado", true)],
+            merge.Candidates.Select(c => (c.Item.Name, c.Item.State, c.Item.IsMerge)));
+    }
+
+    [Fact]
     public async Task Nome_de_outro_pacote_so_gera_depois_de_aceitar_substituir()
     {
         var (_, merge, kit) = await OpenAsync();

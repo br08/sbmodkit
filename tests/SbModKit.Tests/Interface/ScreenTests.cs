@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
@@ -205,6 +206,34 @@ public class ScreenTests
         screen.AssertNoBindingErrors();
     }
 
+    [AvaloniaFact]
+    public async Task Juntar_mods_mostra_os_ligados_os_desligados_e_os_resultados_de_juncao()
+    {
+        var kit = Kit();
+        kit.Mods[3] = kit.Mods[3] with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder };
+        kit.Mods.Add(Samples.Mod("Combate/00_Combate_P", Samples.Skills) with { CustomName = "Combate do meu jeito", GeneratedAs = PackageKind.Merge });
+        kit.Mods.Add(Samples.Mod("Antigo/ZZ_Merged_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge, Enabled = false, EnabledSource = ModPackage.InDisabledFolder });
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        screen.Pump();
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
+        var merge = Assert.IsType<MergeViewModel>(shell.Page);
+
+        Assert.Equal(["ligado", "resultado de junção"], TagsOf("Combate do meu jeito"));
+        Assert.Equal(["desligado", "resultado de junção"], TagsOf("ZZ_Merged_P"));
+        Assert.Equal(["desligado"], TagsOf("ESE-Shield_P"));
+        Assert.Equal(["ligado"], TagsOf("Eve-All-in-One-Mod_P"));
+        screen.Save("3b-juntar-ligados-e-desligados");
+        screen.AssertNoBindingErrors();
+
+        IEnumerable<string?> TagsOf(string name)
+        {
+            var candidate = merge.Candidates.Single(c => c.Item.Name == name);
+            return screen.All<Border>(b => b.DataContext == candidate && b.Classes.Contains("tag")).Select(b => b.GetVisualDescendants().OfType<TextBlock>().Single().Text);
+        }
+    }
+
     /// <summary>A tela Juntar mods continuava igual à de antes de gerar, e parecia que nada tinha acontecido.</summary>
     [AvaloniaFact]
     public async Task Instalado_o_merge_a_tela_Pacotes_abre_com_ele_no_alto()
@@ -356,7 +385,7 @@ public class ScreenTests
         Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
         try
         {
-            var (screen, shell, _) = await OpenAsync();
+            var (screen, shell, kit) = await OpenAsync();
             using var _ = screen;
             var mods = (ModsViewModel)shell.Page!;
             mods.Selected = mods.Items.Single(i => i.Mod.Id == Aio);
@@ -364,7 +393,9 @@ public class ScreenTests
             mods.Detail!.Groups[2].IsOn = false;
             shell.Tell("ZZ_Merged_P foi instalado. Para voltar atrás, use Desfazer na tela Pacotes.");
             screen.Save("9-escuro-mods");
+            kit.Mods.Add(Samples.Mod("Antigo/ZZ_Merged_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge, Enabled = false, EnabledSource = ModPackage.InDisabledFolder });
             screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
+            screen.Save("9-escuro-juntar-escolha");
             await shell.MergeAsync([mods.Items[0].Mod, mods.Items[1].Mod]);
             screen.Save("9-escuro-juntar");
             screen.AssertNoBindingErrors();
