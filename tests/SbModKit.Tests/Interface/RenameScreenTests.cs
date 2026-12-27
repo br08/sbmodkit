@@ -37,7 +37,7 @@ public sealed class RenameScreenTests : IDisposable
         Select(File);
         Assert.Null(Mods.Detail!.Item.FileName);
 
-        Screen.Click(Screen.Button("Renomear…"));
+        OpenBox();
         Screen.Save("70-renomear-aberto");
         // O nome de agora vem selecionado: dá para digitar por cima dele, sem clicar no campo.
         Assert.Equal(File, Box.Text);
@@ -76,14 +76,14 @@ public sealed class RenameScreenTests : IDisposable
         Assert.Equal($"Combate da Eve\n{Page}\nAiO/EAIO_P", item.Tip);
         Assert.True(item.Matches("all-in-one"));
 
-        Screen.Click(Screen.Button("Renomear…"));
+        OpenBox();
         Assert.Equal("Combate da Eve", Box.Text);
         Screen.Click(Screen.Button("Usar o nome do Nexus"));
         Assert.Empty(_kit.Given);
         Assert.Equal((Page, "EAIO_P"), (Mods.Detail!.Item.Name, Mods.Detail.Item.FileName));
 
         // Sem um nome dado, não há a que voltar.
-        Screen.Click(Screen.Button("Renomear…"));
+        OpenBox();
         Assert.Empty(Screen.All<Button>(b => b.Content is "Usar o nome do Nexus"));
         Screen.AssertNoBindingErrors();
     }
@@ -109,7 +109,7 @@ public sealed class RenameScreenTests : IDisposable
         Assert.True(Box.IsFocused);
         Assert.Equal("", title.SelectedText);
         Screen.Save("75-renomear-com-dois-cliques");
-        // O nome de agora vem selecionado, como pelo botão.
+        // O nome de agora vem selecionado.
         Screen.Window.KeyTextInput("Tudo junto");
         Assert.Equal("Tudo junto", Box.Text);
 
@@ -133,13 +133,13 @@ public sealed class RenameScreenTests : IDisposable
         await OpenAsync();
         Select(File);
 
-        Screen.Click(Screen.Button("Renomear…"));
+        OpenBox();
         Screen.Window.KeyTextInput("Outro");
         Screen.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         Screen.Pump();
         Assert.Empty(Boxes);
 
-        Screen.Click(Screen.Button("Renomear…"));
+        OpenBox();
         Assert.Equal(File, Box.Text);
         Box.Text = "   ";
         Screen.Pump();
@@ -148,7 +148,7 @@ public sealed class RenameScreenTests : IDisposable
         Assert.Empty(Boxes);
 
         // Guardar sem mudar nada também só fecha.
-        Screen.Click(Screen.Button("Renomear…"));
+        OpenBox();
         Screen.Click(Screen.Button("Guardar o nome"));
         Assert.Empty(Boxes);
         Assert.Empty(_kit.Given);
@@ -174,17 +174,23 @@ public sealed class RenameScreenTests : IDisposable
     public async Task O_pacote_aparece_com_o_nome_dado_na_tela_Pacotes_e_na_instalacao()
     {
         _kit.Packages.Add(Package("ZZ_Solto_P", isInstalled: false, "EAIO_P", "Traje_P"));
+        _kit.Loose = Samples.Mod("ZZ_Solto_P", Samples.Skills) with { Enabled = false, EnabledSource = ModPackage.NotInstalled };
         _kit.Packages.Add(Package(File, isInstalled: true, "EAIO_P"));
         _kit.Installations.Add(("/r/1", new InstallRecord { Package = File, StartedAt = DateTimeOffset.UnixEpoch, Steps = [], Disabled = [] }));
         await OpenAsync();
         Screen.Click(Screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
 
-        // Os dois cartões têm o botão; o primeiro é o do que ainda não foi instalado.
-        Screen.Click(Screen.Button("Renomear…"));
-        Screen.Save("72-renomear-pacote");
-        Screen.Window.KeyTextInput("Combate e trajes");
-        Screen.Click(Screen.Button("Guardar o nome"));
-        await RenameAsync(Packages.Packages[1].Rename, "Tudo junto");
+        // Dois cliques no cartão levam à tela Mods, esteja o pacote instalado ou não, e lá mais dois, no nome, o renomeiam.
+        foreach (var (file, name) in ((string, string)[])[("ZZ_Solto_P", "Combate e trajes"), (File, "Tudo junto")])
+        {
+            Screen.DoubleClick(Screen.Find<TextBlock>(t => t.DataContext is PackageItem && t.Text == file));
+            Assert.Same(Mods, _shell.Page);
+            OpenBox();
+            Screen.Save($"72-renomear-pacote-{file}");
+            Screen.Window.KeyTextInput(name);
+            Screen.Click(Screen.Button("Guardar o nome"));
+            Screen.Click(Screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        }
 
         Assert.Equal([("Combate e trajes", "ZZ_Solto_P"), ("Tudo junto", File)], Packages.Packages.Select(p => (p.Name, p.FileName)));
         Assert.Equal([false, true], Packages.Packages.Select(p => p.CanUndo));
@@ -240,10 +246,12 @@ public sealed class RenameScreenTests : IDisposable
 
     private void Select(string file) => Screen.Click(Screen.Find<ListBoxItem>(i => i.DataContext is ModItem item && item.Mod.Name == file));
 
-    private Task RenameAsync(string name) => RenameAsync(Mods.Detail!.Rename, name);
+    /// <summary>Abre o campo com dois cliques no nome do mod escolhido.</summary>
+    private void OpenBox() => Screen.DoubleClick(Screen.Find<SelectableTextBlock>(t => t.Classes.Contains("title") && t.Text == Mods.Detail!.Item.Name));
 
-    private async Task RenameAsync(RenameViewModel rename, string name)
+    private async Task RenameAsync(string name)
     {
+        var rename = Mods.Detail!.Rename;
         rename.StartCommand.Execute(null);
         rename.NewName = name;
         await rename.SaveCommand.ExecuteAsync(null);

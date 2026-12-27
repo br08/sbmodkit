@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SbModKit.App.ViewModels"
-             xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.PackagesView"
              x:DataType="vm:PackagesViewModel">
   <DockPanel Margin="20,20,20,12">
@@ -28,15 +27,11 @@
                       <Border Classes="tag" Margin="0"><TextBlock Text="{Binding State}" /></Border>
                     </StackPanel>
                     <SelectableTextBlock Text="{Binding FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <v:RenameView DataContext="{Binding Rename}" />
                     <TextBlock Classes="wrap" Text="{Binding Contents}" IsVisible="{Binding Contents, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <TextBlock Classes="muted small wrap" Text="{Binding Dates}" />
                     <TextBlock Classes="warn" Text="{Binding OutdatedText}" IsVisible="{Binding IsOutdated}" />
                   </StackPanel>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="12,0,0,0">
-                    <Panel IsVisible="{Binding HasFolder}">
-                      <Button Classes="quiet" Command="{Binding Rename.StartCommand}" IsVisible="{Binding !Rename.IsOpen}" ToolTip.Tip="Escolher o nome com que este pacote aparece no programa">Renomear…</Button>
-                    </Panel>
                     <Button Classes="quiet" Command="{Binding ShowFolderCommand}" IsVisible="{Binding HasFolder}">Abrir a pasta</Button>
                     <Button Classes="quiet" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" ToolTip.Tip="Tirar do jogo e devolver os mods que a instalação tirou">Desfazer…</Button>
                     <Button Classes="accent" Command="{Binding RebaseCommand}" IsVisible="{Binding IsOutdated}">Refazer</Button>

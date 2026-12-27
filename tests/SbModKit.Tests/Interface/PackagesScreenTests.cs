@@ -1,4 +1,3 @@
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using SbModKit.App.ViewModels;
@@ -96,7 +95,7 @@ public sealed class PackagesScreenTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task Dois_cliques_nos_botoes_e_no_campo_do_nome_nao_saem_da_tela()
+    public async Task Dois_cliques_num_botao_nao_saem_da_tela()
     {
         _kit.Mods.Add(Samples.Mod(Merged, Samples.Skills));
         _kit.Packages.Add(Package(Merged, isInstalled: true));
@@ -105,13 +104,6 @@ public sealed class PackagesScreenTests : IDisposable
 
         Screen.DoubleClick(Screen.All<Button>(b => b.DataContext is PackageItem && b.Content is "Abrir a pasta").Single());
         Assert.IsType<PackagesViewModel>(_shell.Page);
-
-        await Task.Delay(700, TestContext.Current.CancellationToken);
-        Screen.Click(Screen.Button("Renomear…"));
-        await Task.Delay(700, TestContext.Current.CancellationToken);
-        Screen.DoubleClick(Screen.Find<TextBox>(t => AutomationProperties.GetName(t) == "Nome novo"));
-        Assert.IsType<PackagesViewModel>(_shell.Page);
-        Assert.True(Assert.Single(Packages.Packages).Rename.IsOpen);
     }
 
     [AvaloniaTheory]
@@ -180,9 +172,9 @@ public sealed class PackagesScreenTests : IDisposable
         ], Packages.Packages.Select(p => (p.Name, p.State, p.Contents, p.Dates)));
         Assert.Equal(["Desfazer…"], ButtonsOf("Traje de Noite"));
         Assert.Equal(["Desfazer…"], ButtonsOf("C_edited_P"));
-        Assert.Equal(["Renomear…", "Abrir a pasta", "Desfazer…"], ButtonsOf(Merged));
-        Assert.Equal(["Renomear…", "Abrir a pasta", "Instalar…"], ButtonsOf("Novo_P"));
-        Assert.Equal(["Renomear…", "Abrir a pasta"], ButtonsOf("Copiado_P"));
+        Assert.Equal(["Abrir a pasta", "Desfazer…"], ButtonsOf(Merged));
+        Assert.Equal(["Abrir a pasta", "Instalar…"], ButtonsOf("Novo_P"));
+        Assert.Equal(["Abrir a pasta"], ButtonsOf("Copiado_P"));
         Assert.Empty(Screen.All<TextBlock>(t => t.Text == "Instalações"));
 
         Screen.Click(Screen.All<Button>(b => b.Content is "Desfazer…" && b.DataContext is PackageItem { Name: Merged }).Single());
@@ -208,7 +200,7 @@ public sealed class PackagesScreenTests : IDisposable
         var package = Assert.Single(Packages.Packages);
         Assert.EndsWith($" · instalado em {Text(Day(20))}", package.Dates);
         Assert.Equal($"Antes, instalado em {Text(Day(18))} · tirou A_P, B_P", Assert.Single(package.Older).Text);
-        Assert.Equal(["Renomear…", "Abrir a pasta", "Desfazer…"], ButtonsOf(Merged));
+        Assert.Equal(["Abrir a pasta", "Desfazer…"], ButtonsOf(Merged));
 
         Screen.Click(Screen.All<Button>(b => b.Content is "Desfazer…" && b.DataContext is InstallationItem).Single());
         Screen.Click(Screen.Button("Desfazer"));

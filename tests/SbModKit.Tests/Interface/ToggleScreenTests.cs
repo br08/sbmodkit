@@ -339,7 +339,7 @@ public sealed class ToggleScreenTests : IDisposable
         Select(Long);
         Screen.Save("37-mod-na-janela-estreita");
 
-        foreach (var control in new Control[] { Screen.Button("Renomear…"), Screen.Button("Abrir a pasta"), Screen.Button("Desligar de vez…"), Power })
+        foreach (var control in new Control[] { Screen.Button("Abrir a pasta"), Screen.Button("Desligar de vez…"), Power })
         {
             var right = control.TranslatePoint(new Point(control.Bounds.Width, 0), Screen.Window)!.Value.X;
             Assert.True(right <= Screen.Window.Width, $"{control} termina em {right}, fora da janela.");
@@ -349,7 +349,7 @@ public sealed class ToggleScreenTests : IDisposable
         Screen.Window.Width = 1280;
         Screen.Save("38-mod-na-janela-normal");
         Assert.True(TopOf(Screen.Button("Abrir a pasta")) < TopOf(Screen.Find<TextBlock>(t => t.Text == Page.Detail!.Item.Subtitle && t.FindAncestorOfType<ListBox>() is null)));
-        Assert.Equal(TopOf(Screen.Button("Renomear…")), TopOf(Screen.Button("Desligar de vez…")));
+        Assert.Equal(TopOf(Screen.Button("Abrir a pasta")), TopOf(Screen.Button("Desligar de vez…")));
         Screen.AssertNoBindingErrors();
 
         double TopOf(Control control) => control.TranslatePoint(default, Screen.Window)!.Value.Y;

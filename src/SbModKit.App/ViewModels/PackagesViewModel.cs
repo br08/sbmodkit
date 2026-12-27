@@ -34,7 +34,6 @@ public sealed partial class PackageItem : ObservableObject
         _installation = installations.FirstOrDefault();
         Older = [.. installations.Skip(1)];
         _found = [.. FindIn(mods)];
-        Rename = new RenameViewModel(shell, File, Name, kit.Names.GivenTo(File));
     }
 
     /// <summary>A cópia mais nova; nula num download, e num pacote de que só sobrou o registro da instalação.</summary>
@@ -55,8 +54,6 @@ public sealed partial class PackageItem : ObservableObject
 
     /// <summary>O nome do arquivo, embaixo do outro; nulo se o de cima já é ele.</summary>
     public string? FileName => Name == File ? null : File;
-
-    public RenameViewModel Rename { get; }
 
     /// <summary>De que mods ele é feito, ou quais vieram no download; nulo se só há o registro de um pacote.</summary>
     public string? Contents
