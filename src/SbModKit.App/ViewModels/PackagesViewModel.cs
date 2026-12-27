@@ -234,6 +234,12 @@ public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageV
     [ObservableProperty]
     public partial bool IsEmpty { get; set; }
 
+    /// <summary>A lista deve voltar ao alto, onde está o que mudou por último.</summary>
+    public event Action? NewestWanted;
+
+    /// <summary>Mostra o pacote que acabou de ser instalado, ainda que a lista estivesse rolada.</summary>
+    public void ShowNewest() => NewestWanted?.Invoke();
+
     [RelayCommand]
     private Task ShowFolderAsync()
     {

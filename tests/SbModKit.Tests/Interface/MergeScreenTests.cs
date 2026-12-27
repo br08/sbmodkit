@@ -157,6 +157,7 @@ public class MergeScreenTests
         Assert.Empty(kit.Published);
         Assert.Empty(kit.Installed);
         // Dá para mudar de ideia sem decidir tudo de novo.
+        Assert.Same(merge, shell.Page);
         Assert.True(merge.IsReviewing);
         Assert.Equal(0, merge.Remaining);
         Assert.True(merge.GenerateCommand.CanExecute(null));
@@ -187,6 +188,9 @@ public class MergeScreenTests
 
         kit.Clashes.Clear();
         await shell.Dialog!.ConfirmCommand.ExecuteAsync(null);
+        // A instalação leva à tela Pacotes; o nome é conferido na volta a esta.
+        shell.Page = merge;
+        await merge.ShowAsync();
 
         Assert.False(merge.HasClash);
         Assert.False(merge.Replaces);
