@@ -70,59 +70,61 @@ public sealed class ToggleTests : IDisposable
     [Fact]
     public void Em_qualquer_instalacao_religar_desfazer_falhar_e_parar_deixam_tudo_como_era()
     {
-        var (switched, copies) = (0, 0);
-        for (var seed = 0; seed < 400; seed++)
+        var copies = RandomInstalls.Run<ToggleTests, bool>(400, (install, seed) => install.GoAndComeBack(seed));
+        Assert.True(copies.Count > 300, $"Só {copies.Count} sorteios desligaram algo.");
+        Assert.True(copies.Count(c => c) > 50, $"Só {copies.Count(c => c)} sorteios disputaram o lugar em ~mods_disabled.");
+    }
+
+    /// <summary>Uma instalação sorteada.</summary>
+    /// <returns>Se um mod achou o lugar dele ocupado em <c>~mods_disabled</c>; nulo se não havia o que desligar.</returns>
+    private bool? GoAndComeBack(int seed)
+    {
+        var random = new Random(seed);
+        foreach (var folder in (string[])[_game.Paks, _root.Combine("registros")]) if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        Populate(random);
+        var before = DiskMods.Snapshot(_game.Paks);
+        var chosen = Scan().Where(m => m.Enabled && random.Next(3) > 0).ToList();
+        if (chosen.Count == 0) return null;
+        var plan = _installer.PlanToggle([.. chosen.Select(m => new ModToggle(m, false))]);
+        AssertSame(seed, before);
+        Assert.Equal(chosen.Count * 3, plan.Steps.Count);
+
+        // Falha: alguém põe um arquivo no lugar depois do plano.
+        var blocked = plan.Steps[random.Next(plan.Steps.Count)].Target;
+        var made = Parents(blocked).Where(d => !Directory.Exists(d)).ToList();
+        Directory.CreateDirectory(Path.GetDirectoryName(blocked)!);
+        File.WriteAllText(blocked, "outro");
+        var withOther = DiskMods.Snapshot(_game.Paks);
+        Assert.StartsWith("A mudança dos mods ligados falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Switch(plan, plan.Code); }).Message);
+        Assert.Equal(withOther, DiskMods.Snapshot(_game.Paks));
+        File.Delete(blocked);
+        foreach (var folder in made) Directory.Delete(folder);
+
+        // Para no meio, e desfazer retoma.
+        var record = _root.Combine("registros", "parou" + SwitchRecord.FileSuffix);
+        new SwitchRecord { Profile = "", StartedAt = DateTimeOffset.Now, Steps = plan.Steps, Mods = plan.Mods, CreatedFolders = [.. plan.Steps.SelectMany(s => Parents(s.Target)).Distinct().Where(d => !Directory.Exists(d))] }.Save(record);
+        foreach (var step in plan.Steps.Take(random.Next(1, plan.Steps.Count)))
         {
-            var random = new Random(seed);
-            foreach (var folder in (string[])[_game.Paks, _root.Combine("registros")]) if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
-            Populate(random);
-            var before = DiskMods.Snapshot(_game.Paks);
-            var chosen = Scan().Where(m => m.Enabled && random.Next(3) > 0).ToList();
-            if (chosen.Count == 0) continue;
-            switched++;
-            var plan = _installer.PlanToggle([.. chosen.Select(m => new ModToggle(m, false))]);
-            AssertSame(seed, before);
-            Assert.Equal(chosen.Count * 3, plan.Steps.Count);
-            if (plan.Steps.Any(s => s.Target.Contains("outra cópia", StringComparison.Ordinal))) copies++;
-
-            // Falha: alguém põe um arquivo no lugar depois do plano.
-            var blocked = plan.Steps[random.Next(plan.Steps.Count)].Target;
-            var made = Parents(blocked).Where(d => !Directory.Exists(d)).ToList();
-            Directory.CreateDirectory(Path.GetDirectoryName(blocked)!);
-            File.WriteAllText(blocked, "outro");
-            var withOther = DiskMods.Snapshot(_game.Paks);
-            Assert.StartsWith("A mudança dos mods ligados falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Switch(plan, plan.Code); }).Message);
-            Assert.Equal(withOther, DiskMods.Snapshot(_game.Paks));
-            File.Delete(blocked);
-            foreach (var folder in made) Directory.Delete(folder);
-
-            // Para no meio, e desfazer retoma.
-            var record = _root.Combine("registros", "parou" + SwitchRecord.FileSuffix);
-            new SwitchRecord { Profile = "", StartedAt = DateTimeOffset.Now, Steps = plan.Steps, Mods = plan.Mods, CreatedFolders = [.. plan.Steps.SelectMany(s => Parents(s.Target)).Distinct().Where(d => !Directory.Exists(d))] }.Save(record);
-            foreach (var step in plan.Steps.Take(random.Next(1, plan.Steps.Count)))
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(step.Target)!);
-                File.Move(step.Source, step.Target);
-            }
-            Assert.StartsWith("A mudança dos mods ligados, de ", Assert.Throws<InstallException>(() => _installer.PlanToggle([])).Message);
-            _installer.SwitchBack(record, _installer.PlanSwitchBack(record).Code);
-            AssertSame(seed, before);
-
-            // Desligar e desfazer.
-            var path = _installer.Switch(plan, plan.Code);
-            var after = Scan();
-            Assert.Equal(chosen.Count, after.Count(m => plan.Steps.Select(s => s.Target).Contains(m.Files[0])));
-            Assert.Equal(_count - chosen.Count, after.Count(m => m.Enabled));
-            _installer.SwitchBack(path, _installer.PlanSwitchBack(path).Code);
-            AssertSame(seed, before);
-
-            // Desligar e religar.
-            _installer.Switch(plan, plan.Code);
-            Toggle(true, [.. Scan().Where(m => plan.Steps.Any(s => s.Target == m.Files[0]))]);
-            AssertSame(seed, before);
+            Directory.CreateDirectory(Path.GetDirectoryName(step.Target)!);
+            File.Move(step.Source, step.Target);
         }
-        Assert.True(switched > 300, $"Só {switched} sorteios desligaram algo.");
-        Assert.True(copies > 50, $"Só {copies} sorteios disputaram o lugar em ~mods_disabled.");
+        Assert.StartsWith("A mudança dos mods ligados, de ", Assert.Throws<InstallException>(() => _installer.PlanToggle([])).Message);
+        _installer.SwitchBack(record, _installer.PlanSwitchBack(record).Code);
+        AssertSame(seed, before);
+
+        // Desligar e desfazer.
+        var path = _installer.Switch(plan, plan.Code);
+        var after = Scan();
+        Assert.Equal(chosen.Count, after.Count(m => plan.Steps.Select(s => s.Target).Contains(m.Files[0])));
+        Assert.Equal(_count - chosen.Count, after.Count(m => m.Enabled));
+        _installer.SwitchBack(path, _installer.PlanSwitchBack(path).Code);
+        AssertSame(seed, before);
+
+        // Desligar e religar.
+        _installer.Switch(plan, plan.Code);
+        Toggle(true, [.. Scan().Where(m => plan.Steps.Any(s => s.Target == m.Files[0]))]);
+        AssertSame(seed, before);
+        return plan.Steps.Any(s => s.Target.Contains("outra cópia", StringComparison.Ordinal));
     }
 
     private int _count;
