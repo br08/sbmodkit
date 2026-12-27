@@ -21,7 +21,7 @@ internal static class FoldersCommand
                 return CliContext.Ok;
             }
             AnsiConsole.MarkupLine("[bold]Dar às pastas o nome dos mods[/]:");
-            if (!Confirm(preview, workspace.Game, parse)) return CliContext.NeedsDecision;
+            if (!await ConfirmAsync(preview, workspace.Game, parse, cancellation)) return CliContext.NeedsDecision;
             workspace.Profiles.Execute(preview, preview.Plan.Code);
             AnsiConsole.MarkupLine("[green]Feito.[/] A pasta de cada mod agora tem o nome dele. Para desfazer:");
             CliContext.WriteUnwrapped("  sbmod profile undo");
@@ -30,12 +30,12 @@ internal static class FoldersCommand
         return command;
     }
 
-    /// <summary>Mostra que pastas mudam de nome e o que isso muda no jogo, e diz se o usuário já confirmou.</summary>
-    public static bool Confirm(SwitchPreview preview, GameLayout game, ParseResult parse)
+    /// <summary>Mostra que pastas mudam de nome e o que isso muda no jogo, e pede a confirmação.</summary>
+    public static Task<bool> ConfirmAsync(SwitchPreview preview, GameLayout game, ParseResult parse, CancellationToken cancellation)
     {
         Print(preview.Plan, game);
         foreach (var note in preview.Notes) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {note}");
-        return Confirmation.IsGiven(parse, preview.Plan.Code, FolderText.Promise);
+        return Confirmation.IsGivenAsync(parse, preview.Plan.Code, FolderText.Promise, cancellation);
     }
 
     public static void Print(SwitchPlan plan, GameLayout game)

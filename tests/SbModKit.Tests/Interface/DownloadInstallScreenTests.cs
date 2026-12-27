@@ -45,12 +45,10 @@ public class DownloadInstallScreenTests
         Assert.False(dialog.HasRivals);
         Assert.Empty(dialog.Notes);
         Assert.DoesNotContain("cache", dialog.FilesText);
-        // Sem dizer que o jogo está fechado, nada acontece.
-        Assert.False(dialog.ConfirmCommand.CanExecute(null));
+        // Até aqui, só o plano.
         Assert.Equal(before, DiskMods.Snapshot(kit.Game.Root));
         screen.Save("10g-downloads-instalar-um");
 
-        dialog.IsGameClosed = true;
         await dialog.ConfirmCommand.ExecuteAsync(null);
         screen.Pump();
 
@@ -70,7 +68,6 @@ public class DownloadInstallScreenTests
         Assert.Equal("é apagado de ~mods/Traje_P; o arquivo baixado continua na pasta de downloads", Assert.Single(shell.Dialog!.Lines).Text.Replace('\\', '/'));
         Assert.False(shell.Dialog.NeedsBackupChoice);
         screen.Save("10h-downloads-desfazer");
-        shell.Dialog.IsGameClosed = true;
         await shell.Dialog.ConfirmCommand.ExecuteAsync(null);
 
         Assert.Equal(before, DiskMods.Snapshot(kit.Game.Root));
@@ -114,7 +111,6 @@ public class DownloadInstallScreenTests
         Assert.Equal([("Outro_P", false), ("Rosa_P", true)], dialog.Lines.Select(l => (l.Mod, l.IsEntering)));
         Assert.True(dialog.ShowsMethods);
         screen.Save("10j-downloads-instalar-com-rival");
-        dialog.IsGameClosed = true;
         await dialog.ConfirmCommand.ExecuteAsync(null);
 
         Assert.Equal(["Cabelos/Luva_P", "Rosa_P/Rosa_P"], DiskMods.Scan(kit.Game).Where(m => m.Enabled).Select(m => m.Id));
@@ -140,7 +136,6 @@ public class DownloadInstallScreenTests
         rival.IsLeaving = true;
         await screen.WaitAsync();
         Assert.Equal(["sai de ~mods e vai para ~mods_disabled", "entra em ~mods/Traje_P"], shell.Dialog.Lines.Select(l => l.Text.Replace('\\', '/')));
-        shell.Dialog.IsGameClosed = true;
         await shell.Dialog.ConfirmCommand.ExecuteAsync(null);
 
         Assert.Equal([("Traje_P/Traje_P", "versão 2", true), ("Traje_P/Traje_P", "versão 1", false)], DiskMods.Scan(kit.Game).OrderByDescending(m => m.Enabled).Select(m => (m.Id, m.Fingerprint, m.Enabled)));
@@ -208,8 +203,7 @@ public class DownloadInstallScreenTests
         using var _ = screen;
         downloads.Selected = downloads.Items.Single();
         await downloads.Detail!.InstallCommand.ExecuteAsync(null);
-        shell.Dialog!.IsGameClosed = true;
-        await shell.Dialog.ConfirmCommand.ExecuteAsync(null);
+        await shell.Dialog!.ConfirmCommand.ExecuteAsync(null);
         File.Delete(download.File);
 
         await shell.RollbackAsync(Assert.Single(await kit.FindInstallationsAsync(TestContext.Current.CancellationToken)).Path);
@@ -217,7 +211,6 @@ public class DownloadInstallScreenTests
         var dialog = shell.Dialog!;
         Assert.StartsWith("3 arquivos não existem iguais em nenhum outro lugar (Traje_P.pak, Traje_P.ucas, Traje_P.utoc): mudaram depois da instalação, ou Traje-12-1-0-1755820800.zip não está mais", dialog.BackupOffer);
         Assert.Equal("é apagado de ~mods/Traje_P, e não fica outra cópia", Assert.Single(dialog.Lines).Text.Replace('\\', '/'));
-        dialog.IsGameClosed = true;
         Assert.False(dialog.ConfirmCommand.CanExecute(null));
         screen.Save("10m-downloads-desfazer-sem-copia");
         dialog.AcceptsLoss = true;

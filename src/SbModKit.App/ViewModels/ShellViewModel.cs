@@ -76,17 +76,43 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         return !IsWritingGame;
     }
 
-    private async Task<bool> WriteGameAsync(string text, Func<Task> action)
+    /// <summary>
+    /// Executa o plano que o usuário confirmou. Com o jogo aberto, nada é feito: a janela de confirmação continua aberta e
+    /// diz por quê, e confirmar de novo olha outra vez.
+    /// </summary>
+    /// <param name="failed">O que fazer se a mudança começou e não terminou.</param>
+    /// <returns>Verdadeiro se terminou.</returns>
+    private async Task<bool> WriteGameAsync(string text, Func<Task> action, Func<Task>? failed = null)
     {
+        // O recado da tentativa anterior já não vale. O do jogo aberto só está na janela de confirmação.
+        Notice = null;
+        TellDialog(null);
+        var isOpen = false;
+        var isDone = false;
         IsWritingGame = true;
         try
         {
-            return await RunAsync(text, _ => action(), canCancel: false);
+            isDone = await RunAsync(
+                text,
+                async _ =>
+                {
+                    isOpen = await _platform.IsGameRunningAsync();
+                    if (!isOpen) await action();
+                },
+                canCancel: false);
         }
         finally
         {
             IsWritingGame = false;
         }
+        if (isOpen)
+        {
+            // Só na janela de confirmação: se o usuário desistir da mudança, o aviso sai junto com ela.
+            TellDialog(new Notice("O Stellar Blade está aberto, e nada foi mudado. Feche o jogo e confirme de novo.", IsError: true));
+            return false;
+        }
+        if (!isDone && failed is not null) await failed();
+        return isDone;
     }
 
     private void ShowBusy()
@@ -100,10 +126,12 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public partial Notice? Notice { get; set; }
 
     /// <summary>Com a confirmação aberta, a faixa do alto fica apagada atrás dela; o recado aparece também na janela.</summary>
-    partial void OnNoticeChanged(Notice? value)
+    partial void OnNoticeChanged(Notice? value) => TellDialog(value);
+
+    private void TellDialog(Notice? notice)
     {
-        Dialog?.Notice = value;
-        SwitchDialog?.Notice = value;
+        Dialog?.Notice = notice;
+        SwitchDialog?.Notice = notice;
     }
 
     [ObservableProperty]
@@ -531,14 +559,15 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
         async Task ConfirmAsync()
         {
-            if (await WriteGameAsync(writing, () => _kit!.SwitchAsync(preview)))
-            {
-                finished?.Invoke();
-                await FinishAsync(done);
-                return;
-            }
-            // A janela continua aberta com o motivo. Atrás dela, a lista já mostra como a pasta ficou: se nem a volta deu
-            // certo, é lá que a troca pode ser desfeita.
+            if (!await WriteGameAsync(writing, () => _kit!.SwitchAsync(preview), ShowFolderAsItIsAsync)) return;
+            finished?.Invoke();
+            await FinishAsync(done);
+        }
+
+        // A janela continua aberta com o motivo. Atrás dela, a lista já mostra como a pasta ficou: se nem a volta deu certo,
+        // é lá que a troca pode ser desfeita.
+        async Task ShowFolderAsItIsAsync()
+        {
             Refresh();
             await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
             if (Page is not null) await Page.ShowAsync();

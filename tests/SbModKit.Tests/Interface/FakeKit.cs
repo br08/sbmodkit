@@ -332,6 +332,10 @@ internal sealed class FakePlatform(Func<string?, IModKit> open) : IPlatform
         return Task.FromResult(open(folder));
     }
 
+    public bool IsGameRunning { get; set; }
+
+    public Task<bool> IsGameRunningAsync() => Task.FromResult(IsGameRunning);
+
     public void SaveGameFolder(string folder) => Saved.Add(folder);
 
     public List<string> SavedDownloads { get; } = [];

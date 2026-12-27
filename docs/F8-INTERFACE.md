@@ -2,7 +2,7 @@
 
 A interface faz o mesmo que a linha de comando, numa janela só, com seis telas: **Mods**, **Downloads**, **Arquivos em comum**, **Juntar mods**, **Pacotes** e **Perfis**. Ela usa o mesmo workspace, então os pacotes, as regras de merge e as verificações são os mesmos.
 
-Nada vai para a pasta do jogo sem você ver o que muda, marcar que o jogo está fechado e confirmar.
+Nada vai para a pasta do jogo sem você ver o que muda e confirmar. Se o Stellar Blade estiver aberto na hora de confirmar, o programa avisa e não muda nada: feche o jogo e confirme de novo.
 
 ## Como abrir
 
@@ -83,7 +83,7 @@ Embaixo, as instalações feitas pelo programa, com **Desfazer…**.
 
 Os conjuntos de mods guardados, com o que trocar para cada um faria e a marca **Em uso** no que está ligado. Se faltam mods de um perfil, ou se algum foi atualizado, a lista diz quais. Em cima, quantos mods estão ligados e um campo para guardar esse conjunto; um nome já usado pede **Guardar por cima dele**. A última mudança, seja uma troca de perfil, um mod ligado, desligado ou renomeado, ou a mudança do nome das pastas, tem **Desfazer…**, e cada perfil pode mudar de nome ou ser apagado, sem mexer nos mods.
 
-**Trocar…** abre a confirmação, com o que entra, o que sai e cada arquivo, e só vale com **O jogo está fechado** marcado. Se o conjunto de agora não está em nenhum perfil, ela oferece guardá-lo antes. As regras da troca estão em [F9-PERFIS.md](F9-PERFIS.md).
+**Trocar…** abre a confirmação, com o que entra, o que sai e cada arquivo, e só troca com o jogo fechado. Se o conjunto de agora não está em nenhum perfil, ela oferece guardá-lo antes. As regras da troca estão em [F9-PERFIS.md](F9-PERFIS.md).
 
 ### A confirmação de instalação
 
@@ -93,7 +93,7 @@ Na instalação, a janela pergunta como os mods que saem deixam de valer: **Move
 
 Numa reinstalação, a versão do pacote que já está instalada é apagada de `~mods`, porque reinstalar não é desativar. A janela oferece **Guardar uma cópia em…**, que a manda antes para uma pasta que você escolher, e avisa, em amarelo, quando ela não existe em nenhum outro lugar. Nesse caso, **Instalar** só funciona com uma pasta escolhida ou com **Instalar sem guardar** marcado. A escolha aparece num quadro azul, com a pasta; a cópia é feita ao instalar, e o recado do fim diz onde ela ficou. Se a versão instalada tem os mesmos arquivos de jogo que a nova, a janela diz que para o jogo nada muda. O rodapé da janela diz o que acontece com o que sai; com zip, que os originais só saem depois que o zip é relido e conferido.
 
-Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma caixa para tirá-los também; marcar uma refaz o plano. Embaixo de cada um, uma linha diz quem valeria nesses arquivos se ele ficar: ele ou o pacote. O botão de confirmar só funciona depois de marcar **O jogo está fechado**. Um recado que chega com a janela aberta, como o de uma pasta recusada, aparece nela, acima dessa caixa.
+Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma caixa para tirá-los também; marcar uma refaz o plano. Embaixo de cada um, uma linha diz quem valeria nesses arquivos se ele ficar: ele ou o pacote. Ao confirmar, o programa olha se o Stellar Blade está aberto. Se estiver, nada muda, e a janela continua aberta com o aviso, para confirmar de novo depois de fechar o jogo. Um recado que chega com a janela aberta, como esse ou o de uma pasta recusada, aparece nela, acima dos botões.
 
 ## Onde ficam as coisas
 

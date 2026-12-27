@@ -10,7 +10,7 @@ Na janela, tela **Perfis**:
 
 1. Dê um nome ao conjunto que está ligado e use **Guardar o conjunto de agora**.
 2. Monte outro conjunto, ligando e desligando mods na tela **Mods** ([F9-LIGAR.md](F9-LIGAR.md)) ou à mão, e guarde-o com outro nome. Se mexer à mão, para o programa ler a pasta de novo, use o botão de recarregar.
-3. Daí em diante, **Trocar…** leva de um para o outro. A janela mostra o que entra e o que sai, e só troca depois de você marcar que o jogo está fechado e confirmar.
+3. Daí em diante, **Trocar…** leva de um para o outro. A janela mostra o que entra e o que sai, e só troca depois de você confirmar, com o jogo fechado. Se ele estiver aberto, a janela avisa e nada muda.
 
 Na linha de comando:
 
@@ -22,6 +22,8 @@ sbmod profile undo                     desfaz a última troca, ou o último togg
 sbmod profile rename "Combate" "Luta"  muda o nome
 sbmod profile delete "Luta"            apaga o perfil; os mods ficam onde estão
 ```
+
+Aqui também a troca só acontece com o jogo fechado: com ele aberto, o comando avisa e não muda nada.
 
 Para desligar um mod à mão, sem tirá-lo de `Paks`, ponha `.disabled` no fim do nome dos três arquivos dele. Arrastá-lo para `~mods_disabled` sem mudar o nome não basta: o jogo procura mods em todas as subpastas de `Paks`. O programa aponta os que estão assim.
 

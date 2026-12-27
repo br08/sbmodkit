@@ -30,7 +30,10 @@ public sealed record GameLayout(string Root)
 
     public string Binaries => Path.Combine(Root, "SB", "Binaries", "Win64");
 
-    public string Executable => Path.Combine(Binaries, "SB-Win64-Shipping.exe");
+    public string Executable => Path.Combine(Binaries, ExecutableName);
+
+    /// <summary>O programa que fica aberto enquanto se joga. O <c>SB.exe</c> da pasta do jogo só o inicia.</summary>
+    public const string ExecutableName = "SB-Win64-Shipping.exe";
 
     public string Ue4ssMods => Path.Combine(Binaries, "ue4ss", "Mods");
 

@@ -9,6 +9,9 @@ public interface IPlatform
     /// <param name="progress">Recebe um texto antes de cada etapa demorada, agora e nas operações seguintes.</param>
     Task<IModKit> OpenGameAsync(string? folder, IProgress<string> progress, CancellationToken cancellation);
 
+    /// <summary>Verdadeiro se o jogo está aberto agora.</summary>
+    Task<bool> IsGameRunningAsync();
+
     void SaveGameFolder(string folder);
 
     /// <summary>Guarda a pasta dos pacotes gerados, para as próximas vezes.</summary>

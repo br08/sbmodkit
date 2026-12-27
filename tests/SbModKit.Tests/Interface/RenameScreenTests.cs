@@ -195,7 +195,6 @@ public sealed class RenameScreenTests : IDisposable
         // Os caminhos continuam os dos arquivos.
         Assert.Contains("ZZ_Solto_P.utoc", _shell.Dialog.FilesText);
         Screen.Save("74-instalar-renomeado");
-        _shell.Dialog.IsGameClosed = true;
         await _shell.Dialog.ConfirmCommand.ExecuteAsync(null);
         Assert.StartsWith("Combate e trajes foi instalado.", _shell.Notice?.Text);
         Assert.Equal("ZZ_Solto_P", Assert.Single(_kit.Installed).Package);

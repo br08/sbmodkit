@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using SbModKit.Core;
 using SbModKit.Install;
+using SbModKit.Toolchain;
 using SbModKit.Workspace;
 
 namespace SbModKit.App.Services;
@@ -17,6 +19,8 @@ internal sealed class DesktopPlatform(Func<TopLevel> window) : IPlatform
             return new WorkspaceModKit(await SbWorkspace.OpenAsync(new WorkspaceOptions { Game = folder, DefaultOutput = output }, progress.Report, cancellation));
         },
         cancellation);
+
+    public Task<bool> IsGameRunningAsync() => Task.Run(() => GameProcess.IsRunningAsync(GameLayout.ExecutableName));
 
     public void SaveGameFolder(string folder) => WorkspaceOptions.SaveGame(folder);
 

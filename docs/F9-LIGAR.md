@@ -9,7 +9,7 @@ Um botão na tela **Mods**, e um comando, para ligar e desligar cada mod sem mex
 Na janela, tela **Mods**:
 
 1. Escolha o mod e use **Desligar…** ou **Ligar…**, ao lado do nome dele. O filtro **Desligados** mostra só os que estão desligados.
-2. A confirmação diz o que muda em outros mods e mostra cada arquivo. Ela só vale com **O jogo está fechado** marcado.
+2. A confirmação diz o que muda em outros mods e mostra cada arquivo. Se o jogo estiver aberto quando você confirmar, a janela avisa e nada muda.
 3. Para voltar atrás, use o botão contrário no mesmo mod, ou **Desfazer…** em **Última mudança**, na tela **Perfis**.
 
 Na tela **Arquivos em comum**, quando a frase do cartão diz para desligar um mod, há um botão que faz isso.
@@ -23,7 +23,7 @@ sbmod toggle --off "Azul_P" --on "Verde_P"   troca um pelo outro, na mesma mudan
 sbmod profile undo                           desfaz a última mudança
 ```
 
-`--on` e `--off` aceitam vários mods, cada um pelo nome, por um trecho dele ou pelo caminho do `.pak`.
+`--on` e `--off` aceitam vários mods, cada um pelo nome, por um trecho dele ou pelo caminho do `.pak`. Com o jogo aberto, o comando também avisa e não muda nada.
 
 ## O que acontece com os arquivos
 

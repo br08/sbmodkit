@@ -66,9 +66,7 @@ public sealed class ProfilesScreenTests : IDisposable
         Assert.Contains("1 mod deixa de valer", Texts());
         // O de agora é o Fotos: não há o que oferecer guardar.
         Assert.False(_shell.SwitchDialog!.OffersSave);
-        Assert.False(Screen.Button("Trocar").IsEffectivelyEnabled);
         Screen.Save("21-trocar-de-perfil");
-        CloseGame();
         await ClickAsync("Trocar");
 
         Assert.Null(_shell.SwitchDialog);
@@ -78,7 +76,6 @@ public sealed class ProfilesScreenTests : IDisposable
         Screen.Save("22-perfis-depois-da-troca");
 
         await ClickAsync("Trocar…");
-        CloseGame();
         await ClickAsync("Trocar");
         Assert.Equal(photos, DiskMods.Snapshot(_kit.Game.Mods));
         Screen.AssertNoBindingErrors();
@@ -106,14 +103,12 @@ public sealed class ProfilesScreenTests : IDisposable
         await ClickAsync("Guardar antes");
         Assert.False(_shell.SwitchDialog.OffersSave);
         Assert.Equal(["Dois", "Um"], Page.Profiles.Select(p => p.Name));
-        CloseGame();
         await ClickAsync("Trocar");
         Assert.False(File.Exists(Path.Combine(_kit.Game.Mods, "B_P.pak")));
 
         Screen.Button("Desfazer…");
         await ClickAsync("Desfazer…");
         Assert.Contains("Desfazer a troca de perfil", Texts());
-        CloseGame();
         await ClickAsync("Desfazer");
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
         Assert.Equal("A troca foi desfeita: os mods estão como antes dela.", _shell.Notice?.Text);
@@ -156,7 +151,6 @@ public sealed class ProfilesScreenTests : IDisposable
         File.WriteAllText(Path.Combine(_kit.Game.Paks, target), "outro");
         var before = DiskMods.Snapshot(_kit.Game.Paks);
 
-        CloseGame();
         await ClickAsync("Trocar");
 
         Assert.NotNull(_shell.SwitchDialog);
@@ -219,7 +213,6 @@ public sealed class ProfilesScreenTests : IDisposable
         Assert.Contains("1 mod foi atualizado depois que o perfil foi guardado, e vale a versão de agora: Traje_P.", Texts());
         Screen.Window.RequestedThemeVariant = ThemeVariant.Dark;
         Screen.Save("26-trocar-com-diferencas");
-        CloseGame();
         await ClickAsync("Trocar");
         Assert.True(Assert.Single(Page.Profiles).IsInUse);
         Assert.False(Page.Profiles[0].CanUse);
@@ -291,12 +284,6 @@ public sealed class ProfilesScreenTests : IDisposable
         box.SelectAll();
         Screen.Window.KeyTextInput(text);
         Screen.Pump();
-    }
-
-    private void CloseGame()
-    {
-        Screen.Pump();
-        Screen.Click(Screen.Find<CheckBox>(c => c.Content is "O jogo está fechado"));
     }
 
     private Task ClickAsync(string button)

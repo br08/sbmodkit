@@ -258,10 +258,6 @@ public sealed partial class InstallViewModel : ObservableObject
     [ObservableProperty]
     public partial string Promise { get; set; } = "";
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
-    public partial bool IsGameClosed { get; set; }
-
     partial void OnMethodChanged(DisableMethod value) => _ = MethodChanged?.Invoke();
 
     public void Show(InstallPlan plan)
@@ -420,7 +416,7 @@ public sealed partial class InstallViewModel : ObservableObject
     /// Só confirma o plano que está na tela, feito com o método e a escolha de apagar o pacote que estão marcados, e com
     /// um destino para a versão que se perderia.
     /// </summary>
-    private bool CanConfirm => IsGameClosed && Plan is not null && !NeedsBackupChoice && (!CanChooseMethod || Plan.Method == Method) && (Plan.PackageFiles.Count > 0) == DeletesPackage;
+    private bool CanConfirm => Plan is not null && !NeedsBackupChoice && (!CanChooseMethod || Plan.Method == Method) && (Plan.PackageFiles.Count > 0) == DeletesPackage;
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]
     private Task ConfirmAsync() => _confirm(Plan!);

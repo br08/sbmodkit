@@ -16,7 +16,6 @@
             </DataTemplate>
           </ContentControl.ContentTemplate>
         </ContentControl>
-        <CheckBox IsChecked="{Binding IsGameClosed}">O jogo está fechado</CheckBox>
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
           <Button Command="{Binding CancelCommand}" IsCancel="True">Agora não</Button>
           <Button Classes="accent" Command="{Binding ConfirmCommand}" Content="{Binding Action}" />

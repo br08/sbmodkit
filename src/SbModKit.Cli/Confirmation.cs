@@ -1,4 +1,6 @@
 using System.CommandLine;
+using SbModKit.Core;
+using SbModKit.Toolchain;
 using Spectre.Console;
 
 namespace SbModKit.Cli;
@@ -13,24 +15,48 @@ internal static class Confirmation
         Description = "Código que confirma o plano sem perguntar. O comando o mostra quando não há terminal para digitar.", HelpName = "código",
     };
 
+    /// <summary>
+    /// Pede a confirmação e, com ela dada, olha se o jogo está aberto: é logo antes de os arquivos mudarem que isso importa.
+    /// </summary>
     /// <param name="code">O código do plano que acabou de ser mostrado.</param>
     /// <param name="promise">O que acontece com os arquivos que saem, dito antes da pergunta.</param>
-    public static bool IsGiven(ParseResult parse, string code, string promise)
+    /// <returns>Verdadeiro se o usuário confirmou e o jogo está fechado.</returns>
+    public static Task<bool> IsGivenAsync(ParseResult parse, string code, string promise, CancellationToken cancellation) => IsGivenAsync(
+        parse.GetValue(Option),
+        code,
+        promise,
+        AnsiConsole.Profile.Capabilities.Interactive && !Console.IsInputRedirected ? Ask : null,
+        () => GameProcess.IsRunningAsync(GameLayout.ExecutableName, cancellation));
+
+    /// <param name="given">O código que veio na linha de comando; nulo se não veio.</param>
+    /// <param name="ask">Pergunta ao usuário e devolve o que ele digitou; nulo se não há terminal.</param>
+    internal static async Task<bool> IsGivenAsync(string? given, string code, string promise, Func<string>? ask, Func<Task<bool>> isGameRunning)
     {
-        if (parse.GetValue(Option) is { } given)
+        if (given is not null)
         {
-            if (given == code) return true;
-            AnsiConsole.MarkupLineInterpolated($"[yellow]O código {given} não é o deste plano.[/] Nada foi feito. Confira o plano acima e, se estiver certo, rode de novo com --confirm {code}");
+            if (given != code)
+            {
+                AnsiConsole.MarkupLineInterpolated($"[yellow]O código {given} não é o deste plano.[/] Nada foi feito. Confira o plano acima e, se estiver certo, rode de novo com --confirm {code}");
+                return false;
+            }
+            if (!await isGameRunning()) return true;
+            AnsiConsole.MarkupLineInterpolated($"[yellow]O Stellar Blade está aberto, e nada foi mudado.[/] Feche o jogo e rode de novo com --confirm {code}");
             return false;
         }
-        if (!AnsiConsole.Profile.Capabilities.Interactive || Console.IsInputRedirected)
+        if (ask is null)
         {
             AnsiConsole.MarkupLineInterpolated($"Nada foi feito. Para confirmar este plano, rode de novo com [bold]--confirm {code}[/]");
             return false;
         }
-        AnsiConsole.MarkupLineInterpolated($"Feche o jogo antes de continuar. {promise}");
-        if (AnsiConsole.Prompt(new TextPrompt<string>($"Digite [bold]{Yes}[/] para confirmar:").AllowEmpty()).Trim().Equals(Yes, StringComparison.OrdinalIgnoreCase)) return true;
+        AnsiConsole.MarkupLineInterpolated($"{promise}");
+        while (ask().Trim().Equals(Yes, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!await isGameRunning()) return true;
+            AnsiConsole.MarkupLine("[yellow]O Stellar Blade está aberto, e nada foi mudado.[/] Feche o jogo e confirme de novo, ou só tecle Enter para desistir.");
+        }
         AnsiConsole.MarkupLine("Nada foi feito.");
         return false;
     }
+
+    private static string Ask() => AnsiConsole.Prompt(new TextPrompt<string>($"Digite [bold]{Yes}[/] para confirmar:").AllowEmpty());
 }

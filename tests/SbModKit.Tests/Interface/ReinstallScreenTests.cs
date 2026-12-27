@@ -50,7 +50,6 @@ public sealed class ReinstallScreenTests : IDisposable
         var backup = Path.Combine(Output, Package + " (2)");
         Assert.Contains($"Ao instalar, a versão anterior vai para {backup}, antes de a nova entrar.", Texts());
         Screen.Save("10-reinstalar-com-copia");
-        CloseGame();
         await ClickAsync("Instalar");
 
         Assert.Equal("v1.ucas", File.ReadAllText(Path.Combine(backup, Package + ".ucas")));
@@ -68,7 +67,6 @@ public sealed class ReinstallScreenTests : IDisposable
     {
         await OpenWithAsync("v1");
         await _shell.InstallAsync(_kit.Generate(Output, Package, "v2"));
-        CloseGame();
         _platform.PickedFolder = Path.Combine(_kit.Game.Root, "Backup");
 
         await ClickAsync("Guardar uma cópia em…");
@@ -97,7 +95,6 @@ public sealed class ReinstallScreenTests : IDisposable
     {
         await OpenWithAsync("v1");
         await _shell.InstallAsync(_kit.Generate(Output, Package, "v2"));
-        CloseGame();
         Assert.False(Screen.Button("Instalar").IsEffectivelyEnabled);
         Assert.Contains("Escolha onde guardar uma cópia, ou marque \"Instalar sem guardar\".", Texts());
         Screen.Save("12-reinstalar-sem-escolha");
@@ -116,7 +113,6 @@ public sealed class ReinstallScreenTests : IDisposable
     {
         await OpenWithAsync("v1");
         await _shell.InstallAsync(_kit.Generate(Output, Package, "v2"));
-        CloseGame();
         Screen.Click(Screen.Find<CheckBox>(c => c.Content is TextBlock { Text: "Instalar sem guardar" }));
         _platform.PickedFolder = Output;
         await ClickAsync("Guardar uma cópia em…");
@@ -144,14 +140,12 @@ public sealed class ReinstallScreenTests : IDisposable
         Assert.Equal(["= 00_Merged_P já está em ~mods com os mesmos arquivos de jogo: para o jogo, nada muda"], dialog.Lines.Select(l => $"{l.Sign} {l.Mod} {l.Text}"));
         Assert.Contains($"A versão de {Package} instalada hoje tem os mesmos arquivos de jogo que esta. Instalar de novo não muda nada no jogo.", Texts());
         Screen.Save("13-reinstalar-igual");
-        CloseGame();
         await ClickAsync("Instalar");
 
         var (path, _) = (await _kit.FindInstallationsAsync(TestContext.Current.CancellationToken))[0];
         await _shell.RollbackAsync(path);
         Assert.Equal(["= 00_Merged_P continua em ~mods: a versão anterior tem os mesmos arquivos de jogo"], _shell.Dialog!.Lines.Select(l => $"{l.Sign} {l.Mod} {l.Text}"));
         Screen.Save("14-desfazer-igual");
-        CloseGame();
         await ClickAsync("Desfazer");
 
         Assert.Equal([$"{Package}.pak", $"{Package}.ucas", $"{Package}.utoc", "manifest.json"], Directory.GetFiles(Installed).Select(Path.GetFileName).Order(StringComparer.Ordinal));
@@ -164,14 +158,12 @@ public sealed class ReinstallScreenTests : IDisposable
     {
         await OpenWithAsync("v1");
         await _shell.InstallAsync(_kit.Generate(Output, Package, "v2"));
-        CloseGame();
         Screen.Click(Screen.Find<CheckBox>(c => c.Content is TextBlock { Text: "Instalar sem guardar" }));
         await ClickAsync("Instalar");
 
         var (path, _) = (await _kit.FindInstallationsAsync(TestContext.Current.CancellationToken))[0];
         await _shell.RollbackAsync(path);
         Assert.True(_shell.Dialog!.WarnsMissing);
-        CloseGame();
         await ClickAsync("Desfazer");
 
         Assert.False(Directory.Exists(Installed));
@@ -184,16 +176,9 @@ public sealed class ReinstallScreenTests : IDisposable
         _screen = new Screen(_shell);
         await _shell.StartAsync();
         await _shell.InstallAsync(_kit.Generate(Output, Package, content));
-        CloseGame();
         await ClickAsync("Instalar");
         Assert.Null(_shell.Dialog);
         Assert.Equal(4, Directory.GetFiles(Installed).Length);
-    }
-
-    private void CloseGame()
-    {
-        Screen.Pump();
-        Screen.Click(Screen.Find<CheckBox>(c => c.Content is "O jogo está fechado"));
     }
 
     /// <summary>Clica no botão e espera a operação terminar, o que inclui o que roda fora da interface.</summary>
