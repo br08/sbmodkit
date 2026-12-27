@@ -448,8 +448,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         async Task ConfirmAsync(InstallPlan plan)
         {
             if (!await WriteGameAsync("Instalando…", () => install(plan))) return;
-            // A tela Juntar mods continuaria igual à de antes de gerar o pacote, como se nada tivesse acontecido.
-            var packages = Page is MergeViewModel ? PageOf<PackagesViewModel>() : null;
+            // A tela em que o pacote foi gerado continuaria igual à de antes, como se nada tivesse acontecido.
+            var packages = pending is null ? null : PageOf<PackagesViewModel>();
             await FinishAsync(Installed(plan, _kit!.Names), packages);
             packages?.ShowNewest();
         }
