@@ -10,6 +10,7 @@ var root = new RootCommand("SBModKit: inspeciona, edita e mescla mods do Stellar
 CliContext.AddGlobalOptions(root);
 root.Subcommands.Add(ScanCommand.Create());
 root.Subcommands.Add(DownloadsCommand.Create());
+root.Subcommands.Add(RenameCommand.Create());
 root.Subcommands.Add(VanillaCommand.Create());
 root.Subcommands.Add(DiffCommand.Create());
 root.Subcommands.Add(ConflictsCommand.Create());
