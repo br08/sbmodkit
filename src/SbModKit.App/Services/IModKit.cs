@@ -32,6 +32,9 @@ public interface IModKit
     /// <param name="refresh">Lê de novo a pasta do jogo.</param>
     Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation);
 
+    /// <summary>Como chamar os mods de que só se tem o ID, pela última leitura da instalação.</summary>
+    ModNames Names => ModNames.None;
+
     Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation);
 
     /// <summary>Abre um mod que não está instalado.</summary>

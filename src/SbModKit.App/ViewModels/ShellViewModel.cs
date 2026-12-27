@@ -296,15 +296,16 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         foreach (var note in notes ?? []) dialog.Notes.Add(note);
         InstallPreview? preview = null;
         if (!await PlanAsync()) return;
-        foreach (var mod in preview!.NotInstalled) dialog.Notes.Add($"{ModReference.NameOf(mod)} não está em ~mods, então não há o que tirar.");
+        foreach (var mod in preview!.NotInstalled) dialog.Notes.Add($"{_kit.Names.Of(mod)} não está em ~mods, então não há o que tirar.");
         foreach (var mod in preview.Overlapping) dialog.Rivals.Add(RivalViewModel.OfPackage(mod, preview.Against(mod), ReplanAsync));
         // Logo depois de gerar, a janela de instalar é onde o usuário fica sabendo de que mods o pacote precisa.
-        foreach (var note in preview.MissingNeeds.Count > 0 ? preview.MissingNeeds : PackageNeeds.Describe(preview.Manifest)) dialog.Notes.Add(note);
+        foreach (var note in preview.MissingNeeds.Count > 0 ? preview.MissingNeeds : PackageNeeds.Describe(preview.Manifest, _kit.Names)) dialog.Notes.Add(note);
         Dialog = dialog;
 
         Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
         {
             preview = await _kit!.PlanInstallAsync(packageDirectory, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, dialog.BackupFolder, cancellation);
+            dialog.Names = _kit.Names;
             dialog.Show(preview.Plan);
         });
 
@@ -340,6 +341,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
         {
             preview = await _kit!.PlanDownloadAsync(archive, mods, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, cancellation);
+            dialog.Names = preview.Names;
             dialog.Show(preview.Plan);
             // Desligar um mod pode fazer falta a outro: os avisos são os do plano que está na tela.
             dialog.Notes.Clear();
@@ -362,7 +364,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         async Task ConfirmAsync(InstallPlan plan)
         {
             if (!await WriteGameAsync("Instalando…", () => _kit!.InstallAsync(plan))) return;
-            var what = preview!.Mods is [var only] ? $"O {only.Name} foi instalado." : $"{preview.Mods.Count} mods de {plan.Package} foram instalados.";
+            var what = preview!.Mods is [var only] ? $"O {only.Label} foi instalado." : $"{preview.Mods.Count} mods de {plan.Package} foram instalados.";
             await FinishAsync($"{what} Para voltar atrás, use Desfazer em {plan.Package}, na tela Pacotes.");
         }
     }
@@ -405,7 +407,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     public Task RollbackAsync(string record) => RunAsync("Vendo o que há para desfazer…", async cancellation =>
     {
-        var dialog = new InstallViewModel("Desfazer a instalação", "Desfazer", _kit!.GameFolder, ConfirmAsync, () => Dialog = null);
+        var dialog = new InstallViewModel("Desfazer a instalação", "Desfazer", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Names = _kit.Names };
         dialog.DeletePackageChanged = ReplanAsync;
         OfferBackup(dialog, "Escolha onde guardar a cópia do que foi instalado", PlanAsync);
         dialog.Show(await _kit.PlanRollbackAsync(record, deletePackage: false, backupFolder: null, cancellation));
@@ -464,10 +466,10 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             // A pasta mudou depois que a lista foi lida.
             Refresh();
             if (Page is not null) await Page.ShowAsync();
-            Tell($"O {mod.Name} já está {(isOn ? "ligado" : "desligado")}.");
+            Tell($"O {mod.Label} já está {(isOn ? "ligado" : "desligado")}.");
             return;
         }
-        Confirm(preview, isOn ? "Ligando o mod…" : "Desligando o mod…", $"{ToggleText.Done(preview.Plan.Mods)}. Para voltar atrás, use {(isOn ? "Desligar" : "Ligar")} neste mod, ou Desfazer na tela Perfis.");
+        Confirm(preview, isOn ? "Ligando o mod…" : "Desligando o mod…", $"{ToggleText.Done(preview.Plan.Mods, _kit.Names)}. Para voltar atrás, use {(isOn ? "Desligar" : "Ligar")} neste mod, ou Desfazer na tela Perfis.");
     });
 
     public Task UndoSwitchAsync() => RunAsync("Vendo o que há para desfazer…", async cancellation =>
@@ -482,7 +484,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     private void Confirm(SwitchPreview preview, string writing, string done)
     {
         Notice = null;
-        SwitchDialog = new SwitchViewModel(preview, new GameLayout(_kit!.GameFolder), ConfirmAsync, SaveAsync, () => SwitchDialog = null);
+        SwitchDialog = new SwitchViewModel(preview, new GameLayout(_kit!.GameFolder), ConfirmAsync, SaveAsync, () => SwitchDialog = null, _kit.Names);
 
         async Task ConfirmAsync()
         {

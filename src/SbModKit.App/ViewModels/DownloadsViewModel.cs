@@ -11,9 +11,16 @@ public sealed record DownloadItem(InspectedDownload Inspected)
 {
     private Download Download => Inspected.Download;
 
-    public string Title => Download.Title;
+    /// <summary>O nome do mod na página do Nexus ou, se ela não é conhecida, o do arquivo sem a parte que o site acrescenta.</summary>
+    public string Title => Download.Archive.PageName ?? Download.Title;
+
+    /// <summary>O nome do arquivo sem a parte que o site acrescenta, embaixo do da página; nulo se o de cima já é ele.</summary>
+    public string? FileTitle => Download.Archive.PageName is null || Download.Title.Equals(Title, StringComparison.OrdinalIgnoreCase) ? null : Download.Title;
 
     public string FileName => Path.GetFileName(Download.File);
+
+    /// <summary>O nome inteiro, que a lista corta se é longo, e o do arquivo.</summary>
+    public string Tip => Download.Archive.PageName is null ? FileName : $"{Title}\n{FileName}";
 
     public string Subtitle => string.Join(" · ", new[]
     {
@@ -38,9 +45,9 @@ public sealed record DownloadItem(InspectedDownload Inspected)
 
     public bool IsUnreadable => Inspected.Status == DownloadStatus.Unreadable;
 
-    /// <summary>O trecho está no nome do download ou no de um dos mods dele.</summary>
+    /// <summary>O trecho está no nome da página, no do download ou no de um dos mods dele.</summary>
     public bool Matches(string query) =>
-        FileName.Contains(query, StringComparison.OrdinalIgnoreCase) || Inspected.Mods.Any(m => m.Mod.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
+        Title.Contains(query, StringComparison.OrdinalIgnoreCase) || FileName.Contains(query, StringComparison.OrdinalIgnoreCase) || Inspected.Mods.Any(m => m.Mod.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>Um dos mods de um arquivo baixado.</summary>
@@ -48,6 +55,7 @@ public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspect
 {
     private readonly ModPackage _mod = inspected.Mod;
 
+    /// <summary>O nome do arquivo: o da página é o do download inteiro, e está no alto da tela.</summary>
     public string Name => _mod.Name;
 
     /// <summary>O caminho dentro do arquivo, que distingue dois mods de mesmo nome; nulo se não diz mais que o nome.</summary>
@@ -80,8 +88,8 @@ public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspect
 
     public string? Difference => inspected.State switch
     {
-        InstallState.Different => $"O {inspected.Installed!.Name} que está instalado tem outro conteúdo: é outra versão, ou é esta com algum arquivo mudado.",
-        InstallState.OtherSettings => $"O {inspected.Installed!.Name} que está instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}. O programa não o instala por cima, porque trocaria esses valores pelos do download."
+        InstallState.Different => $"O {inspected.Installed!.Label} que está instalado tem outro conteúdo: é outra versão, ou é esta com algum arquivo mudado.",
+        InstallState.OtherSettings => $"O {inspected.Installed!.Label} que está instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}. O programa não o instala por cima, porque trocaria esses valores pelos do download."
             + string.Concat(inspected.Changes.Select(c => $"\n    {c.Text}")),
         _ => null,
     };
@@ -102,10 +110,10 @@ public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspect
 
     /// <summary>Os mods ligados que trazem algum dos arquivos dele, um por linha; nulo se não há nenhum.</summary>
     public string? Rivals => inspected.Rivals.Count == 0 ? null
-        : string.Join('\n', inspected.Rivals.Select(r => $"{Counted.Of(r.Count, "arquivo", "arquivos")} em comum com o {r.Mod.Name}, que está ligado."));
+        : string.Join('\n', inspected.Rivals.Select(r => $"{Counted.Of(r.Count, "arquivo", "arquivos")} em comum com o {r.Mod.Label}, que está ligado."));
 
     public string? Siblings => inspected.Siblings.Count == 0 ? null
-        : $"Neste download, {DownloadText.NamesOf(inspected.Siblings)} também {(inspected.Siblings.Count == 1 ? "traz" : "trazem")} arquivos dele.";
+        : $"Neste download, {DownloadText.NamesOf(inspected.Siblings, samePage: true)} também {(inspected.Siblings.Count == 1 ? "traz" : "trazem")} arquivos dele.";
 
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
@@ -265,7 +273,7 @@ public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : Page
     private void Show(DownloadReport report)
     {
         // Quem acabou de baixar algo quer ver isso primeiro.
-        _all = [.. report.Downloads.OrderByDescending(d => d.Download.SavedAt).ThenBy(d => d.Download.Title, StringComparer.OrdinalIgnoreCase).Select(d => new DownloadItem(d))];
+        _all = [.. report.Downloads.OrderByDescending(d => d.Download.SavedAt).ThenBy(d => d.Download.Archive.PageName ?? d.Download.Title, StringComparer.OrdinalIgnoreCase).Select(d => new DownloadItem(d))];
         var absent = _all.Count(d => d.Inspected.Status == DownloadStatus.Absent);
         var unreadable = _all.Count(d => d.IsUnreadable);
         Summary = NeedsFolder ? "" : $"{Counted.Of(_all.Count, "arquivo", "arquivos")} em {report.Folder}"

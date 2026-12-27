@@ -49,6 +49,8 @@ internal class FakeKit : IModKit
 
     public List<ModPackage> Mods { get; } = [];
 
+    public ModNames Names => new(Mods);
+
     public Dictionary<string, GroupedDiff> Diffs { get; } = [];
 
     public ConflictReport? Shared { get; set; }

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SbModKit.App.Services;
 using SbModKit.Core;
+using SbModKit.Core.Domain;
 using SbModKit.Install;
 using SbModKit.Merge;
 using SbModKit.Workspace;
@@ -34,9 +35,9 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
 
     public string? Problem => state.Problem;
 
-    public string? MissingText => state.Plan is { Missing: { Count: > 0 } missing } ? $"{(missing.Count == 1 ? "Falta 1 mod" : $"Faltam {missing.Count} mods")}: {Some(missing)}." : null;
+    public string? MissingText => state.Plan is { Missing: { Count: > 0 } missing } ? $"{(missing.Count == 1 ? "Falta 1 mod" : $"Faltam {missing.Count} mods")}: {Some(missing, kit.Names)}." : null;
 
-    public string? ChangedText => state.Plan is { Changed: { Count: > 0 } updated } ? $"{Counted.Of(updated.Count, "mod foi atualizado", "mods foram atualizados")} desde que ele foi guardado: {Some(updated)}." : null;
+    public string? ChangedText => state.Plan is { Changed: { Count: > 0 } updated } ? $"{Counted.Of(updated.Count, "mod foi atualizado", "mods foram atualizados")} desde que ele foi guardado: {Some(updated, kit.Names)}." : null;
 
     /// <summary>O nome está sendo trocado.</summary>
     [ObservableProperty]
@@ -86,7 +87,7 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
 
     private static string? Part(int count, string one, string many) => count == 0 ? null : $"{count} {(count == 1 ? one : many)}";
 
-    private static string Some(IReadOnlyList<string> mods) => string.Join(", ", mods.Take(NamesShown).Select(ModReference.NameOf)) + (mods.Count > NamesShown ? $" e mais {mods.Count - NamesShown}" : "");
+    private static string Some(IReadOnlyList<string> mods, ModNames names) => string.Join(", ", mods.Take(NamesShown).Select(names.Of)) + (mods.Count > NamesShown ? $" e mais {mods.Count - NamesShown}" : "");
 }
 
 /// <summary>Os conjuntos de mods guardados, e a troca de um para outro.</summary>
@@ -169,11 +170,11 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
         Profiles.Clear();
         foreach (var state in view.Profiles) Profiles.Add(new ProfileItem(Shell, Kit, state, ReadAgainAsync));
         Problems.Clear();
-        foreach (var problem in new[] { view.Interruption }.OfType<string>().Concat(StillLoaded(view.StillLoaded)).Concat(view.Unreadable)) Problems.Add(problem);
+        foreach (var problem in new[] { view.Interruption }.OfType<string>().Concat(StillLoaded(view.StillLoaded, Kit.Names)).Concat(view.Unreadable)) Problems.Add(problem);
         IsEmpty = Profiles.Count == 0;
         CurrentText = TextOf(view);
         LastSwitchText = view.LastSwitch is { } last
-            ? $"{(last.Record.IsToggle ? ToggleText.Done(last.Record.Mods) : $"Para o perfil {last.Record.Profile}")}, em {last.Record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}.{(last.Problem is null ? "" : " " + last.Problem)}"
+            ? $"{(last.Record.IsToggle ? ToggleText.Done(last.Record.Mods, Kit.Names) : $"Para o perfil {last.Record.Profile}")}, em {last.Record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}.{(last.Problem is null ? "" : " " + last.Problem)}"
             : null;
         LastSwitchTitle = view.LastSwitch?.Record.IsToggle == true ? "Última mudança" : "Última troca";
         CanUndo = view.LastSwitch is { Problem: null };
@@ -192,9 +193,9 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
                 : $"{on}. Este conjunto não está guardado em nenhum perfil.";
     }
 
-    private static IEnumerable<string> StillLoaded(IReadOnlyList<string> mods)
+    private static IEnumerable<string> StillLoaded(IReadOnlyList<string> mods, ModNames names)
     {
         if (mods.Count == 0) yield break;
-        yield return $"{Counted.Of(mods.Count, "mod está", "mods estão")} em ~mods_disabled sem {GameLayout.DisabledSuffix} no fim do nome dos arquivos, e o jogo provavelmente ainda {(mods.Count == 1 ? "o" : "os")} carrega: {string.Join(", ", mods.Select(ModReference.NameOf))}.";
+        yield return $"{Counted.Of(mods.Count, "mod está", "mods estão")} em ~mods_disabled sem {GameLayout.DisabledSuffix} no fim do nome dos arquivos, e o jogo provavelmente ainda {(mods.Count == 1 ? "o" : "os")} carrega: {string.Join(", ", names.ListOf(mods))}.";
     }
 }

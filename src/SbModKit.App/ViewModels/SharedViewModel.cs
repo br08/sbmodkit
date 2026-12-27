@@ -47,7 +47,7 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
     private const int Visible = 6;
 
     /// <summary>Os de LogicMods levam a marca: eles só podem ser comparados, nunca juntados.</summary>
-    public string Title { get; } = string.Join(" × ", mods.Select(m => m.Kind == ModKind.LogicMod ? $"{m.Name} (LogicMods)" : m.Name));
+    public string Title { get; } = string.Join(" × ", mods.Select(m => m.Kind == ModKind.LogicMod ? $"{m.Label} (LogicMods)" : m.Label));
 
     public IReadOnlyList<SharedFile> Files { get; } = [.. assets.Take(Visible).Select(a => new SharedFile(a))];
 
@@ -72,7 +72,7 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
 
     public bool CanTurnOff => _inTheWay is not null;
 
-    public string? TurnOffText => _inTheWay is null ? null : $"Desligar o {_inTheWay.Name}…";
+    public string? TurnOffText => _inTheWay is null ? null : $"Desligar o {_inTheWay.Label}…";
 
     [RelayCommand]
     private Task MergeAsync() => shell.MergeAsync(mods);
@@ -91,7 +91,7 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
     private static string Judge(IReadOnlyList<SharedAsset> assets, IReadOnlyList<ModPackage> mods, Precedence precedence)
     {
         var winner = precedence.Winner;
-        var only = winner is null ? "só um deles" : $"só o {winner.Name}";
+        var only = winner is null ? "só um deles" : $"só o {winner.Label}";
         var others = winner is null ? [] : mods.Where(m => m.Id != winner.Id).ToList();
         var conflicts = assets.SelectMany(a => a.Outcome.Conflicts).ToList();
         if (conflicts.Count == 0)
@@ -99,7 +99,7 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
             if (assets.Any(a => a.Outcome.Automatic > 0)) return $"Hoje {only} tem efeito nestes arquivos. Dá para juntar sem nenhum conflito.";
             return winner is null
                 ? "Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar um deles por outra versão, a cópia do outro pode continuar valendo."
-                : $"Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar {(others.Count == 1 ? $"o {others[0].Name}" : "outro deles")} por outra versão, a cópia do {winner.Name} continua valendo.";
+                : $"Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar {(others.Count == 1 ? $"o {others[0].Label}" : "outro deles")} por outra versão, a cópia do {winner.Label} continua valendo.";
         }
         if (conflicts.Any(c => c.Path.Export is not null))
         {
@@ -112,8 +112,8 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
                 ? "Só a versão de um deles aparece no jogo, e não deu para comparar o conteúdo de todos os arquivos. Para escolher qual vale, desligue o outro."
                 : "Só a versão de um deles aparece no jogo. Para escolher qual, desligue o outro.";
         }
-        return $"Hoje aparece a versão do {winner.Name}{(unknown ? ", e não deu para comparar o conteúdo de todos os arquivos" : "")}. "
-            + (others.Count == 1 ? $"Para usar a do {others[0].Name}, desligue o {winner.Name}." : $"Para usar a de outro, desligue o {winner.Name}.");
+        return $"Hoje aparece a versão do {winner.Label}{(unknown ? ", e não deu para comparar o conteúdo de todos os arquivos" : "")}. "
+            + (others.Count == 1 ? $"Para usar a do {others[0].Label}, desligue o {winner.Label}." : $"Para usar a de outro, desligue o {winner.Label}.");
     }
 }
 
