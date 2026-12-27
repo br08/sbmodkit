@@ -69,6 +69,64 @@ public class ModsScreenTests
     }
 
     [Fact]
+    public async Task Cada_aba_mostra_os_mods_de_um_lugar()
+    {
+        var (_, mods, _) = await OpenAsync(kit => kit.Mods.AddRange(
+        [
+            Samples.Mod("Velho_P") with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder },
+            Samples.Mod("Legado_P") with { Kind = ModKind.LegacyPak },
+            Samples.Mod("LogicMods/Sprint") with { Kind = ModKind.LogicMod },
+            Samples.Script("CPS/idle_camera") with { Kind = ModKind.CpsPlugin },
+            Samples.Script("dll/winmm") with { Kind = ModKind.DllProxy },
+        ]));
+
+        Assert.Equal(["CombatOverhaul_P", "Eve-All-in-One-Mod_P", "Legado_P", "Outfit_P", "Velho_P"], mods.Items.Select(i => i.Name));
+        Assert.Equal(("Mods (5)", "Logical Mods (1)", "Scripts e plugins (3)"), (mods.PaksTab, mods.LogicModsTab, mods.ScriptsTab));
+
+        mods.Tab = 1;
+        Assert.Equal(["Sprint"], mods.Items.Select(i => i.Name));
+        mods.Tab = 2;
+        Assert.Equal(["idle_camera", "Teleport", "winmm"], mods.Items.Select(i => i.Name));
+        Assert.StartsWith("9 mods", mods.Summary);
+    }
+
+    [Fact]
+    public async Task A_contagem_das_abas_mostra_em_qual_esta_o_que_se_busca_e_o_mod_aberto_continua()
+    {
+        var (_, mods, _) = await OpenAsync();
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+
+        mods.Query = "tele";
+        Assert.Empty(mods.Items);
+        Assert.Equal(("Mods (0)", "Logical Mods (0)", "Scripts e plugins (1)"), (mods.PaksTab, mods.LogicModsTab, mods.ScriptsTab));
+
+        mods.Tab = 2;
+        Assert.Equal(["Teleport"], mods.Items.Select(i => i.Name));
+        Assert.Null(mods.Selected);
+        Assert.Same(detail, mods.Detail);
+
+        mods.Query = "";
+        mods.Tab = 0;
+        Assert.Same(detail.Item, mods.Selected);
+        Assert.Same(detail, mods.Detail);
+    }
+
+    [Fact]
+    public async Task Abrir_um_mod_de_outra_tela_muda_para_a_aba_dele()
+    {
+        var (shell, mods, kit) = await OpenAsync(kit => kit.Mods.Add(Samples.Mod("LogicMods/Sprint") with { Kind = ModKind.LogicMod }));
+
+        await shell.ShowModAsync(kit.Mods.Single(m => m.Name == "Sprint"));
+        Assert.Equal((1, "Sprint", "Sprint"), (mods.Tab, mods.Selected?.Name, mods.Detail?.Item.Name));
+
+        await shell.ShowModAsync(kit.Mods.Single(m => m.Name == "Teleport"));
+        Assert.Equal((2, "Teleport", "Teleport"), (mods.Tab, mods.Selected?.Name, mods.Detail?.Item.Name));
+
+        await shell.ShowModAsync(kit.Mods.Single(m => m.Name == "Outfit_P"));
+        Assert.Equal((0, "Outfit_P", "Outfit_P"), (mods.Tab, mods.Selected?.Name, mods.Detail?.Item.Name));
+    }
+
+    [Fact]
     public async Task Desligar_um_grupo_mostra_o_que_sai_junto()
     {
         var (_, mods, _) = await OpenAsync();
@@ -239,6 +297,7 @@ public class ModsScreenTests
     public async Task Mod_que_nao_e_pak_aparece_so_para_constar()
     {
         var (_, mods, _) = await OpenAsync();
+        mods.Tab = 2;
         var detail = await SelectAsync(mods, "Teleport");
 
         Assert.False(detail.CanEdit);

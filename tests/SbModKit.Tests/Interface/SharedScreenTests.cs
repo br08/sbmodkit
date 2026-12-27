@@ -46,6 +46,7 @@ public class SharedScreenTests
 
         // A lista de mods conta os arquivos em comum pela mesma regra.
         var mods = Assert.IsType<ModsViewModel>(shell.Page);
+        mods.Tab = 1;
         Assert.Equal(3, mods.Items.Single(i => i.Mod.Id == Sprint).SharedFiles);
         Assert.Equal(1, mods.Items.Single(i => i.Mod.Id == Hair).SharedFiles);
 
