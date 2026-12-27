@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
@@ -79,59 +80,68 @@ public sealed class FoldersTests : IDisposable
     [Fact]
     public void Em_qualquer_instalacao_as_pastas_ficam_com_o_nome_e_a_volta_a_falha_e_a_interrupcao_deixam_tudo_como_era()
     {
-        var (moved, waited, numbered) = (0, 0, 0);
-        for (var seed = 0; seed < 400; seed++)
+        var found = new ConcurrentBag<(bool Waited, bool Numbered)>();
+        // Várias ao mesmo tempo, cada uma na sua pasta: no Windows, uma depois da outra levaria minutos.
+        Parallel.For(0, 400, () => new FoldersTests(), (seed, _, install) =>
         {
-            var random = new Random(seed);
-            foreach (var folder in (string[])[_game.Paks, _root.Combine("registros")]) if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
-            Populate(random);
-            var before = Snapshot();
-            var contents = Contents();
-            var plan = _installer.PlanFolders(Scan());
-            Assert.Equal(before, Snapshot());
-            Assert.Equal(Scan().Count(Installer.IsInOtherFolder), plan.Mods.Count);
-            if (plan.Steps.Count == 0) continue;
-            moved++;
-            if (plan.Steps.Any(s => s.Target.EndsWith(Installer.TempSuffix, StringComparison.Ordinal))) waited++;
-
-            // Falha: alguém põe um arquivo no lugar depois do plano.
-            var blocked = plan.Moves.Select(m => m.Target).Where(t => !File.Exists(t)).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } free ? free[random.Next(free.Count)] : null;
-            if (blocked is not null)
-            {
-                var made = Parents(blocked).Where(d => !Directory.Exists(d)).ToList();
-                Directory.CreateDirectory(Path.GetDirectoryName(blocked)!);
-                File.WriteAllText(blocked, "outro");
-                var withOther = Snapshot();
-                Assert.StartsWith("A mudança do nome das pastas falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Switch(plan, plan.Code); }).Message);
-                AssertSame(seed, withOther);
-                File.Delete(blocked);
-                foreach (var folder in made) Directory.Delete(folder);
-            }
-
-            // Para no meio, e desfazer retoma.
-            var stopped = _root.Combine("registros", "parou" + SwitchRecord.FileSuffix);
-            new SwitchRecord { Profile = "", IsFolders = true, StartedAt = DateTimeOffset.Now, Steps = plan.Steps, Mods = plan.Mods, CreatedFolders = [.. plan.Steps.SelectMany(s => Parents(s.Target)).Distinct().Where(d => !Directory.Exists(d))] }.Save(stopped);
-            foreach (var step in plan.Steps.Take(random.Next(1, plan.Steps.Count)))
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(step.Target)!);
-                File.Move(step.Source, step.Target);
-            }
-            Assert.StartsWith("A mudança do nome das pastas, de ", Assert.Throws<InstallException>(() => _installer.PlanFolders([])).Message);
-            _installer.SwitchBack(stopped, _installer.PlanSwitchBack(stopped).Code);
-            AssertSame(seed, before);
-
-            var record = _installer.Switch(plan, plan.Code);
-            Assert.True(!Scan().Any(Installer.IsInOtherFolder), $"Semente {seed}.");
-            Assert.Empty(_installer.PlanFolders(Scan()).Steps);
-            // Nenhum arquivo some, muda de conteúdo ou muda de nome.
-            Assert.Equal(contents, Contents());
-            Assert.DoesNotContain(Files(), f => f.EndsWith(Installer.TempSuffix, StringComparison.Ordinal));
-            if (Scan().Any(m => m.Folder.EndsWith(" (2)", StringComparison.Ordinal))) numbered++;
-            _installer.SwitchBack(record, _installer.PlanSwitchBack(record).Code);
-            AssertSame(seed, before);
-        }
+            if (install.GoAndComeBack(seed) is { } cases) found.Add(cases);
+            return install;
+        }, install => install.Dispose());
         // O sorteio só vale se passou pelos casos difíceis.
+        var (moved, waited, numbered) = (found.Count, found.Count(f => f.Waited), found.Count(f => f.Numbered));
         Assert.True(moved > 300 && waited > 20 && numbered > 20, $"{moved} com mudança, {waited} em que um arquivo espera o lugar de outro e {numbered} com pasta numerada.");
+    }
+
+    /// <summary>Uma instalação sorteada.</summary>
+    /// <returns>Se um arquivo esperou o lugar de outro e se uma pasta ganhou número; nulo se não havia o que mudar.</returns>
+    private (bool Waited, bool Numbered)? GoAndComeBack(int seed)
+    {
+        var random = new Random(seed);
+        foreach (var folder in (string[])[_game.Paks, _root.Combine("registros")]) if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        Populate(random);
+        var before = Snapshot();
+        var mods = Scan();
+        var plan = _installer.PlanFolders(mods);
+        AssertSame(seed, before);
+        Assert.Equal(mods.Count(Installer.IsInOtherFolder), plan.Mods.Count);
+        if (plan.Steps.Count == 0) return null;
+
+        // Falha: alguém põe um arquivo no lugar depois do plano.
+        var blocked = plan.Moves.Select(m => m.Target).Where(t => !File.Exists(t)).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } free ? free[random.Next(free.Count)] : null;
+        if (blocked is not null)
+        {
+            var made = Parents(blocked).Where(d => !Directory.Exists(d)).ToList();
+            Directory.CreateDirectory(Path.GetDirectoryName(blocked)!);
+            File.WriteAllText(blocked, "outro");
+            var withOther = Snapshot();
+            Assert.StartsWith("A mudança do nome das pastas falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Switch(plan, plan.Code); }).Message);
+            AssertSame(seed, withOther);
+            File.Delete(blocked);
+            foreach (var folder in made) Directory.Delete(folder);
+        }
+
+        // Para no meio, e desfazer retoma.
+        var stopped = _root.Combine("registros", "parou" + SwitchRecord.FileSuffix);
+        new SwitchRecord { Profile = "", IsFolders = true, StartedAt = DateTimeOffset.Now, Steps = plan.Steps, Mods = plan.Mods, CreatedFolders = [.. plan.Steps.SelectMany(s => Parents(s.Target)).Distinct().Where(d => !Directory.Exists(d))] }.Save(stopped);
+        foreach (var step in plan.Steps.Take(random.Next(1, plan.Steps.Count)))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(step.Target)!);
+            File.Move(step.Source, step.Target);
+        }
+        Assert.StartsWith("A mudança do nome das pastas, de ", Assert.Throws<InstallException>(() => _installer.PlanFolders([])).Message);
+        _installer.SwitchBack(stopped, _installer.PlanSwitchBack(stopped).Code);
+        AssertSame(seed, before);
+
+        var record = _installer.Switch(plan, plan.Code);
+        var (after, renamed) = (Snapshot(), Scan());
+        Assert.True(!renamed.Any(Installer.IsInOtherFolder), $"Semente {seed}.");
+        Assert.Empty(_installer.PlanFolders(renamed).Steps);
+        // Nenhum arquivo some, muda de conteúdo ou muda de nome.
+        Assert.Equal(ContentsOf(before), ContentsOf(after));
+        Assert.DoesNotContain(after.Keys, f => f.EndsWith(Installer.TempSuffix, StringComparison.Ordinal));
+        _installer.SwitchBack(record, _installer.PlanSwitchBack(record).Code);
+        AssertSame(seed, before);
+        return (plan.Steps.Any(s => s.Target.EndsWith(Installer.TempSuffix, StringComparison.Ordinal)), renamed.Any(m => m.Folder.EndsWith(" (2)", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -350,7 +360,7 @@ public sealed class FoldersTests : IDisposable
     /// <summary>Um arquivo de cada mod e todos os outros.</summary>
     private List<string> Files() => [.. Snapshot().Where(f => f.Value != "pasta" && !f.Key.Contains(".ucas", StringComparison.Ordinal) && !f.Key.Contains(".utoc", StringComparison.Ordinal)).Select(f => f.Key)];
 
-    private List<string> Contents() => [.. Snapshot().Where(f => f.Value != "pasta").Select(f => $"{Path.GetFileName(f.Key)} {f.Value}").Order(StringComparer.Ordinal)];
+    private static List<string> ContentsOf(SortedDictionary<string, string> snapshot) => [.. snapshot.Where(f => f.Value != "pasta").Select(f => $"{Path.GetFileName(f.Key)} {f.Value}").Order(StringComparer.Ordinal)];
 
     private void AssertSame(int seed, SortedDictionary<string, string> expected)
     {
