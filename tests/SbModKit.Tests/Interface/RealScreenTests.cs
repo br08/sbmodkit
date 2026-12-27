@@ -53,7 +53,8 @@ public class RealScreenTests(GameFixture fixture)
         Assert.Contains(dialog.Lines, l => l is { Mod: "AiO_Tela_P", IsEntering: true });
         Assert.Contains(dialog.Lines, l => l is { Mod: AllInOne, IsEntering: false });
         Assert.True(File.Exists(Path.Combine(kit.OutputFolder, "AiO_Tela_P", "manifest.json")));
-        Assert.False(dialog.ConfirmCommand.CanExecute(null));
+        // Daria para confirmar: quem olha se o jogo está aberto é a confirmação, que este teste nunca dá.
+        Assert.True(dialog.ConfirmCommand.CanExecute(null));
         screen.Save("real-4-instalar");
         dialog.CancelCommand.Execute(null);
         Assert.Null(shell.Dialog);
