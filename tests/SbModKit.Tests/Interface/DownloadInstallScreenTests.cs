@@ -61,9 +61,9 @@ public class DownloadInstallScreenTests
         var packages = shell.Pages.OfType<PackagesViewModel>().Single();
         shell.Page = packages;
         await packages.ShowAsync();
-        var installation = Assert.Single(packages.Installations);
-        Assert.Equal("Traje de Noite", installation.Package);
-        Assert.EndsWith(" · mods baixados", installation.Text);
+        var installation = Assert.Single(packages.Packages);
+        Assert.Equal(("Traje de Noite", "Mod baixado: Traje_P", "Instalado"), (installation.Name, installation.Contents, installation.State));
+        Assert.False(installation.HasFolder);
         await installation.UndoCommand.ExecuteAsync(null);
         Assert.Equal("é apagado de ~mods/Traje_P; o arquivo baixado continua na pasta de downloads", Assert.Single(shell.Dialog!.Lines).Text.Replace('\\', '/'));
         Assert.False(shell.Dialog.NeedsBackupChoice);

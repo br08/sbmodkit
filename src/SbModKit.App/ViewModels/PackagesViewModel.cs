@@ -9,75 +9,104 @@ using SbModKit.Workspace;
 
 namespace SbModKit.App.ViewModels;
 
-/// <summary>Acha na instalação o mod de um item da tela.</summary>
-internal static class InstalledMod
-{
-    /// <param name="find">Escolhe o mod entre os da instalação; nulo se ele não está lá.</param>
-    public static async Task<ModPackage?> FindAsync(IShell shell, IModKit kit, Func<IReadOnlyList<ModPackage>, ModPackage?> find, CancellationToken cancellation)
-    {
-        if (find((await kit.ScanAsync(false, cancellation)).Mods) is { } known) return known;
-        // A pasta pode ter mudado fora do programa depois da última leitura. A tela Mods também precisa ler de novo.
-        var found = find((await kit.ScanAsync(true, cancellation)).Mods);
-        if (found is not null) shell.Refresh();
-        return found;
-    }
-}
-
-/// <summary>Um pacote gerado pelo programa.</summary>
+/// <summary>Um pacote gerado pelo programa, com a instalação dele, se há uma, ou um arquivo baixado que o programa instalou.</summary>
 public sealed partial class PackageItem : ObservableObject
 {
     private readonly IShell _shell;
     private readonly IModKit _kit;
     private readonly GeneratedPackage? _ready;
     private readonly GeneratedPackage? _installed;
+    private readonly InstallationItem? _installation;
+
+    /// <summary>O que há dele na instalação do jogo, ligado ou não.</summary>
+    private readonly IReadOnlyList<ModPackage> _found;
 
     /// <param name="ready">A cópia na pasta de saída; nula se não há.</param>
     /// <param name="installed">A cópia em <c>~mods</c>; nula se não há.</param>
-    public PackageItem(IShell shell, IModKit kit, GeneratedPackage? ready, GeneratedPackage? installed)
+    /// <param name="installations">As instalações dele que ainda podem ser desfeitas, da mais nova para a mais antiga.</param>
+    /// <param name="mods">Os mods da instalação.</param>
+    public PackageItem(IShell shell, IModKit kit, GeneratedPackage? ready, GeneratedPackage? installed, IReadOnlyList<InstallationItem> installations, IReadOnlyList<ModPackage> mods)
     {
         _shell = shell;
         _kit = kit;
         _ready = ready;
         _installed = installed;
+        _installation = installations.FirstOrDefault();
+        Older = [.. installations.Skip(1)];
+        _found = [.. FindIn(mods)];
         Rename = new RenameViewModel(shell, File, Name, kit.Names.GivenTo(File));
     }
 
-    private GeneratedPackage Latest => _ready is null || _installed?.Manifest.CreatedAt > _ready.Manifest.CreatedAt ? _installed! : _ready;
+    /// <summary>A cópia mais nova; nula num download, e num pacote de que só sobrou o registro da instalação.</summary>
+    private GeneratedPackage? Latest => _ready is null || _installed?.Manifest.CreatedAt > _ready.Manifest.CreatedAt ? _installed : _ready;
 
-    private BuildManifest Manifest => Latest.Manifest;
+    private BuildManifest? Manifest => Latest?.Manifest;
 
-    /// <summary>O nome dos arquivos dele. É o que identifica o pacote ao gerar de novo e ao instalar.</summary>
-    private string File => Manifest.Package;
+    /// <summary>Há uma pasta com o pacote e o manifesto dele, e não só um registro.</summary>
+    public bool HasFolder => Latest is not null;
+
+    private bool IsDownload => _installation?.IsDownload == true;
+
+    /// <summary>O nome dos arquivos dele, que identifica o pacote ao gerar de novo e ao instalar, ou o do arquivo baixado.</summary>
+    private string File => Manifest?.Package ?? _installation!.File;
 
     /// <summary>O nome que o usuário deu ou, sem ele, o do arquivo.</summary>
-    public string Name => _kit.Names.OfPackage(File);
+    public string Name => IsDownload ? File : _kit.Names.OfPackage(File);
 
     /// <summary>O nome do arquivo, embaixo do outro; nulo se o de cima já é ele.</summary>
     public string? FileName => Name == File ? null : File;
 
     public RenameViewModel Rename { get; }
 
-    public string Contents => (Manifest.Kind == PackageKind.Edit ? "Versão editada de " : "Junta ") + string.Join(", ", _kit.Names.ListOf(Manifest.Inputs.Select(i => i.Mod)));
-
-    public string Created => $"feito em {Manifest.CreatedAt.ToLocalTime():dd/MM/yyyy HH:mm}";
-
-    public string State => (_ready, _installed) switch
+    /// <summary>De que mods ele é feito, ou quais vieram no download; nulo se só há o registro de um pacote.</summary>
+    public string? Contents
     {
-        (_, null) => "Não instalado",
-        (null, _) => "Instalado",
-        _ => HasNews ? "Instalado, e há uma versão mais nova para instalar" : "Instalado",
-    };
+        get
+        {
+            if (Manifest is { } manifest) return (manifest.Kind == PackageKind.Edit ? "Versão editada de " : "Junta ") + string.Join(", ", _kit.Names.ListOf(manifest.Inputs.Select(i => i.Mod)));
+            if (!IsDownload) return null;
+            var mods = _kit.Names.ListOf(_installation!.Mods).ToList();
+            return mods.Count == 0 || mods is [var only] && only == Name ? "Mod baixado" : $"{(mods.Count == 1 ? "Mod baixado" : "Mods baixados")}: {string.Join(", ", mods)}";
+        }
+    }
 
-    public bool IsInstalled => _installed is not null;
+    /// <summary>Quando foi feito e instalado, e o que a instalação tirou.</summary>
+    public string Dates => string.Join(" · ", new[]
+    {
+        Manifest is { } manifest ? $"feito em {manifest.CreatedAt.ToLocalTime():dd/MM/yyyy HH:mm}" : null,
+        _installation is not null ? _installation.Done + (IsInPlaceOfInputs ? Manifest!.Inputs.Count == 1 ? ", no lugar dele" : ", no lugar deles" : _installation.Left)
+            : _installed is not null ? "sem registro da instalação" : null,
+    }.OfType<string>());
+
+    /// <summary>A instalação tirou justamente os mods de que ele é feito, que o cartão já lista.</summary>
+    private bool IsInPlaceOfInputs => Manifest is not null && !_installation!.IsInterrupted && Manifest.Inputs.Select(i => i.Mod).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(_installation.Disabled);
+
+    /// <summary>A última vez em que ele foi feito ou instalado.</summary>
+    public DateTimeOffset ChangedAt => new[] { _ready?.Manifest.CreatedAt, _installed?.Manifest.CreatedAt, _installation?.StartedAt }.Max()!.Value;
+
+    public string State => this switch
+    {
+        { _installation.IsInterrupted: true } => "Instalação interrompida",
+        { _installed: not null } => HasNews ? "Instalado, e há uma versão mais nova para instalar" : "Instalado",
+        _ when _found.Any(m => m.Enabled) => "Instalado",
+        _ when _found.Count > 0 => "Desligado",
+        { _installation: not null } => "Não está mais no jogo",
+        _ => "Não instalado",
+    };
 
     private bool HasNews => _ready is not null && !Outputs(_ready).SetEquals(_installed is null ? [] : Outputs(_installed)) && _ready == Latest;
 
     /// <summary>Foi feito para outra versão do jogo e precisa ser refeito.</summary>
-    public bool IsOutdated => !Latest.IsCurrent;
+    public bool IsOutdated => Latest is { IsCurrent: false };
 
-    public string? OutdatedText => IsOutdated ? $"Feito para a versão do jogo de {Manifest.Game.CompiledAt:dd/MM/yyyy}. Refaça-o para a atual." : null;
+    public string? OutdatedText => IsOutdated ? $"Feito para a versão do jogo de {Manifest!.Game.CompiledAt:dd/MM/yyyy}. Refaça-o para a atual." : null;
 
     public bool CanInstall => HasNews && !IsOutdated;
+
+    public bool CanUndo => _installation is not null;
+
+    /// <summary>As instalações anteriores à última, que também podem ser desfeitas.</summary>
+    public IReadOnlyList<InstallationItem> Older { get; }
 
     private static HashSet<string> Outputs(GeneratedPackage package) => [.. package.Manifest.Outputs.Select(o => o.Sha256)];
 
@@ -85,35 +114,48 @@ public sealed partial class PackageItem : ObservableObject
     private Task InstallAsync() => _shell.InstallAsync(_ready!.Directory);
 
     [RelayCommand]
-    private Task ShowFolderAsync() => _shell.ShowFolderAsync(Latest.Directory);
+    private Task ShowFolderAsync() => _shell.ShowFolderAsync(Latest!.Directory);
 
-    /// <summary>Abre o pacote na tela Mods. Um que não está no jogo entra na lista como um mod aberto de um arquivo.</summary>
+    [RelayCommand]
+    private Task UndoAsync() => _installation!.UndoCommand.ExecuteAsync(null);
+
+    /// <summary>
+    /// Abre-o na tela Mods; de um download com vários mods, o primeiro da lista. Um pacote que não está no jogo entra na
+    /// lista de lá como um mod aberto de um arquivo.
+    /// </summary>
     [RelayCommand]
     private async Task ShowModAsync()
     {
         ModPackage? mod = null;
-        if (await _shell.RunAsync("Abrindo o pacote…", async cancellation => mod = await FindModAsync(cancellation))) await _shell.ShowModAsync(mod!);
+        if (!await _shell.RunAsync("Procurando o mod…", async cancellation => mod = await FindModAsync(cancellation))) return;
+        if (mod is null) _shell.Tell($"Não achei no jogo nenhum mod desta instalação de {Name}.");
+        else await _shell.ShowModAsync(mod);
     }
 
-    private async Task<ModPackage> FindModAsync(CancellationToken cancellation)
+    private async Task<ModPackage?> FindModAsync(CancellationToken cancellation)
     {
-        if (_installed is not null)
+        if (FindIn((await _kit.ScanAsync(false, cancellation)).Mods).FirstOrDefault() is { } known) return known;
+        if (_installed is not null || _installation is not null)
         {
-            var installed = await InstalledMod.FindAsync(_shell, _kit, mods => Named(mods).OrderByDescending(m => m.Folder == _installed.Directory).ThenByDescending(m => m.Enabled).FirstOrDefault(), cancellation);
-            if (installed is not null) return installed;
+            // A pasta pode ter mudado fora do programa depois da última leitura. A tela Mods também precisa ler de novo.
+            if (FindIn((await _kit.ScanAsync(true, cancellation)).Mods).FirstOrDefault() is { } moved)
+            {
+                _shell.Refresh();
+                return moved;
+            }
         }
-        var opened = await _kit.OpenAsync(Latest.Directory, cancellation);
-        // Se ele está na instalação, só que desligado, é esse que a lista mostra, com a chave para ligá-lo.
-        return Named((await _kit.ScanAsync(false, cancellation)).Mods).FirstOrDefault(m => m.Fingerprint == opened.Fingerprint) ?? opened;
+        return Latest is null ? null : await _kit.OpenAsync(Latest.Directory, cancellation);
     }
 
-    private IEnumerable<ModPackage> Named(IEnumerable<ModPackage> mods) => mods.Where(m => m.IsMergeable && m.Name.Equals(File, StringComparison.OrdinalIgnoreCase));
+    private IEnumerable<ModPackage> FindIn(IReadOnlyList<ModPackage> mods) => IsDownload
+        ? _installation!.FindIn(mods)
+        : mods.Where(m => m.IsMergeable && m.Name.Equals(File, StringComparison.OrdinalIgnoreCase)).OrderByDescending(m => m.Folder == _installed?.Directory).ThenByDescending(m => m.Enabled);
 
     /// <summary>Uma edição é refeita direto; um merge passa pela revisão, porque pode ter conflitos novos.</summary>
     [RelayCommand]
     private Task RebaseAsync() => _shell.RunAsync("Refazendo o pacote para a versão atual do jogo…", async cancellation =>
     {
-        var plan = await _kit.PlanRebaseAsync(Latest.Directory, cancellation);
+        var plan = await _kit.PlanRebaseAsync(Latest!.Directory, cancellation);
         var notes = plan.Notes.ToList();
         if (plan.Reverted.Count > 0) notes.Insert(0, $"{Counted.Of(plan.Reverted.Count, "mudança ficou de fora porque só desfaria", "mudanças ficaram de fora porque só desfariam")} a atualização do jogo.");
         if (plan.Merge is { } merge)
@@ -133,55 +175,64 @@ public sealed partial class PackageItem : ObservableObject
 /// <summary>Uma instalação feita pelo programa que ainda pode ser desfeita.</summary>
 public sealed partial class InstallationItem(IShell shell, IModKit kit, string path, InstallRecord record) : ObservableObject
 {
-    private readonly ModNames _names = kit.Names;
+    /// <summary>O nome dos arquivos do pacote, ou o do arquivo baixado.</summary>
+    internal string File => record.Package;
 
-    /// <summary>O pacote instalado, com o nome que o usuário deu a ele, ou o arquivo baixado de onde vieram os mods.</summary>
-    public string Package => record.Archive is null ? _names.OfPackage(record.Package) : record.Package;
+    internal bool IsDownload => record.Archive is not null;
 
-    public string Text => $"{record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}" + (record.Archive is null ? "" : " · mods baixados") + (record.Disabled.Count == 0 ? "" : $" · tirou {string.Join(", ", _names.ListOf(record.Disabled))}");
+    internal bool IsInterrupted => record.FinishedAt is null;
 
-    public string State => record.FinishedAt is null ? "Interrompida" : "Feita";
+    internal DateTimeOffset StartedAt => record.StartedAt;
+
+    internal IReadOnlyList<string> Disabled => record.Disabled;
+
+    private IEnumerable<InstallStep> Copies => record.Steps.Where(s => s.Kind == StepKind.Copy);
+
+    /// <summary>Os mods que ela pôs no jogo.</summary>
+    internal IEnumerable<string> Mods => Copies.Select(s => s.Mod).Distinct();
+
+    internal string Done => $"{(IsInterrupted ? "a instalação começou" : "instalado")} em {record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}";
+
+    /// <summary>O que ela tirou. Um mod com o mesmo arquivo de um dos que entraram é outra versão dele, e teria o mesmo nome.</summary>
+    internal string Left
+    {
+        get
+        {
+            var files = Mods.Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var others = record.Disabled.Where(id => !files.Contains(Path.GetFileName(id))).ToList();
+            return (others.Count < record.Disabled.Count ? ", no lugar de outra versão" : "") + (others.Count == 0 ? "" : $" · tirou {string.Join(", ", kit.Names.ListOf(others))}");
+        }
+    }
+
+    /// <summary>Quando ela não é a última do pacote.</summary>
+    public string Text => $"Antes, {Done}{(IsInterrupted ? " e foi interrompida" : "")}{Left}";
 
     [RelayCommand]
     private Task UndoAsync() => shell.RollbackAsync(path);
 
-    /// <summary>Abre na tela Mods o que foi instalado. De um download com vários mods, abre o primeiro da lista.</summary>
-    [RelayCommand]
-    private async Task ShowModAsync()
+    /// <summary>O que ela pôs no jogo, onde quer que esteja agora.</summary>
+    internal IEnumerable<ModPackage> FindIn(IReadOnlyList<ModPackage> mods)
     {
-        ModPackage? mod = null;
-        if (!await shell.RunAsync("Procurando o mod…", async cancellation => mod = await InstalledMod.FindAsync(shell, kit, FindIn, cancellation))) return;
-        if (mod is null) shell.Tell($"Não achei no jogo nenhum mod desta instalação de {Package}.");
-        else await shell.ShowModAsync(mod);
-    }
-
-    private ModPackage? FindIn(IReadOnlyList<ModPackage> mods)
-    {
-        var files = record.Steps.Where(s => s.Kind == StepKind.Copy).Select(s => s.Target).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (mods.FirstOrDefault(m => m.Files.Any(files.Contains)) is { } inPlace) return inPlace;
+        var files = Copies.Select(s => s.Target).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var inPlace = mods.Where(m => m.Files.Any(files.Contains)).ToList();
+        if (inPlace.Count > 0) return inPlace;
         // Desligado ou renomeado depois, o mod está em outra pasta, e os arquivos dele continuam com o mesmo nome.
         var names = files.Where(f => Path.GetExtension(f).ToLowerInvariant() is ".pak" or ".ucas" or ".utoc").Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (record.Archive is null) names.Add(record.Package);
-        return mods.Where(m => names.Contains(m.Name)).OrderByDescending(m => m.Enabled).FirstOrDefault();
+        return mods.Where(m => names.Contains(m.Name)).OrderByDescending(m => m.Enabled);
     }
 }
 
-/// <summary>Pacotes gerados e instalações que ainda podem ser desfeitas.</summary>
+/// <summary>Os pacotes gerados e o que o programa instalou, numa lista só.</summary>
 public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
 {
     public override string Title => "Pacotes";
 
     public ObservableCollection<PackageItem> Packages { get; } = [];
 
-    public ObservableCollection<InstallationItem> Installations { get; } = [];
-
     public string FolderText => $"Os pacotes gerados ficam em {Kit.OutputFolder}. Nenhum vai para o jogo sem você ver o que muda e confirmar.";
 
     [ObservableProperty]
     public partial bool IsEmpty { get; set; }
-
-    [ObservableProperty]
-    public partial bool HasInstallations { get; set; }
 
     [RelayCommand]
     private Task ShowFolderAsync()
@@ -195,15 +246,18 @@ public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageV
 
     protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os pacotes…", async cancellation =>
     {
-        var packages = await Kit.FindPackagesAsync(cancellation);
-        var installations = await Kit.FindInstallationsAsync(cancellation);
+        var packages = (await Kit.FindPackagesAsync(cancellation)).ToLookup(p => p.Manifest.Package, StringComparer.OrdinalIgnoreCase);
+        // Numa instalação já desfeita não há mais nada a fazer. O registro dela continua guardado: é ele que diz onde há cópias.
+        var installations = (await Kit.FindInstallationsAsync(cancellation)).Where(i => i.Record.UndoneAt is null).OrderByDescending(i => i.Record.StartedAt).Select(i => new InstallationItem(Shell, Kit, i.Path, i.Record)).ToList();
+        var ofPackages = installations.Where(i => !i.IsDownload).ToLookup(i => i.File, StringComparer.OrdinalIgnoreCase);
+        var mods = (await Kit.ScanAsync(refresh, cancellation)).Mods;
+        var items = packages.Select(g => g.Key).Union(ofPackages.Select(g => g.Key), StringComparer.OrdinalIgnoreCase)
+            .Select(file => new PackageItem(Shell, Kit, packages[file].FirstOrDefault(p => !p.IsInstalled), packages[file].FirstOrDefault(p => p.IsInstalled), [.. ofPackages[file]], mods))
+            .Concat(installations.Where(i => i.IsDownload).Select(i => new PackageItem(Shell, Kit, null, null, [i], mods)))
+            .OrderByDescending(i => i.ChangedAt).ToList();
         Packages.Clear();
-        foreach (var same in packages.GroupBy(p => p.Manifest.Package, StringComparer.OrdinalIgnoreCase)) Packages.Add(new PackageItem(Shell, Kit, same.FirstOrDefault(p => !p.IsInstalled), same.FirstOrDefault(p => p.IsInstalled)));
-        Installations.Clear();
-        // Numa já desfeita não há mais nada a fazer. O registro dela continua guardado: é ele que diz onde há cópias.
-        foreach (var (path, record) in installations.Where(i => i.Record.UndoneAt is null)) Installations.Add(new InstallationItem(Shell, Kit, path, record));
+        foreach (var item in items) Packages.Add(item);
         IsEmpty = Packages.Count == 0;
-        HasInstallations = Installations.Count > 0;
         // A pasta pode ter mudado desde a última leitura.
         OnPropertyChanged(nameof(FolderText));
     });

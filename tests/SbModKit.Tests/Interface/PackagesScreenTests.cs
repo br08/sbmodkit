@@ -8,7 +8,7 @@ using SbModKit.Workspace;
 
 namespace SbModKit.Tests.Interface;
 
-/// <summary>Na tela Pacotes, dois cliques abrem o mod na tela Mods, e só aparece a instalação que ainda pode ser desfeita.</summary>
+/// <summary>A tela Pacotes: uma lista só, com os pacotes gerados e o que foi instalado, e dois cliques que abrem o mod na tela Mods.</summary>
 public sealed class PackagesScreenTests : IDisposable
 {
     private const string Merged = "00_Merged_P";
@@ -126,7 +126,7 @@ public sealed class PackagesScreenTests : IDisposable
         await OpenAsync();
         ShowPackages();
 
-        Screen.DoubleClick(Row("Traje de Noite"));
+        Screen.DoubleClick(Card("Traje de Noite"));
 
         AssertShown(installed.Id);
         Screen.AssertNoBindingErrors();
@@ -140,32 +140,129 @@ public sealed class PackagesScreenTests : IDisposable
         await OpenAsync();
         ShowPackages();
 
-        Screen.DoubleClick(Row("Traje de Noite"));
+        Screen.DoubleClick(Card("Traje de Noite"));
 
         Assert.IsType<PackagesViewModel>(_shell.Page);
         Assert.Equal(new Notice("Não achei no jogo nenhum mod desta instalação de Traje de Noite.", IsError: false), _shell.Notice);
     }
 
     [AvaloniaFact]
-    public async Task As_instalacoes_desfeitas_nao_aparecem()
+    public async Task Cada_pacote_e_cada_download_tem_um_cartao_so_com_o_que_da_para_fazer_nele()
     {
-        var undone = Record("Desfeito_P", Samples.Mod("Desfeito_P")) with { UndoneAt = DateTimeOffset.Now };
-        _kit.Installations.AddRange([("/r/1", undone), ("/r/2", Record(Merged, Samples.Mod(Merged))), ("/r/3", Record("Parou_P", Samples.Mod("Parou_P")) with { FinishedAt = null })]);
+        var dress = Samples.Mod("Traje de Noite/Traje_P", Samples.Skills);
+        _kit.Mods.AddRange(
+        [
+            Samples.Mod($"Meu merge/{Merged}", Samples.Skills), dress,
+            Samples.Mod("C_edited_P/C_edited_P", Samples.Skills) with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder },
+        ]);
+        _kit.Packages.AddRange([Package("Novo_P", isInstalled: false), Package(Merged, isInstalled: true), Package("Copiado_P", isInstalled: true)]);
+        _kit.Installations.AddRange(
+        [
+            ("/r/junto", Record(Merged, Samples.Mod(Merged)) with { StartedAt = Day(20), Disabled = ["B_P", "A_P"] }),
+            ("/r/traje", Record("Traje de Noite", dress) with { StartedAt = Day(22), Archive = "/baixados/Traje de Noite.zip", Disabled = ["D_P"] }),
+            // Do pacote, só sobrou o registro.
+            ("/r/desligado", Record("C_edited_P", Samples.Mod("C_edited_P")) with { StartedAt = Day(21), Disabled = ["C_P"] }),
+            ("/r/sumiu", Record("Sumiu_P", Samples.Mod("Sumiu_P")) with { StartedAt = Day(19) }),
+        ]);
+        await OpenAsync();
+        ShowPackages();
+        Screen.Save("81-pacotes-lista-unica");
+
+        // Primeiro o que mudou por último.
+        Assert.Equal(
+        [
+            ("Traje de Noite", "Instalado", "Mod baixado: Traje_P", $"instalado em {Text(Day(22))} · tirou D_P"),
+            ("C_edited_P", "Desligado", null, $"instalado em {Text(Day(21))} · tirou C_P"),
+            (Merged, "Instalado", "Junta A_P, B_P", $"feito em {Text(Created)} · instalado em {Text(Day(20))}, no lugar deles"),
+            ("Sumiu_P", "Não está mais no jogo", null, $"instalado em {Text(Day(19))}"),
+            ("Novo_P", "Não instalado", "Junta A_P, B_P", $"feito em {Text(Created)}"),
+            ("Copiado_P", "Instalado", "Junta A_P, B_P", $"feito em {Text(Created)} · sem registro da instalação"),
+        ], Packages.Packages.Select(p => (p.Name, p.State, p.Contents, p.Dates)));
+        Assert.Equal(["Desfazer…"], ButtonsOf("Traje de Noite"));
+        Assert.Equal(["Desfazer…"], ButtonsOf("C_edited_P"));
+        Assert.Equal(["Renomear…", "Abrir a pasta", "Desfazer…"], ButtonsOf(Merged));
+        Assert.Equal(["Renomear…", "Abrir a pasta", "Instalar…"], ButtonsOf("Novo_P"));
+        Assert.Equal(["Renomear…", "Abrir a pasta"], ButtonsOf("Copiado_P"));
+        Assert.Empty(Screen.All<TextBlock>(t => t.Text == "Instalações"));
+
+        Screen.Click(Screen.All<Button>(b => b.Content is "Desfazer…" && b.DataContext is PackageItem { Name: Merged }).Single());
+        Screen.Click(Screen.Button("Desfazer"));
+        Assert.Equal(["/r/junto"], _kit.RolledBack);
+        Screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task Um_pacote_instalado_mais_de_uma_vez_tem_um_cartao_e_cada_instalacao_pode_ser_desfeita()
+    {
+        _kit.Mods.Add(Samples.Mod(Merged, Samples.Skills));
+        _kit.Packages.Add(Package(Merged, isInstalled: true));
+        _kit.Installations.AddRange(
+        [
+            ("/r/1", Record(Merged, Samples.Mod(Merged)) with { StartedAt = Day(18), Disabled = ["A_P", "B_P"] }),
+            ("/r/2", Record(Merged, Samples.Mod(Merged)) with { StartedAt = Day(20) }),
+        ]);
+        await OpenAsync();
+        ShowPackages();
+        Screen.Save("82-pacote-instalado-duas-vezes");
+
+        var package = Assert.Single(Packages.Packages);
+        Assert.EndsWith($" · instalado em {Text(Day(20))}", package.Dates);
+        Assert.Equal($"Antes, instalado em {Text(Day(18))} · tirou A_P, B_P", Assert.Single(package.Older).Text);
+        Assert.Equal(["Renomear…", "Abrir a pasta", "Desfazer…"], ButtonsOf(Merged));
+
+        Screen.Click(Screen.All<Button>(b => b.Content is "Desfazer…" && b.DataContext is InstallationItem).Single());
+        Screen.Click(Screen.Button("Desfazer"));
+        Assert.Equal(["/r/1"], _kit.RolledBack);
+        Screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(", no lugar de outra versão", "Traje antigo/Traje_P")]
+    [InlineData(", no lugar de outra versão · tirou D_P", "Traje antigo/Traje_P", "D_P")]
+    [InlineData(" · tirou D_P", "D_P")]
+    [InlineData("")]
+    public async Task Outra_versao_do_mesmo_mod_nao_aparece_como_um_mod_que_saiu(string expected, params string[] disabled)
+    {
+        var dress = Samples.Mod("Traje de Noite/Traje_P", Samples.Skills);
+        _kit.Mods.Add(dress);
+        _kit.Installations.Add(("/r/1", Record("Traje de Noite", dress) with { StartedAt = Day(1), Archive = "/baixados/Traje de Noite.zip", Disabled = disabled }));
         await OpenAsync();
         ShowPackages();
 
-        Assert.Equal([(Merged, "Feita"), ("Parou_P", "Interrompida")], Packages.Installations.Select(i => (i.Package, i.State)));
-        Assert.Equal(2, Screen.All<Button>(b => b.Content is "Desfazer…").Count());
-        Screen.Save("81-pacotes-sem-desfeitas");
+        Assert.Equal($"instalado em {Text(Day(1))}{expected}", Assert.Single(Packages.Packages).Dates);
+    }
 
-        // Se só há desfeitas, nem o título aparece.
-        _kit.Installations.RemoveRange(1, 2);
+    [AvaloniaFact]
+    public async Task As_instalacoes_desfeitas_nao_aparecem_e_a_interrompida_diz_isso()
+    {
+        var undone = Record("Desfeito_P", Samples.Mod("Desfeito_P")) with { UndoneAt = DateTimeOffset.Now };
+        _kit.Installations.AddRange([("/r/1", undone), ("/r/2", Record("Parou_P", Samples.Mod("Parou_P")) with { StartedAt = Day(20), FinishedAt = null })]);
+        await OpenAsync();
+        ShowPackages();
+
+        var stopped = Assert.Single(Packages.Packages);
+        Assert.Equal(("Parou_P", "Instalação interrompida", $"a instalação começou em {Text(Day(20))}"), (stopped.Name, stopped.State, stopped.Dates));
+        Assert.Equal(["Desfazer…"], ButtonsOf("Parou_P"));
+        Assert.False(Packages.IsEmpty);
+
+        // Se só há desfeitas, a lista fica vazia e diz como enchê-la.
+        _kit.Installations.RemoveAt(1);
         await Packages.ReloadCommand.ExecuteAsync(null);
         Screen.Pump();
-        Assert.Empty(Packages.Installations);
-        Assert.Empty(Screen.All<TextBlock>(t => t.Text == "Instalações"));
+        Assert.Empty(Packages.Packages);
+        Assert.Single(Screen.All<TextBlock>(t => t.Text?.StartsWith("Nada por aqui ainda.", StringComparison.Ordinal) == true));
         Screen.AssertNoBindingErrors();
     }
+
+    /// <summary>Os botões à vista no cartão, fora os das instalações anteriores.</summary>
+    private IEnumerable<string?> ButtonsOf(string name) => Screen.All<Button>(b => b.DataContext is PackageItem item && item.Name == name).Select(b => b.Content as string);
+
+    private static DateTimeOffset Created => Package(Merged, isInstalled: false).Manifest.CreatedAt;
+
+    /// <summary>Um dia depois de os pacotes serem feitos.</summary>
+    private static DateTimeOffset Day(int days) => Created.AddDays(days);
+
+    private static string Text(DateTimeOffset date) => $"{date.ToLocalTime():dd/MM/yyyy HH:mm}";
 
     private void AssertShown(string id)
     {
@@ -175,8 +272,6 @@ public sealed class PackagesScreenTests : IDisposable
     }
 
     private TextBlock Card(string name) => Screen.Find<TextBlock>(t => t.DataContext is PackageItem && t.Text == name);
-
-    private TextBlock Row(string name) => Screen.Find<TextBlock>(t => t.DataContext is InstallationItem && t.Text == name);
 
     private void ShowPackages() => Screen.Click(Screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
 

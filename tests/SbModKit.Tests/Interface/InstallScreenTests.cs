@@ -186,8 +186,8 @@ public class InstallScreenTests
         var packages = shell.Pages.OfType<PackagesViewModel>().Single();
         shell.Page = packages;
         await packages.ShowAsync();
-        var installation = Assert.Single(packages.Installations);
-        Assert.Equal("Feita", installation.State);
+        var installation = Assert.Single(packages.Packages);
+        Assert.Equal(("ZZ_Merged_P", true), (installation.Name, installation.CanUndo));
 
         await installation.UndoCommand.ExecuteAsync(null);
         var dialog = shell.Dialog!;
@@ -229,7 +229,7 @@ public class InstallScreenTests
         shell.Page = packages;
         await packages.ShowAsync();
 
-        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+        await Assert.Single(packages.Packages).UndoCommand.ExecuteAsync(null);
         var dialog = shell.Dialog!;
 
         Assert.Equal($"Ver cada arquivo ({plan.Steps.Count}) e cada pasta (1)", dialog.FilesHeader);
@@ -248,7 +248,7 @@ public class InstallScreenTests
         shell.Page = packages;
         await packages.ShowAsync();
 
-        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+        await Assert.Single(packages.Packages).UndoCommand.ExecuteAsync(null);
         var dialog = shell.Dialog!;
 
         Assert.False(dialog.ShowsMethods);
@@ -268,7 +268,7 @@ public class InstallScreenTests
         var packages = shell.Pages.OfType<PackagesViewModel>().Single();
         shell.Page = packages;
         await packages.ShowAsync();
-        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+        await Assert.Single(packages.Packages).UndoCommand.ExecuteAsync(null);
         var dialog = shell.Dialog!;
         Assert.True(dialog.CanDeletePackage);
         Assert.Equal("Apagar também o pacote de /saida/ZZ_Merged_P", dialog.DeletePackageText);
@@ -300,7 +300,7 @@ public class InstallScreenTests
         shell.Page = packages;
         await packages.ShowAsync();
 
-        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+        await Assert.Single(packages.Packages).UndoCommand.ExecuteAsync(null);
 
         Assert.False(shell.Dialog!.CanDeletePackage);
     }
@@ -316,7 +316,7 @@ public class InstallScreenTests
         var packages = shell.Pages.OfType<PackagesViewModel>().Single();
         shell.Page = packages;
         await packages.ShowAsync();
-        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+        await Assert.Single(packages.Packages).UndoCommand.ExecuteAsync(null);
         var dialog = shell.Dialog!;
         dialog.DeletesPackage = true;
         await Task.Yield();
@@ -333,7 +333,7 @@ public class InstallScreenTests
         var packages = shell.Pages.OfType<PackagesViewModel>().Single();
         shell.Page = packages;
         await packages.ShowAsync();
-        await Assert.Single(packages.Installations).UndoCommand.ExecuteAsync(null);
+        await Assert.Single(packages.Packages).UndoCommand.ExecuteAsync(null);
         return shell.Dialog!;
     }
 
