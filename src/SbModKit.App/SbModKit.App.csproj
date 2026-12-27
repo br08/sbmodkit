@@ -9,8 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/SBModKit.ico" />
-    <!-- Também solto na pasta do programa, para um atalho que aponta para ele não perder o ícone numa atualização -->
-    <None Update="Assets/SBModKit.ico" Link="SBModKit.ico" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../SbModKit.Workspace/SbModKit.Workspace.csproj" />
