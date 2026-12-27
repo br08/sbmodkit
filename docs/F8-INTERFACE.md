@@ -77,7 +77,9 @@ Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: �
 
 Os pacotes gerados, juntando a cópia da pasta de saída e a instalada: se estão instalados, se há uma versão mais nova para instalar e se foram feitos para outra versão do jogo. **Mudar a pasta…** escolhe onde os pacotes novos são gravados, sempre fora da pasta do jogo, e guarda a escolha no `settings.json`. Os pacotes que já estavam na pasta anterior ficam lá, e a tela só os mostra se estiverem instalados. **Refazer** faz o mesmo que o `sbmod rebase`: uma edição é refeita direto; um merge abre a revisão, com as decisões do manifesto já marcadas, porque pode haver conflitos novos. Com **Agora não**, o pacote de antes continua como estava. **Renomear…** muda o nome com que o pacote aparece, como na tela **Mods**, e o da pasta dele em `~mods`, se está instalado; os arquivos continuam com o nome deles.
 
-Embaixo, as instalações feitas pelo programa que ainda podem ser desfeitas, com **Desfazer…**. As já desfeitas não aparecem; o `sbmod rollback`, sem nada, ainda as lista.
+Dois cliques num pacote abrem a tela **Mods** com ele escolhido. Um que não está no jogo aparece lá como um mod aberto de um arquivo.
+
+Embaixo, as instalações feitas pelo programa que ainda podem ser desfeitas, com **Desfazer…**. Dois cliques numa delas também abrem o mod na tela **Mods**; de um download com vários mods, o primeiro da lista. As já desfeitas não aparecem; o `sbmod rollback`, sem nada, ainda as lista.
 
 ### Perfis
 
