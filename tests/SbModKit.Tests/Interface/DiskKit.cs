@@ -122,10 +122,26 @@ internal sealed class DiskKit : FakeKit, IDisposable
         return directory;
     }
 
-    public override async Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
+    /// <summary>Gera um pacote que ainda não está na pasta de saída, como o de um merge antes da confirmação.</summary>
+    /// <inheritdoc cref="Generate"/>
+    public PendingPackage Prepare(string output, string name, string content)
+    {
+        var work = new TempDirectory(_root.Combine("cache"), "pronto");
+        var directory = Generate(work.Path, name, content);
+        var manifest = BuildManifest.Load(Path.Combine(directory, BuildManifest.FileName));
+        return Hold(new BuiltPackage(directory, [.. manifest.Outputs.Select(o => Path.Combine(directory, o.Name))], manifest), Path.Combine(output, name), replaces: false, work);
+    }
+
+    public override Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation) =>
+        PlanInstallAsync(package, null, alsoDisable, method, backupFolder, cancellation);
+
+    public override Task<InstallPreview> PlanInstallAsync(PendingPackage package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation) =>
+        PlanInstallAsync(package.Built.Directory, package.Destination, alsoDisable, method, backupFolder, cancellation);
+
+    private async Task<InstallPreview> PlanInstallAsync(string package, string? destination, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
     {
         var manifest = BuildManifest.Load(Path.Combine(package, BuildManifest.FileName));
-        var plan = await _installer.PlanAsync(package, manifest, alsoDisable, method, backupFolder, cancellation, Given.GetValueOrDefault(manifest.Package));
+        var plan = await _installer.PlanAsync(package, manifest, alsoDisable, method, backupFolder, cancellation, Given.GetValueOrDefault(manifest.Package), destination);
         return new InstallPreview { Plan = plan, Manifest = manifest, Overlapping = InstallPreview.FindOverlapping(plan, manifest, Overlapping), NotInstalled = [] };
     }
 
@@ -137,6 +153,14 @@ internal sealed class DiskKit : FakeKit, IDisposable
         if (confirmed.Archive is null) _installer.Execute(confirmed, confirmed.Code);
         else _downloads.Execute(confirmed, confirmed.Code);
         Installed.Add(confirmed);
+        return Task.CompletedTask;
+    }
+
+    public override Task InstallAsync(PendingPackage package, InstallPlan confirmed)
+    {
+        package.Install(_installer, confirmed, confirmed.Code);
+        Installed.Add(confirmed);
+        Published.Add(package.Destination);
         return Task.CompletedTask;
     }
 

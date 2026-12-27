@@ -196,6 +196,12 @@ public class ScreenTests
 
         screen.Click(screen.Button("Gerar pacote"));
         Assert.Equal(Choice.Typed("200"), Assert.Single(kit.Merges).Choices[Execution.Id]);
+        screen.Save("4b-juntar-instalar");
+
+        screen.Click(screen.Button("Agora não"));
+        Assert.Null(shell.Dialog);
+        Assert.Empty(kit.Pending);
+        Assert.True(merge.IsReviewing);
         screen.AssertNoBindingErrors();
     }
 

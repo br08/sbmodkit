@@ -1,5 +1,6 @@
 using SbModKit.Core.Domain;
 using SbModKit.Edit;
+using SbModKit.Install;
 using SbModKit.Merge;
 using SbModKit.Tests.Support;
 using SbModKit.Toolchain;
@@ -40,6 +41,32 @@ public class MergeTests(GameFixture fixture)
         Assert.Equal(PackageKind.Merge, built.Manifest.Kind);
         Assert.Equal(mods.Select(m => m.Id), built.Manifest.Inputs.Select(i => i.Mod));
         Assert.Equal(mods.Select(m => m.Id).Order(), Assert.Single(built.Manifest.Assets).Mods.Order());
+    }
+
+    /// <summary>Até o usuário confirmar a instalação, a pasta de saída fica como estava; descartar o pacote não deixa nada.</summary>
+    [Fact]
+    public async Task Preparar_um_merge_nao_grava_nada_na_pasta_de_saida()
+    {
+        var workspace = await fixture.OpenWorkspaceAsync();
+        ModPackage[] mods = [await fixture.RequireModAsync(SlowMotion), await fixture.RequireModAsync(DeadEnemy)];
+        var merge = await workspace.FinishMergeAsync(await workspace.PlanMergeAsync(new MergeRequest { Mods = mods }, Cancellation), NoChoices, Cancellation);
+        var destination = Path.Combine(workspace.OutputDirectory, "TestePreparado_P");
+        Assert.False(Directory.Exists(destination));
+
+        string prepared;
+        using (var pending = await workspace.PrepareMergeAsync(merge, "TestePreparado", cancellation: Cancellation))
+        {
+            prepared = pending.Built.Directory;
+            Assert.Equal(destination, pending.Destination);
+            Assert.All(pending.Manifest.Outputs, o => Assert.True(File.Exists(Path.Combine(prepared, o.Name))));
+            var plan = (await workspace.PlanInstallAsync(pending, [], cancellation: Cancellation)).Plan;
+            // O plano, e o registro da instalação, já citam o lugar em que o pacote vai ficar.
+            Assert.All(plan.Steps.Where(s => s.Kind == StepKind.Copy), s => Assert.Equal(destination, Path.GetDirectoryName(s.Source)));
+            Assert.False(Directory.Exists(destination));
+        }
+
+        Assert.False(Directory.Exists(prepared));
+        Assert.False(Directory.Exists(destination));
     }
 
     /// <summary>

@@ -256,7 +256,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
 
     /// <summary>Confere o nome de novo; um aceite dado para outro nome não vale para este.</summary>
     /// <returns>Verdadeiro se o aviso mudou.</returns>
-    private bool CheckClash()
+    public bool CheckClash()
     {
         var clash = ClashText.Of(_kit.FindPackageClash(PackageName, PackageKind.Edit, [Item.Mod.Id]), _kit.Names);
         if (clash == Clash) return false;
@@ -279,9 +279,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
             Set = [.. EditedChanges.Select(c => $"{c.Change.Id}={c.Text}")],
             KeepBrokenJson = Fixes is { IsOn: false },
         };
-        var built = await _kit.EditAsync(Item.Mod, request, PackageName, Replaces, cancellation);
-        CheckClash();
-        _shell.Refresh();
-        await _shell.InstallAsync(built.Directory);
+        // Nada foi gravado ainda: o pacote só vai para a pasta de saída se o usuário confirmar a instalação.
+        await _shell.InstallAsync(await _kit.EditAsync(Item.Mod, request, PackageName, Replaces, cancellation));
     });
 }

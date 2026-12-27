@@ -156,11 +156,11 @@ internal class FakeKit : IModKit
 
     public PackageClash? FindPackageClash(string name, PackageKind kind, IReadOnlyCollection<string> inputs) => Clashes.GetValueOrDefault(name);
 
-    public Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation)
+    public Task<PendingPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation)
     {
         Edits.Add((mod, request, name));
         Replaced.Add(replace);
-        return Task.FromResult(Built(name, PackageKind.Edit, mod.Id));
+        return Task.FromResult(Hold(Built(name, PackageKind.Edit, mod.Id), $"{OutputFolder}/{name}", replace));
     }
 
     public Task<ConflictReport> FindSharedAsync(CancellationToken cancellation) => Task.FromResult(Shared ?? new ConflictReport([], []));
@@ -170,28 +170,38 @@ internal class FakeKit : IModKit
     public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, bool keepBrokenJson, CancellationToken cancellation) =>
         Task.FromResult(Plan!(plan.Request with { IgnoreSuspect = ignoreSuspect, KeepBrokenJson = keepBrokenJson }));
 
-    public Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation)
+    /// <summary>Os pacotes gerados que ainda esperam a confirmação da instalação.</summary>
+    public List<PendingPackage> Pending { get; } = [];
+
+    /// <summary>Por que não dá para planejar uma instalação; nulo se dá.</summary>
+    public string? InstallProblem { get; set; }
+
+    /// <summary>Os pacotes gerados que foram para a pasta de saída, pelo caminho.</summary>
+    public List<string> Published { get; } = [];
+
+    public virtual Task<(FinishedMerge Merge, PendingPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation)
     {
         Merges.Add((plan, choices, name));
         Replaced.Add(replace);
         var finished = new FinishedMerge { Plan = plan, Accepted = plan.Outcome.Accepted, Dependents = [], Decisions = [] };
-        return Task.FromResult((finished, Built(name, PackageKind.Merge, [.. plan.Request.Mods.Select(m => m.Id)])));
+        return Task.FromResult((finished, Hold(Built(name, PackageKind.Merge, [.. plan.Request.Mods.Select(m => m.Id)]), $"{OutputFolder}/{name}", replace)));
     }
 
     public Task<IReadOnlyList<GeneratedPackage>> FindPackagesAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<GeneratedPackage>>([.. Packages]);
 
     public Task<RebasePlan> PlanRebaseAsync(string package, CancellationToken cancellation) => Task.FromResult(Rebase!);
 
-    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation)
+    public Task<PendingPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation)
     {
         Replaced.Add(replace);
-        return Task.FromResult(Built(name, PackageKind.Edit, plan.Mod.Id));
+        return Task.FromResult(Hold(Built(name, PackageKind.Edit, plan.Mod.Id), $"{OutputFolder}/{name}", replace));
     }
 
     public virtual Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
     {
         // Como o workspace: nunca dentro da pasta do jogo.
         if (backupFolder?.StartsWith("/jogo", StringComparison.Ordinal) == true) throw new InstallException($"\"{backupFolder}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para a cópia.");
+        if (InstallProblem is not null) throw new InstallException(InstallProblem);
         InstallPlans.Add(alsoDisable);
         InstallMethods.Add(method);
         InstallBackups.Add(backupFolder);
@@ -222,6 +232,9 @@ internal class FakeKit : IModKit
             NotInstalled = [],
         });
     }
+
+    public virtual Task<InstallPreview> PlanInstallAsync(PendingPackage package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation) =>
+        PlanInstallAsync(package.Destination, alsoDisable, method, backupFolder, cancellation);
 
     public virtual Task<DownloadPreview> PlanDownloadAsync(string archive, IReadOnlyCollection<string> mods, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation) => throw new NotSupportedException();
 
@@ -279,6 +292,12 @@ internal class FakeKit : IModKit
         Installed.Add(confirmed);
     }
 
+    public virtual async Task InstallAsync(PendingPackage package, InstallPlan confirmed)
+    {
+        await InstallAsync(confirmed);
+        Published.Add(package.Destination);
+    }
+
     public virtual Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed)
     {
         RolledBack.Add(record);
@@ -305,6 +324,24 @@ internal class FakeKit : IModKit
     public virtual Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation) => throw new NotSupportedException();
 
     public virtual Task SwitchAsync(SwitchPreview confirmed) => throw new NotSupportedException();
+
+    /// <param name="work">A pasta temporária do pacote; nula se ele não está num disco.</param>
+    protected PendingPackage Hold(BuiltPackage built, string destination, bool replaces, IDisposable? work = null)
+    {
+        PendingPackage? package = null;
+        package = new PendingPackage(built, destination, replaces, new Discard(() =>
+        {
+            Pending.Remove(package!);
+            work?.Dispose();
+        }));
+        Pending.Add(package);
+        return package;
+    }
+
+    private sealed class Discard(Action action) : IDisposable
+    {
+        public void Dispose() => action();
+    }
 
     private static BuiltPackage Built(string name, PackageKind kind, params string[] mods) =>
         new($"/saida/{name}", [$"/saida/{name}/{name}.utoc"], Samples.Manifest(name, kind, Samples.Build, mods));

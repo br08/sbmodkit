@@ -43,11 +43,17 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// não guardá-la.
     /// </param>
     /// <param name="name">O nome que o usuário deu ao pacote, que é o da pasta dele; nulo se nenhum.</param>
+    /// <param name="destination">
+    /// Onde o pacote vai estar quando o plano for executado, se ainda não está lá: é de onde os passos o copiam. O que há
+    /// hoje nessa pasta com o nome dele vai dar lugar a ele, e não conta como cópia de nada. Nulo se ele já está no lugar.
+    /// </param>
     public async Task<InstallPlan> PlanAsync(
         string packageDirectory, BuildManifest manifest, IReadOnlyList<ModPackage> disable, DisableMethod method = DisableMethod.Move, string? backupFolder = null,
-        CancellationToken cancellation = default, string? name = null)
+        CancellationToken cancellation = default, string? name = null, string? destination = null)
     {
+        destination ??= packageDirectory;
         game.EnsureOutside(packageDirectory);
+        game.EnsureOutside(destination);
         EnsureNoInterruptedSwitch();
         var hashes = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var output in manifest.Outputs)
@@ -79,14 +85,20 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         // Uma versão anterior do mesmo pacote é apagada de ~mods: reinstalar não é desativar, e ~mods_disabled é só para
         // mods desativados. Antes, se o usuário pediu, ela vai para a pasta que ele escolheu; se não há outra igual em
         // lugar nenhum, o plano avisa. O que já foi desativado ali fica como está.
-        var backup = backupFolder is not null && previous.Count > 0 ? BackupDirectory(backupFolder, manifest.Package) : null;
+        var backup = backupFolder is not null && previous.Count > 0 ? BackupDirectory(backupFolder, manifest.Package, destination) : null;
         var from = InstalledFrom(manifest.Package);
         // O que a versão nova traz igual também não se perde.
-        var installed = previous.Select(f => Current(f, from.GetValueOrDefault(f), Path.Combine(packageDirectory, Path.GetFileName(f)))).ToList();
+        var installed = previous.Select(f =>
+        {
+            var arriving = Path.Combine(packageDirectory, Path.GetFileName(f));
+            var source = from.GetValueOrDefault(f);
+            var (file, hash, elsewhere) = Current(f, source is not null && IsSameFolder(Path.GetDirectoryName(source)!, destination) ? null : source, arriving);
+            return (File: file, Hash: hash, Elsewhere: elsewhere == arriving ? Path.Combine(destination, Path.GetFileName(f)) : elsewhere);
+        }).ToList();
         var (replaced, unique) = Remove(manifest.Package, folder, installed, backup);
         steps.AddRange(replaced);
         // O .utoc por último: sem ele, o jogo não carrega um pacote pela metade.
-        steps.AddRange(files.OrderBy(f => f.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)).Select(f => new InstallStep(StepKind.Copy, manifest.Package, Path.Combine(packageDirectory, f), Path.Combine(folder, f), hashes[f])));
+        steps.AddRange(files.OrderBy(f => f.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)).Select(f => new InstallStep(StepKind.Copy, manifest.Package, Path.Combine(destination, f), Path.Combine(folder, f), hashes[f])));
         return new InstallPlan
         {
             Package = manifest.Package, Folder = InMods(folder), Steps = steps, Disabled = [.. disable.Select(m => m.Id)], Method = method, EmptyFolders = WillBeEmpty(FoldersLeftBy(steps), steps),
@@ -458,6 +470,9 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         }
     }
 
+    private static bool IsSameFolder(string a, string b) =>
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)).Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>O arquivo existe e tem este hash. Os registros de formato 1 não têm o hash, e neles nada confere.</summary>
     private static bool IsSame(string path, string? hash)
     {
@@ -475,7 +490,8 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// A pasta em que fica a cópia da versão instalada: uma pasta nova, com o nome do pacote, dentro da que o usuário
     /// escolheu. Nunca é uma que já existe, então nada é sobrescrito.
     /// </summary>
-    private string BackupDirectory(string folder, string package)
+    /// <param name="reserved">A pasta em que o pacote novo ainda vai entrar, e que por isso também não serve; nula se nenhuma.</param>
+    private string BackupDirectory(string folder, string package, string? reserved = null)
     {
         var full = Path.GetFullPath(folder);
         if (game.Contains(full)) throw new InstallException($"\"{full}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para a cópia.");
@@ -483,7 +499,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         for (var n = 1; ; n++)
         {
             var candidate = Path.Combine(full, n == 1 ? name : $"{name} ({n})");
-            if (!Directory.Exists(candidate) && !File.Exists(candidate)) return candidate;
+            if (!Directory.Exists(candidate) && !File.Exists(candidate) && !(reserved is not null && IsSameFolder(candidate, reserved))) return candidate;
         }
     }
 

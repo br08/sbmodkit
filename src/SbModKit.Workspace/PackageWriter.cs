@@ -31,6 +31,11 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
 {
     private static readonly string[] ContainerExtensions = [".utoc", ".ucas", ".pak"];
 
+    /// <summary>Tudo o que um pacote pode ter na pasta dele: o trio e o manifesto.</summary>
+    /// <param name="name">O nome já com o final <c>_P</c>.</param>
+    public static IEnumerable<string> FilesOf(string directory, string name) =>
+        ContainerExtensions.Select(e => name + e).Append(BuildManifest.FileName).Select(f => Path.Combine(directory, f));
+
     /// <param name="recipe">Manifesto com os dados que não dependem do plano.</param>
     public async Task<BuiltPackage> WriteAsync(PackagePlan plan, BuildManifest recipe, string outputDirectory, CancellationToken cancellation)
     {

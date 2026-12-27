@@ -128,6 +128,119 @@ public class MergeScreenTests
         Assert.Equal("Instalar no jogo", shell.Dialog!.Title);
     }
 
+    /// <summary>Compara o AiO com o MED, decide tudo pelo AiO e gera o pacote.</summary>
+    /// <param name="replaces">Aceita passar por cima do que já tem o nome.</param>
+    private static async Task GenerateAsync(MergeViewModel merge, string name, bool replaces = false)
+    {
+        Choose(merge, Aio, Med);
+        await merge.CompareCommand.ExecuteAsync(null);
+        merge.Rivals.Single(r => r.Text.Contains("Eve-All-in-One")).PreferCommand.Execute(null);
+        merge.PackageName = name;
+        merge.Replaces = replaces;
+        Assert.True(merge.GenerateCommand.CanExecute(null));
+        await merge.GenerateCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>"Agora não" deixava na pasta de saída o pacote de um merge que o usuário não quis.</summary>
+    [Fact]
+    public async Task Agora_nao_descarta_o_pacote_e_mantem_as_decisoes()
+    {
+        var (shell, merge, kit) = await OpenAsync();
+        await GenerateAsync(merge, "ZZ_Teste_P");
+        Assert.Single(kit.Pending);
+        Assert.Equal("O pacote ainda não foi salvo. Ao instalar, ele vai também para /saida/ZZ_Teste_P. Com \"Agora não\", nada é salvo nem instalado.", shell.Dialog!.PendingText);
+
+        shell.Dialog.CancelCommand.Execute(null);
+
+        Assert.Null(shell.Dialog);
+        Assert.Empty(kit.Pending);
+        Assert.Empty(kit.Published);
+        Assert.Empty(kit.Installed);
+        // Dá para mudar de ideia sem decidir tudo de novo.
+        Assert.True(merge.IsReviewing);
+        Assert.Equal(0, merge.Remaining);
+        Assert.True(merge.GenerateCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task O_pacote_so_vai_para_a_pasta_de_saida_ao_instalar()
+    {
+        var (shell, merge, kit) = await OpenAsync();
+        await GenerateAsync(merge, "ZZ_Teste_P");
+        Assert.Empty(kit.Published);
+
+        await shell.Dialog!.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal(["/saida/ZZ_Teste_P"], kit.Published);
+        Assert.Empty(kit.Pending);
+        Assert.Contains("ZZ_Teste_P foi instalado", shell.Notice!.Text);
+    }
+
+    /// <summary>Instalado por cima do outro, o pacote passa a ser o que está lá, e o aviso não vale mais.</summary>
+    [Fact]
+    public async Task Depois_de_instalar_o_aviso_do_nome_e_conferido_de_novo()
+    {
+        var (shell, merge, kit) = await OpenAsync();
+        kit.Clashes["Antigo_P"] = new PackageClash("/saida/Antigo_P", null);
+        await GenerateAsync(merge, "Antigo_P", replaces: true);
+        Assert.True(merge.HasClash);
+
+        kit.Clashes.Clear();
+        await shell.Dialog!.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.False(merge.HasClash);
+        Assert.False(merge.Replaces);
+    }
+
+    [Fact]
+    public async Task Sem_plano_ou_ao_fechar_o_programa_o_pacote_tambem_e_descartado()
+    {
+        var (shell, merge, kit) = await OpenAsync();
+        kit.InstallProblem = "Não dá para instalar.";
+        await GenerateAsync(merge, "ZZ_Teste_P");
+        Assert.Null(shell.Dialog);
+        Assert.Equal("Não dá para instalar.", shell.Notice!.Text);
+        Assert.Empty(kit.Pending);
+
+        kit.InstallProblem = null;
+        await merge.GenerateCommand.ExecuteAsync(null);
+        Assert.Single(kit.Pending);
+        Assert.True(shell.CanClose());
+        Assert.Single(kit.Pending);
+        shell.Closed();
+        Assert.Empty(kit.Pending);
+        Assert.Empty(kit.Published);
+    }
+
+    /// <summary>O nome dado a um merge aparecia no seguinte, de outros mods, e o aviso de nome repetido confundia.</summary>
+    [Fact]
+    public async Task O_nome_volta_ao_padrao_ao_comparar_outros_mods()
+    {
+        var (shell, merge, kit) = await OpenAsync();
+        kit.Clashes["00_Merged_P"] = new PackageClash("/saida/00_Merged_P", null);
+        await GenerateAsync(merge, "ZZ_Teste_P");
+        shell.Dialog!.CancelCommand.Execute(null);
+
+        // Os mesmos mods, comparados de novo: é o mesmo merge.
+        merge.BackCommand.Execute(null);
+        await merge.CompareCommand.ExecuteAsync(null);
+        Assert.Equal("ZZ_Teste_P", merge.PackageName);
+
+        merge.BackCommand.Execute(null);
+        Choose(merge, Ese);
+        await merge.CompareCommand.ExecuteAsync(null);
+        Assert.Equal("00_Merged_P", merge.PackageName);
+
+        // O aceite também era para aquele merge, ainda que o nome seja o mesmo.
+        Assert.True(merge.HasClash);
+        merge.Replaces = true;
+        merge.BackCommand.Execute(null);
+        merge.Candidates.Single(c => c.Item.Mod.Id == Med).IsChosen = false;
+        await merge.CompareCommand.ExecuteAsync(null);
+        Assert.True(merge.HasClash);
+        Assert.False(merge.Replaces);
+    }
+
     [Fact]
     public async Task Manter_o_jogo_e_valor_digitado_viram_escolhas()
     {
@@ -228,6 +341,11 @@ public class MergeScreenTests
 
         // Sem o aceite, o workspace recusa e diz que há uma cópia guardada ali.
         Assert.Equal([replaces], kit.Replaced);
+
+        // Desistir mantém o pacote de antes, para refazê-lo quando quiser.
+        shell.Dialog!.CancelCommand.Execute(null);
+        Assert.Empty(kit.Pending);
+        Assert.Empty(kit.Published);
     }
 
     [Fact]

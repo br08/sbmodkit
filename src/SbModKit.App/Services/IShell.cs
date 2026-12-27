@@ -45,6 +45,13 @@ public interface IShell
     /// <param name="notes">O que o usuário deve saber sobre o pacote antes de instalar.</param>
     Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null);
 
+    /// <summary>
+    /// O mesmo, com um pacote que ainda não está na pasta de saída. Ele só vai para lá se o usuário confirmar; se desistir,
+    /// ou se o plano não puder ser feito, é descartado.
+    /// </summary>
+    /// <inheritdoc cref="InstallAsync(string, IReadOnlyList{string}?)"/>
+    Task InstallAsync(PendingPackage package, IReadOnlyList<string>? notes = null);
+
     /// <summary>Mostra o plano de instalação de mods de um arquivo baixado e, se o usuário confirmar, o executa.</summary>
     /// <param name="mods">Os IDs dos mods, dentro do arquivo.</param>
     Task InstallDownloadAsync(string archive, IReadOnlyCollection<string> mods);

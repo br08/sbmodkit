@@ -67,7 +67,12 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
             // Uma instalação pode ter mudado o mod de pasta, sem mudar o que há nele.
             var now = _all.Where(i => i.Mod.Fingerprint == open.Item.Mod.Fingerprint).OrderByDescending(i => i.Mod.Id == open.Item.Mod.Id).FirstOrDefault();
             if (now is null) Open(null);
-            else open.Item = now;
+            else
+            {
+                open.Item = now;
+                // Uma instalação põe o pacote na pasta de saída, e ela pode ter sido trocada por outra.
+                open.CheckClash();
+            }
         }
         Apply();
     });

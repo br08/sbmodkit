@@ -90,9 +90,7 @@ public sealed partial class PackageItem : ObservableObject
         // guardou com o mesmo nome fica: sem o pedido dele, a geração recusa e diz por quê.
         var isBackup = _kit.FindPackageClash(File, PackageKind.Edit, [plan.Edit!.Mod.Id])?.SavedAt is not null;
         if (plan.Edit.FixedCells.Count > 0) notes.Add($"{Counted.Of(plan.Edit.FixedCells.Count, "célula malformada do mod saiu consertada", "células malformadas do mod saíram consertadas")}.");
-        var built = await _kit.BuildEditAsync(plan.Edit!, File, replace: !isBackup, cancellation);
-        _shell.Refresh();
-        await _shell.InstallAsync(built.Directory, notes);
+        await _shell.InstallAsync(await _kit.BuildEditAsync(plan.Edit!, File, replace: !isBackup, cancellation), notes);
     });
 }
 
