@@ -141,6 +141,8 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public Task<SwitchPreview> PlanToggleAsync(ModPackage mod, bool isOn, CancellationToken cancellation) => RunAsync(() => workspace.Profiles.PlanToggleAsync([new ModToggle(mod, isOn)], cancellation), cancellation);
 
+    public Task<SwitchPreview> PlanUnmergeAsync(ModPackage package, CancellationToken cancellation) => RunAsync(() => workspace.Profiles.PlanUnmergeAsync(package, cancellation), cancellation);
+
     public Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Profiles.PlanUndo()), cancellation);
 
     public Task SwitchAsync(SwitchPreview confirmed) => RunAsync(

@@ -196,7 +196,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         _all =
         [
             .. Shell.LooseMods.Concat(inventory.Mods.Where(m => m.IsMergeable && m.Assets.Count > 0).OrderBy(m => m.Title, StringComparer.OrdinalIgnoreCase).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase))
-                .Select(m => new CandidateViewModel(new ModItem(m), Count) { IsChosen = chosen.Contains(ModItem.KeyOf(m)) }),
+                .Select(m => new CandidateViewModel(new ModItem(m).Among(inventory.Mods, Kit.Names), Count) { IsChosen = chosen.Contains(ModItem.KeyOf(m)) }),
         ];
         Filter();
         // Uma instalação põe o pacote na pasta de saída, e ela pode ter sido trocada por outra.

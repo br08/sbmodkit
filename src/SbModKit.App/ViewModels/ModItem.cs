@@ -44,6 +44,16 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// <summary>É um pacote que o programa fez juntando outros mods.</summary>
     public bool IsMerge => Mod.GeneratedAs == PackageKind.Merge;
 
+    /// <summary>De que mods ele foi feito; nulo se não é resultado de junção.</summary>
+    public MergeDescription? Merge { get; init; }
+
+    /// <summary>"Junta A, B e C"; nulo se não é resultado de junção.</summary>
+    public string? MergeText => Merge?.Text;
+
+    /// <summary>O mesmo mod, com os que ele junta, se é resultado de junção.</summary>
+    /// <param name="mods">Todos os mods da instalação.</param>
+    public ModItem Among(IReadOnlyList<ModPackage> mods, ModNames names) => IsMerge && Mod.MadeFrom.Count > 0 ? this with { Merge = new MergeDescription(Mod, mods, names) } : this;
+
     public bool HasWarnings => Warnings.Count > 0;
 
     /// <summary>As teclas dele que outro mod ligado do UE4SS também usa, uma frase para cada.</summary>

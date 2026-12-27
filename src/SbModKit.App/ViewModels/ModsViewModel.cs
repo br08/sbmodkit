@@ -50,10 +50,10 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
             .ToLookup(x => x.Id, x => x.Text);
         _all =
         [
-            .. Shell.LooseMods.Select(m => new ModItem(m)),
-            .. inventory.Mods.OrderBy(m => m.Title, StringComparer.OrdinalIgnoreCase).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase).Select(m => m.Enabled
+            .. Shell.LooseMods.Select(m => new ModItem(m).Among(inventory.Mods, Kit.Names)),
+            .. inventory.Mods.OrderBy(m => m.Title, StringComparer.OrdinalIgnoreCase).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase).Select(m => (m.Enabled
                 ? new ModItem(m, shared.GetValueOrDefault(m.Id), [.. warnings[m.Id]], losses.GetValueOrDefault(m.Id)) { SharedKeys = [.. keys[m.Id]] }
-                : new ModItem(m, 0, [.. warnings[m.Id]])),
+                : new ModItem(m, 0, [.. warnings[m.Id]])).Among(inventory.Mods, Kit.Names)),
         ];
         var sharing = _all.Count(m => m.SharedFiles > 0);
         var idle = _all.Count(m => m.HasNoEffect);

@@ -67,8 +67,11 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
         var catalog = await archives;
         var generated = FindGenerated(files);
         var mods = new ModPackage[groups.Count];
-        Parallel.For(0, groups.Count, options, i => mods[i] = Describe(
-            groups[i], IdOf(groups[i]), logicMods, enabled, fingerprints[i], contents[i]!, groups[i].IsRenamed ? null : failures.GetValueOrDefault(groups[i].Stem), catalog) with { GeneratedAs = generated.GetValueOrDefault(groups[i].Stem) });
+        Parallel.For(0, groups.Count, options, i =>
+        {
+            mods[i] = Describe(groups[i], IdOf(groups[i]), logicMods, enabled, fingerprints[i], contents[i]!, groups[i].IsRenamed ? null : failures.GetValueOrDefault(groups[i].Stem), catalog);
+            if (generated.GetValueOrDefault(groups[i].Stem) is { } manifest) mods[i] = mods[i] with { GeneratedAs = manifest.Kind, MadeFrom = [.. manifest.Inputs.Select(m => new PackageInput(m.Mod, m.Fingerprint, m.Archive))] };
+        });
         return new PakScan(mods, warnings, groups.Where(g => !g.IsRenamed && failures.ContainsKey(g.Stem)).Select(IdOf).ToHashSet());
 
         string IdOf(Group group) => (logicMods ? "LogicMods/" : "") + Relative(root, group.Stem);
@@ -91,18 +94,18 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
     }
 
     /// <summary>
-    /// Os pacotes gerados pelo SBModKit, pelo caminho sem extensão. O manifesto fica na pasta do pacote, e o de um desligado
+    /// O manifesto dos pacotes gerados pelo SBModKit, pelo caminho sem extensão. Ele fica na pasta do pacote, e o de um desligado
     /// também tem o final que o desativa.
     /// </summary>
-    private static Dictionary<string, PackageKind?> FindGenerated(IEnumerable<FileInfo> files)
+    private static Dictionary<string, BuildManifest> FindGenerated(IEnumerable<FileInfo> files)
     {
-        var found = new Dictionary<string, PackageKind?>(StringComparer.OrdinalIgnoreCase);
+        var found = new Dictionary<string, BuildManifest>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in files.Where(f => GameLayout.ActiveName(f.Name).Equals(BuildManifest.FileName, StringComparison.OrdinalIgnoreCase)))
         {
             try
             {
                 var manifest = BuildManifest.Load(file.FullName);
-                found.TryAdd(Path.Combine(file.DirectoryName!, manifest.Package), manifest.Kind);
+                found.TryAdd(Path.Combine(file.DirectoryName!, manifest.Package), manifest);
             }
             catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
             {

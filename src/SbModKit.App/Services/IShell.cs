@@ -66,6 +66,9 @@ public interface IShell
     /// <param name="givenUp">O que fazer se nada mudou: o plano foi recusado, ou o usuário desistiu na confirmação.</param>
     Task ToggleModAsync(ModPackage mod, bool isOn, Action? givenUp = null);
 
+    /// <summary>Mostra o que desfazer a junção de um pacote faria e, se o usuário confirmar, o desliga e liga os mods de que ele foi feito.</summary>
+    Task UndoMergeAsync(ModPackage package);
+
     /// <summary>Mostra o que desfazer a última mudança dos mods ligados faria e, se o usuário confirmar, a desfaz.</summary>
     Task UndoSwitchAsync();
 

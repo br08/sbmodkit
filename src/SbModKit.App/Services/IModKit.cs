@@ -154,6 +154,9 @@ public interface IModKit
     /// <summary>O que ligar ou desligar um mod faria, com os avisos.</summary>
     Task<SwitchPreview> PlanToggleAsync(ModPackage mod, bool isOn, CancellationToken cancellation);
 
+    /// <summary>O que desfazer a junção de um pacote faria, com os avisos: ele é desligado, e os mods de que foi feito são ligados.</summary>
+    Task<SwitchPreview> PlanUnmergeAsync(ModPackage package, CancellationToken cancellation);
+
     /// <summary>O que desfazer a última mudança dos mods ligados faria: uma troca de perfil, ou um mod ligado ou desligado.</summary>
     Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation);
 
