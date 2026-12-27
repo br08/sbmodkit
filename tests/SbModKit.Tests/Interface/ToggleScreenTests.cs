@@ -274,8 +274,11 @@ public sealed class ToggleScreenTests : IDisposable
             on with { Id = "Meio_P", Name = "Meio_P", Fingerprint = "m", Enabled = false, EnabledSource = "trio incompleto", Files = [on.Files[0], on.Files[1]] }]);
         var shell = new ShellViewModel(new FakePlatform(_ => kit));
         await shell.StartAsync();
-        var items = ((ModsViewModel)shell.Page!).Items;
-        Assert.Equal(["Um_P"], items.Where(i => i.CanToggle).Select(i => i.Name));
+        var mods = (ModsViewModel)shell.Page!;
+        Assert.Equal(["Um_P"], mods.Items.Where(i => i.CanToggle).Select(i => i.Name));
+        mods.Tab = 1;
+        Assert.Equal(["Sprint", "Teleport"], mods.Items.Select(i => i.Name));
+        Assert.DoesNotContain(mods.Items, i => i.CanToggle);
         var loose = new ModItem(on with { Enabled = false, EnabledSource = ModPackage.NotInstalled });
         Assert.Equal((false, false), (loose.CanToggle, loose.IsTurnedOff));
 

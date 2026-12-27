@@ -16,6 +16,17 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
 
     public IReadOnlyList<string> Filters { get; } = ["Todos", "Que mudam tabelas ou shows", "Com arquivos em comum", "Sem efeito hoje", "Com avisos", "Desligados"];
 
+    /// <summary>A aba da lista: 0 mostra os mods em pak de <c>~mods</c>, e 1, os scripts e plugins, que vão em outras pastas.</summary>
+    [ObservableProperty]
+    public partial int Tab { get; set; }
+
+    /// <summary>O nome de cada aba, com quantos mods dela passam pela busca e pelo filtro: o que se procura pode estar na outra.</summary>
+    [ObservableProperty]
+    public partial string PaksTab { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ScriptsTab { get; set; } = "";
+
     [ObservableProperty]
     public partial int Filter { get; set; }
 
@@ -81,12 +92,19 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
 
     partial void OnFilterChanged(int value) => Apply();
 
+    partial void OnTabChanged(int value) => Apply();
+
     private void Apply()
     {
+        var tabs = _all.Where(Matches).ToLookup(TabOf);
+        PaksTab = $"Pasta ~mods ({tabs[0].Count()})";
+        ScriptsTab = $"Scripts e plugins ({tabs[1].Count()})";
         Items.Clear();
-        foreach (var item in _all.Where(Matches)) Items.Add(item);
+        foreach (var item in tabs[Tab]) Items.Add(item);
         Selected = Items.FirstOrDefault(i => i == Detail?.Item);
     }
+
+    private static int TabOf(ModItem item) => item.IsScript ? 1 : 0;
 
     private bool Matches(ModItem item) =>
         item.Matches(Query.Trim())
@@ -121,6 +139,8 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
         Query = "";
         Filter = 0;
         await ShowAsync();
-        Selected = Items.FirstOrDefault(i => ModItem.KeyOf(i.Mod) == ModItem.KeyOf(mod));
+        var item = _all.FirstOrDefault(i => ModItem.KeyOf(i.Mod) == ModItem.KeyOf(mod));
+        if (item is not null) Tab = TabOf(item);
+        Selected = item;
     }
 }

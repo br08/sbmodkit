@@ -27,6 +27,12 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// <summary>Muda tabelas ou shows, então tem o que mostrar por dentro.</summary>
     public bool HasValues => Mod.Assets.Any(a => IsTable(a) || IsShow(a));
 
+    /// <summary>
+    /// Não é um pak de <c>~mods</c>: um Blueprint de LogicMods, um script do UE4SS, um plugin do CPS ou uma DLL, que vão cada
+    /// um na sua pasta e que o programa não liga, não edita nem junta.
+    /// </summary>
+    public bool IsScript => !Mod.IsMergeable;
+
     public bool IsOff => !Mod.Enabled;
 
     /// <summary>Está na instalação, mas desligado. Um aberto de um arquivo baixado não é um deles.</summary>

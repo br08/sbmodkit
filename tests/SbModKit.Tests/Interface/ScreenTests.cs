@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -130,6 +131,10 @@ public class ScreenTests
         await shell.StartAsync();
         screen.Pump();
         var mods = (ModsViewModel)shell.Page!;
+        // O clique na aba chega até ela, e a lista troca.
+        Assert.Empty(mods.Items);
+        screen.Click(screen.Find<TabStripItem>(t => t.Content is "Scripts e plugins (2)"));
+        Assert.Equal(1, mods.Tab);
         mods.Selected = mods.Items.Single(i => i.Name == "CharacterLightControl");
         screen.Pump();
         var detail = mods.Detail!;
