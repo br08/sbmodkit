@@ -46,18 +46,25 @@ public class RealScreenTests(GameFixture fixture)
         screen.Pump();
         screen.Save("real-1-mods");
 
-        // Gera na pasta de saída dos testes e para na confirmação: nada é instalado.
+        // Gera e para na confirmação: nada é instalado, nem vai para a pasta de saída dos testes.
+        var saved = Path.Combine(kit.OutputFolder, "AiO_Tela_P");
+        // Antes, este teste deixava o pacote lá.
+        if (Directory.Exists(saved)) Directory.Delete(saved, recursive: true);
         detail.PackageName = "AiO_Tela_P";
         await detail.GenerateCommand.ExecuteAsync(null);
         var dialog = Assert.IsType<InstallViewModel>(shell.Dialog, exactMatch: true);
         Assert.Contains(dialog.Lines, l => l is { Mod: "AiO_Tela_P", IsEntering: true });
         Assert.Contains(dialog.Lines, l => l is { Mod: AllInOne, IsEntering: false });
-        Assert.True(File.Exists(Path.Combine(kit.OutputFolder, "AiO_Tela_P", "manifest.json")));
+        var generated = dialog.Pending!.Built.Directory;
+        Assert.True(File.Exists(Path.Combine(generated, "manifest.json")));
+        Assert.Equal(saved, dialog.Pending.Destination);
         // Daria para confirmar: quem olha se o jogo está aberto é a confirmação, que este teste nunca dá.
         Assert.True(dialog.ConfirmCommand.CanExecute(null));
         screen.Save("real-4-instalar");
         dialog.CancelCommand.Execute(null);
         Assert.Null(shell.Dialog);
+        Assert.False(Directory.Exists(generated));
+        Assert.False(Directory.Exists(saved));
 
         var shared = shell.Pages.OfType<SharedViewModel>().Single();
         shell.Page = shared;

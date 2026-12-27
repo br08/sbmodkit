@@ -156,11 +156,11 @@ internal class FakeKit : IModKit
 
     public PackageClash? FindPackageClash(string name, PackageKind kind, IReadOnlyCollection<string> inputs) => Clashes.GetValueOrDefault(name);
 
-    public Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation)
+    public Task<PendingPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation)
     {
         Edits.Add((mod, request, name));
         Replaced.Add(replace);
-        return Task.FromResult(Built(name, PackageKind.Edit, mod.Id));
+        return Task.FromResult(Hold(Built(name, PackageKind.Edit, mod.Id), $"{OutputFolder}/{name}", replace));
     }
 
     public Task<ConflictReport> FindSharedAsync(CancellationToken cancellation) => Task.FromResult(Shared ?? new ConflictReport([], []));
@@ -170,13 +170,13 @@ internal class FakeKit : IModKit
     public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, bool keepBrokenJson, CancellationToken cancellation) =>
         Task.FromResult(Plan!(plan.Request with { IgnoreSuspect = ignoreSuspect, KeepBrokenJson = keepBrokenJson }));
 
-    /// <summary>Os pacotes de merge que ainda esperam a confirmação da instalação.</summary>
+    /// <summary>Os pacotes gerados que ainda esperam a confirmação da instalação.</summary>
     public List<PendingPackage> Pending { get; } = [];
 
     /// <summary>Por que não dá para planejar uma instalação; nulo se dá.</summary>
     public string? InstallProblem { get; set; }
 
-    /// <summary>Os pacotes de merge que foram para a pasta de saída, pelo caminho.</summary>
+    /// <summary>Os pacotes gerados que foram para a pasta de saída, pelo caminho.</summary>
     public List<string> Published { get; } = [];
 
     public virtual Task<(FinishedMerge Merge, PendingPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation)
@@ -191,10 +191,10 @@ internal class FakeKit : IModKit
 
     public Task<RebasePlan> PlanRebaseAsync(string package, CancellationToken cancellation) => Task.FromResult(Rebase!);
 
-    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation)
+    public Task<PendingPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation)
     {
         Replaced.Add(replace);
-        return Task.FromResult(Built(name, PackageKind.Edit, plan.Mod.Id));
+        return Task.FromResult(Hold(Built(name, PackageKind.Edit, plan.Mod.Id), $"{OutputFolder}/{name}", replace));
     }
 
     public virtual Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)

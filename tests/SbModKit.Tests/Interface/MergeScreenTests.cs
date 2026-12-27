@@ -341,6 +341,11 @@ public class MergeScreenTests
 
         // Sem o aceite, o workspace recusa e diz que há uma cópia guardada ali.
         Assert.Equal([replaces], kit.Replaced);
+
+        // Desistir mantém o pacote de antes, para refazê-lo quando quiser.
+        shell.Dialog!.CancelCommand.Execute(null);
+        Assert.Empty(kit.Pending);
+        Assert.Empty(kit.Published);
     }
 
     [Fact]

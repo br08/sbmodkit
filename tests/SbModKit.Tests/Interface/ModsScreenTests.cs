@@ -116,6 +116,48 @@ public class ModsScreenTests
     }
 
     [Fact]
+    public async Task Agora_nao_descarta_a_edicao_e_mantem_o_que_foi_desligado()
+    {
+        var (shell, mods, kit) = await OpenAsync();
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        detail.Groups[1].IsOn = false;
+        await detail.GenerateCommand.ExecuteAsync(null);
+        Assert.Single(kit.Pending);
+        Assert.Contains("vai também para /saida/Eve-All-in-One-Mod_edited_P", shell.Dialog!.PendingText, StringComparison.Ordinal);
+
+        shell.Dialog.CancelCommand.Execute(null);
+
+        Assert.Empty(kit.Pending);
+        Assert.Empty(kit.Published);
+        Assert.Empty(kit.Installed);
+        Assert.Same(detail, mods.Detail);
+        Assert.False(detail.Groups[1].IsOn);
+        Assert.True(detail.GenerateCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task A_edicao_so_vai_para_a_pasta_de_saida_ao_instalar()
+    {
+        var (shell, mods, kit) = await OpenAsync();
+        kit.Clashes["Meu_P"] = new PackageClash("/saida/Meu_P", null);
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        detail.Groups[1].IsOn = false;
+        detail.PackageName = "Meu_P";
+        detail.Replaces = true;
+        await detail.GenerateCommand.ExecuteAsync(null);
+        Assert.Empty(kit.Published);
+
+        // Instalado por cima do outro, ele passa a ser o que está lá, e o aviso não vale mais.
+        kit.Clashes.Clear();
+        await shell.Dialog!.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Equal(["/saida/Meu_P"], kit.Published);
+        Assert.Empty(kit.Pending);
+        Assert.Same(detail, mods.Detail);
+        Assert.False(detail.HasClash);
+    }
+
+    [Fact]
     public async Task Nome_de_outro_pacote_so_gera_depois_de_aceitar_substituir()
     {
         var (_, mods, kit) = await OpenAsync();

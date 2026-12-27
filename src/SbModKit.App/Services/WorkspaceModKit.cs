@@ -59,8 +59,8 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
     public IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected) =>
         _dependencies.FindDependents(accepted, rejected, keepListsWhole: true);
 
-    public Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation) => RunAsync(
-        async () => await workspace.BuildEditAsync(await workspace.PlanEditAsync(await workspace.OpenAsync(mod, cancellation), request, cancellation), name, replace, cancellation), cancellation);
+    public Task<PendingPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation) => RunAsync(
+        async () => await workspace.PrepareEditAsync(await workspace.PlanEditAsync(await workspace.OpenAsync(mod, cancellation), request, cancellation), name, replace, cancellation), cancellation);
 
     public PackageClash? FindPackageClash(string name, PackageKind kind, IReadOnlyCollection<string> inputs)
     {
@@ -101,7 +101,7 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public Task<RebasePlan> PlanRebaseAsync(string package, CancellationToken cancellation) => RunAsync(() => workspace.PlanRebaseAsync(package, cancellation: cancellation), cancellation);
 
-    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation) => RunAsync(() => workspace.BuildEditAsync(plan, name, replace, cancellation), cancellation);
+    public Task<PendingPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation) => RunAsync(() => workspace.PrepareEditAsync(plan, name, replace, cancellation), cancellation);
 
     public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation) =>
         RunAsync(() => workspace.PlanInstallAsync(package, alsoDisable, method, backupFolder, cancellation), cancellation);

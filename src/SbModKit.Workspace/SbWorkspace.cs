@@ -433,24 +433,31 @@ public sealed class SbWorkspace
     /// <param name="name">Nome do pacote; nulo = <c>&lt;Mod&gt;_edited_P</c>.</param>
     /// <exception cref="PackageCheckException">O pacote não saiu como pedido; nada foi gravado.</exception>
     /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
-    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string? name = null, bool replace = false, CancellationToken cancellation = default)
+    public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string? name = null, bool replace = false, CancellationToken cancellation = default) =>
+        WriteAsync(PackageOf(plan, name), replace, OutputDirectory, cancellation);
+
+    /// <summary>
+    /// Gera o pacote de uma edição e confere o resultado, sem gravar nada na pasta de saída, como
+    /// <see cref="PrepareMergeAsync"/>.
+    /// </summary>
+    /// <inheritdoc cref="PrepareMergeAsync"/>
+    public Task<PendingPackage> PrepareEditAsync(EditPlan plan, string? name = null, bool replace = false, CancellationToken cancellation = default) =>
+        PrepareAsync(PackageOf(plan, name), replace, cancellation);
+
+    private static PackagePlan PackageOf(EditPlan plan, string? name)
     {
         if (plan.Accepted.Count == 0) throw new EditException("Não sobrou nenhuma mudança: sem este mod, o jogo já fica assim.");
         var fromMod = plan.Diff.Changes.ToHashSet<Change>(ReferenceEqualityComparer.Instance);
-        return WriteAsync(
-            new PackagePlan
-            {
-                Name = name is null ? PackageName.ForEdit(plan.Mod.Name) : PackageName.Normalize(name),
-                Kind = PackageKind.Edit,
-                Inputs = [plan.Mod],
-                Accepted = [.. plan.Accepted.Select(c => (c, (IReadOnlyList<ModPackage>)(fromMod.Contains(c) ? [plan.Mod] : [])))],
-                Decisions = plan.Decisions,
-                KeepBrokenJson = plan.KeepBrokenJson,
-                FixedCells = [.. plan.FixedCells.Select(f => new ManifestFix(f.Path, plan.Mod.Id))],
-            },
-            replace,
-            OutputDirectory,
-            cancellation);
+        return new PackagePlan
+        {
+            Name = name is null ? PackageName.ForEdit(plan.Mod.Name) : PackageName.Normalize(name),
+            Kind = PackageKind.Edit,
+            Inputs = [plan.Mod],
+            Accepted = [.. plan.Accepted.Select(c => (c, (IReadOnlyList<ModPackage>)(fromMod.Contains(c) ? [plan.Mod] : [])))],
+            Decisions = plan.Decisions,
+            KeepBrokenJson = plan.KeepBrokenJson,
+            FixedCells = [.. plan.FixedCells.Select(f => new ManifestFix(f.Path, plan.Mod.Id))],
+        };
     }
 
     /// <summary>
@@ -522,9 +529,11 @@ public sealed class SbWorkspace
     /// </summary>
     /// <exception cref="PackageCheckException">O pacote não saiu como pedido.</exception>
     /// <param name="replace">Na instalação, passa por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
-    public async Task<PendingPackage> PrepareMergeAsync(FinishedMerge merge, string name, bool replace = false, CancellationToken cancellation = default)
+    public Task<PendingPackage> PrepareMergeAsync(FinishedMerge merge, string name, bool replace = false, CancellationToken cancellation = default) =>
+        PrepareAsync(PackageOf(merge, name), replace, cancellation);
+
+    private async Task<PendingPackage> PrepareAsync(PackagePlan plan, bool replace, CancellationToken cancellation)
     {
-        var plan = PackageOf(merge, name);
         var work = new TempDirectory(TempRoot, "pronto");
         try
         {

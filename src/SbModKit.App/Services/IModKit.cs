@@ -57,8 +57,12 @@ public interface IModKit
     /// <summary>O que, entre as mudanças ligadas, não pode ficar sem as desligadas.</summary>
     IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected);
 
-    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
-    Task<BuiltPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation);
+    /// <summary>
+    /// Gera o pacote de uma edição e o confere, sem gravar nada na pasta de saída: ele só vai para lá ao ser instalado, com
+    /// <see cref="InstallAsync(PendingPackage, InstallPlan)"/>. Quem recebe o pacote o descarta no fim.
+    /// </summary>
+    /// <param name="replace">Na instalação, passa por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    Task<PendingPackage> EditAsync(ModPackage mod, EditRequest request, string name, bool replace, CancellationToken cancellation);
 
     /// <summary>
     /// O que já está na pasta de saída com o nome de um pacote novo e não é o mesmo pacote; nulo se nada, ou se o nome
@@ -87,8 +91,9 @@ public interface IModKit
 
     Task<RebasePlan> PlanRebaseAsync(string package, CancellationToken cancellation);
 
-    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
-    Task<BuiltPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation);
+    /// <summary>Gera o pacote de uma edição já planejada, como <see cref="EditAsync"/>.</summary>
+    /// <inheritdoc cref="EditAsync"/>
+    Task<PendingPackage> BuildEditAsync(EditPlan plan, string name, bool replace, CancellationToken cancellation);
 
     /// <param name="method">Como os mods que saem deixam de valer.</param>
     /// <param name="backupFolder">Pasta para onde vai a versão do pacote que já está instalada; nula para não guardá-la.</param>
