@@ -37,6 +37,7 @@ public class DownloadInstallScreenTests
         screen.Pump();
 
         screen.Click(screen.Button("Instalar…"));
+        await screen.WaitAsync();
 
         var dialog = shell.Dialog!;
         Assert.Equal([("Traje_P", true, "entra em ~mods/Traje de Noite")], dialog.Lines.Select(l => (l.Mod, l.IsEntering, l.Text.Replace('\\', '/'))));
@@ -102,13 +103,14 @@ public class DownloadInstallScreenTests
         screen.Save("10i-downloads-marcar");
 
         screen.Click(screen.Button("Instalar 1 marcado…"));
+        await screen.WaitAsync();
 
         var dialog = shell.Dialog!;
         var rival = Assert.Single(dialog.Rivals);
         Assert.Equal(("Outro_P", false, "Se ficar ligado, vale o mod baixado nos arquivos em comum."), (rival.Name, rival.IsLeaving, rival.Effect));
         Assert.False(dialog.ShowsMethods);
         rival.IsLeaving = true;
-        screen.Pump();
+        await screen.WaitAsync();
         Assert.Equal([("Outro_P", false), ("Rosa_P", true)], dialog.Lines.Select(l => (l.Mod, l.IsEntering)));
         Assert.True(dialog.ShowsMethods);
         screen.Save("10j-downloads-instalar-com-rival");
@@ -136,7 +138,7 @@ public class DownloadInstallScreenTests
         // O lugar dela está ocupado: sem marcá-la, a nova iria para outra pasta.
         Assert.Equal("entra em ~mods/Traje (2)", Assert.Single(shell.Dialog.Lines).Text.Replace('\\', '/'));
         rival.IsLeaving = true;
-        screen.Pump();
+        await screen.WaitAsync();
         Assert.Equal(["sai de ~mods e vai para ~mods_disabled", "entra em ~mods/Traje"], shell.Dialog.Lines.Select(l => l.Text.Replace('\\', '/')));
         shell.Dialog.IsGameClosed = true;
         await shell.Dialog.ConfirmCommand.ExecuteAsync(null);
@@ -159,6 +161,7 @@ public class DownloadInstallScreenTests
         screen.Save("10k-downloads-ligar");
 
         screen.Click(screen.Button("Ligar…"));
+        await screen.WaitAsync();
 
         Assert.NotNull(shell.SwitchDialog);
         Assert.Null(shell.Dialog);

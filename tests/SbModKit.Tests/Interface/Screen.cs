@@ -18,9 +18,11 @@ namespace SbModKit.Tests.Interface;
 internal sealed class Screen : IDisposable
 {
     private readonly BindingErrors _errors = new();
+    private readonly ShellViewModel _shell;
 
     public Screen(ShellViewModel shell, int width = 1280, int height = 820)
     {
+        _shell = shell;
         Logger.Sink = _errors;
         Window = new MainWindow { DataContext = shell, Width = width, Height = height };
         Window.Show();
@@ -44,6 +46,21 @@ internal sealed class Screen : IDisposable
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         }
+    }
+
+    /// <summary>
+    /// Espera a operação que um clique ou uma escolha começou. Planejar uma instalação lê arquivos fora da thread da tela, e
+    /// num computador ocupado o plano chega depois.
+    /// </summary>
+    public async Task WaitAsync()
+    {
+        do
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+        while (_shell.IsBusy);
+        Pump();
     }
 
     public string Save(string name)
