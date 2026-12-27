@@ -35,7 +35,7 @@ Se o conjunto de agora não está em nenhum perfil, a troca avisa e, na janela, 
 - **O conteúdo e o lugar de cada um.** O conteúdo é a impressão digital do inventário. O lugar importa porque a pasta e o nome do arquivo decidem qual mod vale.
 - **Os que estão em `~mods` com `.disabled` no nome**, que voltam a ficar assim.
 
-Cada perfil é um JSON em `%APPDATA%\SbModKit\perfis` (no Linux, `~/.config/SbModKit/perfis`), e o nome do arquivo é o nome do perfil. Os caminhos são guardados a partir de `~mods`, então o perfil continua valendo se o jogo mudar de pasta, e um arquivo copiado de uma pasta para a outra serve nas duas. Um arquivo danificado é apontado na lista e não impede de usar os outros.
+Cada perfil é um JSON em `%APPDATA%\SbModKit\perfis`, também para o `sbmod` no WSL, e o nome do arquivo é o nome do perfil. Os caminhos são guardados a partir de `~mods`, então o perfil continua valendo se o jogo mudar de pasta, e um arquivo copiado de uma pasta para a outra serve nas duas. Um arquivo danificado é apontado na lista e não impede de usar os outros.
 
 ## O que a troca faz
 

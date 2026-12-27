@@ -48,4 +48,4 @@ Para saber a que zonas o save chega, ou conferir um resultado estranho. Só leia
 - **Mapas visitados:** `SB/Binaries/Win64/CPS/CPS.log`, na pasta do jogo (a última sessão), e `CPS.log.old` (a anterior), nas linhas `Player pawn`, em UTC. `F02` = Eidos 7, `B07` = Pináculo 4, `E03` = Terras Áridas, `E04` = Xion, `E05` = Grande Deserto, `G03` = Descida Estelar, a praia do começo.
 - **Inimigos já mortos:** o save, em `AppData/Local/SB/Saved/SaveGames/<id>/`, tem uma marca `Kill_Character_<alias>` por tipo, gravada na primeira morte. O UE4SS copia o save a cada abertura para `ue4ss/SaveBackup`. O usuário às vezes volta a um save antigo, então a falta de uma marca não prova nada.
 - **Aberturas e travamentos:** `AppData/Local/SB/Saved/Logs/NGX` ganha uma pasta por abertura, e `Saved/Crashes`, uma por travamento.
-- **Instalações:** os registros ficam em `~/.config/SbModKit/instalacoes` (feitas no WSL) e `%APPDATA%\SbModKit\instalacoes` (feitas na janela).
+- **Instalações:** os registros ficam em `%APPDATA%\SbModKit\instalacoes`, tanto os da janela quanto os do WSL.

@@ -110,6 +110,8 @@ Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma ca
 | Nomes que você deu aos mods e pacotes | `%APPDATA%\SbModKit\nomes.json` |
 | Erros que o programa não soube explicar | `%LOCALAPPDATA%\SbModKit\erros.log`. A janela mostra a mensagem e o caminho do arquivo, e continua aberta. |
 
+A janela e o `sbmod` usam as mesmas pastas, também quando ele roda no WSL: lá, ele pergunta ao Windows onde fica `%APPDATA%`, e os caminhos são gravados sempre no formato do Windows. O que se instala, desfaz, troca de perfil ou renomeia num lado aparece no outro. Só o cache é separado, porque é refeito sozinho. Com a janela aberta, o que o `sbmod` faz aparece quando você volta para ela. Num Linux sem Windows, tudo fica em `~/.config/SbModKit`.
+
 ## O que fica só na linha de comando
 
 - Gerar um merge ou uma edição sem instalar.
