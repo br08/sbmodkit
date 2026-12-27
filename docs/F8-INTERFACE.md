@@ -28,7 +28,7 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 
 ### Mods
 
-À esquerda, todos os mods instalados, com busca e filtros: os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz, os que hoje não têm efeito nenhum, os que têm avisos e os desligados. Um mod em que todos os arquivos perdem para outros mods ligados leva a marca **sem efeito hoje**. **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip, 7z ou rar, ou de um dos arquivos dele.
+À esquerda, todos os mods instalados, com o nome da página deles no Nexus e o do arquivo embaixo ([F9](F9-DOWNLOADS.md#o-nome-de-cada-mod)). A busca aceita os dois. Os filtros separam os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz, os que hoje não têm efeito nenhum, os que têm avisos e os desligados. Um mod em que todos os arquivos perdem para outros mods ligados leva a marca **sem efeito hoje**. **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip, 7z ou rar, ou de um dos arquivos dele.
 
 À direita, o que o mod escolhido muda. Abaixo do nome, uma linha diz em quantos arquivos dele vale outro mod, e qual. Ao lado do nome, **Desligar…** ou **Ligar…** abre a confirmação, com o que muda em outros mods, como os trajes que ficariam sem um arquivo ([F9-LIGAR.md](F9-LIGAR.md)). As mudanças aparecem nos mesmos grupos do `sbmod diff`:
 
@@ -45,7 +45,7 @@ Mods de UE4SS, plugins do CPS e DLLs aparecem na lista para constar. O programa 
 
 O que há em cada arquivo baixado, e a instalação dos mods que você escolher ([F9](F9-DOWNLOADS.md)). A pasta só é lida. Na primeira vez, a leitura leva uns 30 s, com o andamento na janela; depois, só os arquivos novos são abertos.
 
-À esquerda, os arquivos, do mais novo para o mais antigo, com a situação de cada um. A busca procura também nos nomes dos mods que estão dentro. Os filtros separam os não instalados, os instalados em parte ou com outro conteúdo, os instalados, os que trazem arquivos que um mod ligado também traz e os que não têm mods ou não deu para ler. O que há na pasta e não é zip, 7z nem rar aparece embaixo da lista.
+À esquerda, os arquivos, do mais novo para o mais antigo, com a situação de cada um. O título é o nome do mod na página do Nexus, com o do arquivo embaixo ([F9](F9-DOWNLOADS.md#o-nome-de-cada-mod)). A busca procura nos dois e nos nomes dos mods que estão dentro. Os filtros separam os não instalados, os instalados em parte ou com outro conteúdo, os instalados, os que trazem arquivos que um mod ligado também traz e os que não têm mods ou não deu para ler. O que há na pasta e não é zip, 7z nem rar aparece embaixo da lista.
 
 À direita, um cartão por mod, com a situação dele, os arquivos que traz e com que mods ligados os disputaria. **Ver o que muda** abre o mod na tela **Mods**, de dentro do arquivo, e de lá dá para editá-lo ou juntá-lo; um que já está instalado é mostrado onde está. Uma linha no alto diz em que pasta do jogo vai cada tipo de mod.
 
