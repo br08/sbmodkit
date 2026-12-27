@@ -313,7 +313,8 @@ public sealed class DownloadInstallTests : IDisposable
 
     private ModPackage Installed(string id) => DiskMods.Scan(_game).Single(m => m.Id == id && m.Enabled);
 
-    private string InGame(string path) => Path.Combine(_game.Root, path);
+    /// <summary>Com a barra do sistema: no Windows, o plano escreve o caminho com a outra.</summary>
+    private string InGame(string path) => Path.Combine([_game.Root, .. path.Split('/')]);
 
     private string Relative(string path) => Path.GetRelativePath(_game.Root, path).Replace('\\', '/');
 
