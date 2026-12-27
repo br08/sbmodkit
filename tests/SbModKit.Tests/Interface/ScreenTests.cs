@@ -88,7 +88,7 @@ public class ScreenTests
         var detail = mods.Detail!;
 
         // O clique no interruptor do terceiro grupo chega até ele.
-        screen.Click(screen.All<ToggleSwitch>().ElementAt(2));
+        screen.Click(screen.All<ToggleSwitch>(t => t.DataContext is GroupViewModel).ElementAt(2));
         Assert.False(detail.Groups[2].IsOn);
         Assert.True(detail.HasDependents);
         detail.Groups[0].IsOpen = true;

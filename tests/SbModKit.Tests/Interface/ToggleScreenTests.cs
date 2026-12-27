@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -50,24 +51,22 @@ public sealed class ToggleScreenTests : IDisposable
         foreach (var name in (string[])["Pele_P", "Longo_P", "Solto_P"])
         {
             Select(name);
-            Assert.Empty(Buttons("Ligar…"));
-            await ClickAsync("Desligar…");
+            await FlipAsync(isOn: false);
             Assert.Contains($"Desligar o {name}", Texts());
             // Até aqui, só o plano: nada mudou.
             Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Mods));
             await ClickAsync("Desligar");
 
             Assert.Null(_shell.SwitchDialog);
-            Assert.Equal($"O {name} foi desligado. Para voltar atrás, use Ligar neste mod, ou Desfazer na tela Perfis.", _shell.Notice?.Text);
+            Assert.Equal($"O {name} foi desligado. Para voltar atrás, ligue-o na tela Mods, ou use Desfazer na tela Perfis.", _shell.Notice?.Text);
             Assert.DoesNotContain(DiskMods.Scan(_kit.Game), m => m.Enabled && m.Name == name);
             // O mod continua aberto, agora como desligado.
             Assert.Equal((name, true), (Page.Detail!.Item.Name, Page.Detail.Item.IsOff));
-            Assert.Empty(Buttons("Desligar…"));
 
-            await ClickAsync("Ligar…");
+            await FlipAsync(isOn: true);
             Assert.Contains($"Ligar o {name}", Texts());
             await ClickAsync("Ligar");
-            Assert.Equal($"O {name} foi ligado. Para voltar atrás, use Desligar neste mod, ou Desfazer na tela Perfis.", _shell.Notice?.Text);
+            Assert.Equal($"O {name} foi ligado. Para voltar atrás, desligue-o na tela Mods, ou use Desfazer na tela Perfis.", _shell.Notice?.Text);
             Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Mods));
         }
         Screen.AssertNoBindingErrors();
@@ -83,7 +82,7 @@ public sealed class ToggleScreenTests : IDisposable
         Select("Solto_P");
         _platform.IsGameRunning = true;
 
-        await ClickAsync("Desligar…");
+        await FlipAsync(isOn: false);
         Assert.DoesNotContain(Warning, Texts());
         await ClickAsync("Desligar");
         // Só na janela: a faixa do alto ficaria na tela depois de desistir.
@@ -93,7 +92,7 @@ public sealed class ToggleScreenTests : IDisposable
         await ClickAsync("Agora não");
         Assert.DoesNotContain(Warning, Texts());
 
-        await ClickAsync("Desligar…");
+        await FlipAsync(isOn: false);
         await ClickAsync("Desligar");
         Assert.Single(Texts(), Warning);
         _platform.IsGameRunning = false;
@@ -112,7 +111,7 @@ public sealed class ToggleScreenTests : IDisposable
 
         Select("Pele_P");
         Screen.Save("30-mod-ligado");
-        await ClickAsync("Desligar…");
+        await FlipAsync(isOn: false);
         Assert.Contains("2 mods que continuam ligados usam arquivos do Pele_P que o jogo não tem: Curto_P e Longo_P. Sem eles, podem aparecer com defeito.", Texts());
         Assert.False(_shell.SwitchDialog!.OffersSave);
         Assert.Empty(_shell.SwitchDialog.Groups);
@@ -124,10 +123,10 @@ public sealed class ToggleScreenTests : IDisposable
 
         // Sem a pele, ligar um traje diz do que ele precisa.
         Select("Curto_P");
-        await ClickAsync("Desligar…");
+        await FlipAsync(isOn: false);
         Assert.Empty(_shell.SwitchDialog!.Notes);
         await ClickAsync("Desligar");
-        await ClickAsync("Ligar…");
+        await FlipAsync(isOn: true);
         Assert.Equal(["O Curto_P usa arquivos do Pele_P, que está desligado. Ligue também o Pele_P, ou o Curto_P pode aparecer com defeito."], _shell.SwitchDialog!.Notes);
         Screen.Window.RequestedThemeVariant = ThemeVariant.Dark;
         Screen.Save("33-ligar-com-aviso");
@@ -158,7 +157,7 @@ public sealed class ToggleScreenTests : IDisposable
         Costumes();
         await OpenAsync();
         Select("Solto_P");
-        await ClickAsync("Desligar…");
+        await FlipAsync(isOn: false);
         // Alguém põe um arquivo no lugar com a janela aberta.
         DiskMods.Add(_kit.Game, "Solto_P", "outro", "~mods_disabled");
         var before = DiskMods.Snapshot(_kit.Game.Paks);
@@ -174,15 +173,17 @@ public sealed class ToggleScreenTests : IDisposable
         Assert.Equal(["Solto_P"], Page.Items.Select(i => i.Name));
         Select("Solto_P");
         Assert.True(Page.Detail!.Item.IsOff);
-        await ClickAsync("Ligar…");
+        await FlipAsync(isOn: true);
         Assert.Null(_shell.SwitchDialog);
+        // Recusado: a chave volta para como o mod está.
+        Assert.False(Power.IsChecked);
         Assert.StartsWith("Não dá para ligar o Solto_P: já existe outro arquivo em", _shell.Notice?.Text);
 
         // O mod saiu da pasta depois que a lista foi lida.
         Page.Filter = 0;
         Select("Longo_P");
         foreach (var file in Directory.GetFiles(Path.Combine(_kit.Game.Mods, "Trajes"), "Longo_P*")) File.Delete(file);
-        await ClickAsync("Desligar…");
+        await FlipAsync(isOn: false);
         Assert.Equal("O Longo_P não está mais onde estava. Leia os mods de novo.", _shell.Notice?.Text);
     }
 
@@ -195,16 +196,76 @@ public sealed class ToggleScreenTests : IDisposable
         foreach (var file in Directory.GetFiles(_kit.Game.Mods, "Solto_P*")) File.Move(file, Path.Combine(_kit.Game.DisabledMods, Path.GetFileName(file)));
         await OpenAsync();
         Select("Solto_P");
-        Assert.Single(Buttons("Ligar…"));
-        await ClickAsync("Desligar…");
+        Assert.False(Power.IsChecked);
+        await ClickAsync("Desligar de vez…");
         await ClickAsync("Desligar");
         Assert.Equal(["Solto_P.pak.disabled", "Solto_P.ucas.disabled", "Solto_P.utoc.disabled"], Directory.GetFiles(_kit.Game.DisabledMods).Select(Path.GetFileName).Order());
-        Assert.Empty(Buttons("Desligar…"));
-        Assert.Single(Buttons("Ligar…"));
+        Assert.Empty(Buttons("Desligar de vez…"));
+
+        await FlipAsync(isOn: true);
+        await ClickAsync("Ligar");
+        Assert.Equal(["Solto_P.pak", "Solto_P.ucas", "Solto_P.utoc"], Directory.GetFiles(_kit.Game.Mods, "Solto_P*").Select(Path.GetFileName).Order());
+        Assert.True(Power.IsChecked);
+        Assert.Empty(Buttons("Desligar de vez…"));
+    }
+
+    /// <summary>A chave fica onde o usuário a pôs enquanto ele lê o plano, e volta sozinha se nada mudar.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Desistir_devolve_a_chave_ao_estado_do_mod()
+    {
+        Costumes();
+        await OpenAsync();
+        var before = DiskMods.Snapshot(_kit.Game.Paks);
+        Select("Solto_P");
+
+        // Mais de uma vez: a chave que voltou tem que funcionar de novo.
+        for (var i = 0; i < 2; i++)
+        {
+            await FlipAsync(isOn: false);
+            Assert.NotNull(_shell.SwitchDialog);
+            Assert.False(Power.IsChecked);
+            await ClickAsync("Agora não");
+            Assert.True(Power.IsChecked);
+        }
+
+        // Pela bolinha, clicada e arrastada, que o controle trata à parte.
+        var knob = Screen.Find<Control>(c => c.Name == "PART_MovingKnobs" && ReferenceEquals(c.TemplatedParent, Power));
+        Screen.Click(knob);
+        await WaitAsync();
+        Assert.Equal((true, false), (_shell.SwitchDialog is not null, Power.IsChecked));
+        await ClickAsync("Agora não");
+        Assert.True(Power.IsChecked);
+        var from = knob.TranslatePoint(new Point(knob.Bounds.Width / 2, knob.Bounds.Height / 2), Screen.Window)!.Value;
+        Screen.Window.MouseMove(from);
+        Screen.Window.MouseDown(from, MouseButton.Left);
+        Screen.Window.MouseMove(from - new Point(10, 0));
+        Screen.Window.MouseMove(from - new Point(40, 0));
+        Screen.Window.MouseUp(from - new Point(40, 0), MouseButton.Left);
+        await WaitAsync();
+        Assert.Equal((true, false), (_shell.SwitchDialog is not null, Power.IsChecked));
+        await ClickAsync("Agora não");
+        Assert.True(Power.IsChecked);
+
+        // Pelo teclado, com Esc para desistir.
+        Power.Focus();
+        Screen.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        Screen.Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        await WaitAsync();
+        Assert.Equal((true, false), (_shell.SwitchDialog is not null, Power.IsChecked));
+        Screen.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        await WaitAsync();
+        Assert.Equal((true, true), (_shell.SwitchDialog is null, Power.IsChecked));
+
+        // Passar para outro mod não mexe em nenhum dos dois.
+        Select("Pele_P");
+        Assert.True(Power.IsChecked);
+        Assert.Null(_shell.SwitchDialog);
+        Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
+        Screen.AssertNoBindingErrors();
     }
 
     [AvaloniaFact]
-    public async Task So_os_paks_de_mods_tem_o_botao_e_os_avisos_acompanham_o_mod()
+    public async Task So_os_paks_de_mods_tem_a_chave_e_os_avisos_acompanham_o_mod()
     {
         using var kit = new DiskKit();
         var on = Samples.Mod("Um_P");
@@ -213,10 +274,9 @@ public sealed class ToggleScreenTests : IDisposable
         var shell = new ShellViewModel(new FakePlatform(_ => kit));
         await shell.StartAsync();
         var items = ((ModsViewModel)shell.Page!).Items;
-        Assert.Equal(["Um_P"], items.Where(i => i.CanTurnOff).Select(i => i.Name));
-        Assert.DoesNotContain(items, i => i.CanTurnOn);
+        Assert.Equal(["Um_P"], items.Where(i => i.CanToggle).Select(i => i.Name));
         var loose = new ModItem(on with { Enabled = false, EnabledSource = ModPackage.NotInstalled });
-        Assert.Equal((false, false, false), (loose.CanTurnOn, loose.CanTurnOff, loose.IsTurnedOff));
+        Assert.Equal((false, false), (loose.CanToggle, loose.IsTurnedOff));
 
         var detail = new ModDetailViewModel(shell, kit, new ModItem(on, 0, ["o jogo ainda o carrega", "outro"]));
         detail.Warnings.Add("uma célula malformada");
@@ -279,6 +339,18 @@ public sealed class ToggleScreenTests : IDisposable
     {
         Screen.Pump();
         return [.. Screen.All<Button>(b => b.Content is string content && content == text)];
+    }
+
+    /// <summary>A chave do mod aberto. As dos grupos dele não têm nome.</summary>
+    private ToggleSwitch Power => Screen.Find<ToggleSwitch>(t => t.Name == "Power");
+
+    /// <summary>Clica na chave, que tem que estar na outra posição.</summary>
+    private Task FlipAsync(bool isOn)
+    {
+        Screen.Pump();
+        Assert.Equal(!isOn, Power.IsChecked);
+        Screen.Click(Power);
+        return WaitAsync();
     }
 
     private Task ClickAsync(string button)

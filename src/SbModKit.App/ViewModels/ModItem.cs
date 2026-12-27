@@ -37,11 +37,11 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// <summary>As teclas dele que outro mod ligado do UE4SS também usa, uma frase para cada.</summary>
     public IReadOnlyList<string> SharedKeys { get; init; } = [];
 
-    /// <summary>Dá para ligá-lo pelo programa.</summary>
-    public bool CanTurnOn => Mod.CanToggle && IsOff;
+    /// <summary>Dá para ligá-lo e desligá-lo pelo programa.</summary>
+    public bool CanToggle => Mod.CanToggle;
 
-    /// <summary>Dá para desligá-lo pelo programa; também um de <c>~mods_disabled</c> que o jogo ainda carrega.</summary>
-    public bool CanTurnOff => Mod.CanToggle && (Mod.Enabled || Mod.IsStillLoaded);
+    /// <summary>Está em <c>~mods_disabled</c>, mas o jogo ainda o carrega: a chave já o mostra desligado, e falta desligá-lo de vez.</summary>
+    public bool IsStillLoaded => Mod.CanToggle && Mod.IsStillLoaded;
 
     public string? Shared => SharedFiles == 0 ? null : Counted.Of(SharedFiles, "arquivo em comum", "arquivos em comum");
 

@@ -41,17 +41,41 @@ public sealed partial class ModDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(ConfigFiles));
         OnPropertyChanged(nameof(HasConfig));
         OnPropertyChanged(nameof(KeysText));
+        ShowAsItIs();
         if (oldValue is null) return;
         Rename = RenameOf(newValue.Mod);
         foreach (var warning in oldValue.Warnings) Warnings.Remove(warning);
         for (var i = 0; i < newValue.Warnings.Count; i++) Warnings.Insert(i, newValue.Warnings[i]);
     }
 
-    [RelayCommand]
-    private Task TurnOnAsync() => _shell.ToggleModAsync(Item.Mod, isOn: true);
+    /// <summary>
+    /// A chave do mod. Mudá-la abre a confirmação, e ela fica onde o usuário a pôs enquanto a janela está aberta. Se nada
+    /// muda, porque ele desistiu ou o plano foi recusado, ela volta para como o mod está.
+    /// </summary>
+    public bool IsOn
+    {
+        get => _asked ?? Item.Mod.Enabled;
+        set
+        {
+            if (value == IsOn) return;
+            _asked = value;
+            OnPropertyChanged();
+            _ = _shell.ToggleModAsync(Item.Mod, value, ShowAsItIs);
+        }
+    }
 
+    /// <summary>O que o usuário pediu na chave e ainda não aconteceu; nulo se nada.</summary>
+    private bool? _asked;
+
+    private void ShowAsItIs()
+    {
+        _asked = null;
+        OnPropertyChanged(nameof(IsOn));
+    }
+
+    /// <summary>Para um mod de <c>~mods_disabled</c> que o jogo ainda carrega: a chave já está em Desligado.</summary>
     [RelayCommand]
-    private Task TurnOffAsync() => _shell.ToggleModAsync(Item.Mod, isOn: false);
+    private Task TurnOffForGoodAsync() => _shell.ToggleModAsync(Item.Mod, isOn: false);
 
     [ObservableProperty]
     public partial ModItem Item { get; set; }
