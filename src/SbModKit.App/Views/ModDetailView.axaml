@@ -25,7 +25,6 @@
         <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. -->
         <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Left" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="Clique duas vezes para renomear" />
         <WrapPanel Name="Actions" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
-          <Button Command="{Binding Rename.StartCommand}" IsVisible="{Binding !Rename.IsOpen}" ToolTip.Tip="Escolher o nome com que este mod aparece no programa">Renomear…</Button>
           <Button Command="{Binding ShowFolderCommand}" IsVisible="{Binding Item.HasFolder}">Abrir a pasta</Button>
           <Button Command="{Binding TurnOffForGoodCommand}" IsVisible="{Binding Item.IsStillLoaded}" ToolTip.Tip="O jogo ainda carrega este mod, mesmo em ~mods_disabled">Desligar de vez…</Button>
           <ToggleSwitch Name="Power" IsChecked="{Binding IsOn}" IsVisible="{Binding Item.CanToggle}" OnContent="Ligado" OffContent="Desligado" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="Mod ligado" ToolTip.Tip="Ligar ou desligar este mod no jogo, sem apagar nada" />

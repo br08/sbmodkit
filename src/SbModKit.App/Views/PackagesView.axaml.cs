@@ -20,10 +20,10 @@ public sealed partial class PackagesView : UserControl
         _packages?.NewestWanted += Scroller.ScrollToHome;
     }
 
-    /// <summary>Abre o mod na tela Mods. Dois cliques num botão ou no campo do nome continuam sendo só deles.</summary>
+    /// <summary>Abre o mod na tela Mods. Dois cliques num botão continuam sendo só dele.</summary>
     private void OnItemDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is not Control { DataContext: PackageItem package } item || (e.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(v => v != item).Any(v => v is Button or RenameView) == true) return;
+        if (sender is not Control { DataContext: PackageItem package } item || (e.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(v => v != item).Any(v => v is Button) == true) return;
         package.ShowModCommand.Execute(null);
     }
 }
