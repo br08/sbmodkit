@@ -134,7 +134,7 @@ public class ScreenTests
         // O clique na aba chega até ela, e a lista troca.
         Assert.Empty(mods.Items);
         screen.Click(screen.Find<TabStripItem>(t => t.Content is "Scripts e plugins (2)"));
-        Assert.Equal(1, mods.Tab);
+        Assert.Equal(2, mods.Tab);
         mods.Selected = mods.Items.Single(i => i.Name == "CharacterLightControl");
         screen.Pump();
         var detail = mods.Detail!;
@@ -145,6 +145,33 @@ public class ScreenTests
         Assert.Equal(["Enabled = 1", "Intensity = 0.5", "Temperature = 7500"], detail.ConfigFiles.Single().Settings.Select(s => s.Text));
         Assert.Equal("Brilho, de 0 a 10", detail.ConfigFiles.Single().Settings[1].Comment);
         screen.Save("1c-mods-script-com-configuracao");
+        screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task As_abas_cabem_numa_linha_com_mais_de_cem_mods()
+    {
+        var kit = new FakeKit();
+        kit.Mods.AddRange(
+        [
+            .. Enumerable.Range(0, 188).Select(i => Samples.Costume($"Traje{i:000}_P")),
+            .. Enumerable.Range(0, 28).Select(i => Samples.Mod($"LogicMods/Blueprint{i:00}") with { Kind = ModKind.LogicMod }),
+            .. Enumerable.Range(0, 48).Select(i => Samples.Script($"ue4ss/Script{i:00}")),
+        ]);
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        screen.Pump();
+
+        var tabs = screen.All<TabStripItem>().ToList();
+        Assert.Equal(["Mods (188)", "Logical Mods (28)", "Scripts e plugins (48)"], tabs.Select(t => t.Content));
+        screen.Click(tabs[1]);
+        Assert.Equal(28, ((ModsViewModel)shell.Page!).Items.Count);
+        screen.Save("1d-mods-abas");
+
+        // O que não cabe na linha desce para a de baixo.
+        var width = screen.Find<TabStrip>().Bounds.Width;
+        Assert.True(tabs.All(t => t.Bounds.Y == tabs[0].Bounds.Y) && tabs.Sum(t => t.Bounds.Width) <= width, $"As abas têm {string.Join(" + ", tabs.Select(t => t.Bounds.Width))} de largura, e a lista, {width}.");
         screen.AssertNoBindingErrors();
     }
 

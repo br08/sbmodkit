@@ -276,9 +276,11 @@ public sealed class ToggleScreenTests : IDisposable
         await shell.StartAsync();
         var mods = (ModsViewModel)shell.Page!;
         Assert.Equal(["Um_P"], mods.Items.Where(i => i.CanToggle).Select(i => i.Name));
-        mods.Tab = 1;
-        Assert.Equal(["Sprint", "Teleport"], mods.Items.Select(i => i.Name));
-        Assert.DoesNotContain(mods.Items, i => i.CanToggle);
+        foreach (var (tab, name) in new[] { (1, "Sprint"), (2, "Teleport") })
+        {
+            mods.Tab = tab;
+            Assert.Equal((name, false), (Assert.Single(mods.Items).Name, mods.Items[0].CanToggle));
+        }
         var loose = new ModItem(on with { Enabled = false, EnabledSource = ModPackage.NotInstalled });
         Assert.Equal((false, false), (loose.CanToggle, loose.IsTurnedOff));
 

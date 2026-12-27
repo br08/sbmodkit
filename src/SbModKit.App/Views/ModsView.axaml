@@ -22,8 +22,9 @@
           </StackPanel>
         </Border>
         <TabStrip Name="Tabs" Classes="lists" SelectedIndex="{Binding Tab}">
-          <TabStripItem Content="{Binding PaksTab}" ToolTip.Tip="Os mods em pak, ligados e desligados: são os que o programa liga, desliga, edita e junta" />
-          <TabStripItem Content="{Binding ScriptsTab}" ToolTip.Tip="O que vai em outras pastas do jogo: scripts do UE4SS, Blueprints de LogicMods, plugins do CPS e DLLs" />
+          <TabStripItem Content="{Binding PaksTab}" ToolTip.Tip="Os mods em pak, que vão na pasta ~mods, ligados e desligados: são os que o programa liga, desliga, edita e junta" />
+          <TabStripItem Content="{Binding LogicModsTab}" ToolTip.Tip="Os Blueprints que vão na pasta LogicMods e que o UE4SS carrega" />
+          <TabStripItem Content="{Binding ScriptsTab}" ToolTip.Tip="Scripts do UE4SS, plugins do CPS e DLLs, cada um na sua pasta" />
         </TabStrip>
       </StackPanel>
       <ListBox Name="List" Classes="mods" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">

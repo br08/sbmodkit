@@ -118,18 +118,17 @@
     <Setter Property="Padding" Value="10,7" />
     <Setter Property="CornerRadius" Value="6" />
   </Style>
-  <!-- As abas de uma lista estreita, lado a lado em partes iguais. -->
+  <!-- As abas de uma lista estreita: cada uma com a largura do nome, para caberem numa linha só. -->
   <Style Selector="TabStrip.lists">
     <Setter Property="ItemsPanel">
-      <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+      <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
     </Setter>
   </Style>
   <Style Selector="TabStrip.lists > TabStripItem">
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="MinHeight" Value="34" />
-    <Setter Property="Padding" Value="4,0" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Padding" Value="6,0" />
   </Style>
   <Style Selector="ScrollViewer.page > StackPanel">
     <Setter Property="Margin" Value="0,0,16,0" />
