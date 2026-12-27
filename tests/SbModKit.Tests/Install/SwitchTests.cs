@@ -80,79 +80,84 @@ public sealed class SwitchTests : IDisposable
     [Fact]
     public void Em_qualquer_instalacao_a_volta_a_falha_e_a_interrupcao_deixam_tudo_como_era()
     {
-        var (switched, waited) = (0, 0);
-        for (var seed = 0; seed < 500; seed++)
+        var waited = RandomInstalls.Run<SwitchTests, bool>(500, (install, seed) => install.GoAndComeBack(seed));
+        Assert.True(waited.Count > 350, $"Só {waited.Count} trocas.");
+        Assert.True(waited.Count(w => w) > 100, $"Só {waited.Count(w => w)} trocas em que um mod espera o lugar de outro.");
+    }
+
+    /// <summary>Uma instalação sorteada.</summary>
+    /// <returns>Se um mod esperou o lugar de outro; nulo se não houve troca.</returns>
+    private bool? GoAndComeBack(int seed)
+    {
+        var random = new Random(seed);
+        foreach (var folder in (string[])[_game.Paks, _root.Combine("registros")]) if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        Populate(random);
+        var before = Snapshot();
+        var mods = Scan();
+        var home = _installer.Capture("Casa", mods);
+        var away = Shuffle(home, random);
+        SwitchPlan plan;
+        try
         {
-            var random = new Random(seed);
-            foreach (var folder in (string[])[_game.Paks, _root.Combine("registros")]) if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
-            Populate(random);
-            var before = Snapshot();
-            var home = _installer.Capture("Casa", Scan());
-            var away = Shuffle(home, random);
-            SwitchPlan plan;
-            try
-            {
-                plan = _installer.PlanSwitch(away, Scan());
-            }
-            catch (InstallException e) when (e.Message.Contains("já existe outro arquivo", StringComparison.Ordinal))
-            {
-                // O sorteio pôs um mod no lugar de um desativado que não é do perfil.
-                AssertSame(seed, before, Snapshot());
-                continue;
-            }
-            AssertSame(seed, before, Snapshot());
-            if (plan.Steps.Count == 0) continue;
-            switched++;
-            if (plan.Steps.Any(s => s.Target.EndsWith(Installer.TempSuffix, StringComparison.Ordinal))) waited++;
-
-            // Falha: alguém põe um arquivo no lugar depois do plano.
-            var blocked = plan.Steps[random.Next(plan.Steps.Count)].Target;
-            if (!File.Exists(blocked))
-            {
-                var existed = Directory.Exists(Path.GetDirectoryName(blocked)!);
-                Directory.CreateDirectory(Path.GetDirectoryName(blocked)!);
-                File.WriteAllText(blocked, "outro");
-                var withOther = Snapshot();
-                Assert.Contains("falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Switch(plan, plan.Code); }).Message);
-                AssertSame(seed, withOther, Snapshot());
-                File.Delete(blocked);
-                if (!existed) DeleteEmptyParents(blocked);
-                AssertSame(seed, before, Snapshot());
-            }
-
-            // Interrupção: só uma parte dos passos foi feita, e o registro não tem fim.
-            var done = random.Next(1, plan.Steps.Count);
-            if (plan.Steps.Count > 1)
-            {
-                var record = Interrupt(plan, done);
-                Assert.Contains("foi interrompida no meio", Assert.Throws<InstallException>(() => _installer.PlanSwitch(home, Scan())).Message);
-                Assert.Contains("foi interrompida no meio", Assert.Throws<InstallException>(() => _installer.Capture("x", Scan())).Message);
-                var undo = _installer.PlanSwitchBack(record);
-                Assert.Equal(done, undo.Steps.Count);
-                _installer.SwitchBack(record, undo.Code);
-                AssertSame(seed, before, Snapshot());
-            }
-
-            // Ida: só o que o perfil pede vale, no lugar que ele diz.
-            var path = Switch(away, Scan());
-            Assert.True(_installer.PlanSwitch(away, Scan()).IsCurrent);
-            Assert.Equal(away.Mods.Where(m => m.IsOn).Select(m => (m.Id, m.Fingerprint)).Order(), Scan().Where(m => m.Enabled).Select(m => (m.Id, m.Fingerprint)).Order());
-            Assert.DoesNotContain(Snapshot().Keys, f => f.EndsWith(Installer.TempSuffix, StringComparison.Ordinal));
-
-            // Volta: pelo perfil ou desfazendo.
-            if (random.Next(2) == 0)
-            {
-                Switch(home, Scan());
-                AssertSame(seed, InMods(before), InMods(Snapshot()));
-            }
-            else
-            {
-                _installer.SwitchBack(path, _installer.PlanSwitchBack(path).Code);
-                AssertSame(seed, before, Snapshot());
-            }
+            plan = _installer.PlanSwitch(away, mods);
         }
-        Assert.True(switched > 350, $"Só {switched} trocas.");
-        Assert.True(waited > 100, $"Só {waited} trocas em que um mod espera o lugar de outro.");
+        catch (InstallException e) when (e.Message.Contains("já existe outro arquivo", StringComparison.Ordinal))
+        {
+            // O sorteio pôs um mod no lugar de um desativado que não é do perfil.
+            AssertSame(seed, before, Snapshot());
+            return null;
+        }
+        AssertSame(seed, before, Snapshot());
+        if (plan.Steps.Count == 0) return null;
+
+        // Falha: alguém põe um arquivo no lugar depois do plano.
+        var blocked = plan.Steps[random.Next(plan.Steps.Count)].Target;
+        if (!File.Exists(blocked))
+        {
+            var existed = Directory.Exists(Path.GetDirectoryName(blocked)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(blocked)!);
+            File.WriteAllText(blocked, "outro");
+            var withOther = Snapshot();
+            Assert.Contains("falhou e foi desfeita", Assert.Throws<InstallException>(() => { _installer.Switch(plan, plan.Code); }).Message);
+            AssertSame(seed, withOther, Snapshot());
+            File.Delete(blocked);
+            if (!existed) DeleteEmptyParents(blocked);
+            AssertSame(seed, before, Snapshot());
+        }
+
+        // Interrupção: só uma parte dos passos foi feita, e o registro não tem fim.
+        var done = random.Next(1, plan.Steps.Count);
+        if (plan.Steps.Count > 1)
+        {
+            var record = Interrupt(plan, done);
+            var halfway = Scan();
+            Assert.Contains("foi interrompida no meio", Assert.Throws<InstallException>(() => _installer.PlanSwitch(home, halfway)).Message);
+            Assert.Contains("foi interrompida no meio", Assert.Throws<InstallException>(() => _installer.Capture("x", halfway)).Message);
+            var undo = _installer.PlanSwitchBack(record);
+            Assert.Equal(done, undo.Steps.Count);
+            _installer.SwitchBack(record, undo.Code);
+            AssertSame(seed, before, Snapshot());
+        }
+
+        // Ida: só o que o perfil pede vale, no lugar que ele diz.
+        var path = Switch(away, mods);
+        var after = Scan();
+        Assert.True(_installer.PlanSwitch(away, after).IsCurrent);
+        Assert.Equal(away.Mods.Where(m => m.IsOn).Select(m => (m.Id, m.Fingerprint)).Order(), after.Where(m => m.Enabled).Select(m => (m.Id, m.Fingerprint)).Order());
+        Assert.DoesNotContain(Snapshot().Keys, f => f.EndsWith(Installer.TempSuffix, StringComparison.Ordinal));
+
+        // Volta: pelo perfil ou desfazendo.
+        if (random.Next(2) == 0)
+        {
+            Switch(home, after);
+            AssertSame(seed, InMods(before), InMods(Snapshot()));
+        }
+        else
+        {
+            _installer.SwitchBack(path, _installer.PlanSwitchBack(path).Code);
+            AssertSame(seed, before, Snapshot());
+        }
+        return plan.Steps.Any(s => s.Target.EndsWith(Installer.TempSuffix, StringComparison.Ordinal));
     }
 
     [Fact]

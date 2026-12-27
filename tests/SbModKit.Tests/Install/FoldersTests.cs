@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
@@ -80,13 +79,7 @@ public sealed class FoldersTests : IDisposable
     [Fact]
     public void Em_qualquer_instalacao_as_pastas_ficam_com_o_nome_e_a_volta_a_falha_e_a_interrupcao_deixam_tudo_como_era()
     {
-        var found = new ConcurrentBag<(bool Waited, bool Numbered)>();
-        // Várias ao mesmo tempo, cada uma na sua pasta: no Windows, uma depois da outra levaria minutos.
-        Parallel.For(0, 400, () => new FoldersTests(), (seed, _, install) =>
-        {
-            if (install.GoAndComeBack(seed) is { } cases) found.Add(cases);
-            return install;
-        }, install => install.Dispose());
+        var found = RandomInstalls.Run<FoldersTests, (bool Waited, bool Numbered)>(400, (install, seed) => install.GoAndComeBack(seed));
         // O sorteio só vale se passou pelos casos difíceis.
         var (moved, waited, numbered) = (found.Count, found.Count(f => f.Waited), found.Count(f => f.Numbered));
         Assert.True(moved > 300 && waited > 20 && numbered > 20, $"{moved} com mudança, {waited} em que um arquivo espera o lugar de outro e {numbered} com pasta numerada.");
