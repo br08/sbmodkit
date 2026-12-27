@@ -52,9 +52,10 @@ public static class DownloadText
     }
 
     /// <summary>"A_P", "A_P e B_P", "A_P, B_P (×6) e mais 3": os de mesmo nome, em pastas diferentes, contam como um.</summary>
-    public static string NamesOf(IReadOnlyList<SharedFiles> shared, int limit = 3)
+    /// <param name="samePage">São todos do mesmo download: o nome da página não diz qual é qual, e só o dos arquivos aparece.</param>
+    public static string NamesOf(IReadOnlyList<SharedFiles> shared, bool samePage = false, int limit = 3)
     {
-        var names = shared.GroupBy(s => s.Mod.Name, StringComparer.OrdinalIgnoreCase).Select(g => g.Count() == 1 ? g.Key : $"{g.Key} (×{g.Count()})").ToList();
+        var names = shared.GroupBy(s => samePage ? s.Mod.Name : s.Mod.Label, StringComparer.OrdinalIgnoreCase).Select(g => g.Count() == 1 ? g.Key : $"{g.Key} (×{g.Count()})").ToList();
         if (names.Count > limit) return $"{string.Join(", ", names.Take(limit))} e mais {names.Count - limit}";
         return names.Count <= 1 ? string.Concat(names) : $"{string.Join(", ", names.Take(names.Count - 1))} e {names[^1]}";
     }

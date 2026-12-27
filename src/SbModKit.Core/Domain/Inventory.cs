@@ -29,7 +29,11 @@ public sealed record GameBuild(string Id, DateTimeOffset CompiledAt)
 
 /// <summary>Arquivo baixado que deu origem a um mod instalado.</summary>
 /// <param name="PublishedAt">Data de publicação, tirada do nome do arquivo ou do que há nele.</param>
-public sealed record SourceArchive(string FileName, DateTimeOffset? PublishedAt, int? NexusId);
+public sealed record SourceArchive(string FileName, DateTimeOffset? PublishedAt, int? NexusId)
+{
+    /// <summary>O nome do mod na página do Nexus; nulo se não se sabe qual é a página.</summary>
+    public string? PageName { get; init; }
+}
 
 /// <summary>Asset (ou arquivo solto, como um ini) que um mod traz.</summary>
 /// <param name="PackageId">ID do pacote no container Zen; nulo em paks legacy.</param>
@@ -56,7 +60,24 @@ public sealed record ModPackage
     /// <summary>Caminho relativo à pasta do tipo, sem extensão: <c>ESE-Shield/ESE-Shield_P</c>.</summary>
     public required string Id { get; init; }
 
+    /// <summary>O nome dos arquivos, sem extensão. É por ele que o jogo decide qual mod vale.</summary>
     public required string Name { get; init; }
+
+    /// <summary>O nome na página do Nexus; nulo se não se sabe de que página ele veio.</summary>
+    [JsonIgnore]
+    public string? PageName => Archive?.PageName;
+
+    /// <summary>Nenhum outro mod da instalação veio da mesma página, então o nome dela basta para saber qual é.</summary>
+    [JsonIgnore]
+    public bool IsOnlyOfPage { get; init; }
+
+    /// <summary>O nome para o alto de uma lista, em que o do arquivo aparece embaixo.</summary>
+    [JsonIgnore]
+    public string Title => PageName ?? Name;
+
+    /// <summary>O nome para uma frase: o da página, com o do arquivo junto se só ele não diz qual é.</summary>
+    [JsonIgnore]
+    public string Label => PageName is null || IsOnlyOfPage ? Title : $"{PageName} ({Name})";
 
     /// <summary>Pasta em disco.</summary>
     public required string Folder { get; init; }
@@ -160,7 +181,7 @@ public sealed record Inventory(
             .OrderBy(c => c.Key.Text, StringComparer.OrdinalIgnoreCase),
     ];
 
-    /// <summary>Procura mods por nome ou ID; aceita um trecho se ele não for ambíguo.</summary>
+    /// <summary>Procura mods por nome ou ID e, se nenhum tem esse, pelo nome na página; aceita um trecho se ele não for ambíguo.</summary>
     public IReadOnlyList<ModPackage> Find(string query) => Find(Mods, query);
 
     public static IReadOnlyList<ModPackage> Find(IEnumerable<ModPackage> mods, string query)
@@ -172,6 +193,8 @@ public sealed record Inventory(
                      m => m.Id.Equals(wanted, StringComparison.OrdinalIgnoreCase),
                      m => m.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase) || m.Name.Equals(wanted + "_P", StringComparison.OrdinalIgnoreCase),
                      m => m.Id.Contains(wanted, StringComparison.OrdinalIgnoreCase),
+                     m => query.Trim().Equals(m.PageName, StringComparison.OrdinalIgnoreCase),
+                     m => m.PageName?.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase) == true,
                  ])
         {
             var found = mods.Where(match).ToList();

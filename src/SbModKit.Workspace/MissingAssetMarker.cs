@@ -86,7 +86,7 @@ public sealed class MissingAssetMarker(AssetReferenceFinder finder, VanillaPaks 
     {
         var names = references.Select(r => AssetReferenceFinder.Display(r.GamePath)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var noun = references.All(r => r.IsShow) ? (names.Count == 1 ? "um show" : $"{names.Count} shows") : (names.Count == 1 ? "um arquivo" : $"{names.Count} arquivos");
-        return $"Cita {noun} que só {(names.Count == 1 ? "existe" : "existem")} em {provider.Name} ({List(names)}). Sem esse mod instalado, o jogo não {(names.Count == 1 ? "o" : "os")} acha.";
+        return $"Cita {noun} que só {(names.Count == 1 ? "existe" : "existem")} em {provider.Label} ({List(names)}). Sem esse mod instalado, o jogo não {(names.Count == 1 ? "o" : "os")} acha.";
     }
 
     private static string Noun(bool shows, int count) => (shows, count == 1) switch

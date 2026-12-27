@@ -54,7 +54,7 @@ public static partial class LoadOrder
         var last = First(mods, reversed: true);
         if (packages.Count == 0 || packages[0].Winner is null) return packages.Count == 0 ? last : packages[0];
         if (last.Winner is null || ReferenceEquals(last.Winner, packages[0].Winner)) return last;
-        return Precedence.Unknown($"nos assets vale o {packages[0].Winner!.Name}, e nos arquivos soltos no .pak, como {GamePath.ShortName(loose[0])}, o {last.Winner.Name}");
+        return Precedence.Unknown($"nos assets vale o {packages[0].Winner!.Label}, e nos arquivos soltos no .pak, como {GamePath.ShortName(loose[0])}, o {last.Winner.Label}");
     }
 
     /// <summary>Um asset da Unreal, e não um arquivo solto, como um <c>.ini</c>.</summary>
@@ -151,7 +151,7 @@ public static partial class LoadOrder
     /// <summary>"A", "A e B", "A, B e C".</summary>
     public static string NamesOf(IEnumerable<ModPackage> mods)
     {
-        var names = mods.Select(m => m.Name).ToList();
+        var names = mods.Select(m => m.Label).ToList();
         return names.Count <= 1 ? string.Concat(names) : string.Join(", ", names.Take(names.Count - 1)) + " e " + names[^1];
     }
 

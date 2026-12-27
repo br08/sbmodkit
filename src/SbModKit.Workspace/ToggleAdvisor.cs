@@ -56,7 +56,7 @@ public sealed class ToggleAdvisor(
             }
             catch (Exception e) when (e is ToolchainException or WorkspaceException or IOException)
             {
-                notes.Add($"Não consegui ver o que há no {mod.Name}, e não sei dizer que outros mods mudam com ele: {e.Message}");
+                notes.Add($"Não consegui ver o que há no {mod.Label}, e não sei dizer que outros mods mudam com ele: {e.Message}");
             }
             // No lugar em que ele vai ficar, que é o que decide quem vale.
             return mod with { Id = Path.ChangeExtension(GameLayout.RelativeTo(game.Mods, target), null).Replace('\\', '/'), Enabled = true, Assets = opened.Assets };
@@ -99,9 +99,9 @@ public sealed class ToggleAdvisor(
         var notes = new List<string>();
         foreach (var (mod, packages) in lost)
         {
-            var users = after.Where((_, i) => used[i].Overlaps(packages)).Select(m => m.Name).ToList();
-            if (users.Count == 1) notes.Add($"O {users[0]}, que continua ligado, usa arquivos do {mod.Name} que o jogo não tem. Sem eles, pode aparecer com defeito.");
-            if (users.Count > 1) notes.Add($"{users.Count} mods que continuam ligados usam arquivos do {mod.Name} que o jogo não tem: {ToggleText.Some(users)}. Sem eles, podem aparecer com defeito.");
+            var users = after.Where((_, i) => used[i].Overlaps(packages)).Select(m => m.Label).ToList();
+            if (users.Count == 1) notes.Add($"O {users[0]}, que continua ligado, usa arquivos do {mod.Label} que o jogo não tem. Sem eles, pode aparecer com defeito.");
+            if (users.Count > 1) notes.Add($"{users.Count} mods que continuam ligados usam arquivos do {mod.Label} que o jogo não tem: {ToggleText.Some(users)}. Sem eles, podem aparecer com defeito.");
         }
         return notes;
     }
@@ -119,15 +119,15 @@ public sealed class ToggleAdvisor(
             if (missing.Count == 0) continue;
             var index = await gameIndex(cancellation);
             missing.RemoveWhere(p => index.FilePathOf(p) is not null);
-            var owners = off.Select(o => (o.Name, Packages: PackagesOf(o).Where(missing.Contains).ToHashSet())).Where(o => o.Packages.Count > 0).ToList();
+            var owners = off.Select(o => (Name: o.Label, Packages: PackagesOf(o).Where(missing.Contains).ToHashSet())).Where(o => o.Packages.Count > 0).ToList();
             if (owners.Count == 0) continue;
             // Duas versões do mesmo mod trazem os mesmos arquivos, e basta uma.
             var found = owners.SelectMany(o => o.Packages).ToHashSet();
             var enough = owners.Where(o => o.Packages.Count == found.Count).ToList();
             var names = (enough.Count > 0 ? enough : owners).Select(o => o.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
             notes.Add(names.Count == 1
-                ? $"O {mod.Name} usa arquivos do {names[0]}, que está desligado. Ligue também o {names[0]}, ou o {mod.Name} pode aparecer com defeito."
-                : $"O {mod.Name} usa arquivos de {(enough.Count > 0 ? "um destes mods, que estão desligados" : "outros mods, que estão desligados")}: {ToggleText.List(names, enough.Count > 0 ? "ou" : "e")}. Sem {(enough.Count > 0 ? "um deles" : "eles")}, pode aparecer com defeito.");
+                ? $"O {mod.Label} usa arquivos do {names[0]}, que está desligado. Ligue também o {names[0]}, ou o {mod.Label} pode aparecer com defeito."
+                : $"O {mod.Label} usa arquivos de {(enough.Count > 0 ? "um destes mods, que estão desligados" : "outros mods, que estão desligados")}: {ToggleText.List(names, enough.Count > 0 ? "ou" : "e")}. Sem {(enough.Count > 0 ? "um deles" : "eles")}, pode aparecer com defeito.");
         }
         return notes;
     }
@@ -138,20 +138,20 @@ public sealed class ToggleAdvisor(
         foreach (var mod in leaving)
         {
             if (InputsOf(mod) is not { } inputs || staying.Concat(entering).Any(m => inputs.Contains(m.Fingerprint))) continue;
-            var parts = off.Where(m => inputs.Contains(m.Fingerprint)).Select(m => m.Name).ToList();
-            if (parts.Count > 0) yield return $"O {mod.Name} traz as mudanças de {ToggleText.Some(parts)}, e sem ele elas também deixam de valer. Para usar {(parts.Count == 1 ? "esse mod sozinho, ligue-o" : "esses mods separados, ligue-os")}.";
+            var parts = off.Where(m => inputs.Contains(m.Fingerprint)).Select(m => m.Label).ToList();
+            if (parts.Count > 0) yield return $"O {mod.Label} traz as mudanças de {ToggleText.Some(parts)}, e sem ele elas também deixam de valer. Para usar {(parts.Count == 1 ? "esse mod sozinho, ligue-o" : "esses mods separados, ligue-os")}.";
         }
         if (entering.Count == 0) yield break;
         foreach (var mod in entering)
         {
             if (InputsOf(mod) is not { } inputs) continue;
-            var parts = staying.Concat(entering).Where(m => inputs.Contains(m.Fingerprint)).Select(m => m.Name).ToList();
-            if (parts.Count > 0) yield return $"O {mod.Name} já traz as mudanças de {ToggleText.Some(parts)}. Com {(parts.Count == 1 ? "os dois" : "todos")} ligados, elas não se somam: desligue {(parts.Count == 1 ? "o mod separado" : "os mods separados")}.";
+            var parts = staying.Concat(entering).Where(m => inputs.Contains(m.Fingerprint)).Select(m => m.Label).ToList();
+            if (parts.Count > 0) yield return $"O {mod.Label} já traz as mudanças de {ToggleText.Some(parts)}. Com {(parts.Count == 1 ? "os dois" : "todos")} ligados, elas não se somam: desligue {(parts.Count == 1 ? "o mod separado" : "os mods separados")}.";
         }
         foreach (var package in staying)
         {
             if (InputsOf(package) is not { } inputs) continue;
-            foreach (var part in entering.Where(m => inputs.Contains(m.Fingerprint))) yield return $"O {part.Name} já faz parte do {package.Name}, que está ligado. Com os dois ligados, as mudanças não se somam.";
+            foreach (var part in entering.Where(m => inputs.Contains(m.Fingerprint))) yield return $"O {part.Label} já faz parte do {package.Label}, que está ligado. Com os dois ligados, as mudanças não se somam.";
         }
     }
 
@@ -163,26 +163,26 @@ public sealed class ToggleAdvisor(
         var lost = entries.Where(e => e.Winner is not null && !ReferenceEquals(e.Winner, mod)).ToList();
         if (files > 0 && lost.Count == files)
         {
-            yield return $"O {mod.Name} não vai ter efeito: {(files == 1 ? "no único arquivo dele" : $"em todos os {files} arquivos dele")}, vale {Winners(lost.Select(l => l.Winner!))}.";
+            yield return $"O {mod.Label} não vai ter efeito: {(files == 1 ? "no único arquivo dele" : $"em todos os {files} arquivos dele")}, vale {Winners(lost.Select(l => l.Winner!))}.";
             yield break;
         }
         // Com o mesmo conteúdo nos dois, tanto faz qual deles vale.
         entries.RemoveAll(e => IsSame(e.Entry));
         lost.RemoveAll(e => IsSame(e.Entry));
-        if (lost.Count > 0) yield return $"Em {lost.Count} dos {files} arquivos do {mod.Name}, continua valendo {Winners(lost.Select(l => l.Winner!))}.";
+        if (lost.Count > 0) yield return $"Em {lost.Count} dos {files} arquivos do {mod.Label}, continua valendo {Winners(lost.Select(l => l.Winner!))}.";
         var won = entries.Where(e => ReferenceEquals(e.Winner, mod)).ToList();
         if (won.Count > 0)
         {
             var replaced = won.SelectMany(e => e.Entry.ProvidedBy.Where(m => !ReferenceEquals(m, mod)) is var others && LoadOrder.Of([.. others], [e.Entry.GamePath]).Winner is { } previous ? [previous] : others);
-            yield return $"Em {(won.Count == 1 ? "1 arquivo" : $"{won.Count} arquivos")}, o {mod.Name} passa a valer no lugar de outro mod: {ToggleText.Some(replaced.Select(m => m.Name))}.";
+            yield return $"Em {(won.Count == 1 ? "1 arquivo" : $"{won.Count} arquivos")}, o {mod.Label} passa a valer no lugar de outro mod: {ToggleText.Some(replaced.Select(m => m.Label))}.";
         }
         var unsure = entries.Count(e => e.Winner is null);
-        if (unsure > 0) yield return $"Em {(unsure == 1 ? "1 arquivo" : $"{unsure} arquivos")} que outro mod ligado também traz, não dá para saber se vai valer o {mod.Name}.";
+        if (unsure > 0) yield return $"Em {(unsure == 1 ? "1 arquivo" : $"{unsure} arquivos")} que outro mod ligado também traz, não dá para saber se vai valer o {mod.Label}.";
     }
 
     private static string Winners(IEnumerable<ModPackage> winners)
     {
-        var names = winners.Select(w => w.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var names = winners.Select(w => w.Label).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         return names.Count == 1 ? $"o {names[0]}" : ToggleText.Some(names);
     }
 

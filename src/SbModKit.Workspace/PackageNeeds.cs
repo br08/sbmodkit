@@ -39,9 +39,10 @@ public static class PackageNeeds
     }
 
     /// <summary>Ao gerar: quais mods têm de continuar ligados.</summary>
-    public static IReadOnlyList<string> Describe(BuildManifest manifest)
+    /// <param name="known">Como chamar os mods; sem ela, pelo nome dos arquivos, que é o que o manifesto guarda.</param>
+    public static IReadOnlyList<string> Describe(BuildManifest manifest, ModNames? known = null)
     {
-        var names = manifest.Needs.Select(n => n.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var names = manifest.Needs.Select(n => known?.Of(n.Mod) ?? n.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         return names.Count switch
         {
             0 => [],
@@ -53,12 +54,13 @@ public static class PackageNeeds
     /// <summary>Ao instalar: os mods de que o pacote precisa e que não vão estar ligados. Outro mod com os mesmos pacotes serve.</summary>
     /// <param name="after">Os mods que vão estar ligados depois da instalação, fora o pacote.</param>
     /// <param name="leaving">Os que a instalação desliga.</param>
-    internal static IReadOnlyList<string> FindMissing(BuildManifest manifest, IReadOnlyList<ModPackage> after, IReadOnlyList<ModPackage> leaving)
+    /// <param name="known">Como chamar os mods; sem ela, pelo nome dos arquivos.</param>
+    internal static IReadOnlyList<string> FindMissing(BuildManifest manifest, IReadOnlyList<ModPackage> after, IReadOnlyList<ModPackage> leaving, ModNames? known = null)
     {
         var provided = after.SelectMany(m => m.Assets).Select(a => a.PackageId).OfType<ulong>().ToHashSet();
         return
         [
-            .. manifest.Needs.Where(n => !n.Packages.All(provided.Contains)).Select(n => leaving.Any(m => m.Id.Equals(n.Mod, StringComparison.OrdinalIgnoreCase))
+            .. manifest.Needs.Where(n => !n.Packages.All(provided.Contains)).Select(n => (n.Mod, Name: known?.Of(n.Mod) ?? n.Name)).Select(n => leaving.Any(m => m.Id.Equals(n.Mod, StringComparison.OrdinalIgnoreCase))
                 ? $"O {manifest.Package} usa arquivos do {n.Name}, que esta instalação desliga. Ligue o {n.Name} de novo depois, ou o pacote pode aparecer com defeito."
                 : $"O {manifest.Package} usa arquivos do {n.Name}, que não está ligado. Ligue também o {n.Name}, ou o pacote pode aparecer com defeito."),
         ];

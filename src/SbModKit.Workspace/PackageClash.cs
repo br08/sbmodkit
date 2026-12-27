@@ -17,15 +17,19 @@ public sealed record PackageClash(string Folder, BuildManifest? Existing, DateTi
     /// O que está lá, para as mensagens: "que junta A, B", "versão editada de A", "com arquivos que não são de um pacote"
     /// ou "uma cópia guardada".
     /// </summary>
-    public string Description => Existing switch
+    public string Description => Describe();
+
+    /// <inheritdoc cref="Description"/>
+    /// <param name="known">Como chamar os mods; sem ela, pelo nome dos arquivos.</param>
+    public string Describe(ModNames? known = null) => Existing switch
     {
         _ when SavedAt is { } saved => $"uma cópia guardada em {saved.ToLocalTime():dd/MM/yyyy HH:mm} de uma versão que estava instalada",
         null => "com arquivos que não são de um pacote do SBModKit",
-        { Kind: PackageKind.Edit } => $"versão editada de {Names(Existing)}",
-        _ => $"que junta {Names(Existing)}",
+        { Kind: PackageKind.Edit } => $"versão editada de {Names(Existing, known)}",
+        _ => $"que junta {Names(Existing, known)}",
     };
 
-    private static string Names(BuildManifest manifest) => string.Join(", ", manifest.Inputs.Select(i => ModReference.NameOf(i.Mod)));
+    private static string Names(BuildManifest manifest, ModNames? known) => string.Join(", ", (known ?? ModNames.None).ListOf(manifest.Inputs.Select(i => i.Mod)));
 
     /// <summary>
     /// O que já está em <paramref name="outputDirectory"/> com este nome, se não for o mesmo pacote. O mesmo pacote, do
