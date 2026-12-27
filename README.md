@@ -10,7 +10,7 @@ The program's interface, its messages and the documents in `docs/` are in Portug
 
 - **Inventory** of the installed mods (paks, LogicMods, UE4SS, CPS) and of the files that more than one of them ships, LogicMods included, showing which mod currently wins for each file and which mods have no effect at all.
 - **Downloads:** what is inside each downloaded zip, 7z and rar: the mods, whether they are already installed, and which mods they would compete with for files. You can install the ones you choose, or compare, edit and merge a mod straight from the archive. The downloads folder is only ever read.
-- **Real mod names:** mods are shown under the name of their Nexus Mods page, with the file name below it, because file names like `59WDblck_P` say little. The names come from your downloads folder and the public Nexus API, and are kept in the cache.
+- **Real mod names:** mods are shown under the name of their Nexus Mods page, with the file name below it, because file names like `59WDblck_P` say little. The names come from your downloads folder and the public Nexus API, and are kept in the cache. **Renomear…** ("Rename…") gives any mod, or a package you built, a name of your own; the files keep theirs, because the game uses file names to decide which mod wins.
 - **Explained diff:** what a mod changes, in groups that explain the effect in the game, such as "when the shield runs out, EVE's outfit changes".
 - **Broken references:** points out changes that refer to shows or other files that exist neither in the game nor in the mod. When merging, `--ignore-suspect` or the **Ignorar…** ("Ignore…") checkbox leaves them out.
 - **Editing:** a version of the mod without some of the groups, or with different values. Whatever depends on what you turned off is removed with it.
@@ -62,6 +62,7 @@ dotnet run --project src/SbModKit.Cli -- <command>
 |---|---|
 | `scan` | Inventory of the mods, of the files that more than one ships and of which mod currently wins; points out mods with no effect at all. For UE4SS scripts, shows their settings and keys, and points out keys used by more than one. |
 | `downloads [file]` | What is inside the downloaded archives, with the reason for each one that couldn't be read; or the mods in one of them, with the assets of each. For a script, says whether only its settings differ from the installed one and which keys it would share with a mod that is on. |
+| `rename <mod> "<name>"` | Sets the name the program shows for an installed mod or a package you built. The files are not renamed. `--reset` goes back to the Nexus or file name. |
 | `diff <mod>` | What a mod changes, in explained groups. Here and in the commands below, the mod can be the path of a zip, 7z, rar or `.utoc` that isn't installed; for an archive with several mods, `Cores.zip/Azul_P` picks one. |
 | `conflicts [mods…]` | What the mods compete for, which one currently wins and what a merge would combine on its own. Includes LogicMods, which are only compared by content. |
 | `edit <mod> --off <group> --set <entry=value>` | Builds a version of the mod without some of the groups or with different values. With neither option, builds the mod with only its malformed cells repaired. |

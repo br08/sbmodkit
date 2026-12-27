@@ -29,6 +29,20 @@ Muitas páginas têm vários mods, e todos eles ficam com o mesmo nome, como as 
 
 Continuam só com o nome do arquivo os pacotes gerados pelo programa, os mods cujo download não está mais na pasta e os que o Nexus não conhece. O nome do arquivo também continua sendo o que decide qual mod vale no jogo e o que vai nos comandos, embora a busca e os comandos aceitem os dois.
 
+### Dar outro nome a um mod
+
+**Renomear…**, na tela **Mods** e nos cartões da tela **Pacotes**, escolhe o nome com que o mod ou pacote aparece no programa. Serve para os pacotes feitos aqui, que não têm página no Nexus, e para qualquer outro. Na linha de comando:
+
+```text
+sbmod rename 00_AllInOne_ESE_P "Combate do meu jeito"
+sbmod rename 00_AllInOne_ESE_P --reset
+```
+
+- **Os arquivos não mudam.** O jogo decide qual mod vale pelo nome deles: sem o `00_` do começo, um pacote poderia perder para os mods que ele junta. Os perfis, os manifestos e os registros também guardam o do arquivo, que aparece embaixo do nome escolhido.
+- **O nome acompanha o mod.** Ele fica ligado ao nome do arquivo, e continua valendo se o mod muda de pasta, é desligado, ganha outra versão com o mesmo nome de arquivo ou, no caso de um pacote, é gerado de novo.
+- **Para voltar atrás,** o campo tem **Usar o nome do Nexus** ou **Usar o nome do arquivo**.
+- **Onde fica.** Em `nomes.json`, ao lado do `settings.json`, e não no cache. Se o arquivo não puder ser lido, os mods aparecem com os outros nomes, e o programa não grava por cima dele.
+
 ## O que ele reconhece
 
 | Tipo | Como é reconhecido | Onde vai na instalação |
