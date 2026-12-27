@@ -62,6 +62,6 @@ public sealed record EditPlan
     ];
 }
 
-/// <summary>Pacote pronto na pasta de saída.</summary>
+/// <summary>Pacote pronto, na pasta de saída ou, se ainda espera a confirmação (<see cref="PendingPackage"/>), numa temporária.</summary>
 /// <param name="Files">O trio; vazio de .utoc e .ucas se o pacote só tem arquivos soltos.</param>
 public sealed record BuiltPackage(string Directory, IReadOnlyList<string> Files, BuildManifest Manifest);

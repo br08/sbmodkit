@@ -76,6 +76,9 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         return !IsWritingGame;
     }
 
+    /// <summary>A janela fechou. Com a confirmação de uma instalação aberta, é o mesmo que desistir dela.</summary>
+    public void Closed() => Dialog = null;
+
     /// <summary>
     /// Executa o plano que o usuário confirmou. Com o jogo aberto, nada é feito: a janela de confirmação continua aberta e
     /// diz por quê, e confirmar de novo olha outra vez.
@@ -137,6 +140,9 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial InstallViewModel? Dialog { get; set; }
+
+    /// <summary>Fechada a janela, o pacote que esperava por ela já foi instalado ou não vai ser.</summary>
+    partial void OnDialogChanged(InstallViewModel? oldValue, InstallViewModel? newValue) => oldValue?.Pending?.Dispose();
 
     /// <summary>A confirmação de uma troca de perfil, ou de ligar ou desligar um mod. Nunca está aberta junto com a de uma instalação.</summary>
     [ObservableProperty]
@@ -355,23 +361,42 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         Confirm(preview, "Mudando o nome das pastas…", "A pasta de cada mod agora tem o nome dele. Para voltar atrás, use Desfazer na tela Perfis.");
     });
 
-    public async Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null)
+    public async Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null) => await ShowInstallAsync(
+        (alsoDisable, method, backupFolder, cancellation) => _kit!.PlanInstallAsync(packageDirectory, alsoDisable, method, backupFolder, cancellation),
+        plan => _kit!.InstallAsync(plan),
+        notes);
+
+    public async Task InstallAsync(PendingPackage package, IReadOnlyList<string>? notes = null)
     {
-        var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
+        var isShown = await ShowInstallAsync(
+            (alsoDisable, method, backupFolder, cancellation) => _kit!.PlanInstallAsync(package, alsoDisable, method, backupFolder, cancellation),
+            plan => _kit!.InstallAsync(package, plan),
+            notes,
+            package);
+        if (!isShown) package.Dispose();
+    }
+
+    /// <param name="pending">O pacote, se ele ainda não está na pasta de saída; sai com a janela.</param>
+    /// <returns>Verdadeiro se a janela abriu.</returns>
+    private async Task<bool> ShowInstallAsync(
+        Func<IReadOnlyList<ModPackage>, DisableMethod, string?, CancellationToken, Task<InstallPreview>> makePlan, Func<InstallPlan, Task> install, IReadOnlyList<string>? notes, PendingPackage? pending = null)
+    {
+        var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod, Pending = pending };
         dialog.MethodChanged = ChangeMethodAsync;
         OfferBackup(dialog, "Escolha onde guardar a versão anterior do pacote", PlanAsync);
         foreach (var note in notes ?? []) dialog.Notes.Add(note);
         InstallPreview? preview = null;
-        if (!await PlanAsync()) return;
+        if (!await PlanAsync()) return false;
         foreach (var mod in preview!.NotInstalled) dialog.Notes.Add($"{_kit.Names.Of(mod)} não está em ~mods, então não há o que tirar.");
         foreach (var mod in preview.Overlapping) dialog.Rivals.Add(RivalViewModel.OfPackage(mod, preview.Against(mod), ReplanAsync));
         // Logo depois de gerar, a janela de instalar é onde o usuário fica sabendo de que mods o pacote precisa.
         foreach (var note in preview.MissingNeeds.Count > 0 ? preview.MissingNeeds : PackageNeeds.Describe(preview.Manifest, _kit.Names)) dialog.Notes.Add(note);
         Dialog = dialog;
+        return true;
 
         Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
         {
-            preview = await _kit!.PlanInstallAsync(packageDirectory, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, dialog.BackupFolder, cancellation);
+            preview = await makePlan([.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, dialog.BackupFolder, cancellation);
             dialog.Names = _kit.Names;
             dialog.Show(preview.Plan);
         });
@@ -391,7 +416,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
         async Task ConfirmAsync(InstallPlan plan)
         {
-            if (!await WriteGameAsync("Instalando…", () => _kit!.InstallAsync(plan))) return;
+            if (!await WriteGameAsync("Instalando…", () => install(plan))) return;
             await FinishAsync(Installed(plan, _kit!.Names));
         }
     }

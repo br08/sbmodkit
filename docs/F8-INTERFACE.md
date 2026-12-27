@@ -71,7 +71,7 @@ Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: �
 
 1. **Escolher os mods.** A lista mostra os que mudam tabelas ou shows; uma caixa mostra também os que só trocam arquivos inteiros. **Adicionar arquivo…** inclui um mod que não está instalado.
 2. **Decidir os conflitos.** O topo diz que arquivos o merge junta e quantas mudanças se juntam sozinhas. Cada conflito mostra o valor de cada mod, o do jogo e, num valor simples, um campo para digitar outro. O lado sugerido vem marcado, e há botões para usar um mod em todos os conflitos que faltam ou para aceitar as sugestões. Se um mod tem mudanças com cara de tabela velha, uma caixa permite ignorá-las, e a comparação é refeita sem perder as decisões. As células malformadas dos mods aparecem consertadas num cartão, com a mesma chave da tela **Mods**.
-3. **Gerar o pacote.** O botão só funciona com todos os conflitos decididos. Se o nome já é de outro pacote ou de uma cópia guardada, a tela avisa, como na tela **Mods**, e pede **Substituir o que está lá**. Se alguma mudança tiver de sair por depender do que perdeu um conflito, a confirmação de instalação avisa.
+3. **Gerar o pacote.** O botão só funciona com todos os conflitos decididos. Se o nome já é de outro pacote ou de uma cópia guardada, a tela avisa, como na tela **Mods**, e pede **Substituir o que está lá**. Se alguma mudança tiver de sair por depender do que perdeu um conflito, a confirmação de instalação avisa. O pacote é gerado e conferido numa pasta temporária, e só vai para a pasta dos pacotes quando você confirma a instalação. **Agora não** o descarta: nada é salvo, um pacote que já tinha esse nome continua como estava, e as decisões continuam na tela. Para gerar um merge sem instalá-lo, use o `sbmod merge`.
 
 ### Pacotes
 
@@ -110,6 +110,7 @@ Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma ca
 
 ## O que fica só na linha de comando
 
+- Gerar um merge sem instalá-lo.
 - Digitar uma lista ou uma estrutura inteira. A interface troca só valores simples: números, textos, nomes, enums e booleanos.
 - Decidir conflitos por arquivo (`--resolutions res.json`) e manter, num rebase, as mudanças que só desfariam a atualização (`--keep-reversions`).
 - `sbmod vanilla build` e `sbmod lab`.

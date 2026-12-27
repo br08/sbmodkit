@@ -92,6 +92,14 @@ public sealed partial class InstallViewModel : ObservableObject
 
     public InstallPlan? Plan { get; private set; }
 
+    /// <summary>O pacote que entra, se ele ainda não está na pasta de saída; nulo se já está, ou se o que entra não é um pacote.</summary>
+    public PendingPackage? Pending { get; init; }
+
+    /// <summary>O que acontece com o pacote que ainda não foi salvo; nulo se não há um.</summary>
+    public string? PendingText => Pending is null
+        ? null
+        : $"O pacote ainda não foi salvo. Ao instalar, ele vai também para {Pending.Destination}. Com \"Agora não\", nada é salvo nem instalado.";
+
     /// <summary>O pacote do plano, com o nome que o usuário deu a ele.</summary>
     private string PackageName => Names.OfPackage(Plan!.Package);
 

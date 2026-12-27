@@ -312,6 +312,15 @@ public sealed class SbWorkspace
     /// <returns>O caminho do registro da instalação.</returns>
     public string Install(InstallPlan plan, string confirmation) => plan.Archive is null ? Installer.Execute(plan, confirmation) : _downloads.Execute(plan, confirmation);
 
+    /// <summary>Põe na pasta de saída um pacote que ainda não está lá e o instala. Se a instalação falha, a pasta volta ao que era.</summary>
+    /// <inheritdoc cref="Install(InstallPlan, string)"/>
+    public string Install(PendingPackage package, InstallPlan plan, string confirmation)
+    {
+        // A pasta de saída pode ter mudado com a confirmação aberta.
+        if (!package.Replaces) EnsureNoClash(package.Manifest.Package, package.Manifest.Kind, package.Manifest.Inputs.Select(i => i.Mod));
+        return package.Install(Installer, plan, confirmation);
+    }
+
     /// <summary>
     /// O mod em pak que corresponde ao nome, ao ID ou a um trecho sem ambiguidade. Também aceita o
     /// caminho de um mod que não está instalado: um arquivo baixado (zip, 7z ou rar), um arquivo do trio ou a pasta dele.
@@ -440,6 +449,7 @@ public sealed class SbWorkspace
                 FixedCells = [.. plan.FixedCells.Select(f => new ManifestFix(f.Path, plan.Mod.Id))],
             },
             replace,
+            OutputDirectory,
             cancellation);
     }
 
@@ -503,24 +513,45 @@ public sealed class SbWorkspace
     /// <summary>Gera o pacote de um merge, confere o resultado e o grava na pasta de saída. Não instala nada.</summary>
     /// <exception cref="PackageCheckException">O pacote não saiu como pedido; nada foi gravado.</exception>
     /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
-    public Task<BuiltPackage> BuildMergeAsync(FinishedMerge merge, string name, bool replace = false, CancellationToken cancellation = default)
+    public Task<BuiltPackage> BuildMergeAsync(FinishedMerge merge, string name, bool replace = false, CancellationToken cancellation = default) =>
+        WriteAsync(PackageOf(merge, name), replace, OutputDirectory, cancellation);
+
+    /// <summary>
+    /// Gera o pacote de um merge e confere o resultado, sem gravar nada na pasta de saída: ele só vai para lá em
+    /// <see cref="Install(PendingPackage, InstallPlan, string)"/>, e descartá-lo não deixa nada.
+    /// </summary>
+    /// <exception cref="PackageCheckException">O pacote não saiu como pedido.</exception>
+    /// <param name="replace">Na instalação, passa por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    public async Task<PendingPackage> PrepareMergeAsync(FinishedMerge merge, string name, bool replace = false, CancellationToken cancellation = default)
+    {
+        var plan = PackageOf(merge, name);
+        var work = new TempDirectory(TempRoot, "pronto");
+        try
+        {
+            return new PendingPackage(await WriteAsync(plan, replace, work.Path, cancellation), Path.Combine(OutputDirectory, plan.Name), replace, work);
+        }
+        catch
+        {
+            work.Dispose();
+            throw;
+        }
+    }
+
+    private static PackagePlan PackageOf(FinishedMerge merge, string name)
     {
         if (merge.Accepted.Count == 0) throw new EditException("Não sobrou nenhuma mudança para pôr no pacote.");
         var mods = merge.Plan.Request.Mods.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
-        return WriteAsync(
-            new PackagePlan
-            {
-                Name = PackageName.Normalize(name),
-                Kind = PackageKind.Merge,
-                Inputs = merge.Plan.Request.Mods,
-                Accepted = [.. merge.Accepted.Select(a => (a.Change, (IReadOnlyList<ModPackage>)[.. a.Mods.Select(id => mods[id])]))],
-                Decisions = merge.Decisions,
-                IgnoreSuspect = [.. merge.Plan.Request.IgnoreSuspect],
-                KeepBrokenJson = merge.Plan.Request.KeepBrokenJson,
-                FixedCells = [.. merge.FixedCells.Select(f => new ManifestFix(f.Cell.Path, f.Mod))],
-            },
-            replace,
-            cancellation);
+        return new PackagePlan
+        {
+            Name = PackageName.Normalize(name),
+            Kind = PackageKind.Merge,
+            Inputs = merge.Plan.Request.Mods,
+            Accepted = [.. merge.Accepted.Select(a => (a.Change, (IReadOnlyList<ModPackage>)[.. a.Mods.Select(id => mods[id])]))],
+            Decisions = merge.Decisions,
+            IgnoreSuspect = [.. merge.Plan.Request.IgnoreSuspect],
+            KeepBrokenJson = merge.Plan.Request.KeepBrokenJson,
+            FixedCells = [.. merge.FixedCells.Select(f => new ManifestFix(f.Cell.Path, f.Mod))],
+        };
     }
 
     /// <summary>
@@ -582,6 +613,20 @@ public sealed class SbWorkspace
         var directory = new[] { Path.GetFullPath(given), Path.Combine(OutputDirectory, package), Path.Combine(OutputDirectory, package + PackageName.Suffix) }
             .FirstOrDefault(d => File.Exists(Path.Combine(d, BuildManifest.FileName)))
             ?? throw new WorkspaceException($"Não achei um pacote gerado pelo SBModKit em \"{package}\" nem em {OutputDirectory}.");
+        return await PlanInstallAsync(directory, null, alsoDisable, method, backupFolder, cancellation);
+    }
+
+    /// <summary>Planeja a instalação de um pacote que ainda não está na pasta de saída. Não toca em nada.</summary>
+    /// <inheritdoc cref="PlanInstallAsync(string, IReadOnlyList{ModPackage}, DisableMethod, string?, CancellationToken)"/>
+    public Task<InstallPreview> PlanInstallAsync(
+        PendingPackage package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method = DisableMethod.Move, string? backupFolder = null, CancellationToken cancellation = default) =>
+        PlanInstallAsync(package.Built.Directory, package.Destination, alsoDisable, method, backupFolder, cancellation);
+
+    /// <param name="directory">Onde o pacote está agora.</param>
+    /// <param name="destination">Onde ele vai estar ao instalar; nulo se já está lá.</param>
+    private async Task<InstallPreview> PlanInstallAsync(
+        string directory, string? destination, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
+    {
         var manifest = BuildManifest.Load(Path.Combine(directory, BuildManifest.FileName));
         if (manifest.Game.Id != Build.Id)
         {
@@ -590,7 +635,7 @@ public sealed class SbWorkspace
         var enabled = (await ScanAsync(refresh: true, cancellation)).Mods.Where(m => m is { Enabled: true, IsMergeable: true }).ToList();
         var inputs = manifest.Inputs.ToLookup(i => enabled.FirstOrDefault(m => m.Fingerprint == i.Fingerprint));
         var disable = inputs.Where(g => g.Key is not null).Select(g => g.Key!).UnionBy(alsoDisable, m => m.Id).ToList();
-        var plan = await Installer.PlanAsync(directory, manifest, disable, method, backupFolder, cancellation, Names.GivenTo(manifest.Package));
+        var plan = await Installer.PlanAsync(directory, manifest, disable, method, backupFolder, cancellation, Names.GivenTo(manifest.Package), destination);
         return new InstallPreview
         {
             Plan = plan,
@@ -602,15 +647,12 @@ public sealed class SbWorkspace
     }
 
     /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
-    private async Task<BuiltPackage> WriteAsync(PackagePlan plan, bool replace, CancellationToken cancellation)
+    /// <param name="folder">Onde criar a pasta do pacote: a de saída, ou uma temporária.</param>
+    private async Task<BuiltPackage> WriteAsync(PackagePlan plan, bool replace, string folder, CancellationToken cancellation)
     {
         Game.EnsureOutside(OutputDirectory);
         plan = await RelocateAsync(plan, cancellation);
-        // O mesmo pacote é gerado de novo por cima sem perguntar; outro, ou uma cópia guardada, só com o pedido do usuário.
-        if (!replace && FindPackageClash(plan.Name, plan.Kind, plan.Inputs.Select(m => m.Id)) is { } clash)
-        {
-            throw new WorkspaceException($"Já existe {clash.Folder}, {clash.Describe(Names)}. Gerar este pacote com o mesmo nome passaria por cima do que está lá. Escolha outro nome ou outra pasta para os pacotes, ou peça para substituir: na janela, marque Substituir; na linha de comando, use --replace.");
-        }
+        if (!replace) EnsureNoClash(plan.Name, plan.Kind, plan.Inputs.Select(m => m.Id));
         var recipe = new BuildManifest
         {
             Package = plan.Name,
@@ -627,7 +669,15 @@ public sealed class SbWorkspace
             Assets = [],
             Outputs = [],
         };
-        return await _writer.WriteAsync(plan, recipe, OutputDirectory, cancellation);
+        return await _writer.WriteAsync(plan, recipe, folder, cancellation);
+    }
+
+    /// <summary>O mesmo pacote é gerado de novo por cima sem perguntar; outro, ou uma cópia guardada, só com o pedido do usuário.</summary>
+    /// <exception cref="WorkspaceException">O nome já é de outra coisa na pasta de saída.</exception>
+    private void EnsureNoClash(string name, PackageKind kind, IEnumerable<string> inputs)
+    {
+        if (FindPackageClash(name, kind, inputs) is not { } clash) return;
+        throw new WorkspaceException($"Já existe {clash.Folder}, {clash.Describe(Names)}. Gerar este pacote com o mesmo nome passaria por cima do que está lá. Escolha outro nome ou outra pasta para os pacotes, ou peça para substituir: na janela, marque Substituir; na linha de comando, use --replace.");
     }
 
     /// <summary>

@@ -76,8 +76,12 @@ public interface IModKit
     /// <param name="keepBrokenJson">Copia as células malformadas como estão nos mods, em vez de consertá-las.</param>
     Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, bool keepBrokenJson, CancellationToken cancellation);
 
-    /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
-    Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation);
+    /// <summary>
+    /// Gera o pacote de um merge e o confere, sem gravar nada na pasta de saída: ele só vai para lá ao ser instalado, com
+    /// <see cref="InstallAsync(PendingPackage, InstallPlan)"/>. Quem recebe o pacote o descarta no fim.
+    /// </summary>
+    /// <param name="replace">Na instalação, passa por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
+    Task<(FinishedMerge Merge, PendingPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation);
 
     Task<IReadOnlyList<GeneratedPackage>> FindPackagesAsync(CancellationToken cancellation);
 
@@ -89,6 +93,10 @@ public interface IModKit
     /// <param name="method">Como os mods que saem deixam de valer.</param>
     /// <param name="backupFolder">Pasta para onde vai a versão do pacote que já está instalada; nula para não guardá-la.</param>
     Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation);
+
+    /// <summary>Planeja a instalação de um pacote que ainda não está na pasta de saída.</summary>
+    /// <inheritdoc cref="PlanInstallAsync(string, IReadOnlyList{ModPackage}, DisableMethod, string?, CancellationToken)"/>
+    Task<InstallPreview> PlanInstallAsync(PendingPackage package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation);
 
     /// <summary>Planeja a instalação de mods de um arquivo baixado, como estão. Não toca no jogo.</summary>
     /// <param name="mods">Os IDs dos mods, dentro do arquivo.</param>
@@ -104,6 +112,12 @@ public interface IModKit
 
     /// <summary>Executa um plano que o usuário viu e confirmou. Escreve na pasta do jogo.</summary>
     Task InstallAsync(InstallPlan confirmed);
+
+    /// <summary>
+    /// Executa um plano que o usuário viu e confirmou, de um pacote que ainda não está na pasta de saída. Escreve nela e na
+    /// pasta do jogo; se falha, as duas voltam ao que eram.
+    /// </summary>
+    Task InstallAsync(PendingPackage package, InstallPlan confirmed);
 
     /// <summary>
     /// Desfaz uma instalação, depois de o usuário ver o plano e confirmar. Escreve na pasta do jogo e, se o plano apaga

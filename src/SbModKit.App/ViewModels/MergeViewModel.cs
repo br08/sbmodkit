@@ -199,6 +199,8 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
                 .Select(m => new CandidateViewModel(new ModItem(m), Count) { IsChosen = chosen.Contains(ModItem.KeyOf(m)) }),
         ];
         Filter();
+        // Uma instalação põe o pacote na pasta de saída, e ela pode ter sido trocada por outra.
+        CheckClash();
     });
 
     private void Count() => Chosen = _all.Count(c => c.IsChosen);
@@ -320,10 +322,9 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     {
         // A pasta de saída pode ter mudado desde que o nome foi digitado: um aviso novo pede um aceite novo.
         if (CheckClash() && HasClash) return;
+        // Nada foi gravado ainda: o pacote só vai para a pasta de saída se o usuário confirmar a instalação.
         var (merge, package) = await Kit.MergeAsync(_plan!, Choices, PackageName, Replaces, cancellation);
-        CheckClash();
-        Shell.Refresh();
-        await Shell.InstallAsync(package.Directory, merge.Dependents.Count == 0
+        await Shell.InstallAsync(package, merge.Dependents.Count == 0
             ? []
             : [$"{Counted.Of(merge.Dependents.Count, "mudança ficou", "mudanças ficaram")} de fora por depender do que perdeu um conflito. O manifest.json do pacote diz quais."]);
     });

@@ -89,11 +89,11 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
     public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, bool keepBrokenJson, CancellationToken cancellation) =>
         RunAsync(() => Task.FromResult(workspace.ReplanMerge(plan, ignoreSuspect, keepBrokenJson)), cancellation);
 
-    public Task<(FinishedMerge Merge, BuiltPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation) => RunAsync(
+    public Task<(FinishedMerge Merge, PendingPackage Package)> MergeAsync(MergePlan plan, IReadOnlyDictionary<string, Choice> choices, string name, bool replace, CancellationToken cancellation) => RunAsync(
         async () =>
         {
             var merge = await workspace.FinishMergeAsync(plan, choices, cancellation);
-            return (merge, await workspace.BuildMergeAsync(merge, name, replace, cancellation));
+            return (merge, await workspace.PrepareMergeAsync(merge, name, replace, cancellation));
         },
         cancellation);
 
@@ -106,6 +106,9 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
     public Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation) =>
         RunAsync(() => workspace.PlanInstallAsync(package, alsoDisable, method, backupFolder, cancellation), cancellation);
 
+    public Task<InstallPreview> PlanInstallAsync(PendingPackage package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation) =>
+        RunAsync(() => workspace.PlanInstallAsync(package, alsoDisable, method, backupFolder, cancellation), cancellation);
+
     public Task<DownloadPreview> PlanDownloadAsync(string archive, IReadOnlyCollection<string> mods, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation) =>
         RunAsync(() => workspace.PlanDownloadAsync(archive, mods, alsoDisable, method, cancellation), cancellation);
 
@@ -115,6 +118,8 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
         RunAsync(() => Task.FromResult(workspace.Installer.PlanRollback(record, deletePackage, backupFolder)), cancellation);
 
     public Task InstallAsync(InstallPlan confirmed) => RunAsync(() => Task.FromResult(workspace.Install(confirmed, confirmed.Code)), CancellationToken.None);
+
+    public Task InstallAsync(PendingPackage package, InstallPlan confirmed) => RunAsync(() => Task.FromResult(workspace.Install(package, confirmed, confirmed.Code)), CancellationToken.None);
 
     public Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed) =>
         RunAsync(() => Task.FromResult(workspace.Installer.Rollback(record, confirmed.Code, confirmed.PackageFiles.Count > 0, confirmed.BackupFolder)), CancellationToken.None);
