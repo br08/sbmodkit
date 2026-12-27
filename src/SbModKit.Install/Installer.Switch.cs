@@ -67,21 +67,7 @@ public sealed partial class Installer
         foreach (var (mod, unit) in found)
         {
             var moves = TargetsOf(profile, mod, unit).Where(t => !t.Target.Equals(t.Source, StringComparison.OrdinalIgnoreCase)).ToList();
-            foreach (var (source, target) in moves)
-            {
-                if (vacated.Contains(target) || !present.Contains(target))
-                {
-                    steps.Add(new InstallStep(StepKind.Move, mod.Id, source, target));
-                }
-                else
-                {
-                    // O lugar é de um mod que ainda vai sair dali, talvez para o lugar deste: ele espera com um nome que o
-                    // jogo não lê.
-                    steps.Add(new InstallStep(StepKind.Move, mod.Id, source, target + TempSuffix));
-                    last.Add(new InstallStep(StepKind.Move, mod.Id, target + TempSuffix, target));
-                }
-                vacated.Add(source);
-            }
+            foreach (var (source, target) in moves) AddMove(mod.Id, source, target, steps, last, vacated, present);
             if (moves.Count > 0) switched.Add(new SwitchedMod(mod.Id, (unit.Mod.Enabled, mod.IsOn) switch { (false, true) => SwitchChange.Enters, (true, false) => SwitchChange.Leaves, _ => SwitchChange.Moves }));
         }
         steps.AddRange(last);
@@ -95,6 +81,24 @@ public sealed partial class Installer
         };
     }
 
+    /// <summary>Acrescenta a um plano o passo que leva um arquivo ao lugar dele.</summary>
+    /// <param name="last">Os passos que vão para o fim do plano.</param>
+    /// <param name="vacated">Os lugares de que os passos já tiraram o arquivo.</param>
+    private static void AddMove(string mod, string source, string target, List<InstallStep> steps, List<InstallStep> last, HashSet<string> vacated, HashSet<string> present)
+    {
+        if (vacated.Contains(target) || !present.Contains(target))
+        {
+            steps.Add(new InstallStep(StepKind.Move, mod, source, target));
+        }
+        else
+        {
+            // O lugar é de um mod que ainda vai sair dali, talvez para o lugar deste: ele espera com um nome que o jogo não lê.
+            steps.Add(new InstallStep(StepKind.Move, mod, source, target + TempSuffix));
+            last.Add(new InstallStep(StepKind.Move, mod, target + TempSuffix, target));
+        }
+        vacated.Add(source);
+    }
+
     /// <summary>Executa a troca. Se algo falhar no meio, devolve tudo ao lugar.</summary>
     /// <param name="confirmation">O código do plano (<see cref="SwitchPlan.Code"/>), dado pelo usuário.</param>
     /// <returns>Caminho do registro, com que a troca pode ser desfeita.</returns>
@@ -102,12 +106,12 @@ public sealed partial class Installer
     {
         if (plan.IsUndo) throw new InvalidOperationException($"Um plano de {nameof(PlanSwitchBack)} é executado por {nameof(SwitchBack)}.");
         if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
-        if (plan.Steps.Count == 0) throw new InstallException(plan.IsToggle ? "Não há nada a mover: os mods já estão como você pediu." : $"Não há nada a mover: os mods ligados já são os do perfil {plan.Profile}.");
-        var what = plan.IsToggle ? "A mudança dos mods ligados" : "A troca de perfil";
+        if (plan.Steps.Count == 0) throw new InstallException(plan.IsFolders ? "Não há nada a mover: a pasta de cada mod já tem o nome dele." : plan.IsToggle ? "Não há nada a mover: os mods já estão como você pediu." : $"Não há nada a mover: os mods ligados já são os do perfil {plan.Profile}.");
+        var what = plan.IsFolders ? "A mudança do nome das pastas" : plan.IsToggle ? "A mudança dos mods ligados" : "A troca de perfil";
         var started = DateTimeOffset.Now;
         Directory.CreateDirectory(recordsFolder);
-        var path = Free(Path.Combine(recordsFolder, $"{started.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)} {(plan.IsToggle ? "ligar e desligar" : plan.Profile)}"), SwitchRecord.FileSuffix);
-        var record = new SwitchRecord { Profile = plan.Profile, StartedAt = started, Steps = plan.Steps, Mods = plan.Mods, CreatedFolders = FoldersCreatedBy(plan.Steps) };
+        var path = Free(Path.Combine(recordsFolder, $"{started.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)} {(plan.IsFolders ? "pastas" : plan.IsToggle ? "ligar e desligar" : plan.Profile)}"), SwitchRecord.FileSuffix);
+        var record = new SwitchRecord { Profile = plan.Profile, IsFolders = plan.IsFolders, Rename = plan.Rename, StartedAt = started, Steps = plan.Steps, Mods = plan.Mods, CreatedFolders = FoldersCreatedBy(plan.Steps) };
         // Antes do primeiro passo: se a energia cair no meio, o registro diz o que desfazer.
         record.Save(path);
         if (RunAll(plan.Steps) is ({ } e, var stuck))
@@ -122,7 +126,7 @@ public sealed partial class Installer
         return path;
     }
 
-    /// <summary>As trocas de perfil e os mods avulsos ligados e desligados neste jogo, da mais nova para a mais antiga.</summary>
+    /// <summary>As trocas de perfil, os mods avulsos ligados e desligados e as pastas que mudaram de nome neste jogo, da mais nova para a mais antiga.</summary>
     public IReadOnlyList<(string Path, SwitchRecord Record)> Switches() => Directory.Exists(recordsFolder)
         ? [.. Directory.GetFiles(recordsFolder, "*" + SwitchRecord.FileSuffix).Select(f => (Path: f, Record: SwitchRecord.Load(f)))
             .Where(s => s.Record.Steps.Any(t => game.Contains(t.Target)))
@@ -158,7 +162,7 @@ public sealed partial class Installer
         var touched = steps.Select(s => s.Mod).ToHashSet(StringComparer.Ordinal);
         return new SwitchPlan
         {
-            Profile = record.Profile, IsUndo = true, Steps = steps, EmptyFolders = WillBeEmpty(record.CreatedFolders, steps),
+            Profile = record.Profile, IsFolders = record.IsFolders, Rename = record.Rename is { } name ? name with { From = name.To, To = name.From } : null, IsUndo = true, Steps = steps, EmptyFolders = WillBeEmpty(record.CreatedFolders, steps),
             Mods = [.. record.Mods.Where(m => touched.Contains(m.Mod)).Select(m => m with { Change = m.Change switch { SwitchChange.Leaves => SwitchChange.Enters, SwitchChange.Enters => SwitchChange.Leaves, var same => same } })],
         };
     }
@@ -195,7 +199,7 @@ public sealed partial class Installer
         var found = new List<(ProfileMod Mod, Unit Unit)>();
         // Os ligados primeiro: se só resta uma cópia de um mod que o perfil tem também desativado, ela é a ligada.
         var wanted = profile.Mods.OrderByDescending(m => m.IsOn).ToList();
-        Take(m => free.Find(u => IsSame(m, u) && TargetsOf(profile, m, u).All(t => t.Target.Equals(t.Source, StringComparison.OrdinalIgnoreCase))));
+        Take(m => free.Find(u => IsSame(m, u) && TargetsOf(profile, InNamedFolder(m, u), u).All(t => t.Target.Equals(t.Source, StringComparison.OrdinalIgnoreCase))));
         // Antes um desativado que um ligado: este pode ser de outro mod do perfil, ou sairia à toa.
         Take(m => free.Where(u => IsSame(m, u)).OrderBy(u => u.IsInMods).ThenBy(u => u.Mod.Enabled).ThenBy(u => !IsAtSamePlace(m, u)).FirstOrDefault());
 
@@ -212,7 +216,7 @@ public sealed partial class Installer
             // Um que já está ligado fica onde o usuário o pôs; o lugar guardado era o da outra versão.
             found.Add((unit.Mod.Enabled ? mod with { Files = [.. unit.Files.Values.Select(InMods)] } : mod, unit));
         }
-        return (found, changed, [.. wanted.Select(m => m.Id)]);
+        return ([.. found.Select(f => (InNamedFolder(f.Mod, f.Unit), f.Unit))], changed, [.. wanted.Select(m => m.Id)]);
 
         void Take(Func<ProfileMod, Unit?> find)
         {

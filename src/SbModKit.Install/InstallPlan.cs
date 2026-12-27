@@ -66,6 +66,9 @@ public sealed record InstallPlan
     /// <summary>Nome do pacote que entra.</summary>
     public required string Package { get; init; }
 
+    /// <summary>A pasta em que o pacote entra, a partir de <c>~mods</c>; nula ao desfazer e ao instalar um download.</summary>
+    public string? Folder { get; init; }
+
     /// <summary>Na ordem em que seriam feitas.</summary>
     public required IReadOnlyList<InstallStep> Steps { get; init; }
 

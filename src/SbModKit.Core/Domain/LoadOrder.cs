@@ -102,14 +102,14 @@ public static partial class LoadOrder
     }
 
     /// <summary>
-    /// O pacote como ele ficaria depois de instalado, para comparar com os mods que continuam ligados: numa pasta com o
-    /// nome dele, dentro de <c>~mods</c>.
+    /// O pacote como ele ficaria depois de instalado, para comparar com os mods que continuam ligados.
     /// </summary>
-    public static ModPackage Installed(BuildManifest manifest) => new()
+    /// <param name="folder">A pasta em que ele fica, a partir de <c>~mods</c>; nula para uma com o nome dele.</param>
+    public static ModPackage Installed(BuildManifest manifest, string? folder = null) => new()
     {
-        Id = $"{manifest.Package}/{manifest.Package}",
+        Id = $"{folder ?? manifest.Package}/{manifest.Package}",
         Name = manifest.Package,
-        Folder = manifest.Package,
+        Folder = folder ?? manifest.Package,
         Kind = ModKind.Zen,
         Files = [],
         Fingerprint = "",

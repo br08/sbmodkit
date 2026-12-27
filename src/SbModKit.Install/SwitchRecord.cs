@@ -16,15 +16,21 @@ public sealed record SwitchRecord
 
     public int Format { get; init; } = CurrentFormat;
 
-    /// <summary>O perfil que passou a valer. Vazio se o usuário só ligou ou desligou mods.</summary>
+    /// <summary>O perfil que passou a valer. Vazio se o usuário só ligou ou desligou mods, ou se só mudaram as pastas deles.</summary>
     public required string Profile { get; init; }
 
     /// <summary>Ligou e desligou mods avulsos, sem um perfil.</summary>
     [JsonIgnore]
-    public bool IsToggle => Profile.Length == 0;
+    public bool IsToggle => Profile.Length == 0 && !IsFolders;
+
+    /// <summary>Só mudou o nome das pastas dos mods.</summary>
+    public bool IsFolders { get; init; }
+
+    /// <summary>A mudança de nome que pediu a da pasta; nula se não foi uma.</summary>
+    public NameChange? Rename { get; init; }
 
     /// <summary>O que foi feito, para começar uma frase no meio: "a troca para o perfil X".</summary>
-    internal string Subject => IsToggle ? "a mudança dos mods ligados" : $"a troca para o perfil {Profile}";
+    internal string Subject => IsFolders ? "a mudança do nome das pastas" : IsToggle ? "a mudança dos mods ligados" : $"a troca para o perfil {Profile}";
 
     public required DateTimeOffset StartedAt { get; init; }
 

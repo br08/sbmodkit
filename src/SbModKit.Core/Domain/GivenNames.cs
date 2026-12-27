@@ -1,6 +1,6 @@
 namespace SbModKit.Core.Domain;
 
-/// <summary>Os nomes que o usuário deu a mods e pacotes, para vê-los assim no programa. Os arquivos continuam com os deles.</summary>
+/// <summary>Os nomes que o usuário deu a mods e pacotes, para vê-los assim no programa e na pasta de cada um. Os arquivos continuam com os deles.</summary>
 /// <param name="names">O nome dado a cada um, pelo nome do arquivo: ele continua o mesmo se o mod muda de pasta ou é desligado.</param>
 public sealed class GivenNames(IEnumerable<KeyValuePair<string, string>> names)
 {
