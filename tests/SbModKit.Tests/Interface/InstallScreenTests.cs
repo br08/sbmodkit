@@ -507,7 +507,7 @@ public class InstallScreenTests
         var merged = packages.Packages[0];
         Assert.Equal("Instalado, e há uma versão mais nova para instalar", merged.State);
         Assert.True(merged.CanInstall);
-        Assert.Equal("Junta A_P, B_P", merged.Contents);
+        Assert.Equal("Junção de A_P, B_P", merged.Contents);
         var edited = packages.Packages[1];
         Assert.Equal("Não instalado", edited.State);
         Assert.Equal("Versão editada de Eve-All-in-One-Mod_P", edited.Contents);

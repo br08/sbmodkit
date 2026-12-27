@@ -60,7 +60,7 @@ public sealed partial class PackageItem : ObservableObject
     {
         get
         {
-            if (Manifest is { } manifest) return (manifest.Kind == PackageKind.Edit ? "Versão editada de " : "Junta ") + string.Join(", ", _kit.Names.ListOf(manifest.Inputs.Select(i => i.Mod)));
+            if (Manifest is { } manifest) return (manifest.Kind == PackageKind.Edit ? "Versão editada de " : "Junção de ") + string.Join(", ", _kit.Names.ListOf(manifest.Inputs.Select(i => i.Mod)));
             if (!IsDownload) return null;
             var mods = _kit.Names.ListOf(_installation!.Mods).ToList();
             return mods.Count == 0 || mods is [var only] && only == Name ? "Mod baixado" : $"{(mods.Count == 1 ? "Mod baixado" : "Mods baixados")}: {string.Join(", ", mods)}";

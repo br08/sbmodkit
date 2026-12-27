@@ -47,7 +47,7 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// <summary>De que mods ele foi feito; nulo se não é resultado de junção.</summary>
     public MergeDescription? Merge { get; init; }
 
-    /// <summary>"Junta A, B e C"; nulo se não é resultado de junção.</summary>
+    /// <summary>"Junção de A, B e C"; nulo se não é resultado de junção.</summary>
     public string? MergeText => Merge?.Text;
 
     /// <summary>O mesmo mod, com os que ele junta, se é resultado de junção.</summary>

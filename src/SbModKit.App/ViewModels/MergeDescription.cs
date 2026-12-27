@@ -21,13 +21,13 @@ public sealed class MergeDescription
         _package = package;
         _sources = PackageSource.Find(package, mods);
         Mods = [.. _sources.Select(s => Describe(s, mods, names))];
-        Text = "Junta " + ListOf(_sources, names);
+        Text = "Junção de " + ListOf(_sources, names);
     }
 
-    /// <summary>"Junta 3 mods".</summary>
-    public string Header => $"Junta {Counted.Of(Mods.Count, "mod", "mods")}";
+    /// <summary>"Junção de 3 mods".</summary>
+    public string Header => $"Junção de {Counted.Of(Mods.Count, "mod", "mods")}";
 
-    /// <summary>Numa linha: "Junta Azul, Cabelos (Curto_P, Longo_P) e Traje".</summary>
+    /// <summary>Numa linha: "Junção de Azul, Cabelos (Curto_P, Longo_P) e Traje".</summary>
     public string Text { get; }
 
     public IReadOnlyList<MergedMod> Mods { get; }

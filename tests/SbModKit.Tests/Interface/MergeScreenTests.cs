@@ -118,7 +118,7 @@ public class MergeScreenTests
         var merge = shell.Pages.OfType<MergeViewModel>().Single();
         shell.Page = merge;
 
-        Assert.Equal([null, "Junta Escudo e Sumiu_P"], merge.Candidates.Select(c => c.Item.MergeText));
+        Assert.Equal([null, "Junção de Escudo e Sumiu_P"], merge.Candidates.Select(c => c.Item.MergeText));
     }
 
     [Fact]

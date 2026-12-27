@@ -41,8 +41,8 @@ public sealed class UnmergeScreenTests : IDisposable
             new MergedMod("ESE-Shield_P", null, "desligado", IsOff: true, IsMissing: false, null),
             new MergedMod("Sem Câmera Lenta", "00_SemLenta_P", "desligado", IsOff: true, IsMissing: false, "Também é uma junção, de Tiros_P e Mortes_P"),
         ], Merge.Mods);
-        Assert.Equal("Junta Golpes, ESE-Shield_P e Sem Câmera Lenta", Merge.Text);
-        Assert.Contains("Junta 3 mods", Texts());
+        Assert.Equal("Junção de Golpes, ESE-Shield_P e Sem Câmera Lenta", Merge.Text);
+        Assert.Contains("Junção de 3 mods", Texts());
         Assert.Contains("Desfazer desliga este pacote e liga de volta os mods originais.", Texts());
         Screen.Save("40-juncao-ligada");
 
@@ -112,7 +112,7 @@ public sealed class UnmergeScreenTests : IDisposable
         // Um mod comum não tem o cartão.
         Select("Solto_P");
         Assert.Null(Page.Detail!.Item.Merge);
-        Assert.DoesNotContain(Texts(), t => t.StartsWith("Junta ", StringComparison.Ordinal));
+        Assert.DoesNotContain(Texts(), t => t.StartsWith("Junção de ", StringComparison.Ordinal));
         Screen.AssertNoBindingErrors();
     }
 
