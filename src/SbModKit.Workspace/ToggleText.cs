@@ -1,5 +1,5 @@
+using SbModKit.Core.Domain;
 using SbModKit.Install;
-using SbModKit.Merge;
 
 namespace SbModKit.Workspace;
 
@@ -13,11 +13,13 @@ public static class ToggleText
     public const string UndoPromise = "Nenhum arquivo é apagado: cada mod volta para onde estava antes da mudança.";
 
     /// <summary>"Desligar o Azul_P", "Ligar 2 mods e desligar o Azul_P".</summary>
-    public static string ToDo(IReadOnlyList<SwitchedMod> mods) => Join(mods, (change, names) => (change == SwitchChange.Enters ? "ligar " : "desligar ") + What(names));
+    /// <param name="known">Como chamar os mods; sem ela, pelo nome dos arquivos.</param>
+    public static string ToDo(IReadOnlyList<SwitchedMod> mods, ModNames? known = null) => Join(mods, known, (change, names) => (change == SwitchChange.Enters ? "ligar " : "desligar ") + What(names));
 
     /// <summary>"O Azul_P foi desligado", "2 mods foram ligados e o Azul_P foi desligado".</summary>
-    public static string Done(IReadOnlyList<SwitchedMod> mods) => Join(
-        mods, (change, names) => $"{What(names)} {(names.Count == 1 ? "foi" : "foram")} {(change == SwitchChange.Enters ? "ligado" : "desligado")}{(names.Count == 1 ? "" : "s")}");
+    /// <param name="known">Como chamar os mods; sem ela, pelo nome dos arquivos.</param>
+    public static string Done(IReadOnlyList<SwitchedMod> mods, ModNames? known = null) => Join(
+        mods, known, (change, names) => $"{What(names)} {(names.Count == 1 ? "foi" : "foram")} {(change == SwitchChange.Enters ? "ligado" : "desligado")}{(names.Count == 1 ? "" : "s")}");
 
     /// <summary>"A_P, B_P e mais 3": os primeiros nomes, em ordem alfabética.</summary>
     internal static string Some(IEnumerable<string> names)
@@ -33,10 +35,10 @@ public static class ToggleText
 
     private static string What(IReadOnlyList<string> names) => names.Count == 1 ? $"o {names[0]}" : $"{names.Count} mods";
 
-    private static string Join(IReadOnlyList<SwitchedMod> mods, Func<SwitchChange, IReadOnlyList<string>, string> say)
+    private static string Join(IReadOnlyList<SwitchedMod> mods, ModNames? known, Func<SwitchChange, IReadOnlyList<string>, string> say)
     {
         var text = string.Join(" e ", new[] { SwitchChange.Enters, SwitchChange.Leaves }
-            .Select(c => (Change: c, Names: mods.Where(m => m.Change == c).Select(m => ModReference.NameOf(m.Mod)).ToList()))
+            .Select(c => (Change: c, Names: mods.Where(m => m.Change == c).Select(m => (known ?? ModNames.None).Of(m.Mod)).ToList()))
             .Where(g => g.Names.Count > 0)
             .Select(g => say(g.Change, g.Names)));
         return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];

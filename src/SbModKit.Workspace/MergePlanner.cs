@@ -58,13 +58,14 @@ internal sealed class MergePlanner(KnowledgeBase knowledge, CustomValueApplier c
 
     private IEnumerable<string> WarningsOf(MergeRequest request, IReadOnlyList<ModDiff> diffs, MergeOutcome outcome)
     {
+        var names = new ModNames(request.Mods);
         foreach (var diff in diffs)
         {
             foreach (var asset in diff.Assets)
             {
-                foreach (var warning in asset.Warnings) yield return $"{ModReference.NameOf(diff.ModId)}, {GamePath.ShortName(asset.GamePath)}: {warning}";
+                foreach (var warning in asset.Warnings) yield return $"{names.Of(diff.ModId)}, {GamePath.ShortName(asset.GamePath)}: {warning}";
             }
-            foreach (var cell in request.KeepBrokenJson ? diff.FixedCells : []) yield return $"{ModReference.NameOf(diff.ModId)}, {ChangeText.NotFixed(cell)}";
+            foreach (var cell in request.KeepBrokenJson ? diff.FixedCells : []) yield return $"{names.Of(diff.ModId)}, {ChangeText.NotFixed(cell)}";
         }
         var added = outcome.Accepted.Select(a => a.Change).Where(c => c is { Kind: ChangeKind.Added, Path: { Row: not null, Field.IsEmpty: true } });
         foreach (var table in added.Select(c => GamePath.ShortName(c.Path.Asset)).Distinct().Where(t => !knowledge.Catalog.AcceptsNewRows(t)))

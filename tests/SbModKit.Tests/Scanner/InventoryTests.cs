@@ -53,6 +53,19 @@ public class InventoryTests
     public void Trecho_ambiguo_devolve_todos_os_candidatos() =>
         Assert.Equal(2, Inventory(Mod("ESE/Shield_A_P", []), Mod("ESE/Shield_B_P", [])).Find("shield").Count);
 
+    [Fact]
+    public void O_nome_na_pagina_do_Nexus_tambem_acha_o_mod_mas_o_do_arquivo_vale_antes()
+    {
+        var inventory = Inventory(Mod("KH/KH_v2_P", []) with { Archive = From("Beautiful Hair & More") }, Mod("Hair_P", []), Mod("Traje_P", []) with { Archive = From("KH_v2_P") });
+
+        Assert.Equal(["KH/KH_v2_P"], inventory.Find("beautiful hair & more").Select(m => m.Id));
+        Assert.Equal(["KH/KH_v2_P"], inventory.Find("& More").Select(m => m.Id));
+        Assert.Equal(["Hair_P"], inventory.Find("hair").Select(m => m.Id));
+        Assert.Equal(["KH/KH_v2_P"], inventory.Find("KH_v2_P").Select(m => m.Id));
+
+        static SourceArchive From(string page) => new("a.zip", null, 1) { PageName = page };
+    }
+
     private static Inventory Inventory(params ModPackage[] mods) =>
         new(new GameLayout("/jogo"), new GameBuild(new string('0', 64), DateTimeOffset.UnixEpoch), mods, []);
 

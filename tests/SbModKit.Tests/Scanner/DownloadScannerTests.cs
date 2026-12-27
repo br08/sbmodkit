@@ -197,10 +197,27 @@ public sealed class DownloadScannerTests : IDisposable
     }
 
     [Fact]
+    public async Task Download_e_os_mods_dele_levam_o_nome_da_pagina()
+    {
+        Archives.Write(Download("Luz 3972 4 2026-10-17T18-42Z GexC8iZpo.zip"), "zip", ("Luz/Scripts/main.lua", "print(1)"u8.ToArray()), ("Luz/enabled.txt", []));
+        Archives.Write(Download("Solto.zip"), "zip", ("Solto/Scripts/main.lua", "print(2)"u8.ToArray()));
+        var pages = new FakePages { ["Luz 3972 4 2026-10-17T18-42Z GexC8iZpo.zip"] = new NexusPage(3972, "Character Light") };
+
+        var found = await Scanner(pages: pages).ScanAsync(_downloads, Cancellation);
+
+        // O título continua sendo o do arquivo: é ele que dá nome ao que se instala.
+        Assert.Equal([("Luz", "Character Light"), ("Solto", null)], found.OrderBy(d => d.Title).Select(d => (d.Title, d.Archive.PageName)));
+        Assert.All(found, d => Assert.Equal(d.Archive.PageName, Assert.Single(d.Mods).PageName));
+        var single = await Scanner(pages: pages).InspectAsync(new FileInfo(found.Single(d => d.Title == "Luz").File), Cancellation);
+        Assert.Equal("Character Light", single.Archive.PageName);
+        Assert.Equal(3, pages.Updated.Count);
+    }
+
+    [Fact]
     public async Task Uma_pasta_vazia_nao_tem_downloads() => Assert.Empty(await Scanner().ScanAsync(_downloads, Cancellation));
 
-    private DownloadScanner Scanner(string build = "jogo") =>
-        new(_fixture.Retoc, _fixture.Repak, null, new ModIndex(_database, build), new ArchiveIndex(_database), _root.Combine("cache", "tmp"));
+    private DownloadScanner Scanner(string build = "jogo", INexusPages? pages = null) =>
+        new(_fixture.Retoc, _fixture.Repak, null, new ModIndex(_database, build), new ArchiveIndex(_database), _root.Combine("cache", "tmp"), pages: pages);
 
     private string Download(string name) => Path.Combine(_downloads, name);
 

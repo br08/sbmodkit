@@ -33,7 +33,7 @@ public sealed partial class PackageItem : ObservableObject
 
     public string Name => Manifest.Package;
 
-    public string Contents => (Manifest.Kind == PackageKind.Edit ? "Versão editada de " : "Junta ") + string.Join(", ", Manifest.Inputs.Select(i => ModReference.NameOf(i.Mod)));
+    public string Contents => (Manifest.Kind == PackageKind.Edit ? "Versão editada de " : "Junta ") + string.Join(", ", _kit.Names.ListOf(Manifest.Inputs.Select(i => i.Mod)));
 
     public string Created => $"feito em {Manifest.CreatedAt.ToLocalTime():dd/MM/yyyy HH:mm}";
 
@@ -87,11 +87,11 @@ public sealed partial class PackageItem : ObservableObject
 }
 
 /// <summary>Uma instalação feita pelo programa.</summary>
-public sealed partial class InstallationItem(IShell shell, string path, InstallRecord record) : ObservableObject
+public sealed partial class InstallationItem(IShell shell, string path, InstallRecord record, ModNames names) : ObservableObject
 {
     public string Package => record.Package;
 
-    public string Text => $"{record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}" + (record.Archive is null ? "" : " · mods baixados") + (record.Disabled.Count == 0 ? "" : $" · tirou {string.Join(", ", record.Disabled.Select(ModReference.NameOf))}");
+    public string Text => $"{record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}" + (record.Archive is null ? "" : " · mods baixados") + (record.Disabled.Count == 0 ? "" : $" · tirou {string.Join(", ", names.ListOf(record.Disabled))}");
 
     public string State => record switch
     {
@@ -140,7 +140,7 @@ public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageV
         Packages.Clear();
         foreach (var same in packages.GroupBy(p => p.Manifest.Package, StringComparer.OrdinalIgnoreCase)) Packages.Add(new PackageItem(Shell, Kit, same.FirstOrDefault(p => !p.IsInstalled), same.FirstOrDefault(p => p.IsInstalled)));
         Installations.Clear();
-        foreach (var (path, record) in installations) Installations.Add(new InstallationItem(Shell, path, record));
+        foreach (var (path, record) in installations) Installations.Add(new InstallationItem(Shell, path, record, Kit.Names));
         IsEmpty = Packages.Count == 0;
         HasInstallations = Installations.Count > 0;
         // A pasta pode ter mudado desde a última leitura.

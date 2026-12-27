@@ -90,6 +90,23 @@ public sealed class CacheDatabase
             fingerprint TEXT PRIMARY KEY,
             packages    TEXT NOT NULL
         ) WITHOUT ROWID;
+
+        -- As páginas do Nexus, pelo número. Sem nome, ele não achou a página.
+        CREATE TABLE IF NOT EXISTS nexus_page (
+            id      INTEGER PRIMARY KEY,
+            name    TEXT,
+            checked INTEGER NOT NULL
+        );
+
+        -- De que página veio cada arquivo baixado cujo nome não diz. Sem página, o Nexus não conhece o arquivo.
+        CREATE TABLE IF NOT EXISTS nexus_file (
+            path    TEXT PRIMARY KEY,
+            size    INTEGER NOT NULL,
+            mtime   INTEGER NOT NULL,
+            md5     TEXT NOT NULL,
+            page    INTEGER,
+            checked INTEGER NOT NULL
+        ) WITHOUT ROWID;
         """;
 
     private readonly string _connectionString;

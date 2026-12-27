@@ -13,6 +13,7 @@
           <Button Command="{Binding TurnOnCommand}" IsVisible="{Binding Item.CanTurnOn}" ToolTip.Tip="Pôr este mod de volta em ~mods">Ligar…</Button>
         </StackPanel>
       </Grid>
+      <SelectableTextBlock Text="{Binding Item.FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <TextBlock Classes="muted wrap" Text="{Binding Item.Subtitle}" />
       <TextBlock Classes="wrap" Classes.warn="{Binding Item.HasNoEffect}" Text="{Binding Item.Effect}" IsVisible="{Binding Item.Effect, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Expander IsVisible="{Binding HasWarnings}" HorizontalAlignment="Stretch" Margin="0,6,0,0">

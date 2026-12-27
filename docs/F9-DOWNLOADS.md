@@ -16,6 +16,19 @@ A pasta vem de `--downloads`, de `SBMODKIT_DOWNLOADS` ou de `downloads`, no `set
 
 A primeira leitura de 132 arquivos, com 3 GB, leva cerca de 30 s. As seguintes só abrem os novos e levam uns 3 s.
 
+## O nome de cada mod
+
+O nome do arquivo nem sempre diz que mod é aquele: `59WDblck_P` é o "WarDress KITSUNE SPECIAL RELEASE". Por isso o programa mostra o nome que o mod tem na página dele no Nexus, com o do arquivo logo abaixo. Isso vale para os downloads e para os mods instalados que vieram de um deles.
+
+- **De onde vem a página.** Quase todo download tem o número dela no nome, como em `ESE-Shield 672 5.0a…zip`. Os renomeados, e os que não têm número, são procurados pelo MD5 do arquivo.
+- **Quando o programa pergunta.** Só na primeira vez que vê um download. A resposta fica no cache; os nomes são conferidos de novo a cada 30 dias, e o que o Nexus não achou, uma vez por dia. Sem internet, valem os nomes guardados e, para os outros mods, os dos arquivos.
+- **O que é enviado.** O número das páginas e, dos downloads sem número ou com um que o Nexus não acha, o MD5. Não vão os nomes dos arquivos, a lista do que está instalado nem nada sobre você. A API é pública, sem conta nem chave.
+- **Como desligar.** `"nexus": false` no `settings.json`, ou `SBMODKIT_NEXUS=0`. O programa deixa de usar a internet, e os nomes já guardados continuam valendo.
+
+Muitas páginas têm vários mods, e todos eles ficam com o mesmo nome, como as partes do Panties Remover. Nas frases, o do arquivo aparece entre parênteses quando outro mod instalado veio da mesma página: "Stellar Blade Panties Remover (SkinSuit_P)".
+
+Continuam só com o nome do arquivo os pacotes gerados pelo programa, os mods cujo download não está mais na pasta e os que o Nexus não conhece. O nome do arquivo também continua sendo o que decide qual mod vale no jogo e o que vai nos comandos, embora a busca e os comandos aceitem os dois.
+
 ## O que ele reconhece
 
 | Tipo | Como é reconhecido | Onde vai na instalação |
@@ -121,6 +134,8 @@ Um mod pode ter um problema só dele num arquivo bom, como um trio incompleto ou
 - **O SharpCompress pergunta o tamanho do arquivo a cada byte de um zip com LZMA.** No WSL, cada pergunta vai até o Windows, e abrir um mod de 30 MB levaria mais de uma hora. O leitor do programa guarda o tamanho e lê em blocos.
 - **O formato vem do conteúdo, e não da extensão.** Há 7z com nome de zip.
 - **Os mods escolhidos passam pelo cache antes de ir para o jogo.** Só eles são extraídos, com o CRC de cada arquivo conferido, e saem do cache depois de instalados. Se você desiste, ficam lá até a próxima instalação planejada mais de uma hora depois.
+- **O Nexus corta a resposta em 80 mods sem avisar.** Mesmo pedindo 100, vêm 80. O programa pergunta de 50 em 50.
+- **Um download pode ser da seção de outro jogo no Nexus.** O Ultimate Engine Tweaks é um caso: o número 2349 dele não é de uma página do Stellar Blade, e ele fica com o nome do arquivo. Os números se repetem de um jogo para outro: se houvesse aqui um mod com o mesmo número, o download apareceria com o nome desse mod.
 - **Pode haver um arquivo compactado dentro de outro.** O programa avisa, mas não o abre. Um sem extensão, como um `Outfit v2.0.2`, é reconhecido pelo começo do conteúdo. Num 7z ou rar sólido, isso obrigaria a descompactar tudo, e só a extensão conta.
 
 ## O que foi verificado
@@ -135,6 +150,8 @@ Na pasta de hoje, com 94 zips, 26 7z e 12 rars:
 - os 132 arquivos foram extraídos por completo, 10,6 GB, com cada arquivo conferido, e nenhum foi recusado por engano;
 - a linha de comando rodou no Windows e no Linux, e os mods, a situação de cada um e os assets saíram iguais. No Windows, com o cache vazio, levou 31 s, já contando a indexação do jogo;
 - a tela foi conferida no Windows, no teste 9 do [roteiro](TESTES-NO-JOGO.md).
+
+**Nomes do Nexus:** em 2026-12-27, com 143 downloads, 140 receberam o nome da página, 10 deles pelo MD5. Dos 119 mods instalados, 102 receberam o nome; os outros são pacotes gerados pelo programa, um plugin próprio, partes do UE4SS e mods que o Nexus não conhece ou cujo download não está na pasta. O resto do inventário saiu igual ao de antes. Sem conexão, a lista abre com os nomes já guardados, depois de esperar no máximo alguns segundos.
 
 **Aceite da instalação:** o que vai para o jogo é igual, byte a byte, ao que está no download; nada é sobrescrito; e desfazer deixa a pasta do jogo como era antes. Os testes automáticos conferem isso com um zip, um 7z e um rar, extraídos com as ferramentas de verdade para uma pasta de jogo montada só para o teste.
 

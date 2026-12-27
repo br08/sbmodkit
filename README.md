@@ -10,6 +10,7 @@ The program's interface, its messages and the documents in `docs/` are in Portug
 
 - **Inventory** of the installed mods (paks, LogicMods, UE4SS, CPS) and of the files that more than one of them ships, LogicMods included, showing which mod currently wins for each file and which mods have no effect at all.
 - **Downloads:** what is inside each downloaded zip, 7z and rar: the mods, whether they are already installed, and which mods they would compete with for files. You can install the ones you choose, or compare, edit and merge a mod straight from the archive. The downloads folder is only ever read.
+- **Real mod names:** mods are shown under the name of their Nexus Mods page, with the file name below it, because file names like `59WDblck_P` say little. The names come from your downloads folder and the public Nexus API, and are kept in the cache.
 - **Explained diff:** what a mod changes, in groups that explain the effect in the game, such as "when the shield runs out, EVE's outfit changes".
 - **Broken references:** points out changes that refer to shows or other files that exist neither in the game nor in the mod. When merging, `--ignore-suspect` or the **Ignorar…** ("Ignore…") checkbox leaves them out.
 - **Editing:** a version of the mod without some of the groups, or with different values. Whatever depends on what you turned off is removed with it.
@@ -27,6 +28,7 @@ The program's interface, its messages and the documents in `docs/` are in Portug
 - The original mods are never changed; editing and merging build new packages.
 - Every package is checked before it is saved: read back, compared with what was requested and verified with `retoc`. If the check fails, nothing is saved.
 - Each package has a `manifest.json` with the hashes of the mods, the game version and your decisions. That is what allows the package to be rebuilt.
+- It only goes online to look up mod names. It sends Nexus the page numbers found in the names of your downloads and, for downloads without a number or whose page isn't found, the file's MD5; no account, key or list of installed mods. To turn this off, put `"nexus": false` in `settings.json` or set `SBMODKIT_NEXUS=0`.
 - Nothing extracted from the game goes into git; the cache stays on your machine.
 
 ## Known issues

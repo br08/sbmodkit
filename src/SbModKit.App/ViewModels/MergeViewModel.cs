@@ -22,11 +22,12 @@ public sealed partial class CandidateViewModel(ModItem item, Action changed) : O
 /// <summary>Um mod do merge com mudanças que parecem não ser intenção do autor: tabela velha ou citação de algo que não existe.</summary>
 /// <param name="mod">ID do mod.</param>
 /// <param name="suspicions">Uma por mudança suspeita.</param>
-public sealed partial class SuspectViewModel(string mod, IReadOnlyList<Suspicion> suspicions, bool isIgnored, Func<Task> changed) : ObservableObject
+/// <param name="names">Como chamar os mods; sem ela, pelo nome dos arquivos.</param>
+public sealed partial class SuspectViewModel(string mod, IReadOnlyList<Suspicion> suspicions, bool isIgnored, Func<Task> changed, ModNames? names = null) : ObservableObject
 {
     public string Mod { get; } = mod;
 
-    public string Text { get; } = Describe(ModReference.NameOf(mod), suspicions);
+    public string Text { get; } = Describe((names ?? ModNames.None).Of(mod), suspicions);
 
     [ObservableProperty]
     public partial bool IsIgnored { get; set; } = isIgnored;
@@ -46,9 +47,9 @@ public sealed partial class SuspectViewModel(string mod, IReadOnlyList<Suspicion
 }
 
 /// <summary>Um botão que decide de uma vez os conflitos de que um mod participa.</summary>
-public sealed partial class RivalChoice(string mod, Action<string> prefer)
+public sealed partial class RivalChoice(string mod, ModNames names, Action<string> prefer)
 {
-    public string Text { get; } = $"Usar {ModReference.NameOf(mod)} nos que faltam";
+    public string Text { get; } = $"Usar {names.Of(mod)} nos que faltam";
 
     [RelayCommand]
     private void Prefer() => prefer(mod);
@@ -161,7 +162,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     /// <returns>Verdadeiro se o aviso mudou.</returns>
     private bool CheckClash()
     {
-        var clash = _plan is null ? null : ClashText.Of(Kit.FindPackageClash(PackageName, PackageKind.Merge, [.. _plan.Request.Mods.Select(m => m.Id)]));
+        var clash = _plan is null ? null : ClashText.Of(Kit.FindPackageClash(PackageName, PackageKind.Merge, [.. _plan.Request.Mods.Select(m => m.Id)]), Kit.Names);
         if (clash == Clash) return false;
         Clash = clash;
         Replaces = false;
@@ -194,7 +195,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         var inventory = await Kit.ScanAsync(refresh, cancellation);
         _all =
         [
-            .. Shell.LooseMods.Concat(inventory.Mods.Where(m => m.IsMergeable && m.Assets.Count > 0).OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase))
+            .. Shell.LooseMods.Concat(inventory.Mods.Where(m => m.IsMergeable && m.Assets.Count > 0).OrderBy(m => m.Title, StringComparer.OrdinalIgnoreCase).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase))
                 .Select(m => new CandidateViewModel(new ModItem(m), Count) { IsChosen = chosen.Contains(ModItem.KeyOf(m)) }),
         ];
         Filter();
@@ -209,7 +210,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     private void Filter()
     {
         Candidates.Clear();
-        foreach (var candidate in _all.Where(c => c.IsChosen || ((ShowAll || c.Item.HasValues) && c.Item.Mod.Id.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase)))) Candidates.Add(candidate);
+        foreach (var candidate in _all.Where(c => c.IsChosen || ((ShowAll || c.Item.HasValues) && c.Item.Matches(Query.Trim())))) Candidates.Add(candidate);
         Count();
     }
 
@@ -241,7 +242,8 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         _plan = plan;
         CheckClash();
         var outcome = plan.Outcome;
-        Heading = string.Join(" + ", plan.Request.Mods.Select(m => m.Name));
+        var names = new ModNames(plan.Request.Mods);
+        Heading = string.Join(" + ", plan.Request.Mods.Select(m => m.Label));
 
         var accepted = outcome.Accepted.ToLookup(a => a.Change.Path.Asset, StringComparer.OrdinalIgnoreCase);
         var conflicts = outcome.Conflicts.ToLookup(c => c.Path.Asset, StringComparer.OrdinalIgnoreCase);
@@ -250,11 +252,11 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         HasWarnings = Warnings.Count > 0;
         WarningsHeader = Counted.Of(Warnings.Count, "aviso sobre os arquivos dos mods", "avisos sobre os arquivos dos mods");
         Replace(Suspects, plan.Diffs.Select(d => (d.ModId, Suspicions: d.Changes.Select(c => c.Suspicion).OfType<Suspicion>().ToList())).Where(d => d.Suspicions.Count > 0)
-            .Select(d => new SuspectViewModel(d.ModId, d.Suspicions, plan.Request.IgnoreSuspect.Contains(d.ModId, StringComparer.OrdinalIgnoreCase), ReplanAsync)));
+            .Select(d => new SuspectViewModel(d.ModId, d.Suspicions, plan.Request.IgnoreSuspect.Contains(d.ModId, StringComparer.OrdinalIgnoreCase), ReplanAsync, names)));
         var cells = plan.Diffs.SelectMany(d => d.FixedCells.Select(f => ((string?)d.ModId, f))).ToList();
-        Fixes = cells.Count == 0 ? null : new FixedCellsViewModel(cells, isOn: !plan.Request.KeepBrokenJson, () => _ = ReplanAsync());
-        Replace(Rivals, outcome.Conflicts.SelectMany(c => c.Sides).SelectMany(s => s.Mods).Distinct(StringComparer.OrdinalIgnoreCase).Select(m => new RivalChoice(m, Prefer)));
-        ChangeAll(() => Replace(Conflicts, outcome.Conflicts.Select(c => new ConflictViewModel(c, choices.GetValueOrDefault(c.Id), Recount))));
+        Fixes = cells.Count == 0 ? null : new FixedCellsViewModel(cells, isOn: !plan.Request.KeepBrokenJson, () => _ = ReplanAsync(), names);
+        Replace(Rivals, outcome.Conflicts.SelectMany(c => c.Sides).SelectMany(s => s.Mods).Distinct(StringComparer.OrdinalIgnoreCase).Select(m => new RivalChoice(m, names, Prefer)));
+        ChangeAll(() => Replace(Conflicts, outcome.Conflicts.Select(c => new ConflictViewModel(c, choices.GetValueOrDefault(c.Id), Recount, names))));
         HasSuspects = Suspects.Count > 0;
         HasConflicts = Conflicts.Count > 0;
         HasSuggestions = Conflicts.Any(c => c.Conflict.Suggestion is not null);

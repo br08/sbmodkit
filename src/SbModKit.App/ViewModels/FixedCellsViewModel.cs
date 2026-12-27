@@ -12,7 +12,8 @@ public sealed record FixedCellItem(string Address, string Text);
 /// <param name="cells">Cada célula, com o ID do mod; sem ele quando só há um.</param>
 /// <param name="isOn">O pacote sai com elas consertadas.</param>
 /// <param name="switched">Avisa que a chave mudou.</param>
-public sealed partial class FixedCellsViewModel(IEnumerable<(string? Mod, FixedCell Cell)> cells, bool isOn, Action switched) : ObservableObject
+/// <param name="names">Como chamar os mods; sem ela, pelo nome dos arquivos.</param>
+public sealed partial class FixedCellsViewModel(IEnumerable<(string? Mod, FixedCell Cell)> cells, bool isOn, Action switched, ModNames? names = null) : ObservableObject
 {
     /// <summary>Com mais que isto, a lista começa recolhida, para não tomar a tela.</summary>
     private const int MaxOpen = 8;
@@ -21,7 +22,7 @@ public sealed partial class FixedCellsViewModel(IEnumerable<(string? Mod, FixedC
 
     /// <summary>Consertadas ou, com a chave desligada, como estão no mod.</summary>
     public IReadOnlyList<FixedCellItem> Cells =>
-        [.. _cells.Select(c => new FixedCellItem((c.Mod is null ? "" : $"{ModReference.NameOf(c.Mod)}: ") + ChangeText.Address(c.Cell.Path), IsOn ? c.Cell.Text : c.Cell.Original))];
+        [.. _cells.Select(c => new FixedCellItem((c.Mod is null ? "" : $"{(names ?? ModNames.None).Of(c.Mod)}: ") + ChangeText.Address(c.Cell.Path), IsOn ? c.Cell.Text : c.Cell.Original))];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Cells), nameof(Title), nameof(Text))]

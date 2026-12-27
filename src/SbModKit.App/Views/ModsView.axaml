@@ -12,7 +12,7 @@
           <Button Grid.Column="1" Classes="quiet" Command="{Binding OpenFileCommand}" ToolTip.Tip="Ver um mod que não está instalado: o zip, 7z ou rar, ou um dos arquivos dele">Abrir arquivo…</Button>
           <Button Grid.Column="2" Classes="icon" Margin="4,0,0,0" Command="{Binding ReloadCommand}" ToolTip.Tip="Ler a pasta de mods de novo" AutomationProperties.Name="Ler a pasta de mods de novo"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
         </Grid>
-        <TextBox Name="Search" PlaceholderText="Buscar pelo nome" Text="{Binding Query}" />
+        <TextBox Name="Search" PlaceholderText="Buscar pelo nome do mod ou do arquivo" Text="{Binding Query}" />
         <ComboBox ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter}" HorizontalAlignment="Stretch" />
         <TextBlock Classes="muted small wrap" Text="{Binding Summary}" />
       </StackPanel>
@@ -20,7 +20,8 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:ModItem">
             <StackPanel Spacing="2">
-              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Mod.Id}" />
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}" />
+              <TextBlock Classes="muted small" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock Classes="muted small" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
               <StackPanel Orientation="Horizontal">
                 <Border Classes="tag" IsVisible="{Binding IsTurnedOff}" Margin="0,2,6,0"><TextBlock Text="desligado" /></Border>

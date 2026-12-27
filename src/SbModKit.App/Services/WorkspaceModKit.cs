@@ -41,6 +41,8 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation) => RunAsync(() => workspace.ScanDownloadsAsync(refresh, cancellation), cancellation);
 
+    public ModNames Names => workspace.Names;
+
     public Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation) => RunAsync(() => workspace.ScanAsync(refresh, cancellation), cancellation);
 
     public Task<ModPackage> OpenAsync(string path, CancellationToken cancellation) => RunAsync(() => workspace.FindModAsync(path, cancellation), cancellation);

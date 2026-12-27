@@ -139,7 +139,7 @@ public static class ScriptText
     }
 
     /// <summary>"F9 também é usada pelo CharacterLightControl, que está ligado".</summary>
-    public static string SharedOf(SharedKey shared) => $"{shared.Key.Text} também é usada pelo {shared.Mod.Name}, que está ligado";
+    public static string SharedOf(SharedKey shared) => $"{shared.Key.Text} também é usada pelo {shared.Mod.Label}, que está ligado";
 
     /// <summary>"só a configuração muda: Enabled, Temperature e AnglePitch".</summary>
     public static string ChangesOf(IReadOnlyList<SettingChange> changes)

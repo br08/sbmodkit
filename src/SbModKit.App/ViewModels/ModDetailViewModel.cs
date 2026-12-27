@@ -227,7 +227,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
     /// <returns>Verdadeiro se o aviso mudou.</returns>
     private bool CheckClash()
     {
-        var clash = ClashText.Of(_kit.FindPackageClash(PackageName, PackageKind.Edit, [Item.Mod.Id]));
+        var clash = ClashText.Of(_kit.FindPackageClash(PackageName, PackageKind.Edit, [Item.Mod.Id]), _kit.Names);
         if (clash == Clash) return false;
         Clash = clash;
         Replaces = false;

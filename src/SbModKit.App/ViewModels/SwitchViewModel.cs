@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SbModKit.Core;
+using SbModKit.Core.Domain;
 using SbModKit.Install;
 using SbModKit.Merge;
 using SbModKit.Workspace;
@@ -17,14 +18,15 @@ public sealed record SwitchGroup(string Title, string Mods);
 /// </summary>
 /// <param name="root">Pasta do jogo, para encurtar os caminhos.</param>
 /// <param name="save">Guarda o conjunto de agora com um nome; falso se não conseguiu.</param>
-public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout game, Func<Task> confirm, Func<string, Task<bool>> save, Action close) : ObservableObject
+/// <param name="names">Como chamar os mods.</param>
+public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout game, Func<Task> confirm, Func<string, Task<bool>> save, Action close, ModNames names) : ObservableObject
 {
     private readonly SwitchPlan _plan = preview.Plan;
 
     public string Title => _plan switch
     {
         { IsToggle: true, IsUndo: true } => "Desfazer a última mudança",
-        { IsToggle: true } => ToggleText.ToDo(_plan.Mods),
+        { IsToggle: true } => ToggleText.ToDo(_plan.Mods, names),
         { IsUndo: true } => "Desfazer a troca de perfil",
         _ => $"Trocar para o perfil {_plan.Profile}",
     };
@@ -40,11 +42,11 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     public IReadOnlyList<string> Notes { get; } =
     [
         .. preview.Notes,
-        .. NotesOf([.. preview.Missing.Where(m => m.Archives.Count > 0)], game),
-        .. NotesOf([.. preview.Missing.Where(m => m.Archives.Count == 0)], game),
+        .. NotesOf([.. preview.Missing.Where(m => m.Archives.Count > 0)], game, names),
+        .. NotesOf([.. preview.Missing.Where(m => m.Archives.Count == 0)], game, names),
         .. preview.Plan.Changed.Count == 0 ? (IEnumerable<string>)[] :
         [
-            $"{Counted.Of(preview.Plan.Changed.Count, "mod foi atualizado", "mods foram atualizados")} depois que o perfil foi guardado, e vale a versão de agora: {Names(preview.Plan.Changed)}.",
+            $"{Counted.Of(preview.Plan.Changed.Count, "mod foi atualizado", "mods foram atualizados")} depois que o perfil foi guardado, e vale a versão de agora: {ListOf(preview.Plan.Changed, names)}.",
         ],
     ];
 
@@ -57,7 +59,7 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
         .. from kind in new[] { SwitchChange.Enters, SwitchChange.Moves, SwitchChange.Leaves }
            let mods = preview.Plan.Mods.Where(m => m.Change == kind).Select(m => m.Mod).ToList()
            where mods.Count > 0
-           select new SwitchGroup(TitleOf(kind, mods.Count), Names(mods)),
+           select new SwitchGroup(TitleOf(kind, mods.Count), ListOf(mods, names)),
     ];
 
     public string FilesHeader { get; } = preview.Plan.EmptyFolders.Count == 0
@@ -102,20 +104,20 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
 
     /// <summary>Um aviso só para todos: um perfil antigo pode ter dezenas de mods faltando.</summary>
     /// <param name="missing">Todos com um arquivo compactado, ou todos sem.</param>
-    private static IEnumerable<string> NotesOf(IReadOnlyList<MissingMod> missing, GameLayout game)
+    private static IEnumerable<string> NotesOf(IReadOnlyList<MissingMod> missing, GameLayout game, ModNames names)
     {
         if (missing.Count == 0) yield break;
         var one = missing.Count == 1;
         if (missing[0].Archives.Count == 0)
         {
             yield return one
-                ? $"{ModReference.NameOf(missing[0].Mod)} não está mais em ~mods nem em ~mods_disabled. A troca é feita sem ele."
-                : $"{missing.Count} mods não estão mais em ~mods nem em ~mods_disabled, e a troca é feita sem eles: {Names(missing.Select(m => m.Mod))}.";
+                ? $"{names.Of(missing[0].Mod)} não está mais em ~mods nem em ~mods_disabled. A troca é feita sem ele."
+                : $"{missing.Count} mods não estão mais em ~mods nem em ~mods_disabled, e a troca é feita sem eles: {ListOf(missing.Select(m => m.Mod), names)}.";
             yield break;
         }
         yield return (one
-            ? $"{ModReference.NameOf(missing[0].Mod)} só aparece compactado, em {Archive(missing[0])}."
-            : $"{missing.Count} mods só aparecem compactados: {string.Join(", ", missing.Select(m => $"{ModReference.NameOf(m.Mod)} ({Archive(m)})"))}.")
+            ? $"{names.Of(missing[0].Mod)} só aparece compactado, em {Archive(missing[0])}."
+            : $"{missing.Count} mods só aparecem compactados: {string.Join(", ", missing.Select(m => $"{names.Of(m.Mod)} ({Archive(m)})"))}.")
             + $" A troca não extrai arquivos: se quiser {(one ? "o mod, extraia-o" : "os mods, extraia-os")} antes.";
 
         string Archive(MissingMod mod) => Path.GetRelativePath(game.Paks, mod.Archives[0]);
@@ -128,5 +130,5 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
         _ => Counted.Of(count, "mod muda de pasta ou de nome", "mods mudam de pasta ou de nome"),
     };
 
-    private static string Names(IEnumerable<string> mods) => string.Join(", ", mods.Select(ModReference.NameOf).Order(StringComparer.OrdinalIgnoreCase));
+    private static string ListOf(IEnumerable<string> mods, ModNames names) => string.Join(", ", names.ListOf(mods.Order(StringComparer.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase));
 }

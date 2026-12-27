@@ -22,7 +22,7 @@ internal static class DownloadsCommand
 
     public static Command Create()
     {
-        var query = new Argument<string?>("arquivo") { Description = "O nome de um arquivo baixado ou de um mod que está dentro dele, ou um trecho: mostra cada mod do arquivo. Sem isto, lista todos.", Arity = ArgumentArity.ZeroOrOne };
+        var query = new Argument<string?>("arquivo") { Description = "O nome de um arquivo baixado, da página dele no Nexus ou de um mod que está dentro dele, ou um trecho: mostra cada mod do arquivo. Sem isto, lista todos.", Arity = ArgumentArity.ZeroOrOne };
         var all = new Option<bool>("--all") { Description = "Mostra todos os assets e todas as configurações de cada mod." };
         var json = new Option<bool>("--json") { Description = "Imprime tudo em JSON." };
         var command = new Command("downloads", "O que há nos arquivos baixados (zip, 7z e rar), antes de instalar: os mods de cada um, se já estão instalados e com que mods disputariam arquivos ou teclas. Só lê.") { query, all, json };
@@ -52,6 +52,8 @@ internal static class DownloadsCommand
                      d => d.Title.Equals(name, StringComparison.OrdinalIgnoreCase),
                      d => Path.GetFileName(d.File).Contains(name, StringComparison.OrdinalIgnoreCase),
                      d => d.Mods.Any(m => m.Id.Contains(name, StringComparison.OrdinalIgnoreCase)),
+                     d => text.Trim().Equals(d.Archive.PageName, StringComparison.OrdinalIgnoreCase),
+                     d => d.Archive.PageName?.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase) == true,
                  ])
         {
             var found = report.Downloads.Where(d => match(d.Download)).ToList();
@@ -72,6 +74,7 @@ internal static class DownloadsCommand
             d.Download.SavedAt,
             d.Download.Archive.PublishedAt,
             d.Download.Archive.NexusId,
+            d.Download.Archive.PageName,
             d.Status,
             d.Download.Problem,
             d.Download.Note,
@@ -121,6 +124,7 @@ internal static class DownloadsCommand
     {
         var download = inspected.Download;
         var notes = new List<string>();
+        if (download.Archive.PageName is { } page) notes.Add(page);
         if (download.Archive.PublishedAt is { } date) notes.Add($"{date:yyyy-MM-dd}");
         if (inspected.Mods.Count > 0) notes.Add(DownloadText.ContentsOf(inspected));
         // Numa seção de "todos" ou "nenhum", a situação já está no título, a não ser que haja um desligado.
@@ -134,6 +138,7 @@ internal static class DownloadsCommand
     {
         var download = inspected.Download;
         AnsiConsole.MarkupLineInterpolated($"[bold]{download.Title}[/]");
+        if (download.Archive.PageName is { } page) AnsiConsole.MarkupLineInterpolated($"{page}");
         CliContext.WriteUnwrapped(download.File);
         var facts = new List<string> { DownloadText.SizeOf(download.Size) };
         if (download.Archive.PublishedAt is { } date) facts.Add($"publicado em {date:yyyy-MM-dd}");
@@ -199,6 +204,6 @@ internal static class DownloadsCommand
         }
         if (mod.Config is { } config) ScanCommand.PrintConfig(config, "  ", limit);
         foreach (var shared in inspected.SharedKeys) AnsiConsole.MarkupLineInterpolated($"  [yellow]![/] A tecla {ScriptText.SharedOf(shared)}");
-        if (inspected.Siblings.Count > 0) AnsiConsole.MarkupLineInterpolated($"  [grey]Neste download, {DownloadText.NamesOf(inspected.Siblings)} também {(inspected.Siblings.Count == 1 ? "traz" : "trazem")} arquivos dele.[/]");
+        if (inspected.Siblings.Count > 0) AnsiConsole.MarkupLineInterpolated($"  [grey]Neste download, {DownloadText.NamesOf(inspected.Siblings, samePage: true)} também {(inspected.Siblings.Count == 1 ? "traz" : "trazem")} arquivos dele.[/]");
     }
 }

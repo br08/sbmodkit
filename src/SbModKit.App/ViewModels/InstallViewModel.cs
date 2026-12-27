@@ -46,10 +46,10 @@ public sealed partial class RivalViewModel(ModPackage mod, string effect, Func<T
 
     public ModPackage Mod { get; } = mod;
 
-    public string Name => Mod.Name;
+    public string Name => Mod.Title;
 
-    /// <summary>A pasta dele em <c>~mods</c>, que distingue dois mods de mesmo nome; nula se não diz mais que o nome.</summary>
-    public string? Location => Mod.Id.Contains('/') ? Mod.Id : null;
+    /// <summary>O arquivo dele em <c>~mods</c>, com a pasta, que distingue dois mods de mesmo nome; nulo se não diz mais que o nome.</summary>
+    public string? Location => Mod.Id.Contains('/') || Mod.PageName is not null ? Mod.Id : null;
 
     public string Effect { get; } = effect;
 
@@ -86,6 +86,9 @@ public sealed partial class InstallViewModel : ObservableObject
     public string Title { get; }
 
     public string Action { get; }
+
+    /// <summary>Como chamar os mods do plano.</summary>
+    public ModNames Names { get; set; } = ModNames.None;
 
     public InstallPlan? Plan { get; private set; }
 
@@ -273,7 +276,7 @@ public sealed partial class InstallViewModel : ObservableObject
             var first = group.FirstOrDefault(s => s.Kind == StepKind.Delete) ?? group.First();
             var ofDownload = IsDownload && first.Kind is (StepKind.Copy or StepKind.Delete) ? OfDownload(first.Kind, [.. group.Where(s => s.Kind == first.Kind)]) : null;
             var text = ofDownload ?? (group.Key.IsEntering ? Entering(first) : Leaving(first, current: entering.Contains(group.Key.Mod), plan.PackageFiles.Count > 0));
-            Lines.Add(new InstallLine(ModReference.NameOf(group.Key.Mod), group.Key.IsEntering, text));
+            Lines.Add(new InstallLine(Names.Of(group.Key.Mod), group.Key.IsEntering, text));
         }
         if (plan.IsSameVersion)
         {

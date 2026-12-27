@@ -43,6 +43,8 @@ public sealed class GameFixture
             Tools = Path.Combine(RepositoryRoot, "tools"),
             Cache = Path.Combine(WorkDirectory, "workspace"),
             Output = Path.Combine(WorkDirectory, "saida"),
+            // Os testes não dependem da internet.
+            Nexus = false,
         }));
 
         var tools = Path.Combine(RepositoryRoot, "tools");

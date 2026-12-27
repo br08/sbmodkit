@@ -48,7 +48,7 @@ internal static class EditCommand
         var built = await AnsiConsole.Status().StartAsync("Gerando o pacote e conferindo o resultado…", _ => workspace.BuildEditAsync(plan, name, replace, cancellation));
         AnsiConsole.MarkupLineInterpolated($"[green]Pacote conferido:[/] difere do jogo exatamente {(plan.Accepted.Count == 1 ? "pela mudança acima" : $"pelas {plan.Accepted.Count} mudanças acima")}.");
         foreach (var file in built.Files) AnsiConsole.MarkupLineInterpolated($"  {file}");
-        foreach (var note in PackageNeeds.Describe(built.Manifest)) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {note}");
+        foreach (var note in PackageNeeds.Describe(built.Manifest, workspace.Names)) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {note}");
         AnsiConsole.MarkupLineInterpolated($"Nada foi instalado. Para pôr no jogo no lugar de {plan.Mod.Name}: sbmod install {built.Manifest.Package}");
         return CliContext.Ok;
     }

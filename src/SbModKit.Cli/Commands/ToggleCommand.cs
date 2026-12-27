@@ -23,7 +23,7 @@ internal static class ToggleCommand
             var toggles = new List<ModToggle>();
             foreach (var name in parse.GetValue(off) ?? []) toggles.Add(new ModToggle(await workspace.FindToToggleAsync(name, isOn: false, cancellation), false));
             foreach (var name in parse.GetValue(on) ?? []) toggles.Add(new ModToggle(await workspace.FindToToggleAsync(name, isOn: true, cancellation), true));
-            if (toggles.GroupBy(t => t.Mod.Files.FirstOrDefault() ?? t.Mod.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Select(t => t.IsOn).Distinct().Count() > 1) is { } both) throw new WorkspaceException($"O {both.First().Mod.Name} está em --on e em --off.");
+            if (toggles.GroupBy(t => t.Mod.Files.FirstOrDefault() ?? t.Mod.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Select(t => t.IsOn).Distinct().Count() > 1) is { } both) throw new WorkspaceException($"O {both.First().Mod.Label} está em --on e em --off.");
 
             var preview = await workspace.Profiles.PlanToggleAsync(toggles, cancellation);
             var plan = preview.Plan;
@@ -32,13 +32,13 @@ internal static class ToggleCommand
                 AnsiConsole.MarkupLine("Não há nada a mudar: os mods já estão como pedido.");
                 return CliContext.Ok;
             }
-            AnsiConsole.MarkupLineInterpolated($"[bold]{ToggleText.ToDo(plan.Mods)}[/]:");
+            AnsiConsole.MarkupLineInterpolated($"[bold]{ToggleText.ToDo(plan.Mods, workspace.Names)}[/]:");
             SwitchReport.Print(plan, workspace.Game.Paks);
             foreach (var note in preview.Notes) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {note}");
             if (!Confirmation.IsGiven(parse, plan.Code, ToggleText.Promise)) return CliContext.NeedsDecision;
 
             workspace.Profiles.Execute(preview, plan.Code);
-            AnsiConsole.MarkupLineInterpolated($"[green]Feito.[/] {ToggleText.Done(plan.Mods)}. Para desfazer:");
+            AnsiConsole.MarkupLineInterpolated($"[green]Feito.[/] {ToggleText.Done(plan.Mods, workspace.Names)}. Para desfazer:");
             CliContext.WriteUnwrapped("  sbmod profile undo");
             return CliContext.Ok;
         });

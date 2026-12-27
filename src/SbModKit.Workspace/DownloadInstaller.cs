@@ -16,7 +16,11 @@ public sealed record DownloadRival(ModPackage Mod, Precedence? Precedence, bool 
 /// <summary>A instalação planejada de mods de um arquivo baixado e o que o usuário precisa saber antes de confirmar.</summary>
 /// <param name="Mods">Os mods que entram.</param>
 /// <param name="Notes">Uma frase por aviso, para qualquer tela.</param>
-public sealed record DownloadPreview(InstallPlan Plan, IReadOnlyList<ModPackage> Mods, IReadOnlyList<DownloadRival> Rivals, IReadOnlyList<string> Notes);
+public sealed record DownloadPreview(InstallPlan Plan, IReadOnlyList<ModPackage> Mods, IReadOnlyList<DownloadRival> Rivals, IReadOnlyList<string> Notes)
+{
+    /// <summary>Como chamar os mods do plano: os do download e os já instalados.</summary>
+    public ModNames Names { get; init; } = ModNames.None;
+}
 
 /// <summary>
 /// Instala mods de um arquivo baixado, como estão: extrai os escolhidos para o cache, conferindo o CRC de cada arquivo, e
@@ -65,12 +69,14 @@ internal sealed class DownloadInstaller(
         var (inspected, inventory) = await CompareAsync(archive, cancellation);
         if (mods.FirstOrDefault(id => inspected.Mods.All(m => m.Mod.Id != id)) is { } unknown) throw new WorkspaceException($"Não há nenhum mod \"{unknown}\" em \"{archive}\". Olhe os downloads de novo.");
         var chosen = inspected.Mods.Where(m => mods.Contains(m.Mod.Id)).ToList();
-        if (chosen.Where(m => m.Obstacle is not null).Select(m => $"O {m.Mod.Name} {m.Obstacle}").ToList() is { Count: > 0 } obstacles) throw new WorkspaceException(string.Join('\n', obstacles));
+        if (chosen.Where(m => m.Obstacle is not null).Select(m => $"O {m.Mod.Label} {m.Obstacle}").ToList() is { Count: > 0 } obstacles) throw new WorkspaceException(string.Join('\n', obstacles));
 
         var extracted = await ExtractAsync(inspected.Download, [.. chosen.Select(m => m.Mod)], cancellation);
         var plan = await installer.PlanDownloadAsync(extracted, alsoDisable, method, cancellation);
 
-        var entering = chosen.Select((m, i) => Placed(m.Mod, extracted.Mods[i], plan)).ToList();
+        // O nome da página só basta se nenhum outro mod do download, nem da instalação, veio dela. Os do download vêm antes.
+        var named = ModNames.Distinguish([.. inspected.Download.Mods, .. inventory.Mods]);
+        var entering = chosen.Select((m, i) => Placed(named.First(n => n.Id == m.Mod.Id), extracted.Mods[i], plan)).ToList();
         var staying = inventory.Mods.Where(m => m.Enabled && alsoDisable.All(d => !d.Id.Equals(m.Id, StringComparison.OrdinalIgnoreCase))).ToList();
         var rivals = staying.Where(m => m.IsMergeable).Select(m => new DownloadRival(m, Against(m, entering), chosen.Any(c => c.State == InstallState.Different && ReferenceEquals(c.Installed, m))))
             .Where(r => r.Precedence is not null || r.IsOtherVersion).OrderByDescending(r => r.IsOtherVersion).ToList();
@@ -78,7 +84,7 @@ internal sealed class DownloadInstaller(
         notes.AddRange(DescribeRuntime(chosen));
         notes.AddRange(chosen.SelectMany(m => m.SharedKeys).DistinctBy(s => (s.Key.Identity, s.Mod.Id)).Select(s => $"A tecla {ScriptText.SharedOf(s)}."));
         if (DescribeExtras(inspected.Download) is { } extras) notes.Add(extras);
-        return new DownloadPreview(plan, entering, rivals, notes);
+        return new DownloadPreview(plan, entering, rivals, notes) { Names = new ModNames(named) };
     }
 
     /// <summary>Executa um plano que o usuário viu e confirmou, e apaga do cache o que foi extraído para ele.</summary>
@@ -133,9 +139,9 @@ internal sealed class DownloadInstaller(
     {
         foreach (var mod in chosen.Select(m => m.Mod).Where(m => m.Kind == ModKind.Ue4ssLua && !m.Files.Any(f => IsAtRoot(m, f, "enabled.txt"))))
         {
-            yield return $"O {mod.Name} não traz um enabled.txt, e o UE4SS só o carrega se houver a linha \"{mod.Name} : 1\" em {Path.Combine(game.Ue4ssMods, "mods.txt")}.";
+            yield return $"O {mod.Label} não traz um enabled.txt, e o UE4SS só o carrega se houver a linha \"{mod.Name} : 1\" em {Path.Combine(game.Ue4ssMods, "mods.txt")}.";
         }
-        var blueprints = chosen.Where(m => m.Mod.Kind == ModKind.LogicMod).Select(m => m.Mod.Name).ToList();
+        var blueprints = chosen.Where(m => m.Mod.Kind == ModKind.LogicMod).Select(m => m.Mod.Label).ToList();
         if (blueprints.Count > 0 && !Directory.Exists(game.Ue4ssMods)) yield return $"{(blueprints.Count == 1 ? $"O {blueprints[0]} é um Blueprint de LogicMods, que só funciona" : $"{ToggleText.Some(blueprints)} são Blueprints de LogicMods, que só funcionam")} com o UE4SS, e ele não está instalado.";
     }
 

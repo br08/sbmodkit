@@ -14,7 +14,7 @@
         </Grid>
         <TextBlock Classes="muted wrap" Text="Escolha os mods que mexem nos mesmos arquivos. O resultado é um pacote novo, com o que cada um muda; os mods originais continuam como estão." />
         <Grid ColumnDefinitions="*,Auto">
-          <TextBox PlaceholderText="Buscar pelo nome" Text="{Binding Query}" />
+          <TextBox PlaceholderText="Buscar pelo nome do mod ou do arquivo" Text="{Binding Query}" />
           <CheckBox Grid.Column="1" IsChecked="{Binding ShowAll}" Margin="16,0,0,0">Mostrar também os que só trocam arquivos inteiros</CheckBox>
         </Grid>
       </StackPanel>
@@ -31,6 +31,7 @@
               <CheckBox IsChecked="{Binding IsChosen}" Margin="0,2">
                 <StackPanel Spacing="1">
                   <TextBlock Text="{Binding Item.Name}" />
+                  <TextBlock Classes="muted small" Text="{Binding Item.FileName}" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   <TextBlock Classes="muted small" Text="{Binding Item.Subtitle}" />
                 </StackPanel>
               </CheckBox>

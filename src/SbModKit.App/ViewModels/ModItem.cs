@@ -12,7 +12,17 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     {
     }
 
-    public string Name => Mod.Name;
+    /// <summary>O nome na página do Nexus ou, se ela não é conhecida, o do arquivo.</summary>
+    public string Name => Mod.Title;
+
+    /// <summary>O nome do arquivo, embaixo do da página; nulo se o de cima já é ele.</summary>
+    public string? FileName => Mod.PageName is null ? null : Mod.Name;
+
+    /// <summary>O nome inteiro, que a lista corta se é longo, e a pasta em que ele está.</summary>
+    public string Tip => Mod.PageName is null ? Mod.Id : $"{Name}\n{Mod.Id}";
+
+    /// <summary>O trecho está no nome da página, no do arquivo ou no da pasta.</summary>
+    public bool Matches(string query) => Mod.Id.Contains(query, StringComparison.OrdinalIgnoreCase) || Name.Contains(query, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Muda tabelas ou shows, então tem o que mostrar por dentro.</summary>
     public bool HasValues => Mod.Assets.Any(a => IsTable(a) || IsShow(a));
@@ -73,7 +83,7 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// </summary>
     internal static string KeyOf(ModPackage mod) => $"{mod.Id}|{mod.Enabled}|{mod.Folder}".ToUpperInvariant();
 
-    private static string Winners(ModLosses losses) => losses.Winners.Count == 1 ? $"o {losses.Winners[0].Name}" : LoadOrder.NamesOf(losses.Winners);
+    private static string Winners(ModLosses losses) => losses.Winners.Count == 1 ? $"o {losses.Winners[0].Label}" : LoadOrder.NamesOf(losses.Winners);
 
     private static bool IsTable(ProvidedAsset asset) => asset.AssetClass == "DataTable";
 

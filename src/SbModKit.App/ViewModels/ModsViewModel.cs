@@ -41,12 +41,12 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
         var losses = LoadOrder.LossesOf(overlaps);
         var warnings = inventory.Warnings.ToLookup(w => Path.ChangeExtension(w.Subject, null), w => w.Message, StringComparer.OrdinalIgnoreCase);
         var keys = inventory.KeyClashes()
-            .SelectMany(c => c.Mods.Select(m => (m.Id, Text: $"{c.Key.Text} também é usada pelo {string.Join(" e pelo ", c.Mods.Where(o => o.Id != m.Id).Select(o => o.Name))}, que está ligado.")))
+            .SelectMany(c => c.Mods.Select(m => (m.Id, Text: $"{c.Key.Text} também é usada pelo {string.Join(" e pelo ", c.Mods.Where(o => o.Id != m.Id).Select(o => o.Label))}, que está ligado.")))
             .ToLookup(x => x.Id, x => x.Text);
         _all =
         [
             .. Shell.LooseMods.Select(m => new ModItem(m)),
-            .. inventory.Mods.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).Select(m => m.Enabled
+            .. inventory.Mods.OrderBy(m => m.Title, StringComparer.OrdinalIgnoreCase).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase).Select(m => m.Enabled
                 ? new ModItem(m, shared.GetValueOrDefault(m.Id), [.. warnings[m.Id]], losses.GetValueOrDefault(m.Id)) { SharedKeys = [.. keys[m.Id]] }
                 : new ModItem(m, 0, [.. warnings[m.Id]])),
         ];
@@ -77,7 +77,7 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
     }
 
     private bool Matches(ModItem item) =>
-        item.Mod.Id.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase)
+        item.Matches(Query.Trim())
         && Filter switch { 1 => item.HasValues, 2 => item.SharedFiles > 0, 3 => item.HasNoEffect, 4 => item.HasWarnings, 5 => item.IsTurnedOff, _ => true };
 
     partial void OnSelectedChanged(ModItem? value)
