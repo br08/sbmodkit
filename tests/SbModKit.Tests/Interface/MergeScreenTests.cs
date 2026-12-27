@@ -212,6 +212,35 @@ public class MergeScreenTests
         Assert.Empty(kit.Published);
     }
 
+    /// <summary>O nome dado a um merge aparecia no seguinte, de outros mods, e o aviso de nome repetido confundia.</summary>
+    [Fact]
+    public async Task O_nome_volta_ao_padrao_ao_comparar_outros_mods()
+    {
+        var (shell, merge, kit) = await OpenAsync();
+        kit.Clashes["00_Merged_P"] = new PackageClash("/saida/00_Merged_P", null);
+        await GenerateAsync(merge, "ZZ_Teste_P");
+        shell.Dialog!.CancelCommand.Execute(null);
+
+        // Os mesmos mods, comparados de novo: é o mesmo merge.
+        merge.BackCommand.Execute(null);
+        await merge.CompareCommand.ExecuteAsync(null);
+        Assert.Equal("ZZ_Teste_P", merge.PackageName);
+
+        merge.BackCommand.Execute(null);
+        Choose(merge, Ese);
+        await merge.CompareCommand.ExecuteAsync(null);
+        Assert.Equal("00_Merged_P", merge.PackageName);
+
+        // O aceite também era para aquele merge, ainda que o nome seja o mesmo.
+        Assert.True(merge.HasClash);
+        merge.Replaces = true;
+        merge.BackCommand.Execute(null);
+        merge.Candidates.Single(c => c.Item.Mod.Id == Med).IsChosen = false;
+        await merge.CompareCommand.ExecuteAsync(null);
+        Assert.True(merge.HasClash);
+        Assert.False(merge.Replaces);
+    }
+
     [Fact]
     public async Task Manter_o_jogo_e_valor_digitado_viram_escolhas()
     {

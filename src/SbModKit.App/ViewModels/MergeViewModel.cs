@@ -232,9 +232,18 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     private Task CompareAsync() => Shell.RunAsync("Comparando os mods com o jogo e entre si…", async cancellation =>
     {
         var plan = await Kit.PlanMergeAsync(new MergeRequest { Mods = [.. _all.Where(c => c.IsChosen).Select(c => c.Item.Mod)] }, cancellation);
+        if (_plan is not null && !NamesOf(_plan).SetEquals(NamesOf(plan)))
+        {
+            // O nome, e o aceite de passar por cima do que está lá, foram dados para outro merge.
+            PackageName = Edit.PackageName.DefaultMerge;
+            Replaces = false;
+        }
         Show(plan, Choices);
         IsReviewing = true;
     });
+
+    /// <summary>Os mods de um merge, pelo nome, como no aviso de nome repetido: instalado o pacote, eles mudam de pasta.</summary>
+    private static HashSet<string> NamesOf(MergePlan plan) => plan.Request.Mods.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     [RelayCommand]
     private void Back() => IsReviewing = false;
