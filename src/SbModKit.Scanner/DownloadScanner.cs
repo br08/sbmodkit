@@ -13,8 +13,10 @@ namespace SbModKit.Scanner;
 /// <param name="workDirectory">Onde criar a pasta temporária.</param>
 /// <param name="notify">Recebe o andamento, de tempos em tempos.</param>
 /// <param name="pages">As páginas do Nexus, que dão nome aos downloads.</param>
+/// <param name="given">Os nomes que o usuário deu, que valem no lugar dos das páginas.</param>
 public sealed class DownloadScanner(
-    Retoc retoc, Repak repak, IPackageIndex? vanilla, IModIndex known, IArchiveIndex archives, string workDirectory, Action<string>? notify = null, INexusPages? pages = null)
+    Retoc retoc, Repak repak, IPackageIndex? vanilla, IModIndex known, IArchiveIndex archives, string workDirectory, Action<string>? notify = null, INexusPages? pages = null,
+    GivenNames? given = null)
 {
     private const int Parallelism = 4;
 
@@ -74,7 +76,7 @@ public sealed class DownloadScanner(
             SavedAt = file.LastWriteTime,
             Title = ArchiveCatalog.TitleOf(file.Name),
             Archive = archive,
-            Mods = ModNames.Distinguish([.. mods.Select(m => new ModPackage
+            Mods = (given ?? GivenNames.None).ApplyTo(mods.Select(m => new ModPackage
             {
                 Id = m.Id,
                 Name = m.Name,
@@ -88,7 +90,7 @@ public sealed class DownloadScanner(
                 Config = m.Config,
                 Archive = archive,
                 Assets = [.. assets.GetValueOrDefault(m.Fingerprint, []).Select(a => PakModScanner.Classify(a, known))],
-            })]),
+            })),
             Others = [.. content.Files.Where(f => !own.Contains(f.Path))],
             Problem = content.Problem,
             Note = content.Problem is null && mods.Count == 0 ? ArchivedModFinder.DescribeOther(content.Files) : null,

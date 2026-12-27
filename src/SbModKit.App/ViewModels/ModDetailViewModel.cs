@@ -25,6 +25,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
         _shell = shell;
         _kit = kit;
         Item = item;
+        Rename = RenameOf(item.Mod);
         PackageName = Edit.PackageName.ForEdit(item.Mod.Name);
         Warnings.CollectionChanged += (_, _) =>
         {
@@ -41,6 +42,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(HasConfig));
         OnPropertyChanged(nameof(KeysText));
         if (oldValue is null) return;
+        Rename = RenameOf(newValue.Mod);
         foreach (var warning in oldValue.Warnings) Warnings.Remove(warning);
         for (var i = 0; i < newValue.Warnings.Count; i++) Warnings.Insert(i, newValue.Warnings[i]);
     }
@@ -53,6 +55,11 @@ public sealed partial class ModDetailViewModel : ObservableObject
 
     [ObservableProperty]
     public partial ModItem Item { get; set; }
+
+    [ObservableProperty]
+    public partial RenameViewModel Rename { get; set; }
+
+    private RenameViewModel RenameOf(ModPackage mod) => new(_shell, mod.Name, mod.Title, mod.CustomName, mod.PageName);
 
     public string FilesHeader => $"Arquivos que o mod traz ({Item.Mod.Assets.Count})";
 

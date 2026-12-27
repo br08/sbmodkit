@@ -288,6 +288,45 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         return mods.SelectAsync(mod);
     }
 
+    public async Task<bool> RenameAsync(string file, string? name)
+    {
+        SwitchPreview? preview = null;
+        if (!await RunAsync("Vendo o que muda…", async cancellation => preview = await _kit!.PlanRenameAsync(file, name, cancellation))) return false;
+        if (preview is not null)
+        {
+            Confirm(preview, "Mudando o nome…", $"O mod agora se chama {preview.NewName}, e a pasta dele também. Para voltar atrás, use Desfazer na tela Perfis.", () => NameLooseMods(file));
+            return false;
+        }
+        if (!await RunAsync("Mudando o nome…", cancellation => _kit!.RenameAsync(file, name, cancellation))) return false;
+        NameLooseMods(file);
+        Refresh();
+        if (Page is not null) await Page.ShowAsync();
+        return true;
+    }
+
+    private void NameLooseMods(string file)
+    {
+        // Os abertos de um arquivo não vêm da leitura da instalação.
+        for (var i = 0; i < _looseMods.Count; i++)
+        {
+            if (_looseMods[i].Name.Equals(file, StringComparison.OrdinalIgnoreCase)) _looseMods[i] = _looseMods[i] with { CustomName = _kit!.Names.GivenTo(file) };
+        }
+    }
+
+    public Task NameFoldersAsync() => RunAsync("Vendo o que muda…", async cancellation =>
+    {
+        var preview = await _kit!.PlanFoldersAsync(cancellation);
+        if (preview.Plan.Steps.Count == 0)
+        {
+            // A pasta mudou depois que a lista foi lida.
+            Refresh();
+            if (Page is not null) await Page.ShowAsync();
+            Tell("Não há nada a mover: a pasta de cada mod já tem o nome dele.");
+            return;
+        }
+        Confirm(preview, "Mudando o nome das pastas…", "A pasta de cada mod agora tem o nome dele. Para voltar atrás, use Desfazer na tela Perfis.");
+    });
+
     public async Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null)
     {
         var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
@@ -325,7 +364,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         async Task ConfirmAsync(InstallPlan plan)
         {
             if (!await WriteGameAsync("Instalando…", () => _kit!.InstallAsync(plan))) return;
-            await FinishAsync(Installed(plan));
+            await FinishAsync(Installed(plan, _kit!.Names));
         }
     }
 
@@ -394,7 +433,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     }
 
     /// <summary>O recado do fim da instalação. Numa reinstalação, diz o que foi feito da versão anterior.</summary>
-    private static string Installed(InstallPlan plan)
+    private static string Installed(InstallPlan plan, ModNames names)
     {
         var previous = plan switch
         {
@@ -402,7 +441,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             { UniqueFiles.Count: > 0 } => " A versão anterior foi apagada, sem cópia.",
             _ => "",
         };
-        return $"{plan.Package} foi instalado.{previous} Para voltar atrás, use Desfazer na tela Pacotes.";
+        return $"{names.OfPackage(plan.Package)} foi instalado.{previous} Para voltar atrás, use Desfazer na tela Pacotes.";
     }
 
     public Task RollbackAsync(string record) => RunAsync("Vendo o que há para desfazer…", async cancellation =>
@@ -425,13 +464,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             RollbackResult? result = null;
             if (!await WriteGameAsync("Desfazendo a instalação…", async () => result = await _kit!.RollbackAsync(record, plan))) return;
-            await FinishAsync(RolledBack(plan, result!));
+            await FinishAsync(RolledBack(plan, result!, _kit!.Names));
         }
     });
 
-    private static string RolledBack(InstallPlan plan, RollbackResult result)
+    private static string RolledBack(InstallPlan plan, RollbackResult result, ModNames names)
     {
-        var text = $"A instalação de {plan.Package} foi desfeita.";
+        var text = $"A instalação de {(plan.Archive is null ? names.OfPackage(plan.Package) : plan.Package)} foi desfeita.";
         if (plan.IsSameVersion) text += " O pacote continua no jogo, porque a versão anterior tem os mesmos arquivos de jogo.";
         if (plan.MissingFiles.Count > 0) text += " A versão anterior não voltou, porque não ficou uma cópia dela, e o pacote saiu do jogo.";
         if (plan.BackupDirectory is not null) text += $" A cópia {(plan.Archive is null ? "da versão instalada" : "do que foi instalado")} ficou em {plan.BackupDirectory}.";
@@ -475,13 +514,17 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public Task UndoSwitchAsync() => RunAsync("Vendo o que há para desfazer…", async cancellation =>
     {
         var preview = await _kit!.PlanSwitchBackAsync(cancellation);
-        var what = preview.Plan.IsToggle ? "mudança" : "troca";
-        Confirm(preview, $"Desfazendo a {what}…", $"A {what} foi desfeita: os mods estão como antes dela.");
+        var what = preview.Plan is { IsToggle: false, IsFolders: false } ? "troca" : "mudança";
+        Confirm(preview, $"Desfazendo a {what}…", $"A {what} foi desfeita: os mods estão como antes dela.", () =>
+        {
+            if (preview.Plan.Rename is { } rename) NameLooseMods(rename.File);
+        });
     });
 
     /// <param name="writing">O que aparece enquanto os arquivos são movidos.</param>
     /// <param name="done">O recado do fim.</param>
-    private void Confirm(SwitchPreview preview, string writing, string done)
+    /// <param name="finished">O que fazer antes de ler os mods de novo.</param>
+    private void Confirm(SwitchPreview preview, string writing, string done, Action? finished = null)
     {
         Notice = null;
         SwitchDialog = new SwitchViewModel(preview, new GameLayout(_kit!.GameFolder), ConfirmAsync, SaveAsync, () => SwitchDialog = null, _kit.Names);
@@ -490,6 +533,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             if (await WriteGameAsync(writing, () => _kit!.SwitchAsync(preview)))
             {
+                finished?.Invoke();
                 await FinishAsync(done);
                 return;
             }

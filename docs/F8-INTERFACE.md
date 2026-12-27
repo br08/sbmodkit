@@ -28,9 +28,9 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 
 ### Mods
 
-À esquerda, todos os mods instalados, com o nome da página deles no Nexus e o do arquivo embaixo ([F9](F9-DOWNLOADS.md#o-nome-de-cada-mod)). A busca aceita os dois. Os filtros separam os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz, os que hoje não têm efeito nenhum, os que têm avisos e os desligados. Um mod em que todos os arquivos perdem para outros mods ligados leva a marca **sem efeito hoje**. **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip, 7z ou rar, ou de um dos arquivos dele.
+À esquerda, todos os mods instalados, com o nome da página deles no Nexus e o do arquivo embaixo ([F9](F9-DOWNLOADS.md#o-nome-de-cada-mod)). A busca aceita os dois. Num mod que você renomeou, aparece o nome que você deu. Os filtros separam os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz, os que hoje não têm efeito nenhum, os que têm avisos e os desligados. Um mod em que todos os arquivos perdem para outros mods ligados leva a marca **sem efeito hoje**. Se há mods em pastas com outro nome, um aviso em cima da lista diz quantos são, e **Dar às pastas o nome dos mods…** mostra o plano para mudá-las ([F9](F9-DOWNLOADS.md#a-pasta-de-cada-mod)). **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip, 7z ou rar, ou de um dos arquivos dele.
 
-À direita, o que o mod escolhido muda. Abaixo do nome, uma linha diz em quantos arquivos dele vale outro mod, e qual. Ao lado do nome, **Desligar…** ou **Ligar…** abre a confirmação, com o que muda em outros mods, como os trajes que ficariam sem um arquivo ([F9-LIGAR.md](F9-LIGAR.md)). As mudanças aparecem nos mesmos grupos do `sbmod diff`:
+À direita, o que o mod escolhido muda. Abaixo do nome, uma linha diz em quantos arquivos dele vale outro mod, e qual. Ao lado do nome, **Renomear…** abre um campo para escolher como o mod aparece no programa, e dois cliques no próprio nome fazem o mesmo ([F9](F9-DOWNLOADS.md#dar-outro-nome-a-um-mod)). A pasta dele muda junto, depois de uma confirmação; os arquivos continuam com o nome deles. **Desligar…** ou **Ligar…** também abre a confirmação, com o que muda em outros mods, como os trajes que ficariam sem um arquivo ([F9-LIGAR.md](F9-LIGAR.md)). As mudanças aparecem nos mesmos grupos do `sbmod diff`:
 
 - Cada grupo tem uma chave. Desligar um grupo mostra na hora, em **Isso também desfaz**, o que precisa sair junto, como a mudança que cita uma linha que deixaria de existir.
 - O botão com o número de mudanças abre a lista delas, 50 por vez. Num valor simples, **Trocar valor** abre um campo para digitar outro.
@@ -75,13 +75,13 @@ Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: �
 
 ### Pacotes
 
-Os pacotes gerados, juntando a cópia da pasta de saída e a instalada: se estão instalados, se há uma versão mais nova para instalar e se foram feitos para outra versão do jogo. **Mudar a pasta…** escolhe onde os pacotes novos são gravados, sempre fora da pasta do jogo, e guarda a escolha no `settings.json`. Os pacotes que já estavam na pasta anterior ficam lá, e a tela só os mostra se estiverem instalados. **Refazer** faz o mesmo que o `sbmod rebase`: uma edição é refeita direto; um merge abre a revisão, com as decisões do manifesto já marcadas, porque pode haver conflitos novos.
+Os pacotes gerados, juntando a cópia da pasta de saída e a instalada: se estão instalados, se há uma versão mais nova para instalar e se foram feitos para outra versão do jogo. **Mudar a pasta…** escolhe onde os pacotes novos são gravados, sempre fora da pasta do jogo, e guarda a escolha no `settings.json`. Os pacotes que já estavam na pasta anterior ficam lá, e a tela só os mostra se estiverem instalados. **Refazer** faz o mesmo que o `sbmod rebase`: uma edição é refeita direto; um merge abre a revisão, com as decisões do manifesto já marcadas, porque pode haver conflitos novos. **Renomear…** muda o nome com que o pacote aparece, como na tela **Mods**, e o da pasta dele em `~mods`, se está instalado; os arquivos continuam com o nome deles.
 
 Embaixo, as instalações feitas pelo programa, com **Desfazer…**.
 
 ### Perfis
 
-Os conjuntos de mods guardados, com o que trocar para cada um faria e a marca **Em uso** no que está ligado. Se faltam mods de um perfil, ou se algum foi atualizado, a lista diz quais. Em cima, quantos mods estão ligados e um campo para guardar esse conjunto; um nome já usado pede **Guardar por cima dele**. A última mudança, seja uma troca de perfil ou um mod ligado ou desligado na tela **Mods**, tem **Desfazer…**, e cada perfil pode mudar de nome ou ser apagado, sem mexer nos mods.
+Os conjuntos de mods guardados, com o que trocar para cada um faria e a marca **Em uso** no que está ligado. Se faltam mods de um perfil, ou se algum foi atualizado, a lista diz quais. Em cima, quantos mods estão ligados e um campo para guardar esse conjunto; um nome já usado pede **Guardar por cima dele**. A última mudança, seja uma troca de perfil, um mod ligado, desligado ou renomeado, ou a mudança do nome das pastas, tem **Desfazer…**, e cada perfil pode mudar de nome ou ser apagado, sem mexer nos mods.
 
 **Trocar…** abre a confirmação, com o que entra, o que sai e cada arquivo, e só vale com **O jogo está fechado** marcado. Se o conjunto de agora não está em nenhum perfil, ela oferece guardá-lo antes. As regras da troca estão em [F9-PERFIS.md](F9-PERFIS.md).
 
@@ -105,6 +105,7 @@ Os mods que continuariam ligados e trazem arquivos do pacote aparecem com uma ca
 | Configurações | `%APPDATA%\SbModKit\settings.json` |
 | Registros das instalações | `%APPDATA%\SbModKit\instalacoes`. Os das versões anteriores, em `~mods_disabled`, continuam sendo lidos. |
 | Perfis | `%APPDATA%\SbModKit\perfis`, um arquivo por perfil |
+| Nomes que você deu aos mods e pacotes | `%APPDATA%\SbModKit\nomes.json` |
 | Erros que o programa não soube explicar | `%LOCALAPPDATA%\SbModKit\erros.log`. A janela mostra a mensagem e o caminho do arquivo, e continua aberta. |
 
 ## O que fica só na linha de comando

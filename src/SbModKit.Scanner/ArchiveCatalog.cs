@@ -13,6 +13,7 @@ public sealed partial class ArchiveCatalog
 {
     private readonly Dictionary<(string Name, long Size), List<SourceArchive>> _byContent = [];
     private readonly List<(string Key, SourceArchive Archive)> _byTitle = [];
+    private readonly List<(string Key, SourceArchive Archive)> _byPage = [];
 
     public static ArchiveCatalog Empty { get; } = new();
 
@@ -34,6 +35,7 @@ public sealed partial class ArchiveCatalog
             var entries = content.Files;
             var archive = Describe(file, DateOf(entries), pages);
             catalog._byTitle.Add((Simplify(TitleOf(archive.FileName)), archive));
+            if (archive.PageName is { } page) catalog._byPage.Add((Simplify(page), archive));
             foreach (var entry in entries)
             {
                 var key = (entry.Name.ToLowerInvariant(), entry.Size);
@@ -74,16 +76,19 @@ public sealed partial class ArchiveCatalog
 
     internal static DateTimeOffset? DateOf(IReadOnlyList<ArchivedFile> files) => files.Max(f => f.Date);
 
-    /// <summary>Procura primeiro pelo conteúdo, o nome e o tamanho exatos dentro do arquivo baixado, e só então pelo título.</summary>
+    /// <summary>
+    /// Procura primeiro pelo conteúdo, o nome e o tamanho exatos dentro do arquivo baixado, e só então pelo título e, por
+    /// último, pelo nome da página, que é o que o programa dá à pasta do mod.
+    /// </summary>
     public SourceArchive? Match(IReadOnlyList<FileInfo> modFiles, string modName, string modFolder)
     {
         var main = modFiles.FirstOrDefault(f => GameLayout.ActiveName(f.Name).EndsWith(".ucas", StringComparison.OrdinalIgnoreCase)) ?? modFiles.FirstOrDefault();
         if (main is not null && MatchContent(main) is { } exact) return exact;
-        foreach (var name in (string[])[modFolder, modName])
+        foreach (var (name, known) in new[] { (modFolder, _byTitle), (modName, _byTitle), (modFolder, _byPage) })
         {
             var wanted = Simplify(name);
             if (wanted.Length < 6) continue;
-            var found = _byTitle.Where(t => t.Key == wanted).Select(t => t.Archive).MaxBy(a => a.PublishedAt ?? DateTimeOffset.MinValue);
+            var found = known.Where(t => t.Key == wanted).Select(t => t.Archive).MaxBy(a => a.PublishedAt ?? DateTimeOffset.MinValue);
             if (found is not null) return found;
         }
         return null;

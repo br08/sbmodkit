@@ -26,7 +26,7 @@ internal sealed class DiskKit : FakeKit, IDisposable
         Directory.CreateDirectory(Game.Mods);
         _installer = new Installer(Game, FileHasher.Instance, _root.Combine("registros"));
         var advisor = new ToggleAdvisor(Game, _ => Task.FromResult<IPackageIndex>(new PackageIndex([])), (m, _) => Task.FromResult(m), (m, _) => Task.FromResult<IReadOnlySet<ulong>>(Uses.GetValueOrDefault(m.Fingerprint) ?? []));
-        _profiles = new ModProfiles(Game, _installer, new ProfileStore(_root.Combine("perfis")), (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>(Scan()), advisor);
+        _profiles = new ModProfiles(Game, _installer, new ProfileStore(_root.Combine("perfis")), (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>(Scan()), advisor, SetName);
         _downloads = new DownloadInstaller(
             Game, _installer, FileHasher.Instance, advisor, _root.Combine("cache"), (file, _) => Task.FromResult(Downloads.Single(d => d.File == file.FullName)), token => ScanAsync(true, token));
     }
@@ -45,7 +45,34 @@ internal sealed class DiskKit : FakeKit, IDisposable
     public override Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation) =>
         Mods.Count > 0 ? base.ScanAsync(refresh, cancellation) : Task.FromResult(new Inventory(Game, Samples.Build, Scan(), []));
 
-    private List<ModPackage> Scan() => [.. DiskMods.Scan(Game).Select(m => m with { Assets = AssetsOf(m.Fingerprint) })];
+    private List<ModPackage> Scan() => [.. new GivenNames(Given).ApplyTo(DiskMods.Scan(Game).Select(m => m with
+    {
+        Assets = AssetsOf(m.Fingerprint),
+        Archive = Pages.TryGetValue(m.Name, out var page) ? new SourceArchive("baixado.zip", null, null) { PageName = page } : null,
+    }))];
+
+    /// <summary>O nome da página do Nexus de cada mod, pelo nome do arquivo.</summary>
+    public Dictionary<string, string> Pages { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public override ModNames Names => new(Scan().OrderByDescending(m => m.Enabled), new GivenNames(Given));
+
+    private void SetName(string file, string? name)
+    {
+        if (name is null) Given.Remove(file);
+        else Given[file] = name;
+    }
+
+    public override async Task<SwitchPreview?> PlanRenameAsync(string file, string? name, CancellationToken cancellation)
+    {
+        var (before, after) = (Given.GetValueOrDefault(file), GivenNameStore.Clean(name));
+        var names = new Dictionary<string, string>(Given, StringComparer.OrdinalIgnoreCase);
+        names.Remove(file);
+        if (after is not null) names[file] = after;
+        var preview = await _profiles.PlanRenameAsync(new NameChange(file, before, after), new GivenNames(names), cancellation);
+        return preview.Plan.Steps.Count == 0 ? null : preview;
+    }
+
+    public override Task<SwitchPreview> PlanFoldersAsync(CancellationToken cancellation) => _profiles.PlanFoldersAsync(cancellation);
 
     private ProvidedAsset[] AssetsOf(string fingerprint) =>
         [.. Brings.GetValueOrDefault(fingerprint, []).Select(a => new ProvidedAsset(a.GamePath, a.GamePath, a.Id, "SkeletalMesh", false, 1000, false, $"{fingerprint}-{a.Id}"))];
@@ -98,7 +125,7 @@ internal sealed class DiskKit : FakeKit, IDisposable
     public override async Task<InstallPreview> PlanInstallAsync(string package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
     {
         var manifest = BuildManifest.Load(Path.Combine(package, BuildManifest.FileName));
-        var plan = await _installer.PlanAsync(package, manifest, alsoDisable, method, backupFolder, cancellation);
+        var plan = await _installer.PlanAsync(package, manifest, alsoDisable, method, backupFolder, cancellation, Given.GetValueOrDefault(manifest.Package));
         return new InstallPreview { Plan = plan, Manifest = manifest, Overlapping = InstallPreview.FindOverlapping(plan, manifest, Overlapping), NotInstalled = [] };
     }
 

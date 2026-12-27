@@ -176,7 +176,7 @@ internal sealed class DownloadInstaller(
                 places[file] = Path.Combine(i.ToString(), name);
                 files.Add(new ExtractedFile(Path.Combine(folder, places[file]), PathIn(mod, file)));
             }
-            extracted.Add(new ExtractedMod(mod.Id, mod.Name, mod.Kind, files));
+            extracted.Add(new ExtractedMod(mod.Id, mod.Name, mod.Kind, files) { Title = mod.Title });
         }
 
         DeleteLeftovers(folder);

@@ -9,8 +9,9 @@ namespace SbModKit.Scanner;
 /// <param name="known">Mods já lidos antes; sem ele, tudo é lido de novo.</param>
 /// <param name="archives">Arquivos baixados já abertos antes; sem ele, todos são abertos de novo.</param>
 /// <param name="pages">As páginas do Nexus, que dão nome aos mods; sem elas, vale o nome dos arquivos.</param>
+/// <param name="given">Os nomes que o usuário deu, que valem no lugar dos das páginas.</param>
 public sealed class GameScanner(
-    Retoc retoc, Repak repak, IFileHasher hasher, IPackageIndex? vanilla = null, IModIndex? known = null, IArchiveIndex? archives = null, INexusPages? pages = null)
+    Retoc retoc, Repak repak, IFileHasher hasher, IPackageIndex? vanilla = null, IModIndex? known = null, IArchiveIndex? archives = null, INexusPages? pages = null, GivenNames? given = null)
 {
     public async Task<Inventory> ScanAsync(GameLayout game, GameBuild build, string? downloadsDirectory = null, CancellationToken cancellation = default)
     {
@@ -22,7 +23,7 @@ public sealed class GameScanner(
             Task.Run(() => new RuntimeModScanner(hasher, catalog).ScanAsync(game, cancellation), cancellation),
             Task.Run(() => PaksAsync(game.DisabledMods, logicMods: false, enabled: false), cancellation));
 
-        var mods = ModNames.Distinguish([.. results.SelectMany(r => r.Mods)]);
+        var mods = (given ?? GivenNames.None).ApplyTo(results.SelectMany(r => r.Mods));
         var warnings = results.SelectMany(r => r.Warnings).ToList();
         foreach (var copies in mods.Where(m => m.IsMergeable && m.Enabled).GroupBy(m => m.Fingerprint).Where(g => g.Count() > 1))
         {
@@ -41,6 +42,6 @@ public sealed class GameScanner(
     public async Task<IReadOnlyList<ModPackage>> ScanFolderAsync(string folder, CancellationToken cancellation = default)
     {
         var scan = await new PakModScanner(retoc, repak, vanilla, known, Task.FromResult(ArchiveCatalog.Empty)).ScanAsync(folder, logicMods: false, enabled: true, cancellation);
-        return [.. scan.Mods.Select(m => PakModScanner.IsLogicMod(m.Name, m.Assets) ? m with { Kind = ModKind.LogicMod } : m)];
+        return (given ?? GivenNames.None).ApplyTo(scan.Mods.Select(m => PakModScanner.IsLogicMod(m.Name, m.Assets) ? m with { Kind = ModKind.LogicMod } : m));
     }
 }

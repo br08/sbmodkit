@@ -24,7 +24,7 @@ public sealed record SwitchPlan
 {
     /// <summary>
     /// O perfil que passa a valer. Ao desfazer uma troca, o perfil dela, que deixa de valer. Vazio se o usuário só ligou ou
-    /// desligou mods.
+    /// desligou mods, ou se só mudam as pastas deles.
     /// </summary>
     public required string Profile { get; init; }
 
@@ -59,7 +59,13 @@ public sealed record SwitchPlan
     public IReadOnlyList<string> EmptyFolders { get; init; } = [];
 
     /// <summary>Liga e desliga mods avulsos, sem um perfil.</summary>
-    public bool IsToggle => Profile.Length == 0;
+    public bool IsToggle => Profile.Length == 0 && !IsFolders;
+
+    /// <summary>Só muda o nome das pastas dos mods, que passa a ser o deles. Os ligados continuam ligados.</summary>
+    public bool IsFolders { get; init; }
+
+    /// <summary>A mudança de nome que pede a da pasta; nula se o plano é de outro tipo ou de todas as pastas.</summary>
+    public NameChange? Rename { get; init; }
 
     /// <summary>O plano desfaz uma troca.</summary>
     public bool IsUndo { get; init; }
@@ -71,5 +77,5 @@ public sealed record SwitchPlan
 
     /// <summary>Código que confirma exatamente este plano, como o <see cref="InstallPlan.Code"/>.</summary>
     public string Code => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-        $"troca\n{Profile}\n{IsUndo}\n{string.Join('\n', Steps.Select(s => $"{s.Source}|{s.Target}").Concat(Missing.Select(m => "falta|" + m)).Concat(Changed.Select(m => "mudou|" + m)))}")).AsSpan(0, 4));
+        $"troca\n{Profile}\n{IsUndo}\n{(Rename is null ? "" : $"{Rename.File}|{Rename.To}\n")}{string.Join('\n', Steps.Select(s => $"{s.Source}|{s.Target}").Concat(Missing.Select(m => "falta|" + m)).Concat(Changed.Select(m => "mudou|" + m)))}")).AsSpan(0, 4));
 }

@@ -10,7 +10,7 @@ The program's interface, its messages and the documents in `docs/` are in Portug
 
 - **Inventory** of the installed mods (paks, LogicMods, UE4SS, CPS) and of the files that more than one of them ships, LogicMods included, showing which mod currently wins for each file and which mods have no effect at all.
 - **Downloads:** what is inside each downloaded zip, 7z and rar: the mods, whether they are already installed, and which mods they would compete with for files. You can install the ones you choose, or compare, edit and merge a mod straight from the archive. The downloads folder is only ever read.
-- **Real mod names:** mods are shown under the name of their Nexus Mods page, with the file name below it, because file names like `59WDblck_P` say little. The names come from your downloads folder and the public Nexus API, and are kept in the cache.
+- **Real mod names:** mods are shown under the name of their Nexus Mods page, with the file name below it, because file names like `59WDblck_P` say little. The names come from your downloads folder and the public Nexus API, and are kept in the cache. **Renomear…** ("Rename…") gives any mod, or a package you built, a name of your own. Each mod's folder in `~mods` has that same name; the files keep theirs, because profiles, packages and the load order depend on them.
 - **Explained diff:** what a mod changes, in groups that explain the effect in the game, such as "when the shield runs out, EVE's outfit changes".
 - **Broken references:** points out changes that refer to shows or other files that exist neither in the game nor in the mod. When merging, `--ignore-suspect` or the **Ignorar…** ("Ignore…") checkbox leaves them out.
 - **Editing:** a version of the mod without some of the groups, or with different values. Whatever depends on what you turned off is removed with it.
@@ -62,6 +62,8 @@ dotnet run --project src/SbModKit.Cli -- <command>
 |---|---|
 | `scan` | Inventory of the mods, of the files that more than one ships and of which mod currently wins; points out mods with no effect at all. For UE4SS scripts, shows their settings and keys, and points out keys used by more than one. |
 | `downloads [file]` | What is inside the downloaded archives, with the reason for each one that couldn't be read; or the mods in one of them, with the assets of each. For a script, says whether only its settings differ from the installed one and which keys it would share with a mod that is on. |
+| `rename <mod> "<name>"` | Sets the name the program shows for an installed mod or a package you built. If its folder in `~mods` has to change too, shows the plan and only renames once confirmed. The files keep their names. `--reset` goes back to the Nexus or file name. |
+| `folders` | Shows the plan and, once confirmed, gives each mod's folder in `~mods` and `~mods_disabled` the name of the mod. Warns you when the new folder order changes which mod wins. To undo, use `profile undo`. |
 | `diff <mod>` | What a mod changes, in explained groups. Here and in the commands below, the mod can be the path of a zip, 7z, rar or `.utoc` that isn't installed; for an archive with several mods, `Cores.zip/Azul_P` picks one. |
 | `conflicts [mods…]` | What the mods compete for, which one currently wins and what a merge would combine on its own. Includes LogicMods, which are only compared by content. |
 | `edit <mod> --off <group> --set <entry=value>` | Builds a version of the mod without some of the groups or with different values. With neither option, builds the mod with only its malformed cells repaired. |
@@ -70,7 +72,7 @@ dotnet run --project src/SbModKit.Cli -- <command>
 | `install <package or archive>` | Shows the plan and, once confirmed, installs a package you built, or mods from a downloaded zip, 7z or rar. For an archive with several mods, `--mod <name>` picks which ones and `--all` takes every one that isn't installed yet. `--disable <mod>` also turns off an installed mod. `--disable-method move\|rename\|zip` sets how the replaced mods are disabled (default: `move`). |
 | `rollback [package]` | Lists the installations made, or undoes the most recent one of a package or downloaded archive; also accepts the path of the installation record. |
 | `toggle --off <mod> --on <mod>` | Shows the plan and, once confirmed, turns mods in `~mods` off and on. Warns you which other mods use the one being turned off and which mod wins afterwards. To undo, use `profile undo`. |
-| `profile` | Lists the profiles and what switching to each would do. `save <name>` stores the mods that are on now, `use <name>` shows the plan and, once confirmed, switches, and `undo` reverts the last switch or the last `toggle`; `rename` and `delete` only affect the profile. |
+| `profile` | Lists the profiles and what switching to each would do. `save <name>` stores the mods that are on now, `use <name>` shows the plan and, once confirmed, switches, and `undo` reverts the last switch, `toggle`, `folders` or folder-changing `rename`; `rename` and `delete` only affect the profile. |
 | `vanilla build` | Extracts the game's tables to the cache. |
 | `lab prioridade` | Builds the paks for the priority test. |
 | `lab ordem` | Builds the paks and the script for the test of which mod wins in the cases the priority test didn't cover. |

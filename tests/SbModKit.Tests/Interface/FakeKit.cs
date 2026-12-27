@@ -49,7 +49,27 @@ internal class FakeKit : IModKit
 
     public List<ModPackage> Mods { get; } = [];
 
-    public ModNames Names => new(Mods);
+    /// <summary>Os nomes que o usuário deu, pelo nome do arquivo.</summary>
+    public Dictionary<string, string> Given { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public virtual ModNames Names => new(Mods, new GivenNames(Given));
+
+    public virtual Task RenameAsync(string file, string? name, CancellationToken cancellation)
+    {
+        // Como o workspace: um nome longo demais é recusado.
+        if (name?.Length > GivenNameStore.MaxLength) throw new WorkspaceException("O nome é longo demais.");
+        if (GivenNameStore.Clean(name) is { } given) Given[file] = given;
+        else Given.Remove(file);
+        var named = new GivenNames(Given).ApplyTo(Mods);
+        Mods.Clear();
+        Mods.AddRange(named);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Sem um disco, nenhuma pasta muda junto; no <see cref="DiskKit"/>, sim.</summary>
+    public virtual Task<SwitchPreview?> PlanRenameAsync(string file, string? name, CancellationToken cancellation) => Task.FromResult<SwitchPreview?>(null);
+
+    public virtual Task<SwitchPreview> PlanFoldersAsync(CancellationToken cancellation) => throw new NotSupportedException();
 
     public Dictionary<string, GroupedDiff> Diffs { get; } = [];
 

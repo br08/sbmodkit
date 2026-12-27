@@ -174,9 +174,9 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
         IsEmpty = Profiles.Count == 0;
         CurrentText = TextOf(view);
         LastSwitchText = view.LastSwitch is { } last
-            ? $"{(last.Record.IsToggle ? ToggleText.Done(last.Record.Mods, Kit.Names) : $"Para o perfil {last.Record.Profile}")}, em {last.Record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}.{(last.Problem is null ? "" : " " + last.Problem)}"
+            ? $"{(last.Record.IsFolders ? FolderText.Done(last.Record, Kit.Names) : last.Record.IsToggle ? ToggleText.Done(last.Record.Mods, Kit.Names) : $"Para o perfil {last.Record.Profile}")}, em {last.Record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}.{(last.Problem is null ? "" : " " + last.Problem)}"
             : null;
-        LastSwitchTitle = view.LastSwitch?.Record.IsToggle == true ? "Última mudança" : "Última troca";
+        LastSwitchTitle = view.LastSwitch?.Record is { IsToggle: false, IsFolders: false } ? "Última troca" : "Última mudança";
         CanUndo = view.LastSwitch is { Problem: null };
         // Um perfil pode ter sido apagado ou mudado de nome desde que o nome foi digitado.
         CheckClash();

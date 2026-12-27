@@ -25,13 +25,23 @@ public sealed partial class PackageItem : ObservableObject
         _kit = kit;
         _ready = ready;
         _installed = installed;
+        Rename = new RenameViewModel(shell, File, Name, kit.Names.GivenTo(File));
     }
 
     private GeneratedPackage Latest => _ready is null || _installed?.Manifest.CreatedAt > _ready.Manifest.CreatedAt ? _installed! : _ready;
 
     private BuildManifest Manifest => Latest.Manifest;
 
-    public string Name => Manifest.Package;
+    /// <summary>O nome dos arquivos dele. É o que identifica o pacote ao gerar de novo e ao instalar.</summary>
+    private string File => Manifest.Package;
+
+    /// <summary>O nome que o usuário deu ou, sem ele, o do arquivo.</summary>
+    public string Name => _kit.Names.OfPackage(File);
+
+    /// <summary>O nome do arquivo, embaixo do outro; nulo se o de cima já é ele.</summary>
+    public string? FileName => Name == File ? null : File;
+
+    public RenameViewModel Rename { get; }
 
     public string Contents => (Manifest.Kind == PackageKind.Edit ? "Versão editada de " : "Junta ") + string.Join(", ", _kit.Names.ListOf(Manifest.Inputs.Select(i => i.Mod)));
 
@@ -72,15 +82,15 @@ public sealed partial class PackageItem : ObservableObject
         if (plan.Reverted.Count > 0) notes.Insert(0, $"{Counted.Of(plan.Reverted.Count, "mudança ficou de fora porque só desfaria", "mudanças ficaram de fora porque só desfariam")} a atualização do jogo.");
         if (plan.Merge is { } merge)
         {
-            _shell.ReviewMerge(merge, plan.Choices, Name);
+            _shell.ReviewMerge(merge, plan.Choices, File);
             _shell.Tell(string.Join(' ', ["Confira o merge refeito e gere o pacote.", .. notes]));
             return;
         }
         // Refazer é gerar de novo este mesmo pacote, ainda que o mod dele tenha mudado de nome. Uma cópia que o usuário
         // guardou com o mesmo nome fica: sem o pedido dele, a geração recusa e diz por quê.
-        var isBackup = _kit.FindPackageClash(Name, PackageKind.Edit, [plan.Edit!.Mod.Id])?.SavedAt is not null;
+        var isBackup = _kit.FindPackageClash(File, PackageKind.Edit, [plan.Edit!.Mod.Id])?.SavedAt is not null;
         if (plan.Edit.FixedCells.Count > 0) notes.Add($"{Counted.Of(plan.Edit.FixedCells.Count, "célula malformada do mod saiu consertada", "células malformadas do mod saíram consertadas")}.");
-        var built = await _kit.BuildEditAsync(plan.Edit!, Name, replace: !isBackup, cancellation);
+        var built = await _kit.BuildEditAsync(plan.Edit!, File, replace: !isBackup, cancellation);
         _shell.Refresh();
         await _shell.InstallAsync(built.Directory, notes);
     });
@@ -89,7 +99,8 @@ public sealed partial class PackageItem : ObservableObject
 /// <summary>Uma instalação feita pelo programa.</summary>
 public sealed partial class InstallationItem(IShell shell, string path, InstallRecord record, ModNames names) : ObservableObject
 {
-    public string Package => record.Package;
+    /// <summary>O pacote instalado, com o nome que o usuário deu a ele, ou o arquivo baixado de onde vieram os mods.</summary>
+    public string Package => record.Archive is null ? names.OfPackage(record.Package) : record.Package;
 
     public string Text => $"{record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}" + (record.Archive is null ? "" : " · mods baixados") + (record.Disabled.Count == 0 ? "" : $" · tirou {string.Join(", ", names.ListOf(record.Disabled))}");
 

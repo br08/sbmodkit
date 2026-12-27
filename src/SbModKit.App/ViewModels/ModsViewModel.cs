@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SbModKit.App.Services;
 using SbModKit.Core.Domain;
+using SbModKit.Install;
 
 namespace SbModKit.App.ViewModels;
 
@@ -33,6 +34,10 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
     [ObservableProperty]
     public partial string Summary { get; set; } = "";
 
+    /// <summary>Quantos mods estão numa pasta com outro nome; nulo se nenhum.</summary>
+    [ObservableProperty]
+    public partial string? FoldersText { get; set; }
+
     protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os mods instalados…", async cancellation =>
     {
         var inventory = await Kit.ScanAsync(refresh, cancellation);
@@ -55,6 +60,8 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
         Summary = Counted.Of(inventory.Mods.Count, "mod", "mods")
             + (sharing == 0 ? "" : $"; {sharing} trazem arquivos que outro também traz")
             + (idle == 0 ? "" : $"; {Counted.Of(idle, "não tem efeito hoje", "não têm efeito hoje")}");
+        var misplaced = inventory.Mods.Count(Installer.IsInOtherFolder);
+        FoldersText = misplaced == 0 ? null : $"{Counted.Of(misplaced, "mod está numa pasta", "mods estão em pastas")} com outro nome.";
         if (Detail is { } open)
         {
             // Uma instalação pode ter mudado o mod de pasta, sem mudar o que há nele.
@@ -91,6 +98,10 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
         Detail = item is null ? null : new ModDetailViewModel(Shell, Kit, item);
         _ = Detail?.LoadAsync();
     }
+
+    /// <summary>Dá à pasta de cada mod o nome dele, depois de o usuário ver o plano e confirmar.</summary>
+    [RelayCommand]
+    private Task NameFoldersAsync() => Shell.NameFoldersAsync();
 
     /// <summary>Abre um mod que não está instalado.</summary>
     [RelayCommand]

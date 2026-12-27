@@ -56,6 +56,16 @@ public class JsonOutputTests
         Assert.False(mod.TryGetProperty("title", out _));
     }
 
+    [Fact]
+    public void O_scan_diz_o_nome_que_o_usuario_deu_sem_trocar_o_do_arquivo()
+    {
+        var mods = Scan(Script("Luz", CtrlF10) with { CustomName = "Luz na Eve" }, Script("Outro", CtrlF10)).GetProperty("mods").EnumerateArray().ToList();
+
+        Assert.Equal(("Luz", "Luz na Eve"), (mods[0].GetProperty("name").GetString(), mods[0].GetProperty("customName").GetString()));
+        Assert.False(mods[1].TryGetProperty("customName", out _));
+        Assert.False(mods[0].TryGetProperty("knownName", out _));
+    }
+
     private const string CtrlF10 = "RegisterKeyBind(Key.F10, {ModifierKey.CONTROL}, function() end)";
 
     /// <summary>A tecla tem os mesmos nomes que em <c>config.keys</c>, e mais o texto que se mostra a quem lê.</summary>

@@ -37,9 +37,10 @@ public class DownloadInstallScreenTests
         screen.Pump();
 
         screen.Click(screen.Button("Instalar…"));
+        await screen.WaitAsync();
 
         var dialog = shell.Dialog!;
-        Assert.Equal([("Traje_P", true, "entra em ~mods/Traje de Noite")], dialog.Lines.Select(l => (l.Mod, l.IsEntering, l.Text.Replace('\\', '/'))));
+        Assert.Equal([("Traje_P", true, "entra em ~mods/Traje_P")], dialog.Lines.Select(l => (l.Mod, l.IsEntering, l.Text.Replace('\\', '/'))));
         Assert.Equal("Nenhum mod instalado muda: os arquivos do download só são copiados, e a tela Pacotes desfaz a instalação.", dialog.Promise);
         Assert.False(dialog.HasRivals);
         Assert.Empty(dialog.Notes);
@@ -55,7 +56,7 @@ public class DownloadInstallScreenTests
 
         Assert.Null(shell.Dialog);
         Assert.Equal(new Notice("O Traje_P foi instalado. Para voltar atrás, use Desfazer em Traje de Noite, na tela Pacotes.", false), shell.Notice);
-        Assert.Equal("traje.pak", File.ReadAllText(Path.Combine(kit.Game.Mods, "Traje de Noite", "Traje_P.pak")));
+        Assert.Equal("traje.pak", File.ReadAllText(Path.Combine(kit.Game.Mods, "Traje_P", "Traje_P.pak")));
         // A tela já mostra a situação de agora, e não oferece instalar de novo.
         Assert.Equal((false, "instalado"), (downloads.Detail!.CanInstall, Assert.Single(downloads.Detail.Mods).State));
 
@@ -66,7 +67,7 @@ public class DownloadInstallScreenTests
         Assert.Equal("Traje de Noite", installation.Package);
         Assert.EndsWith(" · mods baixados", installation.Text);
         await installation.UndoCommand.ExecuteAsync(null);
-        Assert.Equal("é apagado de ~mods/Traje de Noite; o arquivo baixado continua na pasta de downloads", Assert.Single(shell.Dialog!.Lines).Text.Replace('\\', '/'));
+        Assert.Equal("é apagado de ~mods/Traje_P; o arquivo baixado continua na pasta de downloads", Assert.Single(shell.Dialog!.Lines).Text.Replace('\\', '/'));
         Assert.False(shell.Dialog.NeedsBackupChoice);
         screen.Save("10h-downloads-desfazer");
         shell.Dialog.IsGameClosed = true;
@@ -82,7 +83,7 @@ public class DownloadInstallScreenTests
         using var kit = new DiskKit();
         kit.Brings["azul"] = kit.Brings["rosa"] = kit.Brings["antigo"] = [(Hair, 1)];
         kit.Brings["luva"] = [(Dress, 2)];
-        DiskMods.Add(kit.Game, "Meu cabelo/Outro_P", "antigo");
+        DiskMods.Add(kit.Game, "Seu cabelo/Outro_P", "antigo");
         DiskMods.Add(kit.Game, "Cabelos/Luva_P", "luva");
         kit.AddDownload("Cabelos-12-1-0-1755820800.zip", 5, [("Azul/Azul_P", "azul"), ("Rosa/Rosa_P", "rosa"), ("Luva_P", "luva")], "leia.txt");
         var (shell, downloads, screen) = await OpenAsync(kit);
@@ -102,21 +103,22 @@ public class DownloadInstallScreenTests
         screen.Save("10i-downloads-marcar");
 
         screen.Click(screen.Button("Instalar 1 marcado…"));
+        await screen.WaitAsync();
 
         var dialog = shell.Dialog!;
         var rival = Assert.Single(dialog.Rivals);
         Assert.Equal(("Outro_P", false, "Se ficar ligado, vale o mod baixado nos arquivos em comum."), (rival.Name, rival.IsLeaving, rival.Effect));
         Assert.False(dialog.ShowsMethods);
         rival.IsLeaving = true;
-        screen.Pump();
+        await screen.WaitAsync();
         Assert.Equal([("Outro_P", false), ("Rosa_P", true)], dialog.Lines.Select(l => (l.Mod, l.IsEntering)));
         Assert.True(dialog.ShowsMethods);
         screen.Save("10j-downloads-instalar-com-rival");
         dialog.IsGameClosed = true;
         await dialog.ConfirmCommand.ExecuteAsync(null);
 
-        Assert.Equal(["Cabelos/Luva_P", "Cabelos/Rosa_P"], DiskMods.Scan(kit.Game).Where(m => m.Enabled).Select(m => m.Id));
-        Assert.Equal(["Meu cabelo/Outro_P"], DiskMods.Scan(kit.Game).Where(m => !m.Enabled).Select(m => m.Id));
+        Assert.Equal(["Cabelos/Luva_P", "Rosa_P/Rosa_P"], DiskMods.Scan(kit.Game).Where(m => m.Enabled).Select(m => m.Id));
+        Assert.Equal(["Seu cabelo/Outro_P"], DiskMods.Scan(kit.Game).Where(m => !m.Enabled).Select(m => m.Id));
         screen.AssertNoBindingErrors();
     }
 
@@ -124,7 +126,7 @@ public class DownloadInstallScreenTests
     public async Task Outra_versao_do_mod_aparece_desmarcada_e_so_sai_se_o_usuario_marcar()
     {
         using var kit = new DiskKit();
-        DiskMods.Add(kit.Game, "Traje/Traje_P", "versão 1");
+        DiskMods.Add(kit.Game, "Traje_P/Traje_P", "versão 1");
         kit.AddDownload("Traje-12-2-0-1755820800.zip", 5, [("Traje_P", "versão 2")]);
         var (shell, downloads, screen) = await OpenAsync(kit);
         using var _ = screen;
@@ -134,14 +136,14 @@ public class DownloadInstallScreenTests
         var rival = Assert.Single(shell.Dialog!.Rivals);
         Assert.Equal((false, "É outra versão de um dos mods que entram. Se ficar ligado, valem os dois: eles não têm nenhum arquivo em comum."), (rival.IsLeaving, rival.Effect));
         // O lugar dela está ocupado: sem marcá-la, a nova iria para outra pasta.
-        Assert.Equal("entra em ~mods/Traje (2)", Assert.Single(shell.Dialog.Lines).Text.Replace('\\', '/'));
+        Assert.Equal("entra em ~mods/Traje_P (2)", Assert.Single(shell.Dialog.Lines).Text.Replace('\\', '/'));
         rival.IsLeaving = true;
-        screen.Pump();
-        Assert.Equal(["sai de ~mods e vai para ~mods_disabled", "entra em ~mods/Traje"], shell.Dialog.Lines.Select(l => l.Text.Replace('\\', '/')));
+        await screen.WaitAsync();
+        Assert.Equal(["sai de ~mods e vai para ~mods_disabled", "entra em ~mods/Traje_P"], shell.Dialog.Lines.Select(l => l.Text.Replace('\\', '/')));
         shell.Dialog.IsGameClosed = true;
         await shell.Dialog.ConfirmCommand.ExecuteAsync(null);
 
-        Assert.Equal([("Traje/Traje_P", "versão 2", true), ("Traje/Traje_P", "versão 1", false)], DiskMods.Scan(kit.Game).OrderByDescending(m => m.Enabled).Select(m => (m.Id, m.Fingerprint, m.Enabled)));
+        Assert.Equal([("Traje_P/Traje_P", "versão 2", true), ("Traje_P/Traje_P", "versão 1", false)], DiskMods.Scan(kit.Game).OrderByDescending(m => m.Enabled).Select(m => (m.Id, m.Fingerprint, m.Enabled)));
     }
 
     [AvaloniaFact]
@@ -159,6 +161,7 @@ public class DownloadInstallScreenTests
         screen.Save("10k-downloads-ligar");
 
         screen.Click(screen.Button("Ligar…"));
+        await screen.WaitAsync();
 
         Assert.NotNull(shell.SwitchDialog);
         Assert.Null(shell.Dialog);
@@ -213,7 +216,7 @@ public class DownloadInstallScreenTests
 
         var dialog = shell.Dialog!;
         Assert.StartsWith("3 arquivos não existem iguais em nenhum outro lugar (Traje_P.pak, Traje_P.ucas, Traje_P.utoc): mudaram depois da instalação, ou Traje-12-1-0-1755820800.zip não está mais", dialog.BackupOffer);
-        Assert.Equal("é apagado de ~mods/Traje, e não fica outra cópia", Assert.Single(dialog.Lines).Text.Replace('\\', '/'));
+        Assert.Equal("é apagado de ~mods/Traje_P, e não fica outra cópia", Assert.Single(dialog.Lines).Text.Replace('\\', '/'));
         dialog.IsGameClosed = true;
         Assert.False(dialog.ConfirmCommand.CanExecute(null));
         screen.Save("10m-downloads-desfazer-sem-copia");

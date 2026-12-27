@@ -171,6 +171,28 @@ public sealed class ToggleAdvisorTests : IDisposable
         Assert.StartsWith("O Traje_P, que continua ligado,", Assert.Single(await NotesAsync(off: ["Base_P"])));
     }
 
+    [Fact]
+    public void Mudar_as_pastas_diz_so_onde_deixa_de_valer_o_mesmo_mod()
+    {
+        Add("A/Azul_P", [("/Game/1", 1), ("/Game/2", 2)]);
+        Add("B/Rosa_P", [("/Game/1", 1), ("/Game/2", 2), ("/Game/3", 3), ("/Game/5", 5)]);
+        Add("C/Verde_P", [("/Game/3", 3), ("/Game/4", 4)]);
+        // O número no nome do arquivo conta antes da pasta.
+        Add("D/Forte_9_P", [("/Game/4", 4)]);
+        Add("Desligado_P", [("/Game/1", 1)], disabled: true);
+
+        Assert.Equal(["Em 2 arquivos, passa a valer o Hair no lugar do Zebra, por causa da ordem das pastas. O Zebra deixa de ter efeito no jogo."], FolderNotes(("Azul_P", "Zebra"), ("Rosa_P", "Hair")));
+        // O Rosa_P ainda vale no arquivo que só ele traz.
+        Assert.Equal(["Em 1 arquivo, passa a valer o Alface no lugar do Rosa_P, por causa da ordem das pastas."], FolderNotes(("Azul_P", "Aa"), ("Rosa_P", "Rosa_P"), ("Verde_P", "Alface")).Where(n => n.Contains("Alface")));
+        // Nomes novos na mesma ordem, e um mod de número maior no fim da lista: vale quem já valia.
+        Assert.Empty(FolderNotes(("Azul_P", "F1"), ("Rosa_P", "F2"), ("Verde_P", "F3"), ("Forte_9_P", "Z"), ("Desligado_P", "0")));
+
+        // Dois com o mesmo conteúdo: tanto faz qual vale.
+        _brings["B/Rosa_P"] = [.. _brings["B/Rosa_P"].Zip((string[])["a", "b", "c", "d"], (a, h) => a with { ContentHash = h })];
+        _brings["A/Azul_P"] = [.. _brings["A/Azul_P"].Zip((string[])["a", "b"], (a, h) => a with { ContentHash = h })];
+        Assert.Empty(FolderNotes(("Azul_P", "Zebra"), ("Rosa_P", "Hair"), ("Verde_P", "Ilha")));
+    }
+
     /// <summary>O que o kit e a linha de comando dizem, com um mod e com vários.</summary>
     [Fact]
     public void As_frases_do_que_muda()
@@ -202,6 +224,13 @@ public sealed class ToggleAdvisorTests : IDisposable
     {
         var mods = Scan();
         return _advisor.FindNotesAsync(Plan(mods, off, on), mods, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Os avisos de dar às pastas estes nomes.</summary>
+    private IReadOnlyList<string> FolderNotes(params (string File, string Name)[] names)
+    {
+        var mods = new GivenNames(names.ToDictionary(n => n.File, n => n.Name)).ApplyTo(Scan());
+        return ToggleAdvisor.FindFolderNotes(_game, _installer.PlanFolders(mods), mods);
     }
 
     private void Switch(string[]? off = null, string[]? on = null)

@@ -13,8 +13,8 @@ namespace SbModKit.App.ViewModels;
 public sealed record SwitchGroup(string Title, string Mods);
 
 /// <summary>
-/// O plano de uma troca de perfil, de ligar ou desligar mods, ou de desfazer uma dessas mudanças. Como na instalação, nada é escrito na pasta do jogo até o usuário
-/// ver o plano, dizer que fechou o jogo e confirmar (§4.2, regra 1).
+/// O plano de uma troca de perfil, de ligar ou desligar mods, de dar às pastas o nome deles, ou de desfazer uma dessas
+/// mudanças. Como na instalação, nada é escrito na pasta do jogo até o usuário ver o plano, dizer que fechou o jogo e confirmar (§4.2, regra 1).
 /// </summary>
 /// <param name="root">Pasta do jogo, para encurtar os caminhos.</param>
 /// <param name="save">Guarda o conjunto de agora com um nome; falso se não conseguiu.</param>
@@ -25,6 +25,9 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
 
     public string Title => _plan switch
     {
+        { IsFolders: true, IsUndo: true } => _plan.Rename is null ? "Desfazer a mudança do nome das pastas" : "Desfazer a mudança de nome",
+        { Rename: { } rename } => $"Mudar o nome do {names.Of(rename.File)} para {preview.NewName}",
+        { IsFolders: true } => "Dar às pastas o nome dos mods",
         { IsToggle: true, IsUndo: true } => "Desfazer a última mudança",
         { IsToggle: true } => ToggleText.ToDo(_plan.Mods, names),
         { IsUndo: true } => "Desfazer a troca de perfil",
@@ -34,6 +37,8 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     public string Action => _plan switch
     {
         { IsUndo: true } => "Desfazer",
+        { Rename: not null } => "Mudar o nome",
+        { IsFolders: true } => "Mudar as pastas",
         { IsToggle: false } => "Trocar",
         _ => _plan.Count(SwitchChange.Enters) > 0 ? "Ligar" : "Desligar",
     };
@@ -55,6 +60,7 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     /// mod só: o título já diz qual é.
     /// </summary>
     public IReadOnlyList<SwitchGroup> Groups { get; } = preview.Plan is { IsToggle: true, IsUndo: false, Mods.Count: 1 } ? [] :
+        preview.Plan.IsFolders ? [GroupOfFolders(FolderText.Lines(preview.Plan, game))] :
     [
         .. from kind in new[] { SwitchChange.Enters, SwitchChange.Moves, SwitchChange.Leaves }
            let mods = preview.Plan.Mods.Where(m => m.Change == kind).Select(m => m.Mod).ToList()
@@ -69,7 +75,7 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     public string FilesText { get; } = string.Join('\n', preview.Plan.Moves.Select(m => $"{Path.GetRelativePath(game.Paks, m.Source)}  →  {Path.GetRelativePath(game.Paks, m.Target)}")
         .Concat(preview.Plan.EmptyFolders.Select(f => $"tira a pasta vazia {Path.GetRelativePath(game.Paks, f)}")));
 
-    public string Promise => _plan.IsUndo ? ToggleText.UndoPromise : _plan.IsToggle ? ToggleText.Promise
+    public string Promise => _plan.IsFolders ? FolderText.Promise : _plan.IsUndo ? ToggleText.UndoPromise : _plan.IsToggle ? ToggleText.Promise
         : "Nenhum arquivo é apagado: o que sai vai para ~mods_disabled, e a tela Perfis desfaz a troca.";
 
     /// <summary>O conjunto de agora se perderia depois de outra troca: a janela oferece guardá-lo.</summary>
@@ -101,6 +107,8 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
 
     [RelayCommand]
     private void Cancel() => close();
+
+    private static SwitchGroup GroupOfFolders(IReadOnlyList<string> lines) => new(Counted.Of(lines.Count, "pasta muda de nome", "pastas mudam de nome"), string.Join('\n', lines));
 
     /// <summary>Um aviso só para todos: um perfil antigo pode ter dezenas de mods faltando.</summary>
     /// <param name="missing">Todos com um arquivo compactado, ou todos sem.</param>

@@ -1,5 +1,6 @@
 using System.CommandLine;
 using SbModKit.Core.Domain;
+using SbModKit.Install;
 using Spectre.Console;
 
 namespace SbModKit.Cli.Commands;
@@ -76,13 +77,14 @@ internal static class ScanCommand
         }
         PrintOverlaps(inventory);
         PrintKeyClashes(inventory);
+        if (inventory.Mods.Count(Installer.IsInOtherFolder) is > 0 and var misplaced) AnsiConsole.MarkupLineInterpolated($"[yellow]{MergeReport.Count(misplaced, "mod está numa pasta", "mods estão em pastas")} com outro nome.[/] Para dar às pastas o nome dos mods: sbmod folders");
         PrintWarnings(inventory);
     }
 
     private static void PrintMod(ModPackage mod)
     {
         var notes = new List<string>();
-        if (mod.PageName is { } page) notes.Add(page);
+        if (mod.KnownName is { } name) notes.Add(name);
         if (mod.Assets.Count > 0) notes.Add($"{mod.Assets.Count} asset{(mod.Assets.Count > 1 ? "s" : "")}");
         if (mod.Detail is not null) notes.Add(mod.Detail);
         if (mod.Archive?.PublishedAt is { } date) notes.Add($"publicado em {date:yyyy-MM-dd}");

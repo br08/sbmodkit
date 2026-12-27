@@ -18,9 +18,11 @@ namespace SbModKit.Tests.Interface;
 internal sealed class Screen : IDisposable
 {
     private readonly BindingErrors _errors = new();
+    private readonly ShellViewModel _shell;
 
     public Screen(ShellViewModel shell, int width = 1280, int height = 820)
     {
+        _shell = shell;
         Logger.Sink = _errors;
         Window = new MainWindow { DataContext = shell, Width = width, Height = height };
         Window.Show();
@@ -46,6 +48,21 @@ internal sealed class Screen : IDisposable
         }
     }
 
+    /// <summary>
+    /// Espera a operação que um clique ou uma escolha começou. Planejar uma instalação lê arquivos fora da thread da tela, e
+    /// num computador ocupado o plano chega depois.
+    /// </summary>
+    public async Task WaitAsync()
+    {
+        do
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+        while (_shell.IsBusy);
+        Pump();
+    }
+
     public string Save(string name)
     {
         Pump();
@@ -65,14 +82,22 @@ internal sealed class Screen : IDisposable
     public Button Button(string text) => Find<Button>(b => b.Content is string content && content == text);
 
     /// <summary>Clica no meio do controle, como o mouse faria: se algo estiver por cima, é esse algo que recebe o clique.</summary>
-    public void Click(Control control)
+    public void Click(Control control) => Click(control, times: 1);
+
+    /// <summary>Clica duas vezes seguidas no meio do controle.</summary>
+    public void DoubleClick(Control control) => Click(control, times: 2);
+
+    private void Click(Control control, int times)
     {
         control.BringIntoView();
         Pump();
         var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window) ?? throw new InvalidOperationException("O controle não está na janela.");
         Window.MouseMove(center);
-        Window.MouseDown(center, MouseButton.Left);
-        Window.MouseUp(center, MouseButton.Left);
+        for (var i = 0; i < times; i++)
+        {
+            Window.MouseDown(center, MouseButton.Left);
+            Window.MouseUp(center, MouseButton.Left);
+        }
         Pump();
     }
 

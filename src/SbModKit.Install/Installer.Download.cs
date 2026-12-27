@@ -11,23 +11,25 @@ namespace SbModKit.Install;
 public sealed record ExtractedFile(string Source, string Path);
 
 /// <param name="Id">O caminho do mod dentro do arquivo baixado, sem extensão.</param>
-public sealed record ExtractedMod(string Id, string Name, ModKind Kind, IReadOnlyList<ExtractedFile> Files);
+public sealed record ExtractedMod(string Id, string Name, ModKind Kind, IReadOnlyList<ExtractedFile> Files)
+{
+    /// <summary>O nome com que ele vai aparecer no programa, que é o da pasta dele; nulo para usar o do download.</summary>
+    public string? Title { get; init; }
+}
 
 /// <summary>Os mods escolhidos de um arquivo baixado, prontos para copiar.</summary>
 /// <param name="Archive">O arquivo baixado.</param>
-/// <param name="Title">O nome do download, que vira o da pasta dos paks.</param>
+/// <param name="Title">O nome do download.</param>
 public sealed record ExtractedDownload(string Archive, string Sha256, string Title, IReadOnlyList<ExtractedMod> Mods);
 
 /// <summary>
-/// Instalar mods baixados, como estão. Cada tipo tem o seu lugar: os em pak, uma pasta com o nome do download em
+/// Instalar mods baixados, como estão. Cada tipo tem o seu lugar: os em pak, uma pasta com o nome do mod em
 /// <c>~mods</c>; os Blueprints, uma em <c>LogicMods</c>, onde o UE4SS só olha o primeiro nível de pastas; os scripts, uma com
 /// o nome deles entre os do UE4SS; os plugins, a pasta do CPS. O plano é executado por <see cref="Execute"/> e desfeito por
 /// <see cref="Rollback"/>, como o de um pacote.
 /// </summary>
 public sealed partial class Installer
 {
-    private const string InvalidInNames = "<>:\"/\\|?*";
-
     /// <summary>Monta o plano sem tocar em nada.</summary>
     /// <param name="disable">Mods instalados que o usuário quer desligar, como outra versão de um dos que entram.</param>
     /// <param name="method">Como eles deixam de valer.</param>
@@ -55,7 +57,7 @@ public sealed partial class Installer
         }
         return new InstallPlan
         {
-            Package = FolderName(download.Title), Steps = steps, Disabled = [.. disable.Select(m => m.Id)], Method = method, EmptyFolders = WillBeEmpty(FoldersLeftBy(steps), steps),
+            Package = ModFolder.NameFor(download.Title), Steps = steps, Disabled = [.. disable.Select(m => m.Id)], Method = method, EmptyFolders = WillBeEmpty(FoldersLeftBy(steps), steps),
             Archive = download.Archive, ArchiveSha256 = download.Sha256,
         };
     }
@@ -65,19 +67,22 @@ public sealed partial class Installer
     private IEnumerable<(ExtractedMod Mod, ExtractedFile File, string Target)> PlacesOf(ExtractedDownload download, Func<string, bool> isTaken)
     {
         var places = new List<(ExtractedMod Mod, ExtractedFile File, string Target)>();
-        foreach (var (root, mods) in new[]
-                 {
-                     (game.Mods, download.Mods.Where(m => m.Kind is ModKind.Zen or ModKind.LegacyPak).ToList()),
-                     (game.LogicMods, download.Mods.Where(m => m.Kind == ModKind.LogicMod).ToList()),
-                 })
+        if (download.Mods.Where(m => m.Kind == ModKind.LogicMod).GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } twice)
         {
+            throw new InstallException($"Há dois Blueprints chamados {twice.Key}, e o UE4SS só carregaria um. Escolha um deles.");
+        }
+        // Os de mesmo nome, como os de uma página só, ficam na mesma pasta.
+        foreach (var group in download.Mods.Where(m => m.Kind is ModKind.Zen or ModKind.LegacyPak or ModKind.LogicMod)
+                     .GroupBy(m => (Root: m.Kind == ModKind.LogicMod ? game.LogicMods : game.Mods, Folder: ModFolder.NameFor(m.Title ?? download.Title).ToUpperInvariant())))
+        {
+            var (root, mods) = (group.Key.Root, group.ToList());
+            var name = ModFolder.NameFor(mods[0].Title ?? download.Title);
             // Dois mods com o mesmo nome, em pastas diferentes do download, continuam em pastas diferentes.
             var repeated = mods.GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (repeated.Count > 0 && root == game.LogicMods) throw new InstallException($"Há dois Blueprints chamados {repeated.First()}, e o UE4SS só carregaria um. Escolha um deles.");
-            for (var n = 1; mods.Count > 0; n++)
+            for (var n = 1; ; n++)
             {
-                var folder = Path.Combine(root, FolderName(download.Title) + (n == 1 ? "" : $" ({n})"));
-                var found = mods.SelectMany(m => m.Files.Select(f => (m, f, Path.Combine([folder, .. repeated.Contains(m.Name) ? m.Id.Split('/')[..^1].Select(FolderName) : [], SafeName(f.Path)])))).ToList();
+                var folder = Path.Combine(root, ModFolder.Numbered(name, n));
+                var found = mods.SelectMany(m => m.Files.Select(f => (m, f, Path.Combine([folder, .. repeated.Contains(m.Name) ? m.Id.Split('/')[..^1].Select(ModFolder.NameFor) : [], SafeName(f.Path)])))).ToList();
                 if (found.Select(f => f.Item3).Distinct(StringComparer.OrdinalIgnoreCase).Count() < found.Count) throw new InstallException($"Dois dos mods escolhidos em {download.Title} iriam para o mesmo lugar. Instale um de cada vez.");
                 // Outro mod do mesmo download pode já estar na pasta; ela só não serve se o nome de um arquivo está ocupado.
                 if (found.Any(f => isTaken(f.Item3))) continue;
@@ -88,7 +93,7 @@ public sealed partial class Installer
         foreach (var mod in download.Mods.Where(m => m.Kind == ModKind.Ue4ssLua))
         {
             if (!Directory.Exists(game.Ue4ssMods)) throw new InstallException($"O {mod.Name} precisa do UE4SS, e não achei a pasta {game.Ue4ssMods}. Instale o UE4SS antes.");
-            var folder = Path.Combine(game.Ue4ssMods, FolderName(mod.Name));
+            var folder = Path.Combine(game.Ue4ssMods, ModFolder.NameFor(mod.Name));
             if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) throw new InstallException($"Já existe a pasta {folder}, com arquivos dentro. Tire-a de lá antes.");
             places.AddRange(mod.Files.Select(f => (mod, f, Path.Combine([folder, .. f.Path.Split('/').Select(SafeName)]))));
         }
@@ -126,18 +131,8 @@ public sealed partial class Installer
         return (steps, changed.Count < unique.Count && IsSame(record.Archive!, record.ArchiveSha256) ? changed : unique);
     }
 
-    /// <summary>
-    /// O nome de uma pasta feito de um texto que veio do download. O Windows não aceita alguns caracteres, e tira os pontos
-    /// e os espaços do fim.
-    /// </summary>
-    private static string FolderName(string text)
-    {
-        var name = string.Concat(text.Select(c => char.IsControl(c) || InvalidInNames.Contains(c) ? '_' : c)).Trim().TrimEnd('.', ' ');
-        return name.Length > 0 ? name : "Mod";
-    }
-
     /// <summary>O nome de um arquivo tem de ficar igual ao do download; se ele sairia da pasta ou mudaria, não serve.</summary>
-    private static string SafeName(string name) => name.Length > 0 && FolderName(name) == name
+    private static string SafeName(string name) => name.Length > 0 && ModFolder.NameFor(name) == name
         ? name
         : throw new InstallException($"O download tem um arquivo com um nome que o Windows não aceita: \"{name}\". Nada foi instalado.");
 }

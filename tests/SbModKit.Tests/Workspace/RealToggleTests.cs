@@ -11,7 +11,7 @@ namespace SbModKit.Tests.Workspace;
 [Trait("Categoria", "Integração")]
 public class RealToggleTests(GameFixture fixture)
 {
-    private const string Skin = "9_Stellar Blade Panties Remover/AA_SBPR_MANDATORY_P";
+    private const string Skin = "AA_SBPR_MANDATORY_P";
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
@@ -22,7 +22,7 @@ public class RealToggleTests(GameFixture fixture)
         fixture.RequireInstalled(Skin);
         var workspace = await fixture.OpenWorkspaceAsync();
         var mod = await workspace.FindToToggleAsync("AA_SBPR_MANDATORY", isOn: false, Cancellation);
-        Assert.Equal(Skin, mod.Id);
+        Assert.Equal(Skin, mod.Name);
 
         var preview = await workspace.Profiles.PlanToggleAsync([new ModToggle(mod, false)], Cancellation);
 
@@ -41,10 +41,9 @@ public class RealToggleTests(GameFixture fixture)
     [Fact]
     public async Task O_mod_e_achado_pelo_nome_ou_pelo_caminho_e_o_que_nao_da_e_recusado_com_o_motivo()
     {
-        fixture.RequireInstalled(Skin);
+        var path = Path.ChangeExtension(fixture.RequireInstalled(Skin), ".pak");
         var workspace = await fixture.OpenWorkspaceAsync();
-        var path = Path.Combine(fixture.ModsDirectory, Skin.Replace('/', Path.DirectorySeparatorChar) + ".pak");
-        Assert.Equal(Skin, (await workspace.FindToToggleAsync(path, isOn: false, Cancellation)).Id);
+        Assert.Equal(Skin, (await workspace.FindToToggleAsync(path, isOn: false, Cancellation)).Name);
         // Já está ligado: o plano sai vazio.
         Assert.Empty((await workspace.Profiles.PlanToggleAsync([new ModToggle(await workspace.FindToToggleAsync(Skin, isOn: true, Cancellation), true)], Cancellation)).Plan.Steps);
 

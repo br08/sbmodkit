@@ -29,6 +29,18 @@ public interface IShell
     /// <summary>Abre a tela de mods neste mod, com o que ele muda. Um de um download entra em <see cref="LooseMods"/>.</summary>
     Task ShowModAsync(ModPackage mod);
 
+    /// <summary>
+    /// Muda o nome com que um mod, ou um pacote gerado, aparece em todas as telas. Se a pasta dele muda junto, mostra o
+    /// plano, e os dois só mudam se o usuário confirmar.
+    /// </summary>
+    /// <param name="file">O nome dos arquivos dele, sem extensão.</param>
+    /// <param name="name">Nulo para voltar ao da página do Nexus ou ao do arquivo.</param>
+    /// <returns>Verdadeiro se já mudou; falso se falhou ou se espera a confirmação.</returns>
+    Task<bool> RenameAsync(string file, string? name);
+
+    /// <summary>Mostra o que dar à pasta de cada mod o nome dele faria e, se o usuário confirmar, faz.</summary>
+    Task NameFoldersAsync();
+
     /// <summary>Mostra o plano de instalação de um pacote e, se o usuário confirmar, o executa.</summary>
     /// <param name="notes">O que o usuário deve saber sobre o pacote antes de instalar.</param>
     Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null);

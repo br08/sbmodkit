@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             x:Class="SbModKit.App.Views.RenameView"
+             x:DataType="vm:RenameViewModel"
+             IsVisible="{Binding IsOpen}">
+  <StackPanel Spacing="6" Margin="0,4,0,8">
+    <TextBox Name="Box" Text="{Binding NewName}" MaxLength="{x:Static vm:RenameViewModel.MaxLength}" AutomationProperties.Name="Nome novo">
+      <TextBox.KeyBindings>
+        <KeyBinding Gesture="Enter" Command="{Binding SaveCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding GoBackCommand}" />
+      </TextBox.KeyBindings>
+    </TextBox>
+    <TextBlock Classes="muted small wrap" Text="{Binding Hint}" />
+    <WrapPanel ItemSpacing="8" LineSpacing="6">
+      <Button Classes="accent" Command="{Binding SaveCommand}">Guardar o nome</Button>
+      <Button Classes="quiet" Command="{Binding GoBackCommand}">Deixar como está</Button>
+      <Button Classes="quiet" Command="{Binding RestoreCommand}" Content="{Binding RestoreText}" IsVisible="{Binding CanRestore}" ToolTip.Tip="{Binding RestoreTip}" />
+    </WrapPanel>
+  </StackPanel>
+</UserControl>

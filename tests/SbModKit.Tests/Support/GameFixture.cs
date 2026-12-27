@@ -45,6 +45,8 @@ public sealed class GameFixture
             Output = Path.Combine(WorkDirectory, "saida"),
             // Os testes não dependem da internet.
             Nexus = false,
+            // Nem dos nomes que o usuário deu aos mods dele.
+            NamesFile = Path.Combine(WorkDirectory, "nomes.json"),
         }));
 
         var tools = Path.Combine(RepositoryRoot, "tools");
@@ -99,22 +101,34 @@ public sealed class GameFixture
     public string RequireMod(string mod)
     {
         RequireGame();
-        var path = InstalledPath(mod);
-        if (File.Exists(path)) return path;
+        if (InstalledPath(mod) is { } path) return path;
         string? downloaded;
-        lock (_downloads) downloaded = FindInDownloads(Path.GetFileName(path));
+        lock (_downloads) downloaded = FindInDownloads(NameOf(mod));
         Assert.SkipWhen(downloaded is null, $"O mod {mod} não está instalado nem entre os downloads.");
         return downloaded;
     }
 
     /// <summary>Pula o teste se o mod não estiver na pasta do jogo.</summary>
-    public void RequireInstalled(string mod)
+    /// <returns>Caminho do .utoc dele.</returns>
+    public string RequireInstalled(string mod)
     {
         RequireGame();
-        Assert.SkipUnless(File.Exists(InstalledPath(mod)), $"O mod {mod} não está instalado.");
+        var path = InstalledPath(mod);
+        Assert.SkipWhen(path is null, $"O mod {mod} não está instalado.");
+        return path;
     }
 
-    private string InstalledPath(string mod) => Path.Combine(ModsDirectory, mod.Replace('/', Path.DirectorySeparatorChar) + ".utoc");
+    /// <summary>
+    /// O .utoc do mod em <c>~mods</c>; nulo se ele não está lá. A pasta tem o nome com que o usuário vê o mod, e ele pode
+    /// mudar: se não é a de <paramref name="mod"/>, vale o arquivo de mesmo nome em qualquer outra.
+    /// </summary>
+    private string? InstalledPath(string mod)
+    {
+        var usual = Path.Combine(ModsDirectory, mod.Replace('/', Path.DirectorySeparatorChar) + ".utoc");
+        return File.Exists(usual) ? usual : Directory.EnumerateFiles(ModsDirectory, NameOf(mod), SearchOption.AllDirectories).Order(StringComparer.Ordinal).FirstOrDefault();
+    }
+
+    private static string NameOf(string mod) => mod[(mod.LastIndexOf('/') + 1)..] + ".utoc";
 
     public async Task<ModPackage> RequireModAsync(string mod)
     {

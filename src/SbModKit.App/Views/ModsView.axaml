@@ -15,6 +15,12 @@
         <TextBox Name="Search" PlaceholderText="Buscar pelo nome do mod ou do arquivo" Text="{Binding Query}" />
         <ComboBox ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter}" HorizontalAlignment="Stretch" />
         <TextBlock Classes="muted small wrap" Text="{Binding Summary}" />
+        <Border Classes="warning" IsVisible="{Binding FoldersText, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="wrap" Text="{Binding FoldersText}" />
+            <Button Command="{Binding NameFoldersCommand}" ToolTip.Tip="Dar à pasta de cada mod em ~mods e ~mods_disabled o nome dele">Dar às pastas o nome dos mods…</Button>
+          </StackPanel>
+        </Border>
       </StackPanel>
       <ListBox Name="List" Classes="mods" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
         <ListBox.ItemTemplate>

@@ -59,7 +59,7 @@ public sealed class ToggleAdvisor(
                 notes.Add($"Não consegui ver o que há no {mod.Label}, e não sei dizer que outros mods mudam com ele: {e.Message}");
             }
             // No lugar em que ele vai ficar, que é o que decide quem vale.
-            return mod with { Id = Path.ChangeExtension(GameLayout.RelativeTo(game.Mods, target), null).Replace('\\', '/'), Enabled = true, Assets = opened.Assets };
+            return mod with { Id = IdOf(game, target), Enabled = true, Assets = opened.Assets };
         }
     }
 
@@ -85,6 +85,39 @@ public sealed class ToggleAdvisor(
             .. entering.SelectMany(m => DescribeRivals(m, others)),
         ];
     }
+
+    /// <summary>
+    /// Em que arquivos deixa de valer o mesmo mod quando as pastas mudam de nome: entre mods com o mesmo final, vale o que
+    /// vem primeiro em ordem alfabética, e a pasta conta antes do nome do arquivo.
+    /// </summary>
+    /// <param name="mods">Todos os mods da instalação, como estão antes do plano.</param>
+    public static IReadOnlyList<string> FindFolderNotes(GameLayout game, SwitchPlan plan, IReadOnlyList<ModPackage> mods)
+    {
+        var targets = plan.Moves.ToDictionary(m => m.Source, m => m.Target, StringComparer.OrdinalIgnoreCase);
+        var before = mods.Where(m => m.Enabled && m.Assets.Count > 0).ToList();
+        var after = before.Select(m => m.Files.Select(targets.GetValueOrDefault).FirstOrDefault(t => t is not null) is { } target ? m with { Id = IdOf(game, target) } : m).ToList();
+        var original = after.Zip(before).ToDictionary<(ModPackage First, ModPackage Second), object, ModPackage>(p => p.First, p => p.Second, ReferenceEqualityComparer.Instance);
+        var winners = Inventory.OverlapsOf(before).ToDictionary(e => e.GamePath, e => LoadOrder.Of(e).Winner, StringComparer.OrdinalIgnoreCase);
+        var overlaps = Inventory.OverlapsOf(after);
+        var (lossesBefore, lossesAfter) = (LoadOrder.LossesOf(Inventory.OverlapsOf(before)), LoadOrder.LossesOf(overlaps));
+        var changes = overlaps.Where(e => !IsSame(e)).Select(e => (Before: winners[e.GamePath], After: LoadOrder.Of(e)))
+            .Where(c => c.Before is not null && (c.After.Winner is null || !ReferenceEquals(original[c.After.Winner], c.Before))).ToList();
+        return
+        [
+            .. from change in changes
+               group change by (change.Before, change.After.Winner, change.After.Doubt) into same
+               orderby same.Count() descending, same.Key.Before!.Label
+               let files = same.Count() == 1 ? "1 arquivo" : $"{same.Count()} arquivos"
+               let loser = after.Find(m => ReferenceEquals(original[m], same.Key.Before))!
+               let isIdle = lossesAfter.GetValueOrDefault(loser.Id)?.HasNoEffect == true && lossesBefore.GetValueOrDefault(same.Key.Before!.Id)?.HasNoEffect != true
+               select same.Key.Winner is { } winner
+                   ? $"Em {files}, passa a valer o {winner.Label} no lugar do {loser.Label}, por causa da ordem das pastas.{(isIdle ? $" O {loser.Label} deixa de ter efeito no jogo." : "")}"
+                   : $"Em {files}, deixa de dar para saber se vale o {loser.Label}: {same.Key.Doubt}.",
+        ];
+    }
+
+    /// <summary>O ID de um mod em <c>~mods</c>, pelo lugar de um dos arquivos dele.</summary>
+    private static string IdOf(GameLayout game, string file) => Path.ChangeExtension(GameLayout.RelativeTo(game.Mods, file), null).Replace('\\', '/');
 
     /// <summary>Os mods que continuam ligados e usam um arquivo que só um dos que saem traz.</summary>
     private async Task<IReadOnlyList<string>> FindStrandedAsync(IReadOnlyList<ModPackage> leaving, IReadOnlyList<ModPackage> after, HashSet<ulong> provided, CancellationToken cancellation)
