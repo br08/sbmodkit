@@ -210,8 +210,7 @@ public class ScreenTests
         screen.Click(screen.Button("Desfazer…"));
         var dialog = shell.Dialog!;
         Assert.Equal("Desfazer a instalação", dialog.Title);
-        Assert.False(screen.Find<Button>(b => b.Content is string text && text == "Desfazer").IsEffectivelyEnabled);
-        screen.Click(screen.Find<CheckBox>(c => c.DataContext == dialog));
+        Assert.Empty(kit.RolledBack);
         screen.Click(screen.Find<Button>(b => b.Content is string text && text == "Desfazer"));
         Assert.Equal(["/r1.sbmodkit.json"], kit.RolledBack);
         screen.AssertNoBindingErrors();
@@ -247,9 +246,8 @@ public class ScreenTests
         var (screen, shell, kit) = await OpenAsync();
         using var _ = screen;
         await shell.InstallAsync("/saida/ZZ_Merged_P");
-        shell.Dialog!.IsGameClosed = true;
         kit.Gate = new TaskCompletionSource();
-        var installing = shell.Dialog.ConfirmCommand.ExecuteAsync(null);
+        var installing = shell.Dialog!.ConfirmCommand.ExecuteAsync(null);
 
         screen.Window.Close();
         Assert.True(screen.Window.IsVisible);

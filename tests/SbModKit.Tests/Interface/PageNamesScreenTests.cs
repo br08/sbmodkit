@@ -129,8 +129,7 @@ public class PageNamesScreenTests
         await shell.ToggleModAsync(Long, isOn: false);
         Assert.Equal($"Desligar o {Hair}", shell.SwitchDialog?.Title);
         screen.Save("65-nomes-desligar");
-        shell.SwitchDialog!.IsGameClosed = true;
-        await shell.SwitchDialog.ConfirmCommand.ExecuteAsync(null);
+        await shell.SwitchDialog!.ConfirmCommand.ExecuteAsync(null);
         Assert.StartsWith($"O {Hair} foi desligado.", shell.Notice?.Text);
 
         // Vários de uma vez: os da mesma página aparecem juntos, com o que os distingue.

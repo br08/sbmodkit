@@ -21,7 +21,7 @@ public class InstallScreenTests
     }
 
     [Fact]
-    public async Task So_instala_depois_de_dizer_que_o_jogo_esta_fechado_e_confirmar()
+    public async Task So_instala_depois_de_confirmar()
     {
         var (shell, kit, _) = await OpenAsync();
         await shell.InstallAsync("/saida/ZZ_Merged_P", ["2 mudanças ficaram de fora."]);
@@ -31,9 +31,8 @@ public class InstallScreenTests
         Assert.Equal("move SB/Content/Paks/~mods/A_P.pak  →  SB/Content/Paks/~mods_disabled/A_P.pak.disabled", dialog.FilesText.Split('\n')[0]);
         Assert.Equal("Ver cada arquivo (7)", dialog.FilesHeader);
         Assert.Equal(["2 mudanças ficaram de fora."], dialog.Notes);
-        Assert.False(dialog.ConfirmCommand.CanExecute(null));
+        Assert.Empty(kit.Installed);
 
-        dialog.IsGameClosed = true;
         Assert.True(dialog.ConfirmCommand.CanExecute(null));
         var shown = dialog.Plan;
         await dialog.ConfirmCommand.ExecuteAsync(null);
@@ -64,9 +63,50 @@ public class InstallScreenTests
         Assert.Equal(["A_P vira A_P.zip, na mesma pasta", "B_P vira B_P.zip, na mesma pasta", "ZZ_Merged_P entra em ~mods"], dialog.Lines.Select(l => $"{l.Mod} {l.Text}"));
         Assert.Equal("compacta SB/Content/Paks/~mods/A_P.pak  →  SB/Content/Paks/~mods/A_P.zip", dialog.FilesText.Split('\n')[0]);
         Assert.Contains("zip relido e conferido", dialog.Promise);
-        dialog.IsGameClosed = true;
         await dialog.ConfirmCommand.ExecuteAsync(null);
         Assert.Equal(DisableMethod.Zip, Assert.Single(kit.Installed).Method);
+    }
+
+    [Fact]
+    public async Task Com_o_jogo_aberto_avisa_e_nao_instala_nem_desfaz()
+    {
+        var (shell, kit, platform) = await OpenAsync();
+        var warning = new Notice("O Stellar Blade está aberto, e nada foi mudado. Feche o jogo e confirme de novo.", IsError: true);
+        platform.IsGameRunning = true;
+        await shell.InstallAsync("/saida/ZZ_Merged_P");
+        var dialog = shell.Dialog!;
+        // O aviso só vem de quem tenta instalar.
+        Assert.Null(dialog.Notice);
+
+        await dialog.ConfirmCommand.ExecuteAsync(null);
+        Assert.Empty(kit.Installed);
+        Assert.Same(dialog, shell.Dialog);
+        Assert.Equal(warning, dialog.Notice);
+        Assert.True(shell.CanClose());
+
+        // Refazer o plano tira o aviso, e tentar de novo, com o jogo ainda aberto, o traz de volta.
+        dialog.IsZip = true;
+        await Task.Yield();
+        Assert.Null(dialog.Notice);
+        await dialog.ConfirmCommand.ExecuteAsync(null);
+        Assert.Equal(warning, dialog.Notice);
+        Assert.Empty(kit.Installed);
+
+        platform.IsGameRunning = false;
+        await dialog.ConfirmCommand.ExecuteAsync(null);
+        Assert.Single(kit.Installed);
+        Assert.Null(shell.Dialog);
+        Assert.StartsWith("ZZ_Merged_P foi instalado.", shell.Notice?.Text);
+
+        platform.IsGameRunning = true;
+        kit.Installations.Add(("/registro.sbmodkit.json", new InstallRecord { Package = "ZZ_Merged_P", StartedAt = DateTimeOffset.Now, FinishedAt = DateTimeOffset.Now, Disabled = ["A_P"], Steps = Samples.InstallPlan("ZZ_Merged_P", kit.Mods[0]).Steps }));
+        await shell.RollbackAsync("/registro.sbmodkit.json");
+        await shell.Dialog!.ConfirmCommand.ExecuteAsync(null);
+        Assert.Empty(kit.RolledBack);
+        Assert.Equal(warning, shell.Dialog.Notice);
+        // Desistir leva o aviso junto.
+        shell.Dialog.CancelCommand.Execute(null);
+        Assert.Null(shell.Notice);
     }
 
     [Fact]
@@ -88,7 +128,6 @@ public class InstallScreenTests
     {
         var dialog = new InstallViewModel("Instalar no jogo", "Instalar", "/jogo", _ => Task.CompletedTask, () => { }) { MethodChanged = () => Task.CompletedTask };
         dialog.Show(Samples.InstallPlan("ZZ_Merged_P", Samples.Mod("A_P")));
-        dialog.IsGameClosed = true;
         Assert.True(dialog.ConfirmCommand.CanExecute(null));
 
         // Enquanto o plano novo não chega, o que está na tela é o do método anterior.
@@ -156,7 +195,6 @@ public class InstallScreenTests
         Assert.Contains(dialog.Lines, l => l.Mod == "A_P" && l.IsEntering);
         Assert.Empty(kit.RolledBack);
 
-        dialog.IsGameClosed = true;
         await dialog.ConfirmCommand.ExecuteAsync(null);
 
         Assert.Equal(["/registro.sbmodkit.json"], kit.RolledBack);
@@ -217,7 +255,6 @@ public class InstallScreenTests
         Assert.Contains(dialog.Lines, l => l.Mod == "A_P" && l.IsEntering && l.Text == "sai de A_P.zip e volta a valer");
         Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && !l.IsEntering && l.Text == "é apagado de ~mods; a pasta de saída guarda os mesmos arquivos");
         Assert.Contains("um zip só sai depois que tudo o que está nele volta para o lugar, conferido", dialog.Promise);
-        dialog.IsGameClosed = true;
         Assert.True(dialog.ConfirmCommand.CanExecute(null));
     }
 
@@ -247,7 +284,6 @@ public class InstallScreenTests
         Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && l.Text == "é apagado de ~mods e da pasta de saída");
         Assert.Equal("apaga /saida/ZZ_Merged_P/manifest.json", dialog.FilesText.Split('\n')[^1]);
         Assert.StartsWith("O pacote é apagado de ~mods e, como você pediu, da pasta de saída.", dialog.Promise);
-        dialog.IsGameClosed = true;
         await dialog.ConfirmCommand.ExecuteAsync(null);
 
         Assert.Equal(["/registro.sbmodkit.json"], kit.RolledBack);
@@ -284,7 +320,6 @@ public class InstallScreenTests
         var dialog = shell.Dialog!;
         dialog.DeletesPackage = true;
         await Task.Yield();
-        dialog.IsGameClosed = true;
 
         await dialog.ConfirmCommand.ExecuteAsync(null);
 
@@ -322,7 +357,6 @@ public class InstallScreenTests
         Assert.True(dialog.HasBackup);
         Assert.Equal("Ao desfazer, uma cópia da versão instalada vai para /copias/ZZ_Merged_P, antes de ela sair de ~mods.", dialog.BackupText);
         Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && l.Text == "é apagado de ~mods; antes, uma cópia vai para /copias/ZZ_Merged_P");
-        dialog.IsGameClosed = true;
         await dialog.ConfirmCommand.ExecuteAsync(null);
 
         Assert.Equal("A instalação de ZZ_Merged_P foi desfeita. A cópia da versão instalada ficou em /copias/ZZ_Merged_P.", shell.Notice?.Text);
@@ -412,7 +446,6 @@ public class InstallScreenTests
         Assert.True(dialog.HasBackup);
         Assert.Equal("Ao instalar, a versão anterior vai para /copias/ZZ_Merged_P, antes de a nova entrar.", dialog.BackupText);
         Assert.Contains(dialog.Lines, l => l.Mod == "ZZ_Merged_P" && !l.IsEntering && l.Text == "a cópia atual é apagada de ~mods; antes, uma cópia vai para /copias/ZZ_Merged_P");
-        dialog.IsGameClosed = true;
         await dialog.ConfirmCommand.ExecuteAsync(null);
 
         Assert.Equal("/copias/ZZ_Merged_P", Assert.Single(kit.Installed).BackupDirectory);

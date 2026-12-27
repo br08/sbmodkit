@@ -17,10 +17,15 @@ namespace SbModKit.Tests.Interface;
 public sealed class ToggleScreenTests : IDisposable
 {
     private readonly DiskKit _kit = new();
+    private readonly FakePlatform _platform;
     private readonly ShellViewModel _shell;
     private Screen? _screen;
 
-    public ToggleScreenTests() => _shell = new ShellViewModel(new FakePlatform(_ => _kit));
+    public ToggleScreenTests()
+    {
+        _platform = new FakePlatform(_ => _kit);
+        _shell = new ShellViewModel(_platform);
+    }
 
     private Screen Screen => _screen!;
 
@@ -48,10 +53,8 @@ public sealed class ToggleScreenTests : IDisposable
             Assert.Empty(Buttons("Ligar…"));
             await ClickAsync("Desligar…");
             Assert.Contains($"Desligar o {name}", Texts());
-            // Até aqui, só o plano: nada mudou, e nada muda sem dizer que o jogo está fechado.
+            // Até aqui, só o plano: nada mudou.
             Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Mods));
-            Assert.False(Screen.Button("Desligar").IsEffectivelyEnabled);
-            CloseGame();
             await ClickAsync("Desligar");
 
             Assert.Null(_shell.SwitchDialog);
@@ -63,11 +66,40 @@ public sealed class ToggleScreenTests : IDisposable
 
             await ClickAsync("Ligar…");
             Assert.Contains($"Ligar o {name}", Texts());
-            CloseGame();
             await ClickAsync("Ligar");
             Assert.Equal($"O {name} foi ligado. Para voltar atrás, use Desligar neste mod, ou Desfazer na tela Perfis.", _shell.Notice?.Text);
             Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Mods));
         }
+        Screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Com_o_jogo_aberto_a_janela_avisa_e_nada_muda_ate_ele_fechar()
+    {
+        const string Warning = "O Stellar Blade está aberto, e nada foi mudado. Feche o jogo e confirme de novo.";
+        Costumes();
+        await OpenAsync();
+        var before = DiskMods.Snapshot(_kit.Game.Paks);
+        Select("Solto_P");
+        _platform.IsGameRunning = true;
+
+        await ClickAsync("Desligar…");
+        Assert.DoesNotContain(Warning, Texts());
+        await ClickAsync("Desligar");
+        // Só na janela: a faixa do alto ficaria na tela depois de desistir.
+        Assert.Single(Texts(), Warning);
+        Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
+        Screen.Save("36-desligar-com-o-jogo-aberto");
+        await ClickAsync("Agora não");
+        Assert.DoesNotContain(Warning, Texts());
+
+        await ClickAsync("Desligar…");
+        await ClickAsync("Desligar");
+        Assert.Single(Texts(), Warning);
+        _platform.IsGameRunning = false;
+        await ClickAsync("Desligar");
+        Assert.Null(_shell.SwitchDialog);
+        Assert.DoesNotContain(DiskMods.Scan(_kit.Game), m => m.Enabled && m.Name == "Solto_P");
         Screen.AssertNoBindingErrors();
     }
 
@@ -86,7 +118,6 @@ public sealed class ToggleScreenTests : IDisposable
         Assert.Empty(_shell.SwitchDialog.Groups);
         Assert.Contains(Texts(), t => t.StartsWith("Nenhum arquivo é apagado: o mod desligado vai para ~mods_disabled", StringComparison.Ordinal));
         Screen.Save("31-desligar-com-aviso");
-        CloseGame();
         await ClickAsync("Desligar");
         Assert.Single(Texts(), t => t == "desligado");
         Screen.Save("32-mod-desligado");
@@ -95,7 +126,6 @@ public sealed class ToggleScreenTests : IDisposable
         Select("Curto_P");
         await ClickAsync("Desligar…");
         Assert.Empty(_shell.SwitchDialog!.Notes);
-        CloseGame();
         await ClickAsync("Desligar");
         await ClickAsync("Ligar…");
         Assert.Equal(["O Curto_P usa arquivos do Pele_P, que está desligado. Ligue também o Pele_P, ou o Curto_P pode aparecer com defeito."], _shell.SwitchDialog!.Notes);
@@ -114,11 +144,9 @@ public sealed class ToggleScreenTests : IDisposable
         await ClickAsync("Desfazer…");
         Assert.Contains("Desfazer a última mudança", Texts());
         Assert.Contains("1 mod passa a valer", Texts());
-        CloseGame();
         await ClickAsync("Desfazer");
         Assert.Equal("A mudança foi desfeita: os mods estão como antes dela.", _shell.Notice?.Text);
         await ClickAsync("Desfazer…");
-        CloseGame();
         await ClickAsync("Desfazer");
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
         Screen.AssertNoBindingErrors();
@@ -134,7 +162,6 @@ public sealed class ToggleScreenTests : IDisposable
         // Alguém põe um arquivo no lugar com a janela aberta.
         DiskMods.Add(_kit.Game, "Solto_P", "outro", "~mods_disabled");
         var before = DiskMods.Snapshot(_kit.Game.Paks);
-        CloseGame();
         await ClickAsync("Desligar");
         Assert.NotNull(_shell.SwitchDialog);
         Assert.Contains("falhou e foi desfeita", _shell.SwitchDialog.Notice?.Text);
@@ -170,7 +197,6 @@ public sealed class ToggleScreenTests : IDisposable
         Select("Solto_P");
         Assert.Single(Buttons("Ligar…"));
         await ClickAsync("Desligar…");
-        CloseGame();
         await ClickAsync("Desligar");
         Assert.Equal(["Solto_P.pak.disabled", "Solto_P.ucas.disabled", "Solto_P.utoc.disabled"], Directory.GetFiles(_kit.Game.DisabledMods).Select(Path.GetFileName).Order());
         Assert.Empty(Buttons("Desligar…"));
@@ -214,7 +240,6 @@ public sealed class ToggleScreenTests : IDisposable
         Screen.Click(Screen.Find<Button>(b => b.Content is TextBlock { Text: "Desligar o Vale_P…" }));
         await WaitAsync();
         Assert.Contains("Desligar o Vale_P", Texts());
-        CloseGame();
         await ClickAsync("Desligar");
         Assert.Equal(["Perde_P"], DiskMods.Scan(_kit.Game).Where(m => m.Enabled).Select(m => m.Name));
         Screen.AssertNoBindingErrors();
@@ -254,12 +279,6 @@ public sealed class ToggleScreenTests : IDisposable
     {
         Screen.Pump();
         return [.. Screen.All<Button>(b => b.Content is string content && content == text)];
-    }
-
-    private void CloseGame()
-    {
-        Screen.Pump();
-        Screen.Click(Screen.Find<CheckBox>(c => c.Content is "O jogo está fechado"));
     }
 
     private Task ClickAsync(string button)

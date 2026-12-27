@@ -53,9 +53,7 @@ public sealed class FoldersScreenTests : IDisposable
         Assert.Equal(["Em 1 arquivo, passa a valer o A Pink Hair no lugar do Hair in Blue, por causa da ordem das pastas. O Hair in Blue deixa de ter efeito no jogo."], dialog.Notes);
         Assert.Equal(new SwitchGroup("3 pastas mudam de nome", "9_Trajes → Night Dress, em ~mods_disabled\nAzul → Hair in Blue\nRosa → A Pink Hair"), Assert.Single(dialog.Groups));
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
-        Assert.False(Screen.Button("Mudar as pastas").IsEffectivelyEnabled);
         Screen.Save("81-pastas-plano");
-        dialog.IsGameClosed = true;
         await ClickAsync("Mudar as pastas");
 
         Assert.Null(_shell.SwitchDialog);
@@ -152,8 +150,7 @@ public sealed class FoldersScreenTests : IDisposable
 
     private async Task ConfirmAsync()
     {
-        _shell.SwitchDialog!.IsGameClosed = true;
-        await _shell.SwitchDialog.ConfirmCommand.ExecuteAsync(null);
+        await _shell.SwitchDialog!.ConfirmCommand.ExecuteAsync(null);
         await Screen.WaitAsync();
     }
 

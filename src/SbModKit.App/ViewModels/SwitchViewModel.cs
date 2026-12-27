@@ -14,7 +14,7 @@ public sealed record SwitchGroup(string Title, string Mods);
 
 /// <summary>
 /// O plano de uma troca de perfil, de ligar ou desligar mods, de dar às pastas o nome deles, ou de desfazer uma dessas
-/// mudanças. Como na instalação, nada é escrito na pasta do jogo até o usuário ver o plano, dizer que fechou o jogo e confirmar (§4.2, regra 1).
+/// mudanças. Como na instalação, nada é escrito na pasta do jogo até o usuário ver o plano e confirmar (§4.2, regra 1).
 /// </summary>
 /// <param name="root">Pasta do jogo, para encurtar os caminhos.</param>
 /// <param name="save">Guarda o conjunto de agora com um nome; falso se não conseguiu.</param>
@@ -86,10 +86,6 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string SaveName { get; set; } = "";
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
-    public partial bool IsGameClosed { get; set; }
-
     /// <summary>O recado que chegou com a janela aberta: a faixa do alto da tela fica apagada atrás dela.</summary>
     [ObservableProperty]
     public partial Notice? Notice { get; set; }
@@ -102,7 +98,7 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
         if (await save(SaveName)) OffersSave = false;
     }
 
-    [RelayCommand(CanExecute = nameof(IsGameClosed))]
+    [RelayCommand]
     private Task ConfirmAsync() => confirm();
 
     [RelayCommand]

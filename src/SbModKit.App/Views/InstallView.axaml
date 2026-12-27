@@ -23,7 +23,6 @@
             <TextBlock Classes="muted small wrap" Text="Ele não é preciso para desfazer. Apagado, ele some da tela Pacotes, e as escolhas com que foi feito se perdem." />
           </StackPanel>
         </CheckBox>
-        <CheckBox IsChecked="{Binding IsGameClosed}">O jogo está fechado</CheckBox>
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="warn small" VerticalAlignment="Center" Margin="0,0,16,0" Text="{Binding BackupChoiceText}" IsVisible="{Binding NeedsBackupChoice}" />
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
