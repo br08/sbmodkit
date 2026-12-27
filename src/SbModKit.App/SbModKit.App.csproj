@@ -5,7 +5,11 @@
     <RootNamespace>SbModKit.App</RootNamespace>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/SBModKit.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/SBModKit.ico" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../SbModKit.Workspace/SbModKit.Workspace.csproj" />
   </ItemGroup>
