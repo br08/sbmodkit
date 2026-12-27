@@ -7,7 +7,8 @@
   <DockPanel Margin="12,20,20,14">
     <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
       <Grid ColumnDefinitions="*,Auto">
-        <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. -->
+        <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Left" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="Clique duas vezes para renomear" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="12,0,0,0">
           <Button Command="{Binding Rename.StartCommand}" IsVisible="{Binding !Rename.IsOpen}" ToolTip.Tip="Escolher o nome com que este mod aparece no programa">Renomear…</Button>
           <Button Command="{Binding TurnOffCommand}" IsVisible="{Binding Item.CanTurnOff}" ToolTip.Tip="Tirar este mod do jogo, sem apagar nada">Desligar…</Button>

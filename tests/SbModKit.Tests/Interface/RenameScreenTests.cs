@@ -89,6 +89,45 @@ public sealed class RenameScreenTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Dois_cliques_no_nome_do_mod_escolhido_abrem_o_campo()
+    {
+        await OpenAsync();
+        // Na lista, dois cliques só escolhem o mod.
+        Screen.DoubleClick(Screen.Find<ListBoxItem>(i => i.DataContext is ModItem { Mod.Name: File }));
+        Assert.Equal(File, Mods.Detail!.Item.Name);
+        Assert.Empty(Boxes);
+
+        var title = Screen.Find<SelectableTextBlock>(t => t.Classes.Contains("title") && t.Text == File);
+        Assert.True(title.Bounds.Width < 300);
+        Screen.Click(title);
+        Assert.Empty(Boxes);
+
+        // Um clique sozinho, mais tarde, não pode contar como o segundo do anterior.
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        Screen.DoubleClick(title);
+        Assert.Equal(File, Box.Text);
+        Assert.True(Box.IsFocused);
+        Assert.Equal("", title.SelectedText);
+        Screen.Save("75-renomear-com-dois-cliques");
+        // O nome de agora vem selecionado, como pelo botão.
+        Screen.Window.KeyTextInput("Tudo junto");
+        Assert.Equal("Tudo junto", Box.Text);
+
+        // Com o campo aberto, o que foi digitado continua.
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        Screen.DoubleClick(title);
+        Assert.Equal("Tudo junto", Box.Text);
+
+        Box.Focus();
+        Screen.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Screen.Pump();
+        Assert.Equal("Tudo junto", _kit.Given[File]);
+        Assert.Equal(("Tudo junto", File), (Mods.Detail.Item.Name, Mods.Detail.Item.FileName));
+        Assert.Empty(Boxes);
+        Screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
     public async Task Desistir_ou_deixar_o_nome_em_branco_nao_muda_nada()
     {
         await OpenAsync();

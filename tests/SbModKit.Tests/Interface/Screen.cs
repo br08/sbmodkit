@@ -82,14 +82,22 @@ internal sealed class Screen : IDisposable
     public Button Button(string text) => Find<Button>(b => b.Content is string content && content == text);
 
     /// <summary>Clica no meio do controle, como o mouse faria: se algo estiver por cima, é esse algo que recebe o clique.</summary>
-    public void Click(Control control)
+    public void Click(Control control) => Click(control, times: 1);
+
+    /// <summary>Clica duas vezes seguidas no meio do controle.</summary>
+    public void DoubleClick(Control control) => Click(control, times: 2);
+
+    private void Click(Control control, int times)
     {
         control.BringIntoView();
         Pump();
         var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window) ?? throw new InvalidOperationException("O controle não está na janela.");
         Window.MouseMove(center);
-        Window.MouseDown(center, MouseButton.Left);
-        Window.MouseUp(center, MouseButton.Left);
+        for (var i = 0; i < times; i++)
+        {
+            Window.MouseDown(center, MouseButton.Left);
+            Window.MouseUp(center, MouseButton.Left);
+        }
         Pump();
     }
 
