@@ -230,6 +230,33 @@ public sealed class SbWorkspace
     /// <summary>O nome a guardar. O que ele já teria não é guardado: se a página mudar o dela, ele acompanha.</summary>
     private string? WantedFor(string file, string? name) => GivenNameStore.Clean(name) is { } wanted && wanted != UsualNameOf(file) ? wanted : null;
 
+    /// <summary>
+    /// O nome que um pacote novo ganha: o que o usuário digitou ao gerá-lo. Nulo se ele já deu outro, que continua valendo
+    /// quando o pacote é gerado de novo, ou se um mod com página no Nexus tem arquivos com este nome e passaria a
+    /// aparecer com o do pacote.
+    /// </summary>
+    /// <param name="package">O nome dos arquivos dele.</param>
+    /// <param name="title">O nome digitado; nulo se é o dos arquivos.</param>
+    private string? NewNameFor(string package, string? title) => Names.GivenTo(package) is null && UsualNameOf(package) == package ? title : null;
+
+    /// <summary>Guarda o nome de um pacote que já foi gravado. Se não der, ele aparece com o dos arquivos, e o usuário fica sabendo.</summary>
+    /// <inheritdoc cref="NewNameFor"/>
+    private void KeepName(string package, string? title)
+    {
+        if (NewNameFor(package, title) is not { } name) return;
+        try
+        {
+            Rename(package, name);
+        }
+        catch (Exception e) when (e.IsForUser())
+        {
+            _notify(e.Message);
+        }
+    }
+
+    /// <summary>O nome digitado, como ele seria guardado; nulo se é o dos arquivos, ou longo demais para aparecer nas listas.</summary>
+    private static string? TitleOf(string name) => GivenNameStore.Clean(PackageName.TitleOf(name)) is { Length: <= GivenNameStore.MaxLength } title ? title : null;
+
     /// <summary>O nome de um mod a que o usuário não deu nenhum.</summary>
     private string UsualNameOf(string file) => _inventory?.Mods.FirstOrDefault(m => m.Name.Equals(file, StringComparison.OrdinalIgnoreCase))?.PageName ?? file;
 
@@ -327,7 +354,9 @@ public sealed class SbWorkspace
     {
         // A pasta de saída pode ter mudado com a confirmação aberta.
         if (!package.Replaces) EnsureNoClash(package.Manifest.Package, package.Manifest.Kind, package.Manifest.Inputs.Select(i => i.Mod));
-        return package.Install(Installer, plan, confirmation);
+        var record = package.Install(Installer, plan, confirmation);
+        KeepName(package.Manifest.Package, package.Title);
+        return record;
     }
 
     /// <summary>
@@ -439,11 +468,14 @@ public sealed class SbWorkspace
     }
 
     /// <summary>Gera o pacote de uma edição, confere o resultado e o grava na pasta de saída. Não instala nada.</summary>
-    /// <param name="name">Nome do pacote; nulo = <c>&lt;Mod&gt;_edited_P</c>.</param>
+    /// <param name="name">
+    /// Nome do pacote; nulo = <c>&lt;Mod&gt;_edited_P</c>. Os arquivos levam também o final <c>_P</c>, se faltar, e o pacote
+    /// aparece com o nome dado.
+    /// </param>
     /// <exception cref="PackageCheckException">O pacote não saiu como pedido; nada foi gravado.</exception>
     /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
     public Task<BuiltPackage> BuildEditAsync(EditPlan plan, string? name = null, bool replace = false, CancellationToken cancellation = default) =>
-        WriteAsync(PackageOf(plan, name), replace, OutputDirectory, cancellation);
+        BuildAsync(PackageOf(plan, name), replace, cancellation);
 
     /// <summary>
     /// Gera o pacote de uma edição e confere o resultado, sem gravar nada na pasta de saída, como
@@ -460,6 +492,7 @@ public sealed class SbWorkspace
         return new PackagePlan
         {
             Name = name is null ? PackageName.ForEdit(plan.Mod.Name) : PackageName.Normalize(name),
+            Title = name is null ? null : TitleOf(name),
             Kind = PackageKind.Edit,
             Inputs = [plan.Mod],
             Accepted = [.. plan.Accepted.Select(c => (c, (IReadOnlyList<ModPackage>)(fromMod.Contains(c) ? [plan.Mod] : [])))],
@@ -528,9 +561,10 @@ public sealed class SbWorkspace
 
     /// <summary>Gera o pacote de um merge, confere o resultado e o grava na pasta de saída. Não instala nada.</summary>
     /// <exception cref="PackageCheckException">O pacote não saiu como pedido; nada foi gravado.</exception>
+    /// <param name="name">Nome do pacote. Os arquivos levam também o final <c>_P</c>, se faltar, e o pacote aparece com o nome dado.</param>
     /// <param name="replace">Grava por cima de outro pacote com o mesmo nome, feito de outros mods ou de outro tipo.</param>
     public Task<BuiltPackage> BuildMergeAsync(FinishedMerge merge, string name, bool replace = false, CancellationToken cancellation = default) =>
-        WriteAsync(PackageOf(merge, name), replace, OutputDirectory, cancellation);
+        BuildAsync(PackageOf(merge, name), replace, cancellation);
 
     /// <summary>
     /// Gera o pacote de um merge e confere o resultado, sem gravar nada na pasta de saída: ele só vai para lá em
@@ -541,12 +575,21 @@ public sealed class SbWorkspace
     public Task<PendingPackage> PrepareMergeAsync(FinishedMerge merge, string name, bool replace = false, CancellationToken cancellation = default) =>
         PrepareAsync(PackageOf(merge, name), replace, cancellation);
 
+    private async Task<BuiltPackage> BuildAsync(PackagePlan plan, bool replace, CancellationToken cancellation)
+    {
+        // Sem ler a instalação, não se sabe que nomes o usuário já deu.
+        await ScanAsync(cancellation: cancellation);
+        var built = await WriteAsync(plan, replace, OutputDirectory, cancellation);
+        KeepName(plan.Name, plan.Title);
+        return built;
+    }
+
     private async Task<PendingPackage> PrepareAsync(PackagePlan plan, bool replace, CancellationToken cancellation)
     {
         var work = new TempDirectory(TempRoot, "pronto");
         try
         {
-            return new PendingPackage(await WriteAsync(plan, replace, work.Path, cancellation), Path.Combine(OutputDirectory, plan.Name), replace, work);
+            return new PendingPackage(await WriteAsync(plan, replace, work.Path, cancellation), Path.Combine(OutputDirectory, plan.Name), replace, work) { Title = plan.Title };
         }
         catch
         {
@@ -562,6 +605,7 @@ public sealed class SbWorkspace
         return new PackagePlan
         {
             Name = PackageName.Normalize(name),
+            Title = TitleOf(name),
             Kind = PackageKind.Merge,
             Inputs = merge.Plan.Request.Mods,
             Accepted = [.. merge.Accepted.Select(a => (a.Change, (IReadOnlyList<ModPackage>)[.. a.Mods.Select(id => mods[id])]))],
@@ -631,19 +675,20 @@ public sealed class SbWorkspace
         var directory = new[] { Path.GetFullPath(given), Path.Combine(OutputDirectory, package), Path.Combine(OutputDirectory, package + PackageName.Suffix) }
             .FirstOrDefault(d => File.Exists(Path.Combine(d, BuildManifest.FileName)))
             ?? throw new WorkspaceException($"Não achei um pacote gerado pelo SBModKit em \"{package}\" nem em {OutputDirectory}.");
-        return await PlanInstallAsync(directory, null, alsoDisable, method, backupFolder, cancellation);
+        return await PlanInstallAsync(directory, null, null, alsoDisable, method, backupFolder, cancellation);
     }
 
     /// <summary>Planeja a instalação de um pacote que ainda não está na pasta de saída. Não toca em nada.</summary>
     /// <inheritdoc cref="PlanInstallAsync(string, IReadOnlyList{ModPackage}, DisableMethod, string?, CancellationToken)"/>
     public Task<InstallPreview> PlanInstallAsync(
         PendingPackage package, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method = DisableMethod.Move, string? backupFolder = null, CancellationToken cancellation = default) =>
-        PlanInstallAsync(package.Built.Directory, package.Destination, alsoDisable, method, backupFolder, cancellation);
+        PlanInstallAsync(package.Built.Directory, package.Destination, package.Title, alsoDisable, method, backupFolder, cancellation);
 
     /// <param name="directory">Onde o pacote está agora.</param>
     /// <param name="destination">Onde ele vai estar ao instalar; nulo se já está lá.</param>
+    /// <param name="title">O nome que o usuário digitou ao gerá-lo, se ainda não foi guardado.</param>
     private async Task<InstallPreview> PlanInstallAsync(
-        string directory, string? destination, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
+        string directory, string? destination, string? title, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, string? backupFolder, CancellationToken cancellation)
     {
         var manifest = BuildManifest.Load(Path.Combine(directory, BuildManifest.FileName));
         if (manifest.Game.Id != Build.Id)
@@ -653,11 +698,13 @@ public sealed class SbWorkspace
         var enabled = (await ScanAsync(refresh: true, cancellation)).Mods.Where(m => m is { Enabled: true, IsMergeable: true }).ToList();
         var inputs = manifest.Inputs.ToLookup(i => enabled.FirstOrDefault(m => m.Fingerprint == i.Fingerprint));
         var disable = inputs.Where(g => g.Key is not null).Select(g => g.Key!).UnionBy(alsoDisable, m => m.Id).ToList();
-        var plan = await Installer.PlanAsync(directory, manifest, disable, method, backupFolder, cancellation, Names.GivenTo(manifest.Package), destination);
+        var newName = NewNameFor(manifest.Package, title);
+        var plan = await Installer.PlanAsync(directory, manifest, disable, method, backupFolder, cancellation, newName ?? Names.GivenTo(manifest.Package), destination);
         return new InstallPreview
         {
             Plan = plan,
             Manifest = manifest,
+            NewName = newName,
             Overlapping = InstallPreview.FindOverlapping(plan, manifest, enabled),
             NotInstalled = [.. inputs[null].Select(i => i.Mod)],
             MissingNeeds = PackageNeeds.FindMissing(manifest, [.. enabled.Where(m => !disable.Any(d => d.Id == m.Id))], disable, Names),

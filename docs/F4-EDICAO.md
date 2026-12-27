@@ -16,7 +16,7 @@ sbmod edit "D:\Downloads\Mod-123.zip" --off 2      um mod que não está instala
 sbmod edit "D:\Downloads\Cores.7z/Azul_P" --off 2  um dos mods de um arquivo que traz vários
 ```
 
-O pacote sai em `out/<nome>/`: o trio `.utoc`/`.ucas`/`.pak` e um `manifest.json`. O nome padrão é `<mod>_edited_P`; o final `_P` é acrescentado se faltar, porque é ele que dá prioridade ao pacote. Gerar de novo com o mesmo nome passa por cima do pacote anterior, se ele for uma edição do mesmo mod. Se o nome já é de outro pacote, feito de outros mods ou de outro tipo, ou de uma pasta com arquivos que não são de um pacote, o comando recusa, e `--replace` grava por cima.
+O pacote sai em `out/<nome>/`: o trio `.utoc`/`.ucas`/`.pak` e um `manifest.json`. O nome padrão é `<mod>_edited_P`; o final `_P` é acrescentado aos arquivos se faltar, porque é ele que dá prioridade ao pacote. No programa e na pasta em `~mods`, o pacote aparece com o nome que você digitou. Gerar de novo com o mesmo nome passa por cima do pacote anterior, se ele for uma edição do mesmo mod. Se o nome já é de outro pacote, feito de outros mods ou de outro tipo, ou de uma pasta com arquivos que não são de um pacote, o comando recusa, e `--replace` grava por cima.
 
 ## Como o pacote é feito
 

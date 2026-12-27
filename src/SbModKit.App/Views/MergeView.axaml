@@ -55,7 +55,7 @@
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="wrap" Text="{Binding Progress}" VerticalAlignment="Center" Margin="0,0,16,0" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-              <TextBox Text="{Binding PackageName}" Width="250" ToolTip.Tip="Nome do pacote que será gerado" AutomationProperties.Name="Nome do pacote" />
+              <TextBox Text="{Binding PackageName}" Width="250" ToolTip.Tip="O pacote aparece com este nome no programa e na pasta dele. Os arquivos levam também o final _P: sem ele, o jogo dá preferência aos outros mods." AutomationProperties.Name="Nome do pacote" />
               <Button Classes="accent" Command="{Binding GenerateCommand}">Gerar pacote</Button>
             </StackPanel>
           </Grid>

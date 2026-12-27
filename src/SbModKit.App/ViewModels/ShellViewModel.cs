@@ -427,7 +427,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
         {
             preview = await makePlan([.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, dialog.BackupFolder, cancellation);
-            dialog.Names = _kit.Names;
+            // O nome de um pacote novo só é guardado com a instalação, mas a janela já o mostra.
+            dialog.Names = preview.NewName is { } name ? _kit.Names.With(preview.Manifest.Package, name) : _kit.Names;
             dialog.Show(preview.Plan);
         });
 

@@ -8,7 +8,11 @@ namespace SbModKit.Workspace;
 /// <summary>O que vai num pacote, antes de virar arquivo.</summary>
 internal sealed record PackagePlan
 {
+    /// <summary>O dos arquivos, já com o final <c>_P</c>.</summary>
     public required string Name { get; init; }
+
+    /// <summary>O que o usuário digitou, para o pacote aparecer com ele; nulo se é o dos arquivos.</summary>
+    public string? Title { get; init; }
 
     public required PackageKind Kind { get; init; }
 

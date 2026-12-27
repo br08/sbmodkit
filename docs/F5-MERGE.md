@@ -23,6 +23,8 @@ sbmod rollback 00_Merged_P --backup D:\Cópias          guarda antes uma cópia 
 sbmod rollback "…/SbModKit/instalacoes/2026-12-14 20-15-03 00_Merged_P.sbmodkit.json"
 ```
 
+O nome de `--out`, ou o do campo ao lado de **Gerar pacote**, é o nome com que o pacote aparece no programa e o da pasta dele em `~mods`. Os arquivos levam também o final `_P`, se você não o digitou: sem ele, o pacote perderia para qualquer mod que o tenha ([a regra](F0-FERRAMENTAS.md#qual-mod-vale-quando-dois-trazem-o-mesmo-arquivo)). A pasta dele na pasta de saída tem o nome dos arquivos, e é por ele que os outros comandos o acham.
+
 ## O que é conflito
 
 Dois mods mudarem o mesmo arquivo, ou a mesma linha, não é conflito. Conflito é os dois quererem deixar **a mesma entrada** de jeitos diferentes. O merge parte da tabela do jogo e aplica as mudanças de todos.

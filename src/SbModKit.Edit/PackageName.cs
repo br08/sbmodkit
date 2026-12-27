@@ -26,4 +26,10 @@ public static class PackageName
         if (name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase)) name = name[..^Suffix.Length];
         return name + Suffix;
     }
+
+    /// <summary>
+    /// O nome como o usuário o digitou, sem o final que <see cref="Normalize"/> acrescenta aos arquivos: é com ele que o
+    /// pacote aparece no programa. Nulo se ele já digitou o final, e o nome do arquivo é o que ele quis.
+    /// </summary>
+    public static string? TitleOf(string name) => name.Trim() is { Length: > 0 } typed && !typed.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase) ? typed : null;
 }

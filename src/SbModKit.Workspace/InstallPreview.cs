@@ -10,6 +10,12 @@ public sealed record InstallPreview
 
     public required BuildManifest Manifest { get; init; }
 
+    /// <summary>
+    /// O nome com que o pacote passa a aparecer depois de instalado, e o da pasta dele: o que o usuário digitou ao gerá-lo.
+    /// Nulo se nada muda, porque ele já tem um nome ou porque fica o dos arquivos.
+    /// </summary>
+    public string? NewName { get; init; }
+
     /// <summary>Mods que continuariam ligados e trazem algum arquivo do pacote. Em cada arquivo desses, só um dos dois teria efeito.</summary>
     public required IReadOnlyList<ModPackage> Overlapping { get; init; }
 
