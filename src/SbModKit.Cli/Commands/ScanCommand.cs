@@ -82,6 +82,7 @@ internal static class ScanCommand
     private static void PrintMod(ModPackage mod)
     {
         var notes = new List<string>();
+        if (mod.PageName is { } page) notes.Add(page);
         if (mod.Assets.Count > 0) notes.Add($"{mod.Assets.Count} asset{(mod.Assets.Count > 1 ? "s" : "")}");
         if (mod.Detail is not null) notes.Add(mod.Detail);
         if (mod.Archive?.PublishedAt is { } date) notes.Add($"publicado em {date:yyyy-MM-dd}");

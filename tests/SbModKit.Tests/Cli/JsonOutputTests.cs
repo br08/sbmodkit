@@ -47,6 +47,15 @@ public class JsonOutputTests
         Assert.False(mod.TryGetProperty("sharedKeys", out _));
     }
 
+    [Fact]
+    public void O_scan_diz_o_nome_do_mod_na_pagina_do_Nexus_sem_trocar_o_do_arquivo()
+    {
+        var mod = Assert.Single(Scan(Script("Luz", CtrlF10) with { Archive = new SourceArchive("a.zip", null, 3972) { PageName = "Character Light" } }).GetProperty("mods").EnumerateArray());
+
+        Assert.Equal(("Luz", "Character Light"), (mod.GetProperty("name").GetString(), mod.GetProperty("archive").GetProperty("pageName").GetString()));
+        Assert.False(mod.TryGetProperty("title", out _));
+    }
+
     private const string CtrlF10 = "RegisterKeyBind(Key.F10, {ModifierKey.CONTROL}, function() end)";
 
     /// <summary>A tecla tem os mesmos nomes que em <c>config.keys</c>, e mais o texto que se mostra a quem lê.</summary>

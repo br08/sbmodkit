@@ -1,5 +1,6 @@
 using System.CommandLine;
 using SbModKit.Core;
+using SbModKit.Core.Domain;
 using SbModKit.Install;
 using SbModKit.Workspace;
 using Spectre.Console;
@@ -17,7 +18,7 @@ internal static class ProfileCommand
         };
         command.SetWorkspaceAction(async (workspace, _, cancellation) =>
         {
-            List(await workspace.Profiles.ViewAsync(cancellation: cancellation));
+            List(await workspace.Profiles.ViewAsync(cancellation: cancellation), workspace.Names);
             return CliContext.Ok;
         });
         return command;
@@ -82,7 +83,7 @@ internal static class ProfileCommand
             var preview = workspace.Profiles.PlanUndo();
             var plan = preview.Plan;
             var record = SwitchRecord.Load(preview.Record!);
-            if (record.IsToggle) AnsiConsole.MarkupLineInterpolated($"Desfazer a última mudança ({ToggleText.Done(record.Mods)}, em {record.StartedAt:yyyy-MM-dd HH:mm}):");
+            if (record.IsToggle) AnsiConsole.MarkupLineInterpolated($"Desfazer a última mudança ({ToggleText.Done(record.Mods, workspace.Names)}, em {record.StartedAt:yyyy-MM-dd HH:mm}):");
             else AnsiConsole.MarkupLineInterpolated($"Desfazer a troca para o perfil [bold]{plan.Profile}[/], feita em {record.StartedAt:yyyy-MM-dd HH:mm}: {Summary(plan)}");
             SwitchReport.Print(plan, workspace.Game.Paks);
             if (!Confirmation.IsGiven(parse, plan.Code, Promise(plan))) return Task.FromResult(CliContext.NeedsDecision);
@@ -118,7 +119,7 @@ internal static class ProfileCommand
         return command;
     }
 
-    private static void List(ProfileOverview view)
+    private static void List(ProfileOverview view, ModNames names)
     {
         if (view.Interruption is not null) AnsiConsole.MarkupLineInterpolated($"[red]![/] {view.Interruption}");
         if (view.Profiles.Count == 0) AnsiConsole.MarkupLine("Nenhum perfil guardado ainda.");
@@ -140,7 +141,7 @@ internal static class ProfileCommand
         }
         if (view.LastSwitch is not { } last) return;
         var after = last.Problem ?? "Para desfazê-la: sbmod profile undo";
-        if (last.Record.IsToggle) AnsiConsole.MarkupLineInterpolated($"Última mudança: {ToggleText.Done(last.Record.Mods)}, em {last.Record.StartedAt:yyyy-MM-dd HH:mm}. {after}");
+        if (last.Record.IsToggle) AnsiConsole.MarkupLineInterpolated($"Última mudança: {ToggleText.Done(last.Record.Mods, names)}, em {last.Record.StartedAt:yyyy-MM-dd HH:mm}. {after}");
         else AnsiConsole.MarkupLineInterpolated($"Última troca: para [bold]{last.Record.Profile}[/], em {last.Record.StartedAt:yyyy-MM-dd HH:mm}. {after}");
     }
 
