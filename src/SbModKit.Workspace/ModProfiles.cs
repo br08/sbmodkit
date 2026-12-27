@@ -55,6 +55,9 @@ public sealed record SwitchPreview(SwitchPlan Plan)
     /// <summary>Ao mudar o nome de um mod, o nome com que ele vai aparecer.</summary>
     public string? NewName { get; init; }
 
+    /// <summary>Ao desfazer a junção de um pacote, o ID dele.</summary>
+    public string? Unmerged { get; init; }
+
     /// <summary>Ao desfazer, o registro da mudança.</summary>
     public string? Record { get; init; }
 }
@@ -66,8 +69,11 @@ public sealed record SwitchPreview(SwitchPlan Plan)
 /// <param name="scan">Todos os mods da instalação; com verdadeiro, lidos de novo.</param>
 /// <param name="advisor">O que avisar antes de ligar e desligar mods; nulo para não avisar nada.</param>
 /// <param name="setName">Guarda o nome dado a um mod, pelo do arquivo, ou o tira, se é nulo. Só é usado ao mudar a pasta junto.</param>
+/// <param name="findElsewhere">Onde mais há uma cópia de um mod que não está na instalação, numa frase inteira; nulo se não se sabe.</param>
+/// <param name="given">Os nomes que o usuário deu, que valem também para um pacote que não está mais na instalação.</param>
 public sealed class ModProfiles(
-    GameLayout game, Installer installer, ProfileStore store, Func<bool, CancellationToken, Task<IReadOnlyList<ModPackage>>> scan, ToggleAdvisor? advisor = null, Action<string, string?>? setName = null)
+    GameLayout game, Installer installer, ProfileStore store, Func<bool, CancellationToken, Task<IReadOnlyList<ModPackage>>> scan, ToggleAdvisor? advisor = null, Action<string, string?>? setName = null,
+    Func<PackageInput, string?>? findElsewhere = null, Func<GivenNames>? given = null)
 {
     /// <param name="refresh">Lê de novo a pasta do jogo.</param>
     public async Task<ProfileOverview> ViewAsync(bool refresh = false, CancellationToken cancellation = default)
@@ -138,10 +144,40 @@ public sealed class ModProfiles(
     public async Task<SwitchPreview> PlanToggleAsync(IReadOnlyList<ModToggle> toggles, CancellationToken cancellation = default)
     {
         var mods = await scan(true, cancellation);
-        // O mod que a tela mostra foi lido antes. Se ele não está mais lá, o plano diz isso.
-        var plan = installer.PlanToggle([.. toggles.Select(t => t with { Mod = mods.FirstOrDefault(m => m.Files.Intersect(t.Mod.Files, StringComparer.OrdinalIgnoreCase).Any()) ?? t.Mod })]);
-        return new SwitchPreview(plan) { Notes = advisor is null || plan.Steps.Count == 0 ? [] : await advisor.FindNotesAsync(plan, mods, cancellation) };
+        var plan = installer.PlanToggle([.. toggles.Select(t => t with { Mod = Now(t.Mod, mods) })]);
+        return new SwitchPreview(plan) { Notes = await AdviseAsync(plan, mods, cancellation) };
     }
+
+    /// <summary>
+    /// O que desfazer a junção de um pacote faria, com os avisos: ele é desligado, e os mods de que foi feito são ligados,
+    /// numa mudança só. Não depende da instalação do pacote: ele pode ter sido gerado e instalado de novo, e os mods podem ter
+    /// mudado de pasta. Não toca em nada.
+    /// </summary>
+    /// <exception cref="InstallException">
+    /// O mod não é resultado de uma junção, nenhum dos mods dele está na instalação, ou há outro arquivo no lugar de um deles.
+    /// </exception>
+    public async Task<SwitchPreview> PlanUnmergeAsync(ModPackage package, CancellationToken cancellation = default)
+    {
+        var mods = await scan(true, cancellation);
+        package = Now(package, mods);
+        if (package.GeneratedAs != PackageKind.Merge) throw new InstallException($"O {package.Label} não é resultado de uma junção feita pelo programa.");
+        var sources = PackageSource.Find(package, mods);
+        IReadOnlyList<string> notes = [.. UnmergeText.NotesOf(sources, new ModNames(mods.OrderByDescending(m => m.Enabled), given?.Invoke()), FindElsewhere)];
+        if (sources.All(s => s.Mod is null)) throw UnmergeText.NothingToRestore(package, notes);
+        var plan = installer.PlanToggle([new ModToggle(package, IsOn: false), .. sources.Where(s => s.Mod is not null).Select(s => new ModToggle(s.Mod!, IsOn: true))]);
+        return new SwitchPreview(plan) { Unmerged = package.Id, Notes = [.. notes, .. await AdviseAsync(plan, mods, cancellation)] };
+    }
+
+    /// <summary>O mod como está agora. A tela pode tê-lo lido antes; se ele não está mais lá, o plano diz isso.</summary>
+    private static ModPackage Now(ModPackage mod, IReadOnlyList<ModPackage> mods) => mods.FirstOrDefault(m => m.Files.Intersect(mod.Files, StringComparer.OrdinalIgnoreCase).Any()) ?? mod;
+
+    private async Task<IReadOnlyList<string>> AdviseAsync(SwitchPlan plan, IReadOnlyList<ModPackage> mods, CancellationToken cancellation) =>
+        advisor is null || plan.Steps.Count == 0 ? [] : await advisor.FindNotesAsync(plan, mods, cancellation);
+
+    /// <summary>Uma cópia compactada na própria pasta de mods, como a que a instalação faz se o usuário escolheu zip, ou uma fora dela.</summary>
+    private string? FindElsewhere(PackageInput input) => Rebaser.ZippedCopies(game, ModReference.NameOf(input.Mod)).FirstOrDefault() is { } zip
+        ? $"Ele está compactado em {Path.GetRelativePath(game.Paks, zip)}: extraia-o antes. Se foi a instalação do pacote que o compactou, desfazer a instalação o traz de volta sozinho."
+        : findElsewhere?.Invoke(input);
 
     /// <summary>O que dar à pasta de cada mod o nome dele faria, com os avisos. Não toca em nada.</summary>
     public async Task<SwitchPreview> PlanFoldersAsync(CancellationToken cancellation = default)

@@ -165,10 +165,10 @@ public sealed class PackagesScreenTests : IDisposable
         [
             ("Traje de Noite", "Instalado", "Mod baixado: Traje_P", $"instalado em {Text(Day(22))} · tirou D_P"),
             ("C_edited_P", "Desligado", null, $"instalado em {Text(Day(21))} · tirou C_P"),
-            (Merged, "Instalado", "Junta A_P, B_P", $"feito em {Text(Created)} · instalado em {Text(Day(20))}, no lugar deles"),
+            (Merged, "Instalado", "Junção de A_P, B_P", $"feito em {Text(Created)} · instalado em {Text(Day(20))}, no lugar deles"),
             ("Sumiu_P", "Não está mais no jogo", null, $"instalado em {Text(Day(19))}"),
-            ("Novo_P", "Não instalado", "Junta A_P, B_P", $"feito em {Text(Created)}"),
-            ("Copiado_P", "Instalado", "Junta A_P, B_P", $"feito em {Text(Created)} · sem registro da instalação"),
+            ("Novo_P", "Não instalado", "Junção de A_P, B_P", $"feito em {Text(Created)}"),
+            ("Copiado_P", "Instalado", "Junção de A_P, B_P", $"feito em {Text(Created)} · sem registro da instalação"),
         ], Packages.Packages.Select(p => (p.Name, p.State, p.Contents, p.Dates)));
         Assert.Equal(["Desfazer…"], ButtonsOf("Traje de Noite"));
         Assert.Equal(["Desfazer…"], ButtonsOf("C_edited_P"));

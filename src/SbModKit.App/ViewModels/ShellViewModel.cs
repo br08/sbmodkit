@@ -604,6 +604,20 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         if (!isAsking) givenUp?.Invoke();
     }
 
+    public Task UndoMergeAsync(ModPackage package) => RunAsync("Vendo o que muda…", async cancellation =>
+    {
+        var preview = await _kit!.PlanUnmergeAsync(package, cancellation);
+        if (preview.Plan.Steps.Count == 0)
+        {
+            // A pasta mudou depois que a lista foi lida.
+            Refresh();
+            if (Page is not null) await Page.ShowAsync();
+            Tell($"A junção do {package.Label} já está desfeita.");
+            return;
+        }
+        Confirm(preview, "Desfazendo a junção…", $"{UnmergeText.Done(preview, _kit.Names)}. Para voltar atrás, use Desfazer na tela Perfis.");
+    });
+
     public Task UndoSwitchAsync() => RunAsync("Vendo o que há para desfazer…", async cancellation =>
     {
         var preview = await _kit!.PlanSwitchBackAsync(cancellation);

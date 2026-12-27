@@ -112,6 +112,9 @@ public sealed class GameScannerTests : IDisposable
         Assert.Equal((PackageKind.Merge, true), (mods["00_Junto_P"].GeneratedAs, mods["00_Junto_P"].Enabled));
         Assert.Equal((PackageKind.Merge, false), (mods["Traje_P"].GeneratedAs, mods["Traje_P"].Enabled));
         Assert.Equal(PackageKind.Edit, mods["AiO_edited_P"].GeneratedAs);
+        // Os mods de que cada um foi feito, com o que permite achá-los depois.
+        Assert.All(["00_Junto_P", "Traje_P"], name => Assert.Equal([new PackageInput("A_P", "f-A_P", null), new PackageInput("B_P", "f-B_P", null)], mods[name].MadeFrom));
+        Assert.Empty(mods["Vizinho_P"].MadeFrom);
         // Um mod na pasta de um pacote não é ele, e o manifest.json de outro programa não diz nada.
         Assert.All(["Vizinho_P", "Outro_P", "Solto_P"], name => Assert.Null(mods[name].GeneratedAs));
 

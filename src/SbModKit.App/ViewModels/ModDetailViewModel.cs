@@ -77,6 +77,14 @@ public sealed partial class ModDetailViewModel : ObservableObject
     [RelayCommand]
     private Task TurnOffForGoodAsync() => _shell.ToggleModAsync(Item.Mod, isOn: false);
 
+    /// <summary>De um resultado de junção, volta aos mods de que ele foi feito.</summary>
+    [RelayCommand]
+    private Task UndoMergeAsync() => _shell.UndoMergeAsync(Item.Mod);
+
+    /// <summary>Abre aqui mesmo um dos mods de que ele foi feito.</summary>
+    [RelayCommand]
+    private Task ShowSourceAsync(ModPackage mod) => _shell.ShowModAsync(mod);
+
     /// <summary>A pasta em que o mod está agora, ligado ou desligado.</summary>
     [RelayCommand]
     private Task ShowFolderAsync() => _shell.ShowFolderAsync(Item.Mod.Folder);

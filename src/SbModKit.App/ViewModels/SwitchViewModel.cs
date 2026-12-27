@@ -29,6 +29,7 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
         { Rename: { } rename } => $"Mudar o nome do {names.Of(rename.File)} para {preview.NewName}",
         { IsFolders: true } => "Dar às pastas o nome dos mods",
         { IsToggle: true, IsUndo: true } => "Desfazer a última mudança",
+        _ when preview.Unmerged is { } package => UnmergeText.ToDo(package, names),
         { IsToggle: true } => ToggleText.ToDo(_plan.Mods, names),
         { IsUndo: true } => "Desfazer a troca de perfil",
         _ => $"Trocar para o perfil {_plan.Profile}",
@@ -37,6 +38,7 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     public string Action => _plan switch
     {
         { IsUndo: true } => "Desfazer",
+        _ when preview.Unmerged is not null => "Desfazer a junção",
         { Rename: not null } => "Mudar o nome",
         { IsFolders: true } => "Mudar as pastas",
         { IsToggle: false } => "Trocar",
@@ -57,9 +59,9 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
 
     /// <summary>
     /// Primeiro o que entra: costuma ser a lista que interessa, e a do que sai pode ser longa. Vazio ao ligar ou desligar um
-    /// mod só: o título já diz qual é.
+    /// mod só: o título já diz qual é. Ao desfazer uma junção, ele só diz o pacote.
     /// </summary>
-    public IReadOnlyList<SwitchGroup> Groups { get; } = preview.Plan is { IsToggle: true, IsUndo: false, Mods.Count: 1 } ? [] :
+    public IReadOnlyList<SwitchGroup> Groups { get; } = preview is { Unmerged: null, Plan: { IsToggle: true, IsUndo: false, Mods.Count: 1 } } ? [] :
         preview.Plan.IsFolders ? [GroupOfFolders(FolderText.Lines(preview.Plan, game))] :
     [
         .. from kind in new[] { SwitchChange.Enters, SwitchChange.Moves, SwitchChange.Leaves }
@@ -75,7 +77,7 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     public string FilesText { get; } = string.Join('\n', preview.Plan.Moves.Select(m => $"{Path.GetRelativePath(game.Paks, m.Source)}  →  {Path.GetRelativePath(game.Paks, m.Target)}")
         .Concat(preview.Plan.EmptyFolders.Select(f => $"tira a pasta vazia {Path.GetRelativePath(game.Paks, f)}")));
 
-    public string Promise => _plan.IsFolders ? FolderText.Promise : _plan.IsUndo ? ToggleText.UndoPromise : _plan.IsToggle ? ToggleText.Promise
+    public string Promise => _plan.IsFolders ? FolderText.Promise : _plan.IsUndo ? ToggleText.UndoPromise : preview.Unmerged is not null ? UnmergeText.Promise : _plan.IsToggle ? ToggleText.Promise
         : "Nenhum arquivo é apagado: o que sai vai para ~mods_disabled, e a tela Perfis desfaz a troca.";
 
     /// <summary>O conjunto de agora se perderia depois de outra troca: a janela oferece guardá-lo.</summary>

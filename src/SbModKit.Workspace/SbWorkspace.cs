@@ -77,7 +77,7 @@ public sealed class SbWorkspace
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
         Installer = new Installer(game, hasher, WorkspaceOptions.RecordsFolder);
         var advisor = new ToggleAdvisor(game, Vanilla.GetIndexAsync, OpenAsync, imports.OfAsync);
-        Profiles = new ModProfiles(game, Installer, new ProfileStore(WorkspaceOptions.ProfilesFolder), async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods, advisor, (file, name) => Rename(file, name));
+        Profiles = new ModProfiles(game, Installer, new ProfileStore(WorkspaceOptions.ProfilesFolder), async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods, advisor, (file, name) => Rename(file, name), FindElsewhere, ReadGivenNames);
         _downloads = new DownloadInstaller(
             game, Installer, hasher, advisor, Path.Combine(cacheDirectory, "instalando"),
             async (file, token) => await (await DownloadScannerAsync(token)).InspectAsync(file, token), token => ScanAsync(refresh: true, token), notify);
@@ -648,6 +648,17 @@ public sealed class SbWorkspace
             }
         }
         return found;
+    }
+
+    /// <summary>Onde há uma cópia de um mod que fez parte de um pacote e não está mais na instalação, numa frase; nulo se não se sabe.</summary>
+    private string? FindElsewhere(PackageInput input)
+    {
+        var name = ModReference.NameOf(input.Mod);
+        if (FindPackages().FirstOrDefault(p => !p.IsInstalled && p.Manifest.Package.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } package) return $"Há um pacote com esse nome em {package.Directory}: instale-o para tê-lo de volta.";
+        if (input.Archive is not { } archive) return null;
+        return DownloadsDirectory is { } folder && File.Exists(Path.Combine(folder, archive))
+            ? $"Ele veio de {archive}, que está na pasta de downloads: instale-o de novo para tê-lo de volta."
+            : $"Ele veio de {archive}, que não está na pasta de downloads.";
     }
 
     /// <summary>Refaz um pacote sobre a versão atual do jogo, com as decisões do manifesto. Ainda não gera nada.</summary>

@@ -326,6 +326,8 @@ internal class FakeKit : IModKit
 
     public virtual Task<SwitchPreview> PlanToggleAsync(ModPackage mod, bool isOn, CancellationToken cancellation) => throw new NotSupportedException();
 
+    public virtual Task<SwitchPreview> PlanUnmergeAsync(ModPackage package, CancellationToken cancellation) => throw new NotSupportedException();
+
     public virtual Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation) => throw new NotSupportedException();
 
     public virtual Task SwitchAsync(SwitchPreview confirmed) => throw new NotSupportedException();

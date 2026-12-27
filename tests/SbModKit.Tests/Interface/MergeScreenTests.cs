@@ -104,6 +104,24 @@ public class MergeScreenTests
     }
 
     [Fact]
+    public async Task A_lista_diz_que_mods_cada_resultado_de_juncao_junta()
+    {
+        var kit = new FakeKit();
+        kit.Given[Path.GetFileName(Ese)] = "Escudo";
+        kit.Mods.AddRange(new GivenNames(kit.Given).ApplyTo(
+        [
+            Samples.Mod(Ese, Samples.Effects),
+            Samples.Mod("Junto/ZZ_Junto_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge, MadeFrom = [new PackageInput("Pasta antiga/" + Path.GetFileName(Ese), "f-" + Ese, null), new PackageInput("Sumiu_P", "x", null)] },
+        ]));
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        await shell.StartAsync();
+        var merge = shell.Pages.OfType<MergeViewModel>().Single();
+        shell.Page = merge;
+
+        Assert.Equal([null, "Junção de Escudo e Sumiu_P"], merge.Candidates.Select(c => c.Item.MergeText));
+    }
+
+    [Fact]
     public async Task Nome_de_outro_pacote_so_gera_depois_de_aceitar_substituir()
     {
         var (_, merge, kit) = await OpenAsync();

@@ -29,12 +29,13 @@
               <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}" />
               <TextBlock Classes="muted small" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock Classes="muted small" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
-              <StackPanel Orientation="Horizontal">
+              <WrapPanel>
                 <Border Classes="tag" IsVisible="{Binding IsTurnedOff}" Margin="0,2,6,0"><TextBlock Text="desligado" /></Border>
+                <Border Classes="tag" IsVisible="{Binding IsMerge}" Margin="0,2,6,0" ToolTip.Tip="{Binding MergeText}"><TextBlock Text="resultado de junção" /></Border>
                 <Border Classes="tag" IsVisible="{Binding Shared, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,2,6,0"><TextBlock Text="{Binding Shared}" /></Border>
                 <Border Classes="tag attention" IsVisible="{Binding HasNoEffect}" Margin="0,2,6,0"><TextBlock Text="sem efeito hoje" /></Border>
                 <Border Classes="tag attention" IsVisible="{Binding HasWarnings}" Margin="0,2,6,0"><TextBlock Text="com aviso" /></Border>
-              </StackPanel>
+              </WrapPanel>
             </StackPanel>
           </DataTemplate>
         </ListBox.ItemTemplate>

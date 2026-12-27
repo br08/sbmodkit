@@ -30,7 +30,7 @@ public static class ToggleText
     }
 
     /// <summary>"A_P", "A_P e B_P", "A_P, B_P e C_P".</summary>
-    internal static string List(IReadOnlyList<string> names, string last) =>
+    public static string List(IReadOnlyList<string> names, string last) =>
         names.Count <= 1 ? string.Concat(names) : $"{string.Join(", ", names.Take(names.Count - 1))} {last} {names[^1]}";
 
     private static string What(IReadOnlyList<string> names) => names.Count == 1 ? $"o {names[0]}" : $"{names.Count} mods";

@@ -21,6 +21,7 @@ root.Subcommands.Add(RebaseCommand.Create());
 root.Subcommands.Add(InstallCommand.CreateInstall());
 root.Subcommands.Add(InstallCommand.CreateRollback());
 root.Subcommands.Add(ToggleCommand.Create());
+root.Subcommands.Add(UnmergeCommand.Create());
 root.Subcommands.Add(ProfileCommand.Create());
 root.Subcommands.Add(LabCommand.Create());
 
