@@ -40,6 +40,13 @@ public interface IModKit
     /// <param name="name">Nulo para voltar ao da página do Nexus ou ao do arquivo.</param>
     Task RenameAsync(string file, string? name, CancellationToken cancellation);
 
+    /// <summary>O que mudar o nome de um mod faria com a pasta dele. Quem executa o plano muda também o nome.</summary>
+    /// <returns>Nulo se nenhuma pasta muda: basta <see cref="RenameAsync"/>.</returns>
+    Task<SwitchPreview?> PlanRenameAsync(string file, string? name, CancellationToken cancellation);
+
+    /// <summary>O que dar à pasta de cada mod o nome dele faria.</summary>
+    Task<SwitchPreview> PlanFoldersAsync(CancellationToken cancellation);
+
     Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation);
 
     /// <summary>Abre um mod que não está instalado.</summary>

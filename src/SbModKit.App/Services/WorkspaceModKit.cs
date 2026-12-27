@@ -45,6 +45,10 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public Task RenameAsync(string file, string? name, CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Rename(file, name)), cancellation);
 
+    public Task<SwitchPreview?> PlanRenameAsync(string file, string? name, CancellationToken cancellation) => RunAsync(() => workspace.PlanRenameAsync(file, name, cancellation), cancellation);
+
+    public Task<SwitchPreview> PlanFoldersAsync(CancellationToken cancellation) => RunAsync(() => workspace.Profiles.PlanFoldersAsync(cancellation), cancellation);
+
     public Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation) => RunAsync(() => workspace.ScanAsync(refresh, cancellation), cancellation);
 
     public Task<ModPackage> OpenAsync(string path, CancellationToken cancellation) => RunAsync(() => workspace.FindModAsync(path, cancellation), cancellation);

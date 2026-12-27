@@ -290,16 +290,42 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     public async Task<bool> RenameAsync(string file, string? name)
     {
+        SwitchPreview? preview = null;
+        if (!await RunAsync("Vendo o que muda…", async cancellation => preview = await _kit!.PlanRenameAsync(file, name, cancellation))) return false;
+        if (preview is not null)
+        {
+            Confirm(preview, "Mudando o nome…", $"O mod agora se chama {preview.NewName}, e a pasta dele também. Para voltar atrás, use Desfazer na tela Perfis.", () => NameLooseMods(file));
+            return false;
+        }
         if (!await RunAsync("Mudando o nome…", cancellation => _kit!.RenameAsync(file, name, cancellation))) return false;
+        NameLooseMods(file);
+        Refresh();
+        if (Page is not null) await Page.ShowAsync();
+        return true;
+    }
+
+    private void NameLooseMods(string file)
+    {
         // Os abertos de um arquivo não vêm da leitura da instalação.
         for (var i = 0; i < _looseMods.Count; i++)
         {
             if (_looseMods[i].Name.Equals(file, StringComparison.OrdinalIgnoreCase)) _looseMods[i] = _looseMods[i] with { CustomName = _kit!.Names.GivenTo(file) };
         }
-        Refresh();
-        if (Page is not null) await Page.ShowAsync();
-        return true;
     }
+
+    public Task NameFoldersAsync() => RunAsync("Vendo o que muda…", async cancellation =>
+    {
+        var preview = await _kit!.PlanFoldersAsync(cancellation);
+        if (preview.Plan.Steps.Count == 0)
+        {
+            // A pasta mudou depois que a lista foi lida.
+            Refresh();
+            if (Page is not null) await Page.ShowAsync();
+            Tell("Não há nada a mover: a pasta de cada mod já tem o nome dele.");
+            return;
+        }
+        Confirm(preview, "Mudando o nome das pastas…", "A pasta de cada mod agora tem o nome dele. Para voltar atrás, use Desfazer na tela Perfis.");
+    });
 
     public async Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null)
     {
@@ -488,13 +514,17 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public Task UndoSwitchAsync() => RunAsync("Vendo o que há para desfazer…", async cancellation =>
     {
         var preview = await _kit!.PlanSwitchBackAsync(cancellation);
-        var what = preview.Plan.IsToggle ? "mudança" : "troca";
-        Confirm(preview, $"Desfazendo a {what}…", $"A {what} foi desfeita: os mods estão como antes dela.");
+        var what = preview.Plan is { IsToggle: false, IsFolders: false } ? "troca" : "mudança";
+        Confirm(preview, $"Desfazendo a {what}…", $"A {what} foi desfeita: os mods estão como antes dela.", () =>
+        {
+            if (preview.Plan.Rename is { } rename) NameLooseMods(rename.File);
+        });
     });
 
     /// <param name="writing">O que aparece enquanto os arquivos são movidos.</param>
     /// <param name="done">O recado do fim.</param>
-    private void Confirm(SwitchPreview preview, string writing, string done)
+    /// <param name="finished">O que fazer antes de ler os mods de novo.</param>
+    private void Confirm(SwitchPreview preview, string writing, string done, Action? finished = null)
     {
         Notice = null;
         SwitchDialog = new SwitchViewModel(preview, new GameLayout(_kit!.GameFolder), ConfirmAsync, SaveAsync, () => SwitchDialog = null, _kit.Names);
@@ -503,6 +533,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             if (await WriteGameAsync(writing, () => _kit!.SwitchAsync(preview)))
             {
+                finished?.Invoke();
                 await FinishAsync(done);
                 return;
             }
