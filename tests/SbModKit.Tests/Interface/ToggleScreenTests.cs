@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
@@ -282,6 +283,76 @@ public sealed class ToggleScreenTests : IDisposable
         detail.Warnings.Add("uma célula malformada");
         detail.Item = new ModItem(on, 0, ["novo"]);
         Assert.Equal(["novo", "uma célula malformada"], detail.Warnings);
+    }
+
+    /// <summary>A pasta muda quando o mod é desligado, e o botão acompanha.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Abrir_a_pasta_mostra_onde_o_mod_esta_agora()
+    {
+        Costumes();
+        await OpenAsync();
+        Select("Curto_P");
+        await ClickAsync("Abrir a pasta");
+        Assert.Equal([Path.Combine(_kit.Game.Mods, "Trajes")], _platform.Shown);
+
+        await FlipAsync(isOn: false);
+        await ClickAsync("Desligar");
+        await ClickAsync("Abrir a pasta");
+
+        Assert.Equal(Path.GetDirectoryName(Assert.Single(Directory.GetFiles(_kit.Game.DisabledMods, "Curto_P.pak*", SearchOption.AllDirectories))), _platform.Shown[^1]);
+        Assert.Equal(2, _platform.Shown.Count);
+        Screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task Um_mod_aberto_de_um_zip_nao_tem_pasta_para_abrir()
+    {
+        using var kit = new DiskKit();
+        var installed = Samples.Mod("Um_P");
+        var loose = installed with { Enabled = false, EnabledSource = ModPackage.NotInstalled };
+        kit.Mods.AddRange([installed, Samples.Script("UE4SS/Teleport")]);
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+
+        foreach (var (mod, hasFolder) in new[] { (installed, true), (kit.Mods[1], true), (loose with { Id = "Zip_P" }, false), (loose with { Id = "Solto_P", Folder = "/pacotes/Solto_P", Archive = null }, true) })
+        {
+            await shell.ShowModAsync(mod);
+            await screen.WaitAsync();
+            Assert.Equal(mod.Id, ((ModsViewModel)shell.Page!).Detail!.Item.Mod.Id);
+            Assert.Equal((mod.Id, hasFolder), (mod.Id, screen.All<Button>(b => b.Content is "Abrir a pasta").Any()));
+        }
+        screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Na janela mais estreita, com todos os botões, eles vão para baixo do nome, e nada sai da tela.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Os_botoes_do_mod_cabem_na_janela_mais_estreita()
+    {
+        const string Long = "Traje_de_Noite_com_Asas_e_Sem_Jaqueta_P";
+        Add(Long, "traje", ("/Game/Art/Traje", 14));
+        Directory.CreateDirectory(_kit.Game.DisabledMods);
+        foreach (var file in Directory.GetFiles(_kit.Game.Mods)) File.Move(file, Path.Combine(_kit.Game.DisabledMods, Path.GetFileName(file)));
+        _screen = new Screen(_shell, width: 960, height: 600);
+        await _shell.StartAsync();
+        await WaitAsync();
+        Select(Long);
+        Screen.Save("37-mod-na-janela-estreita");
+
+        foreach (var control in new Control[] { Screen.Button("Renomear…"), Screen.Button("Abrir a pasta"), Screen.Button("Desligar de vez…"), Power })
+        {
+            var right = control.TranslatePoint(new Point(control.Bounds.Width, 0), Screen.Window)!.Value.X;
+            Assert.True(right <= Screen.Window.Width, $"{control} termina em {right}, fora da janela.");
+        }
+        Assert.True(Screen.Find<SelectableTextBlock>(t => t.Text == Long && t.Classes.Contains("title")).Bounds.Width >= 200);
+
+        Screen.Window.Width = 1280;
+        Screen.Save("38-mod-na-janela-normal");
+        Assert.True(TopOf(Screen.Button("Abrir a pasta")) < TopOf(Screen.Find<TextBlock>(t => t.Text == Page.Detail!.Item.Subtitle && t.FindAncestorOfType<ListBox>() is null)));
+        Assert.Equal(TopOf(Screen.Button("Renomear…")), TopOf(Screen.Button("Desligar de vez…")));
+        Screen.AssertNoBindingErrors();
+
+        double TopOf(Control control) => control.TranslatePoint(default, Screen.Window)!.Value.Y;
     }
 
     [AvaloniaFact(Timeout = 60000)]
