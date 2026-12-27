@@ -1,6 +1,7 @@
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Scanner;
+using SbModKit.Tests.Interface;
 using SbModKit.Tests.Support;
 using SbModKit.Toolchain;
 
@@ -94,6 +95,27 @@ public sealed class GameScannerTests : IDisposable
         Assert.Equal(["Duplo_P.pak"], mods.Single(m => m.EnabledSource is null).Files.Select(Path.GetFileName));
         Assert.Equal(["Duplo_P.pak.disabled"], mods.Single(m => m.EnabledSource is not null).Files.Select(Path.GetFileName));
         Assert.False(mods.Single(m => m.EnabledSource is not null).Enabled);
+    }
+
+    [Fact]
+    public async Task Pacote_gerado_e_reconhecido_pelo_manifesto_ligado_ou_desligado()
+    {
+        Write(_game.Mods, "Combate/00_Junto_P.pak", "Combate/Vizinho_P.pak", "Editado/AiO_edited_P.pak", "Outro/Outro_P.pak", "Outro/manifest.json", "Solto/Solto_P.pak");
+        Write(_game.DisabledMods, "Traje/Traje_P.pak.disabled");
+        Save(PackageKind.Merge, "00_Junto_P", _game.Mods, "Combate", BuildManifest.FileName);
+        Save(PackageKind.Edit, "AiO_edited_P", _game.Mods, "Editado", BuildManifest.FileName);
+        // O de um pacote desligado também leva o final que o desativa.
+        Save(PackageKind.Merge, "Traje_P", _game.DisabledMods, "Traje", BuildManifest.FileName + GameLayout.DisabledSuffix);
+
+        var mods = (await ScanAsync()).Mods.ToDictionary(m => m.Name);
+
+        Assert.Equal((PackageKind.Merge, true), (mods["00_Junto_P"].GeneratedAs, mods["00_Junto_P"].Enabled));
+        Assert.Equal((PackageKind.Merge, false), (mods["Traje_P"].GeneratedAs, mods["Traje_P"].Enabled));
+        Assert.Equal(PackageKind.Edit, mods["AiO_edited_P"].GeneratedAs);
+        // Um mod na pasta de um pacote não é ele, e o manifest.json de outro programa não diz nada.
+        Assert.All(["Vizinho_P", "Outro_P", "Solto_P"], name => Assert.Null(mods[name].GeneratedAs));
+
+        static void Save(PackageKind kind, string package, params string[] path) => Samples.Manifest(package, kind, Samples.Build, "A_P", "B_P").Save(Path.Combine(path));
     }
 
     [Fact]

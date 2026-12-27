@@ -108,6 +108,9 @@ public sealed record ModPackage
 
     public SourceArchive? Archive { get; init; }
 
+    /// <summary>O que o SBModKit fez para gerá-lo, segundo o manifesto que anda com ele; nulo se não é um pacote daqui.</summary>
+    public PackageKind? GeneratedAs { get; init; }
+
     public IReadOnlyList<ProvidedAsset> Assets { get; init; } = [];
 
     /// <summary>A configuração e as teclas de um mod do UE4SS; nula nos outros tipos.</summary>

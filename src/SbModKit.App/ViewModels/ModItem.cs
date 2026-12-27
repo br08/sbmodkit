@@ -32,6 +32,12 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// <summary>Está na instalação, mas desligado. Um aberto de um arquivo baixado não é um deles.</summary>
     public bool IsTurnedOff => IsOff && Mod.EnabledSource != ModPackage.NotInstalled;
 
+    /// <summary>Se ele está no jogo, para uma lista que mistura os ligados, os desligados e os abertos de um arquivo.</summary>
+    public string State => IsTurnedOff ? "desligado" : IsOff ? "não instalado" : "ligado";
+
+    /// <summary>É um pacote que o programa fez juntando outros mods.</summary>
+    public bool IsMerge => Mod.GeneratedAs == PackageKind.Merge;
+
     public bool HasWarnings => Warnings.Count > 0;
 
     /// <summary>As teclas dele que outro mod ligado do UE4SS também usa, uma frase para cada.</summary>

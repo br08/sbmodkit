@@ -54,6 +54,15 @@
   <Style Selector="Border.tag.attention > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource WarnTextBrush}" />
   </Style>
+  <Style Selector="Border.tag.off">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="6,1" />
+  </Style>
+  <Style Selector="Border.tag.off > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
   <Style Selector="Border.warning">
     <Setter Property="Background" Value="{DynamicResource WarnBrush}" />
     <Setter Property="CornerRadius" Value="6" />
