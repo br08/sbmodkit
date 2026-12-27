@@ -49,8 +49,11 @@ public sealed record SwitchPreview(SwitchPlan Plan)
     /// <summary>O conjunto de agora está guardado em algum perfil: dá para voltar a ele quando quiser.</summary>
     public bool IsSaved { get; init; } = true;
 
-    /// <summary>Ao ligar e desligar mods, o que o usuário deve saber antes de confirmar.</summary>
+    /// <summary>Ao ligar e desligar mods ou mudar as pastas deles, o que o usuário deve saber antes de confirmar.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
+
+    /// <summary>Ao mudar o nome de um mod, o nome com que ele vai aparecer.</summary>
+    public string? NewName { get; init; }
 
     /// <summary>Ao desfazer, o registro da mudança.</summary>
     public string? Record { get; init; }
@@ -58,12 +61,13 @@ public sealed record SwitchPreview(SwitchPlan Plan)
 
 /// <summary>
 /// Os mods ligados, para a linha de comando e a interface: guardar o conjunto num perfil, ver o que cada troca faria, trocar,
-/// ligar e desligar mods avulsos e desfazer. Todo plano é feito com a pasta lida na hora.
+/// ligar e desligar mods avulsos, dar às pastas o nome deles e desfazer. Todo plano é feito com a pasta lida na hora.
 /// </summary>
 /// <param name="scan">Todos os mods da instalação; com verdadeiro, lidos de novo.</param>
 /// <param name="advisor">O que avisar antes de ligar e desligar mods; nulo para não avisar nada.</param>
+/// <param name="setName">Guarda o nome dado a um mod, pelo do arquivo, ou o tira, se é nulo. Só é usado ao mudar a pasta junto.</param>
 public sealed class ModProfiles(
-    GameLayout game, Installer installer, ProfileStore store, Func<bool, CancellationToken, Task<IReadOnlyList<ModPackage>>> scan, ToggleAdvisor? advisor = null)
+    GameLayout game, Installer installer, ProfileStore store, Func<bool, CancellationToken, Task<IReadOnlyList<ModPackage>>> scan, ToggleAdvisor? advisor = null, Action<string, string?>? setName = null)
 {
     /// <param name="refresh">Lê de novo a pasta do jogo.</param>
     public async Task<ProfileOverview> ViewAsync(bool refresh = false, CancellationToken cancellation = default)
@@ -139,6 +143,27 @@ public sealed class ModProfiles(
         return new SwitchPreview(plan) { Notes = advisor is null || plan.Steps.Count == 0 ? [] : await advisor.FindNotesAsync(plan, mods, cancellation) };
     }
 
+    /// <summary>O que dar à pasta de cada mod o nome dele faria, com os avisos. Não toca em nada.</summary>
+    public async Task<SwitchPreview> PlanFoldersAsync(CancellationToken cancellation = default)
+    {
+        var mods = await scan(true, cancellation);
+        var plan = installer.PlanFolders(mods);
+        return new SwitchPreview(plan) { Notes = ToggleAdvisor.FindFolderNotes(game, plan, mods) };
+    }
+
+    /// <summary>O que mudar o nome de um mod faria com a pasta dele, com os avisos. Não toca em nada.</summary>
+    /// <param name="names">Todos os nomes dados, já com a mudança.</param>
+    public async Task<SwitchPreview> PlanRenameAsync(NameChange rename, GivenNames names, CancellationToken cancellation = default)
+    {
+        var mods = names.ApplyTo(await scan(true, cancellation));
+        var plan = installer.PlanFolders(mods, rename);
+        return new SwitchPreview(plan)
+        {
+            Notes = ToggleAdvisor.FindFolderNotes(game, plan, mods),
+            NewName = mods.FirstOrDefault(m => m.Name.Equals(rename.File, StringComparison.OrdinalIgnoreCase))?.Title,
+        };
+    }
+
     /// <summary>O que desfazer a última mudança faria. Não toca em nada.</summary>
     /// <exception cref="InstallException">Não há o que desfazer, ou os mods mudaram de lugar depois.</exception>
     public SwitchPreview PlanUndo()
@@ -151,8 +176,19 @@ public sealed class ModProfiles(
     /// <param name="confirmation">O código do plano.</param>
     public void Execute(SwitchPreview preview, string confirmation)
     {
-        if (preview.Record is { } record) installer.SwitchBack(record, confirmation);
-        else installer.Switch(preview.Plan, confirmation);
+        var rename = confirmation == preview.Plan.Code ? preview.Plan.Rename : null;
+        // O nome antes da pasta: se ele não puder ser guardado, nada se moveu.
+        if (rename is not null) setName?.Invoke(rename.File, rename.To);
+        try
+        {
+            if (preview.Record is { } record) installer.SwitchBack(record, confirmation);
+            else installer.Switch(preview.Plan, confirmation);
+        }
+        catch (InstallException) when (rename is not null)
+        {
+            setName?.Invoke(rename.File, rename.From);
+            throw;
+        }
     }
 
     private ProfileState StateOf(ModProfile profile, IReadOnlyList<ModPackage> mods)

@@ -78,6 +78,30 @@ public class ArchiveCatalogTests
         static (int?, string?) PageOf(SourceArchive? archive) => (archive?.NexusId, archive?.PageName);
     }
 
+    /// <summary>A pasta de um mod tem o nome da página dele. Se o conteúdo não diz de que download ele veio, ela ainda diz.</summary>
+    [Fact]
+    public async Task A_pasta_com_o_nome_da_pagina_ainda_leva_ao_download()
+    {
+        using var directory = new TempDirectory(Path.GetTempPath(), "sbmodkit-downloads");
+        Archives.Write(directory.Combine("KH-77-1-0-1755820800.zip"), "zip", ("KH_P.ucas", new byte[1234]));
+        Archives.Write(directory.Combine("KH-77-2-0-1765820800.zip"), "zip", ("KH_P.ucas", new byte[1235]));
+        Archives.Write(directory.Combine("Cabelo Bonito-5-1-0-1755820800.zip"), "zip", ("Outro_P.ucas", new byte[99]));
+        var pages = new FakePages
+        {
+            ["KH-77-1-0-1755820800.zip"] = new NexusPage(77, "Hair: a New Look"),
+            ["KH-77-2-0-1765820800.zip"] = new NexusPage(77, "Hair: a New Look"),
+            ["Cabelo Bonito-5-1-0-1755820800.zip"] = new NexusPage(5, "Night Dress"),
+        };
+
+        var catalog = await ArchiveCatalog.LoadAsync(directory.Path, null, pages, TestContext.Current.CancellationToken);
+
+        // O mais novo dos dois, como quando se procura pelo título.
+        Assert.Equal("KH-77-2-0-1765820800.zip", catalog.Match([], "Editado_P", ModFolder.NameFor("Hair: a New Look"))?.FileName);
+        Assert.Equal(5, catalog.Match([], "Outro nome_P", "Cabelo Bonito")?.NexusId);
+        // Só a pasta: um arquivo com o nome da página pode ser de outro mod.
+        Assert.Null(catalog.Match([], "Night Dress", "~mods"));
+    }
+
     [Fact]
     public void Nome_do_download_sai_sem_o_que_o_nexus_acrescenta()
     {

@@ -19,16 +19,20 @@ public sealed class GivenNameStore(string path)
     /// <exception cref="WorkspaceException">O arquivo não é um JSON de nomes.</exception>
     public GivenNames Load() => new(Read());
 
+    /// <summary>Todos os nomes, como ficariam com este. Não grava nada.</summary>
+    /// <param name="file">O nome dos arquivos do mod ou do pacote, sem extensão.</param>
+    /// <param name="name">Nulo para tirar o nome dado antes.</param>
+    /// <exception cref="WorkspaceException">O nome é longo demais, ou o arquivo de agora não pode ser lido.</exception>
+    public GivenNames With(string file, string? name) => new(Change(file, name).Names);
+
+    /// <summary>Guarda um nome.</summary>
     /// <param name="file">O nome dos arquivos do mod ou do pacote, sem extensão.</param>
     /// <param name="name">Nulo para tirar o nome dado antes.</param>
     /// <returns>Todos os nomes, como ficaram.</returns>
     /// <exception cref="WorkspaceException">O nome é longo demais, ou o arquivo de agora não pode ser lido. Ele não é trocado.</exception>
     public GivenNames Save(string file, string? name)
     {
-        if (name?.Length > MaxLength) throw new WorkspaceException($"O nome tem {name.Length} caracteres, e o máximo é {MaxLength}.");
-        var names = Read();
-        var changes = names.Remove(file, out var previous) ? previous != name : name is not null;
-        if (name is not null) names[file] = name;
+        var (names, changes) = Change(file, name);
         if (changes)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -43,6 +47,15 @@ public sealed class GivenNameStore(string path)
     /// <summary>O nome numa linha só, sem espaços sobrando; nulo se não resta nada.</summary>
     public static string? Clean(string? name) =>
         string.Join(' ', (name ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) is { Length: > 0 } clean ? clean : null;
+
+    private (SortedDictionary<string, string> Names, bool HasChanged) Change(string file, string? name)
+    {
+        if (name?.Length > MaxLength) throw new WorkspaceException($"O nome tem {name.Length} caracteres, e o máximo é {MaxLength}.");
+        var names = Read();
+        var changes = names.Remove(file, out var previous) ? previous != name : name is not null;
+        if (name is not null) names[file] = name;
+        return (names, changes);
+    }
 
     private SortedDictionary<string, string> Read()
     {

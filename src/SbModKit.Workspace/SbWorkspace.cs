@@ -77,7 +77,7 @@ public sealed class SbWorkspace
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
         Installer = new Installer(game, hasher, WorkspaceOptions.RecordsFolder);
         var advisor = new ToggleAdvisor(game, Vanilla.GetIndexAsync, OpenAsync, imports.OfAsync);
-        Profiles = new ModProfiles(game, Installer, new ProfileStore(WorkspaceOptions.ProfilesFolder), async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods, advisor);
+        Profiles = new ModProfiles(game, Installer, new ProfileStore(WorkspaceOptions.ProfilesFolder), async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods, advisor, (file, name) => Rename(file, name));
         _downloads = new DownloadInstaller(
             game, Installer, hasher, advisor, Path.Combine(cacheDirectory, "instalando"),
             async (file, token) => await (await DownloadScannerAsync(token)).InspectAsync(file, token), token => ScanAsync(refresh: true, token), notify);
@@ -190,7 +190,8 @@ public sealed class SbWorkspace
 
     /// <summary>
     /// Dá a um mod, ou a um pacote gerado, o nome com que ele aparece no programa. Os arquivos não mudam: é pelo nome deles
-    /// que o jogo decide qual mod vale, e é ele que os perfis e os manifestos guardam.
+    /// que o jogo decide qual mod vale, e é ele que os perfis e os manifestos guardam. A pasta de um que está em
+    /// <c>~mods</c> muda junto, e isso é feito por <see cref="PlanRenameAsync"/>.
     /// </summary>
     /// <param name="file">O nome dos arquivos dele, sem extensão.</param>
     /// <param name="name">Nulo ou em branco para voltar ao da página do Nexus ou, se ela não é conhecida, ao do arquivo.</param>
@@ -198,13 +199,30 @@ public sealed class SbWorkspace
     /// <exception cref="WorkspaceException">O nome é longo demais, ou o arquivo em que os nomes ficam não pode ser lido.</exception>
     public string Rename(string file, string? name)
     {
-        var usual = _inventory?.Mods.FirstOrDefault(m => m.Name.Equals(file, StringComparison.OrdinalIgnoreCase))?.PageName ?? file;
-        // O nome que ele já teria não é guardado: se a página mudar o dela, ele acompanha.
-        var names = _names.Save(file, GivenNameStore.Clean(name) is { } wanted && wanted != usual ? wanted : null);
+        var names = _names.Save(file, WantedFor(file, name));
         if (_inventory is not null) _inventory = _inventory with { Mods = names.ApplyTo(_inventory.Mods) };
         Names = new ModNames((_inventory?.Mods ?? []).OrderByDescending(m => m.Enabled), names);
-        return names.Of(file) ?? usual;
+        return names.Of(file) ?? UsualNameOf(file);
     }
+
+    /// <summary>O que mudar o nome de um mod faria com a pasta dele. Não toca em nada; quem executa o plano muda também o nome.</summary>
+    /// <param name="file">O nome dos arquivos dele, sem extensão.</param>
+    /// <param name="name">Nulo ou em branco para voltar ao da página do Nexus ou, se ela não é conhecida, ao do arquivo.</param>
+    /// <returns>Nulo se nenhuma pasta muda, como a de um pacote que não está instalado: basta <see cref="Rename"/>.</returns>
+    /// <exception cref="WorkspaceException">O nome é longo demais, ou o arquivo em que os nomes ficam não pode ser lido.</exception>
+    public async Task<SwitchPreview?> PlanRenameAsync(string file, string? name, CancellationToken cancellation = default)
+    {
+        await ScanAsync(cancellation: cancellation);
+        var wanted = WantedFor(file, name);
+        var preview = await Profiles.PlanRenameAsync(new NameChange(file, _names.Load().Of(file), wanted), _names.With(file, wanted), cancellation);
+        return preview.Plan.Steps.Count == 0 ? null : preview;
+    }
+
+    /// <summary>O nome a guardar. O que ele já teria não é guardado: se a página mudar o dela, ele acompanha.</summary>
+    private string? WantedFor(string file, string? name) => GivenNameStore.Clean(name) is { } wanted && wanted != UsualNameOf(file) ? wanted : null;
+
+    /// <summary>O nome de um mod a que o usuário não deu nenhum.</summary>
+    private string UsualNameOf(string file) => _inventory?.Mods.FirstOrDefault(m => m.Name.Equals(file, StringComparison.OrdinalIgnoreCase))?.PageName ?? file;
 
     /// <summary>O nome do arquivo do mod instalado, ou do pacote gerado, que o usuário quer renomear.</summary>
     /// <param name="query">O nome do arquivo, o ID, o nome que ele tem no programa ou um trecho sem ambiguidade.</param>
@@ -572,7 +590,7 @@ public sealed class SbWorkspace
         var enabled = (await ScanAsync(refresh: true, cancellation)).Mods.Where(m => m is { Enabled: true, IsMergeable: true }).ToList();
         var inputs = manifest.Inputs.ToLookup(i => enabled.FirstOrDefault(m => m.Fingerprint == i.Fingerprint));
         var disable = inputs.Where(g => g.Key is not null).Select(g => g.Key!).UnionBy(alsoDisable, m => m.Id).ToList();
-        var plan = await Installer.PlanAsync(directory, manifest, disable, method, backupFolder, cancellation);
+        var plan = await Installer.PlanAsync(directory, manifest, disable, method, backupFolder, cancellation, Names.GivenTo(manifest.Package));
         return new InstallPreview
         {
             Plan = plan,

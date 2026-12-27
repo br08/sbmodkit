@@ -67,11 +67,11 @@ public sealed class DownloadInstallerTests : IDisposable
         var one = await PlanAsync(single, ["Azul_P"]);
         Assert.Equal("Cabelo Bonito", Assert.Single(one.Mods).Label);
         Assert.Equal(["Cabelo Bonito"], one.Plan.Steps.Select(s => one.Names.Of(s.Mod)).Distinct());
-        // A pasta continua com o nome do download, que é o que o usuário vê no disco.
-        Assert.Equal("KH/Azul_P", one.Mods[0].Id);
+        // A pasta tem o mesmo nome.
+        Assert.Equal("Cabelo Bonito/Azul_P", one.Mods[0].Id);
 
         var another = await PlanAsync(several, ["Rosa/Rosa_P"]);
-        Assert.Equal("Cores de Cabelo (Rosa_P)", Assert.Single(another.Mods).Label);
+        Assert.Equal(("Cores de Cabelo (Rosa_P)", "Cores de Cabelo/Rosa_P"), (Assert.Single(another.Mods).Label, another.Mods[0].Id));
         Assert.Equal(["Cores de Cabelo (Rosa_P)"], another.Plan.Steps.Select(s => another.Names.Of(s.Mod)).Distinct());
     }
 
@@ -88,12 +88,12 @@ public sealed class DownloadInstallerTests : IDisposable
         var preview = await PlanAsync(file, ["Pasta/Azul_P", "Luz"]);
         // Só o cache mudou.
         Assert.Equal(game, DiskMods.Snapshot(_game.Root));
-        Assert.Equal(["Cabelo Azul/Azul_P", "Luz"], preview.Mods.Select(m => m.Id));
+        Assert.Equal(["Azul_P/Azul_P", "Luz"], preview.Mods.Select(m => m.Id));
         Assert.Empty(preview.Rivals);
         Assert.Empty(preview.Notes);
         var record = _downloads.Execute(preview.Plan, preview.Plan.Code);
 
-        foreach (var (name, content) in trio) Assert.Equal(content, File.ReadAllBytes(Path.Combine(_game.Mods, "Cabelo Azul", name)));
+        foreach (var (name, content) in trio) Assert.Equal(content, File.ReadAllBytes(Path.Combine(_game.Mods, "Azul_P", name)));
         Assert.Equal([1, 2], File.ReadAllBytes(Path.Combine(_game.Ue4ssMods, "Luz", "Scripts", "main.lua")));
         Assert.True(File.Exists(Path.Combine(_game.Ue4ssMods, "Luz", "enabled.txt")));
         // O que foi extraído já não está no cache, e o download está como era.
@@ -145,7 +145,7 @@ public sealed class DownloadInstallerTests : IDisposable
         var preview = await PlanAsync(file, ["Azul_P"]);
 
         Assert.Equal([("Azul Antigo/Azul_P", true), ("AAA/Outro_P", false)], preview.Rivals.Select(r => (r.Mod.Id, r.IsOtherVersion)));
-        // O que decide é o lugar em que o mod vai ficar: Cores/Azul_P vem depois dos dois.
+        // O que decide é o lugar em que o mod vai ficar: Azul_P/Azul_P vem depois dos dois.
         Assert.All(preview.Rivals, r => Assert.Same(r.Mod, r.Precedence!.Winner));
         Assert.All(preview.Plan.Steps, s => Assert.Equal(StepKind.Copy, s.Kind));
 
@@ -153,7 +153,7 @@ public sealed class DownloadInstallerTests : IDisposable
         Assert.Empty(replacing.Rivals);
         Assert.Equal(["Azul Antigo/Azul_P", "AAA/Outro_P"], replacing.Plan.Disabled);
         _downloads.Execute(replacing.Plan, replacing.Plan.Code);
-        Assert.Equal(["Cores/Azul_P", "Longe/Longe_P"], (await ScanAsync(Cancellation)).Mods.Where(m => m is { Enabled: true, IsMergeable: true }).Select(m => m.Id).Order(StringComparer.Ordinal));
+        Assert.Equal(["Azul_P/Azul_P", "Longe/Longe_P"], (await ScanAsync(Cancellation)).Mods.Where(m => m is { Enabled: true, IsMergeable: true }).Select(m => m.Id).Order(StringComparer.Ordinal));
         Assert.True(File.Exists(Path.Combine(_game.DisabledMods, "Azul Antigo", "Azul_P.pak.disabled")));
     }
 

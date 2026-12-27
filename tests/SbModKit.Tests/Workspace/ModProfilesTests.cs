@@ -157,6 +157,84 @@ public sealed class ModProfilesTests : IDisposable
         Assert.Equal(before, DiskMods.Snapshot(_game.Paks));
     }
 
+    /// <summary>O nome e a pasta mudam juntos, e voltam juntos.</summary>
+    [Fact]
+    public async Task Mudar_o_nome_de_um_mod_muda_a_pasta_e_desfazer_devolve_os_dois()
+    {
+        DiskMods.Add(_game, "Cabelo/A_P", "a");
+        DiskMods.Add(_game, "B_P/B_P", "b");
+        var before = DiskMods.Snapshot(_game.Paks);
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["A_P"] = "Cabelo" };
+        var profiles = WithNames(names);
+
+        var preview = await profiles.PlanRenameAsync(new NameChange("A_P", "Cabelo", "Rabo: de cavalo"), new GivenNames(new Dictionary<string, string> { ["A_P"] = "Rabo: de cavalo" }), Cancellation);
+
+        Assert.Equal(("Rabo: de cavalo", 3), (preview.NewName, preview.Plan.Moves.Count()));
+        // Um código errado não muda nem o nome.
+        Assert.Throws<InstallException>(() => profiles.Execute(preview, "errado"));
+        Assert.Equal("Cabelo", names["A_P"]);
+        Assert.Equal(before, DiskMods.Snapshot(_game.Paks));
+
+        profiles.Execute(preview, preview.Plan.Code);
+        Assert.Equal("Rabo: de cavalo", names["A_P"]);
+        Assert.Equal(["B_P/B_P", "Rabo_ de cavalo/A_P"], DiskMods.Scan(_game).Select(m => m.Id));
+
+        var undo = profiles.PlanUndo();
+        profiles.Execute(undo, undo.Plan.Code);
+        Assert.Equal("Cabelo", names["A_P"]);
+        Assert.Equal(before, DiskMods.Snapshot(_game.Paks));
+    }
+
+    [Fact]
+    public async Task Se_a_pasta_nao_pode_mudar_o_nome_tambem_nao_muda()
+    {
+        DiskMods.Add(_game, "Cabelo/A_P", "a");
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var preview = await WithNames(names).PlanRenameAsync(new NameChange("A_P", null, "Novo"), new GivenNames(new Dictionary<string, string> { ["A_P"] = "Novo" }), Cancellation);
+        DiskMods.Add(_game, "Novo/A_P", "outro");
+        var before = DiskMods.Snapshot(_game.Paks);
+
+        Assert.Throws<InstallException>(() => WithNames(names).Execute(preview, preview.Plan.Code));
+
+        Assert.Empty(names);
+        Assert.Equal(before, DiskMods.Snapshot(_game.Paks));
+
+        // E, se o nome não pode ser guardado, a pasta fica como está.
+        foreach (var file in Directory.GetFiles(Path.Combine(_game.Mods, "Novo"))) File.Delete(file);
+        before = DiskMods.Snapshot(_game.Paks);
+        Assert.Throws<WorkspaceException>(() => WithNames(names, (_, _) => throw new WorkspaceException("sem espaço")).Execute(preview, preview.Plan.Code));
+        Assert.Equal(before, DiskMods.Snapshot(_game.Paks));
+    }
+
+    /// <summary>Guardar um perfil, dar às pastas o nome dos mods e voltar ao perfil: ele acha os mods e não desfaz os nomes.</summary>
+    [Fact]
+    public async Task Um_perfil_guardado_antes_continua_valendo_com_as_pastas_novas()
+    {
+        DiskMods.Add(_game, "Cabelo/A_P", "a");
+        DiskMods.Add(_game, "Trajes/B_P", "b");
+        await _profiles.SaveAsync("Tudo", cancellation: Cancellation);
+
+        var folders = await _profiles.PlanFoldersAsync(Cancellation);
+        Assert.Equal(6, folders.Plan.Moves.Count());
+        _profiles.Execute(folders, folders.Plan.Code);
+
+        var view = await _profiles.ViewAsync(cancellation: Cancellation);
+        Assert.True(Assert.Single(view.Profiles).IsCurrent);
+        Assert.True(view.LastSwitch!.Record.IsFolders);
+        Assert.Empty((await _profiles.PlanAsync("Tudo", Cancellation)).Plan.Steps);
+        Assert.Empty((await _profiles.PlanFoldersAsync(Cancellation)).Plan.Steps);
+        Assert.Equal(["A_P/A_P", "B_P/B_P"], DiskMods.Scan(_game).Select(m => m.Id));
+    }
+
+    private ModProfiles WithNames(Dictionary<string, string> names, Action<string, string?>? setName = null) => new(
+        _game, new Installer(_game, FileHasher.Instance, _root.Combine("registros")), new ProfileStore(_root.Combine("perfis")),
+        (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>([.. new GivenNames(names).ApplyTo(DiskMods.Scan(_game))]),
+        setName: setName ?? ((file, name) =>
+        {
+            names.Remove(file);
+            if (name is not null) names[file] = name;
+        }));
+
     /// <summary>Dois mods que trocam de lugar: um espera com um nome temporário, que não interessa a quem lê o plano.</summary>
     [Fact]
     public async Task O_plano_mostra_de_onde_para_onde_vai_cada_arquivo_sem_a_parada_no_meio()

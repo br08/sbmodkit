@@ -34,7 +34,7 @@ public sealed record InstallPreview
     /// <summary>Quem valeria, com o pacote instalado, nos arquivos que ele e o mod dado trazem.</summary>
     public Precedence Against(ModPackage rival)
     {
-        var package = LoadOrder.Installed(Manifest);
+        var package = LoadOrder.Installed(Manifest, Plan.Folder);
         var files = package.Assets.Select(a => a.GamePath).Intersect(rival.Assets.Select(a => a.GamePath), StringComparer.OrdinalIgnoreCase).ToList();
         return LoadOrder.Of([rival, package], files);
     }

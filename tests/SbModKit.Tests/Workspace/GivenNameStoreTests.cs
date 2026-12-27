@@ -35,6 +35,20 @@ public sealed class GivenNameStoreTests : IDisposable
         Assert.Equal([File], Directory.EnumerateFiles(Path.GetDirectoryName(File)!));
     }
 
+    [Fact]
+    public void Da_para_ver_como_os_nomes_ficariam_sem_guardar()
+    {
+        Assert.Equal("Tudo", Store.With("A_P", "Tudo").Of("a_p"));
+        Assert.False(System.IO.File.Exists(File));
+
+        Store.Save("A_P", "Tudo");
+        Store.Save("B_P", "Outro");
+        var names = Store.With("a_p", null);
+        Assert.Equal((null, "Outro"), (names.Of("A_P"), names.Of("B_P")));
+        Assert.Equal("Tudo", Store.Load().Of("A_P"));
+        Assert.Throws<WorkspaceException>(() => Store.With("A_P", new string('a', GivenNameStore.MaxLength + 1)));
+    }
+
     [Theory]
     [InlineData("  Meu\tpacote \r\n novo ", "Meu pacote novo")]
     [InlineData(" \n ", null)]

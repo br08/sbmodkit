@@ -153,7 +153,7 @@ public class MergeTests(GameFixture fixture)
     {
         var workspace = await fixture.OpenWorkspaceAsync();
         var inventory = await workspace.ScanAsync(cancellation: Cancellation);
-        var herald = inventory.Mods.FirstOrDefault(m => m is { Id: "Herald of Goddess/Herald_of_Goddess_P", Enabled: true });
+        var herald = inventory.Mods.FirstOrDefault(m => m is { Name: "Herald_of_Goddess_P", Enabled: true });
         var sprint = inventory.Mods.FirstOrDefault(m => m is { Id: "LogicMods/Quick Sprint - 2.5 seconds/QuickSprintAnywhere", Enabled: true });
         Assert.SkipWhen(herald is null || sprint is null, "O Herald of Goddess e o Quick Sprint de LogicMods precisam estar instalados.");
 
