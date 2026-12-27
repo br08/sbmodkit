@@ -187,7 +187,7 @@ public sealed class RenameScreenTests : IDisposable
         await RenameAsync(Packages.Packages[1].Rename, "Tudo junto");
 
         Assert.Equal([("Combate e trajes", "ZZ_Solto_P"), ("Tudo junto", File)], Packages.Packages.Select(p => (p.Name, p.FileName)));
-        Assert.Equal("Tudo junto", Assert.Single(Packages.Installations).Package);
+        Assert.Equal([false, true], Packages.Packages.Select(p => p.CanUndo));
         Screen.Save("73-pacotes-renomeados");
 
         await _shell.InstallAsync("/saida/ZZ_Solto_P");

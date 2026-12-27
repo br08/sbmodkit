@@ -159,8 +159,9 @@ public class PageNamesScreenTests
 
         screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
         var packages = Assert.IsType<PackagesViewModel>(shell.Page);
-        Assert.Equal($"Junta {Colors} (Red_P, Blue_P), Eve All-in-One Mod", Assert.Single(packages.Packages).Contents);
-        Assert.EndsWith($" · tirou Eve All-in-One Mod, {Colors} (Blue_P)", Assert.Single(packages.Installations).Text);
+        var package = Assert.Single(packages.Packages);
+        Assert.Equal($"Junta {Colors} (Red_P, Blue_P), Eve All-in-One Mod", package.Contents);
+        Assert.EndsWith($" · tirou Eve All-in-One Mod, {Colors} (Blue_P)", package.Dates);
         screen.AssertNoBindingErrors();
     }
 
