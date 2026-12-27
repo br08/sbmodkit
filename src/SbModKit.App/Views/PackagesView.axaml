@@ -20,11 +20,11 @@
         <ItemsControl ItemsSource="{Binding Packages}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PackageItem">
-              <Border Classes="card" Margin="0,0,0,10">
+              <Border Classes="card" Margin="0,0,0,10" DoubleTapped="OnItemDoubleTapped">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                      <TextBlock Classes="subtitle" Text="{Binding Name}" />
+                      <TextBlock Classes="subtitle" Text="{Binding Name}" ToolTip.Tip="Clique duas vezes para abrir na tela Mods" />
                       <Border Classes="tag" Margin="0"><TextBlock Text="{Binding State}" /></Border>
                     </StackPanel>
                     <SelectableTextBlock Text="{Binding FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -49,14 +49,14 @@
         <ItemsControl ItemsSource="{Binding Installations}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:InstallationItem">
-              <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8">
+              <Border Background="Transparent" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,8" DoubleTapped="OnItemDoubleTapped">
                 <Grid ColumnDefinitions="*,Auto,Auto">
                   <StackPanel Spacing="2">
-                    <TextBlock Text="{Binding Package}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Package}" FontWeight="SemiBold" ToolTip.Tip="Clique duas vezes para abrir na tela Mods" />
                     <TextBlock Classes="muted small wrap" Text="{Binding Text}" />
                   </StackPanel>
                   <Border Grid.Column="1" Classes="tag" Margin="12,0"><TextBlock Text="{Binding State}" /></Border>
-                  <Button Grid.Column="2" Classes="quiet" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}">Desfazer…</Button>
+                  <Button Grid.Column="2" Classes="quiet" Command="{Binding UndoCommand}">Desfazer…</Button>
                 </Grid>
               </Border>
             </DataTemplate>
