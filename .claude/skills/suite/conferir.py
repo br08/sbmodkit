@@ -1,23 +1,39 @@
 """Confere o resultado da suíte e se os mods voltaram ao que eram.
 
-    conferir.py testes suite.trx             totais, falhas e o motivo de cada teste pulado
-    conferir.py mods antes.json depois.json  o que mudou entre dois `sbmod scan --json`
+    conferir.py testes a.trx b.trx [filtros]  a soma das partes: totais, falhas, o motivo de cada teste pulado e os métodos que não rodaram
+    conferir.py mods antes.json depois.json   o que mudou entre dois `sbmod scan --json`
 
-Sai com 0 só se todos os testes passaram, sem nenhum pulado, ou se nada mudou.
+Os filtros são os do executor dos testes, para comparar só com uma parte dos métodos. Sai com 0 só se todos os testes
+rodaram e passaram, sem nenhum pulado, ou se nada mudou.
 """
 import collections
 import json
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
+TESTS = Path(__file__).resolve().parents[3] / "tests/SbModKit.Tests/bin/Debug/net10.0/SbModKit.Tests.dll"
 
 
-def tests(path):
-    results = list(ET.parse(path).getroot().iterfind(".//t:UnitTestResult", NS))
+def tests(*args):
+    files = [a for a in args if a.endswith(".trx")]
+    # Da execução mais antiga para a mais nova: do método que rodou de novo, vale a última.
+    latest = {}
+    for run in sorted((ET.parse(f).getroot() for f in files), key=lambda r: r.find("t:Times", NS).get("start")):
+        methods = {t.get("id"): t.find("t:TestMethod", NS) for t in run.iterfind(".//t:UnitTest", NS)}
+        found = collections.defaultdict(list)
+        for r in run.iterfind(".//t:UnitTestResult", NS):
+            method = methods[r.get("testId")]
+            found[f"{method.get('className')}.{method.get('name')}"].append(r)
+        latest.update(found)
+    results = [r for same in latest.values() for r in same]
+    missing = listed(*(a for a in args if a not in files)) - latest.keys()
+
     count = collections.Counter(r.get("outcome") for r in results)
     failed = [r for r in results if r.get("outcome") not in {"Passed", "NotExecuted"}]
-    print(f"Passaram {count['Passed']} de {len(results)}. Falhas: {len(failed)}. Pulados: {count['NotExecuted']}.")
+    print(f"Passaram {count['Passed']} de {len(results)}. Falhas: {len(failed)}. Pulados: {count['NotExecuted']}. Métodos que não rodaram: {len(missing)}.")
     for r in failed:
         print(f"\nFALHOU {r.get('testName')}\n  {text(r)[:600]}")
     reasons = collections.defaultdict(list)
@@ -28,7 +44,18 @@ def tests(path):
         print(f"\nPULADOS ({len(skipped)}): {reason}")
         for name in skipped:
             print(f"  {name}")
-    return bool(results) and count["Passed"] == len(results)
+    if missing:
+        print("\nNÃO RODARAM, por classe:")
+        for name, methods in sorted(collections.Counter(m.rpartition(".")[0] for m in missing).items()):
+            print(f"  {name}: {methods}")
+    return bool(results) and not missing and count["Passed"] == len(results)
+
+
+def listed(*filters):
+    """Os métodos de teste que o executor acha."""
+    # Sem o -noColor, um código de cor vem depois do JSON.
+    command = ["dotnet", str(TESTS), "-list", "methods/json", "-noColor", *filters]
+    return set(json.loads(subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, check=True).stdout))
 
 
 def text(result):
