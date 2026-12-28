@@ -54,9 +54,9 @@ The interface and its messages are in Portuguese. Where this README names someth
 
 SBModKit runs on Windows. It needs four files from StellarTool 0.6.10, which are not in the download.
 
-1. Download the zip from the [latest release](https://github.com/br08/sbmodkit/releases/latest) and extract it to a folder **outside the game folder**. You don't need to install .NET.
+1. Download the zip from the [latest release](https://github.com/br08/sbmodkit/releases/latest) and extract it to a folder **outside the game folder**.
 2. Copy `retoc.exe`, `repak.exe`, `oo2core_9_win64.dll` and `StellarBlade.usmap` from StellarTool's `tools` folder to the `tools` folder inside the extracted one. Other versions are refused; if a file is missing or different, SBModKit says which.
-3. Open `SbModKit.exe`. If it doesn't find the game, it asks for the folder. The first start takes a few minutes, because it reads the game's packages, and so does the first one after a game update.
+3. Run `SbModKit.exe`. There is nothing else to install. If it doesn't find the game, it asks for the folder. The first start takes a few minutes, because it reads the game's packages, and so does the first one after a game update.
 
 ## The screens
 
