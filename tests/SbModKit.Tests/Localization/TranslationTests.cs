@@ -93,11 +93,23 @@ public sealed partial class TranslationTests(GameFixture fixture)
     {
         // As pastas que já existem em disco com esse nome, o que se pode digitar como valor e o que os autores de scripts escrevem.
         string[] allowed = ["outra cópia ", @"^outra cópia \d+[/\\]", "não", "opção", "opções"];
-        AssertNone(Methods()
-            // As sondas trocam frases do próprio jogo, que são achadas nele em português; e o banco do cache só tem comentários.
-            .Where(m => m.DeclaringType!.Namespace is not ("SbModKit.Toolchain.Probes" or "SbModKit.Cache"))
+        AssertNone(MethodsWithSentences()
             .SelectMany(m => Read(m).Select(i => i.Operand).OfType<string>().Where(t => Accent().IsMatch(t) && !allowed.Contains(t)).Select(t => $"{NameOf(m)}: {t}")));
     }
+
+    /// <summary>
+    /// Uma frase fora de <c>Tr</c> e de <c>Message.Of</c> sai em inglês em todos os idiomas, e os testes acima não a veem. Vale
+    /// também para o erro que só um defeito do programa causa: ele é mostrado do mesmo jeito.
+    /// </summary>
+    [Fact]
+    public void Nenhuma_frase_do_codigo_fica_fora_da_traducao() =>
+        AssertNone(MethodsWithSentences().Where(m => m.DeclaringType!.Namespace != "System.Text.RegularExpressions.Generated").SelectMany(method =>
+        {
+            // No mesmo método, um texto pode estar traduzido num lugar e solto em outro: num layout, o nome de um botão e a dica dele.
+            var translated = UsesIn(method).SelectMany(u => new[] { u.Text, u.One }).ToLookup(t => t, StringComparer.Ordinal);
+            return LooseTextsIn(method).Where(t => TwoWords().IsMatch(Markup().Replace(t, "")) && !SameInEveryLanguage().IsMatch(t))
+                .GroupBy(t => t, StringComparer.Ordinal).Where(g => g.Count() > translated[g.Key].Count()).Select(g => $"{NameOf(method)}: {g.Key}");
+        }));
 
     private IReadOnlyList<Use> AllUses() => [.. Code.Value, .. TextsOfKnowledge()];
 
@@ -183,6 +195,20 @@ public sealed partial class TranslationTests(GameFixture fixture)
     private static IEnumerable<MethodBase> Methods() => Assemblies.SelectMany(a => a.GetTypes())
         .SelectMany(t => t.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly).OfType<MethodBase>());
 
+    /// <summary>Sem as sondas, que trocam frases do próprio jogo, achadas nele em português, e sem o banco do cache, que só tem consultas e comentários.</summary>
+    private static IEnumerable<MethodBase> MethodsWithSentences() => Methods().Where(m => m.DeclaringType!.Namespace is not ("SbModKit.Toolchain.Probes" or "SbModKit.Cache"));
+
+    /// <summary>Os textos de um método, menos os pedaços de um <see cref="TextHandler"/>, que já são de uma tradução.</summary>
+    private static IEnumerable<string> LooseTextsIn(MethodBase method)
+    {
+        string? text = null;
+        foreach (var (_, operand) in Read(method))
+        {
+            if (text is not null && (operand as MethodBase)?.DeclaringType != typeof(TextHandler)) yield return text;
+            text = operand as string;
+        }
+    }
+
     private static string NameOf(MethodBase method) => $"{method.DeclaringType!.FullName}.{method.Name}";
 
     /// <summary>As instruções de um método, cada uma com o texto que carrega ou o método que chama.</summary>
@@ -231,4 +257,11 @@ public sealed partial class TranslationTests(GameFixture fixture)
 
     [GeneratedRegex("[áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ]")]
     private static partial Regex Accent();
+
+    [GeneratedRegex(@"\p{L}[\p{L}'’-]+[,;:.]? \p{L}")]
+    private static partial Regex TwoWords();
+
+    /// <summary>Comandos para copiar, consultas, formatos de data, pastas, registros, teclas e o que se procura na saída das ferramentas.</summary>
+    [GeneratedRegex(@"^ *sbmod (diff|install|language|profile|rollback) |^query\(|^yyyy-MM-dd|^(Games/)?Stellar Blade$|^Program Files|^outra cópia $|^ligar e desligar$|^(Page|Caps|Num|Scroll|Print) \w+$|^IMAGENAME eq $|^Failed to convert$")]
+    private static partial Regex SameInEveryLanguage();
 }

@@ -337,7 +337,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
             {
                 DisableMethod.Move => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(game.DisabledMods, n), GameLayout.RelativeTo(game.Mods, GameLayout.ActiveName(f))) + GameLayout.DisabledSuffix))],
                 DisableMethod.Rename => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(Path.GetDirectoryName(f)!, n), Path.GetFileName(f)) + GameLayout.DisabledSuffix))],
-                _ => Zip(mod, ordered, n, hashes ?? throw new InvalidOperationException("The zip needs the hash of each file.")),
+                _ => Zip(mod, ordered, n, hashes ?? throw new InvalidOperationException(Tr("The zip needs the hash of each file."))),
             };
             if (steps.Any(s => exists(s.Target) || taken.Contains(s.Target))) continue;
             taken.UnionWith(steps.Select(s => s.Target));
@@ -920,7 +920,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// <summary>Relê o zip e confere que cada arquivo está lá, com o hash do plano, e que não há mais nada.</summary>
     private static void Check(string path, string zip, IReadOnlyList<InstallStep> unit)
     {
-        var expected = unit.ToDictionary(s => EntryName(zip, s.Source), s => s.Sha256 ?? throw new InvalidOperationException($"The hash of {s.Source} is missing."), StringComparer.Ordinal);
+        var expected = unit.ToDictionary(s => EntryName(zip, s.Source), s => s.Sha256 ?? throw new InvalidOperationException(Tr($"The hash of {s.Source} is missing.")), StringComparer.Ordinal);
         using var archive = ZipFile.OpenRead(path);
         if (archive.Entries.Count != expected.Count) throw new IOException(Tr($"The zip {zip} didn't come out with the mod's {expected.Count} files, so nothing was deleted."));
         foreach (var entry in archive.Entries)

@@ -17,7 +17,7 @@ public sealed class ZenPackager(Retoc retoc, ModExtractor extractor, string work
     {
         if (!packageName.EndsWith("_P", StringComparison.Ordinal))
         {
-            throw new ArgumentException($"The name \"{packageName}\" needs to end in _P: without it, the game doesn't give the package priority.", nameof(packageName));
+            throw new ArgumentException(Tr($"The name \"{packageName}\" needs to end in _P: without it, the game doesn't give the package priority."), nameof(packageName));
         }
         Directory.CreateDirectory(workDirectory);
         var staging = new TempDirectory(workDirectory, "pacote");

@@ -55,6 +55,7 @@ Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas 
 - **Pedir ao usuário que marcasse "o jogo está fechado".** Dava para marcar com o jogo aberto. *Hoje:* isso é conferido na hora de confirmar. (decisão 130)
 - **Explicar um grupo de mudanças em frases.** Um só grupo ocupava várias telas. *Hoje:* a explicação é uma árvore que começa recolhida. (decisão 140)
 - **Contar só com o erro do leitor de JSON para achar um arquivo de tradução estragado.** Um `null` ou um campo vazio é JSON válido: o arquivo de quem ainda está traduzindo derrubava a janela e o `sbmod` ao abrir, em qualquer idioma. E, com a palavra `yes` vazia, o Enter de quem desiste confirmaria a mudança no jogo. *Hoje:* o que está vazio conta como falta e sai em inglês, e o resto vira um recado. (`LanguagesTests`, [F10](tasks/F10_IDIOMAS.md))
+- **Procurar o que falta traduzir só no que passa pelas funções de tradução.** Os motivos do recado acima foram escritos direto no erro: saíam em inglês no meio da frase em português, com todos os testes passando. *Hoje:* um teste acusa qualquer frase do código fora da tradução. (`TranslationTests`)
 - **Escrever o `--json` na codificação do console do Windows.** Caracteres viravam `??`. *Hoje:* o que não é ASCII sai como `\uXXXX`. (`d9fb612`)
 
 ## Testes

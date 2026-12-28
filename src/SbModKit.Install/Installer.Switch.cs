@@ -118,7 +118,7 @@ public sealed partial class Installer
     /// <returns>Caminho do registro, com que a troca pode ser desfeita.</returns>
     public string Switch(SwitchPlan plan, string confirmation)
     {
-        if (plan.IsUndo) throw new InvalidOperationException($"A plan from {nameof(PlanSwitchBack)} is executed by {nameof(SwitchBack)}.");
+        if (plan.IsUndo) throw new InvalidOperationException(Tr($"A plan from {nameof(PlanSwitchBack)} is executed by {nameof(SwitchBack)}."));
         if (confirmation != plan.Code) throw new InstallException(Tr("The confirmation doesn't match this plan. Check the plan and confirm again."));
         if (plan.Steps.Count == 0) throw new InstallException(plan.IsFolders ? Tr("There's nothing to move: each mod's folder already has its name.") : plan.IsToggle ? Tr("There's nothing to move: the mods are already as you asked.") : Tr($"There's nothing to move: the active mods are already the ones in the profile {plan.Profile}."));
         var what = plan.IsFolders ? Tr("Changing the folder names") : plan.IsToggle ? Tr("Turning mods on and off") : Tr("Switching profiles");

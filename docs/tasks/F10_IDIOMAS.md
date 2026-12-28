@@ -48,7 +48,7 @@ O texto é escrito em inglês, no lugar em que é usado:
 | No que fica guardado, no cache ou na memória | `Message.Of($"{file} is missing.")`, que só vira frase quando alguém a lê |
 | Em `knowledge/*.yaml` | O texto em inglês, direto no arquivo |
 
-Depois, ponha a tradução em cada arquivo de `translations/`. Se faltar, o `TranslationTests` falha e diz o texto e onde ele está.
+Depois, ponha a tradução em cada arquivo de `translations/`. Se ela faltar, ou se uma frase ficar fora de um desses jeitos, o `TranslationTests` falha e diz o texto e onde ele está. Isso vale também para os erros que só um defeito do programa causa. Uma palavra sozinha, fora deles, é acusada na janela, pelo `LanguageScreenTests`, mas não no terminal.
 
 O que costuma dar errado:
 
@@ -75,7 +75,7 @@ O que está gravado em disco continua com o nome que tinha, em português: as pa
 ## O que fica de fora
 
 - Descobrir o idioma do sistema.
-- Traduzir o que não é do programa: nomes de mods e arquivos, comentários dos autores nos scripts, erros das ferramentas e do Windows, e o README.
+- Traduzir o que não é do programa: nomes de mods e arquivos, comentários dos autores nos scripts, erros das ferramentas, do .NET e do Windows, e o README.
 - Idiomas com mais de duas formas de plural, como russo e polonês. Hoje, só a quantidade 1 é diferente.
 - Alguns textos do System.CommandLine que ele não traduz: `Description:`, `[command] [options]` e a sugestão para um comando digitado errado.
 - Os nomes que o leitor de tela diz nas setas das barras de rolagem, que são fixos no tema da janela.
@@ -86,7 +86,7 @@ O que está gravado em disco continua com o nome que tinha, em português: as pa
 - **Todas as telas e janelas de confirmação**, com cada tipo de mod e de download, num idioma inventado em que cada texto sai entre marcas. Uma palavra fora delas é um texto esquecido, ou que ficou no idioma anterior (`LanguageScreenTests`). A troca é feita com o mouse, na lista.
 - **O inglês**, nas mesmas telas: nenhuma frase cabe numa tradução em português, e nenhuma tem acento.
 - **O português** é o idioma do resto da suíte: os testes que já existiam conferem as frases de antes, uma a uma.
-- **Os textos**, um a um, no programa já compilado (`TranslationTests`): todos têm tradução, nenhuma sobra, e cada uma traz os mesmos valores, cores e pontuação do fim.
+- **Os textos**, um a um, no programa já compilado (`TranslationTests`): todos têm tradução, nenhuma sobra, nenhuma frase fica de fora, e cada tradução traz os mesmos valores, cores e pontuação do fim.
 - **O `sbmod`** de verdade, num processo à parte, nos dois idiomas (`LanguageCommandTests`), e a descrição de cada comando e opção.
 - **O jogo:** os nomes de um mod real nos dois idiomas, "Skin Suit" e "Traje de Pele" (`GameTextLanguageTests`).
-- **Os próprios testes:** 23 quebras de propósito, uma por vez, como uma tradução a menos ou uma edição que se perde na troca. Os testes acusaram 22. A outra tirava uma proteção contra a lista mandar um idioma vazio, o que ela nunca faz.
+- **Os próprios testes:** 38 quebras de propósito, uma por vez, como uma tradução a menos, uma frase fora da tradução ou uma edição que se perde na troca. Os testes acusaram 37. A outra tirava uma proteção contra a lista mandar um idioma vazio, o que ela nunca faz.

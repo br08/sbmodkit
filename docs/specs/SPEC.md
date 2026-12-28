@@ -278,17 +278,17 @@ Detalhes em [F10_IDIOMAS.md](../tasks/F10_IDIOMAS.md). O programa fala inglês e
 
 **Cenário: tradução estragada**
 
-- Dado um arquivo de tradução que não dá para ler, ou que sumiu
+- Dado um arquivo de tradução que não dá para ler, que sumiu ou que tem um número errado num texto
 - Quando o programa abre
-- Então ele abre em inglês e diz o que há de errado com o arquivo
-- Teste: `LanguagesTests.Um_arquivo_estragado_nao_impede_de_abrir_e_o_motivo_e_dito`, `LanguageSettingTests.Um_idioma_que_nao_ha_mais_vira_ingles_e_o_motivo_e_dito_ate_escolher_outro` e `LanguageScreenTests.O_que_ha_de_errado_com_as_traducoes_e_dito_ao_abrir`
+- Então ele abre, o que não dá para usar aparece em inglês, e o que há de errado é dito no idioma em uso
+- Teste: `LanguagesTests.Um_arquivo_estragado_nao_impede_de_abrir_e_o_motivo_e_dito`, `LanguagesTests.Um_texto_com_o_numero_errado_sai_em_ingles_e_o_motivo_e_dito`, `LanguageSettingTests.Um_idioma_que_nao_ha_mais_vira_ingles_e_o_motivo_e_dito_ate_escolher_outro` e `LanguageScreenTests.O_que_ha_de_errado_com_as_traducoes_e_dito_ao_abrir`
 
 **Cenário: texto esquecido**
 
 - Dado um texto novo no programa
-- Quando falta a tradução dele em um dos idiomas
-- Então um teste falha e diz qual texto falta e em que arquivo
-- Teste: `TranslationTests.Todo_texto_tem_traducao_em_todos_os_idiomas`
+- Quando falta a tradução dele em um dos idiomas, ou quando é uma frase escrita fora das funções de tradução
+- Então um teste falha e diz qual é o texto e onde ele está
+- Teste: `TranslationTests.Todo_texto_tem_traducao_em_todos_os_idiomas` e `TranslationTests.Nenhuma_frase_do_codigo_fica_fora_da_traducao`
 
 ## Feature nova
 

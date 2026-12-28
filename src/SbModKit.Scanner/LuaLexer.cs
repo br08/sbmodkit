@@ -166,7 +166,7 @@ internal sealed class LuaLexer
         }
         var close = "]" + new string('=', level) + "]";
         var end = _text.IndexOf(close, _position, StringComparison.Ordinal);
-        if (end < 0) throw new LuaSyntaxException("a long string or comment doesn't end", line);
+        if (end < 0) throw new LuaSyntaxException(Tr("a long string or comment doesn't end"), line);
         var content = _text[_position..end];
         _line += content.Count(ch => ch == '\n');
         _position = end + close.Length;
@@ -179,7 +179,7 @@ internal sealed class LuaLexer
         var value = new StringBuilder();
         while (true)
         {
-            if (_position >= _text.Length || Peek() == '\n') throw new LuaSyntaxException("a string doesn't end", line);
+            if (_position >= _text.Length || Peek() == '\n') throw new LuaSyntaxException(Tr("a string doesn't end"), line);
             var c = _text[_position++];
             if (c == quote) return value.ToString();
             if (c != '\\')

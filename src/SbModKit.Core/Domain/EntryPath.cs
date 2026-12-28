@@ -30,10 +30,10 @@ public sealed partial class EntryPath : IEquatable<EntryPath>
         Export = export;
         Row = row;
         Field = field ?? ValuePath.Empty;
-        if (export is null && (row is not null || !Field.IsEmpty)) throw new ArgumentException("Rows and fields only exist inside an export.", nameof(export));
+        if (export is null && (row is not null || !Field.IsEmpty)) throw new ArgumentException(Tr("Rows and fields only exist inside an export."), nameof(export));
         if ((row is not null) != (export == TableExport) && (row is not null || !Field.IsEmpty))
         {
-            throw new ArgumentException("Rows only exist in DataTable, and there every field is inside a row.", nameof(row));
+            throw new ArgumentException(Tr("Rows only exist in DataTable, and there every field is inside a row."), nameof(row));
         }
 
         var parts = new List<string> { asset };

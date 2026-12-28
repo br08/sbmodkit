@@ -61,7 +61,7 @@ public static class LocalizationFile
     /// <exception cref="InvalidDataException">O arquivo não tem esse texto, ou o tem mais de uma vez.</exception>
     public static byte[] ReplaceText(byte[] content, string text, string replacement)
     {
-        if (text.Length != replacement.Length || !Ascii.IsValid(text) || !Ascii.IsValid(replacement)) throw new ArgumentException($"\"{replacement}\" needs to have the same length as \"{text}\", without accents.", nameof(replacement));
+        if (text.Length != replacement.Length || !Ascii.IsValid(text) || !Ascii.IsValid(replacement)) throw new ArgumentException(Tr($"\"{replacement}\" needs to have the same length as \"{text}\", without accents."), nameof(replacement));
         // O comprimento na frente e o zero no fim: só casa com o texto inteiro, e não com um pedaço de outro.
         byte[] Stored(string value) => [.. BitConverter.GetBytes(value.Length + 1), .. Encoding.ASCII.GetBytes(value), 0];
         var old = Stored(text);

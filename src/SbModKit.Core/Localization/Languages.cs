@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using SbModKit.Core.Json;
 
 namespace SbModKit.Core.Localization;
 
@@ -41,9 +42,10 @@ public sealed partial class Languages
             {
                 found.Add(Read(file, problems));
             }
-            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is JsonTextException or JsonException or IOException or UnauthorizedAccessException)
             {
-                problems.Add(Message.Of($"Couldn't read the translation file {file}, so its language isn't on the list. Fix the file, or take it out of the folder. The reason: {e.Message}"));
+                var reason = (e as JsonTextException)?.Reason ?? Message.Raw(e.Message);
+                problems.Add(Message.Of($"Couldn't read the translation file {file}, so its language isn't on the list. Fix the file, or take it out of the folder. The reason: {reason}"));
             }
         }
         return new Languages([Language.English, .. found.OrderBy(l => l.Name, StringComparer.OrdinalIgnoreCase)], problems);
@@ -55,8 +57,8 @@ public sealed partial class Languages
     private static Language Read(string file, List<Message> problems)
     {
         using var stream = File.OpenRead(file);
-        var read = JsonSerializer.Deserialize<TranslationFile>(stream, Json) ?? throw new JsonException("there's nothing in it.");
-        if (Filled(read.Name) is not { } name) throw new JsonException("the \"name\" is missing.");
+        var read = JsonSerializer.Deserialize<TranslationFile>(stream, Json) ?? throw new JsonTextException(Message.Of("there's nothing in it."));
+        if (Filled(read.Name) is not { } name) throw new JsonTextException(Message.Of("the \"name\" is missing."));
         // Um texto vazio é um que ninguém traduziu ainda.
         var texts = (read.Texts ?? []).Where(t => Filled(t.Value.Other) is not null).ToList();
         // Um {2} que não existe no original derrubaria a tela que o mostrasse.
@@ -71,9 +73,9 @@ public sealed partial class Languages
         {
             _ = DateTime.UnixEpoch.ToString("d", language.Culture);
         }
-        catch (FormatException e)
+        catch (FormatException)
         {
-            throw new JsonException($"\"{read.ShortDate}\" isn't a valid \"shortDate\".", e);
+            throw new JsonTextException(Message.Of($"\"{read.ShortDate}\" isn't a valid \"shortDate\"."));
         }
         return language;
     }
@@ -132,7 +134,7 @@ public sealed partial class Languages
             if (reader.TokenType is JsonTokenType.String or JsonTokenType.Null) return new Translation(null, reader.GetString() ?? "");
             var forms = JsonSerializer.Deserialize<Dictionary<string, string?>>(ref reader, options)!;
             var one = forms.GetValueOrDefault("one");
-            return forms.TryGetValue("other", out var other) ? new Translation(Filled(one), other ?? "") : throw new JsonException($"the pair with \"{one}\" has no \"other\".");
+            return forms.TryGetValue("other", out var other) ? new Translation(Filled(one), other ?? "") : throw new JsonTextException(Message.Of($"the pair with \"{one}\" has no \"other\"."));
         }
 
         public override void Write(Utf8JsonWriter writer, Translation value, JsonSerializerOptions options) => throw new NotSupportedException();

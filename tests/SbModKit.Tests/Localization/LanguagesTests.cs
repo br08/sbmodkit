@@ -40,15 +40,15 @@ public sealed class LanguagesTests : IDisposable
     }
 
     [Theory]
-    [InlineData("{ \"name\": \"Deutsch\", \"texts\": { ", "")]
-    [InlineData("""{ "texts": { } }""", "the \"name\" is missing.")]
-    [InlineData("""{ "name": null, "texts": { } }""", "the \"name\" is missing.")]
-    [InlineData("""{ "name": " ", "texts": { } }""", "the \"name\" is missing.")]
-    [InlineData("""{ "name": "Deutsch", "shortDate": "dd 'de", "texts": { } }""", "\"dd 'de\" isn't a valid \"shortDate\".")]
-    [InlineData("""{ "name": "Deutsch", "texts": { "Packages": "Pakete", "Packages": "Paketen" } }""", "")]
-    [InlineData("""{ "name": "Deutsch", "texts": { "{0} mods": { "one": "{0} Mod" } } }""", "the pair with \"{0} Mod\" has no \"other\".")]
-    [InlineData("null", "there's nothing in it.")]
-    public void Um_arquivo_estragado_nao_impede_de_abrir_e_o_motivo_e_dito(string content, string reason)
+    [InlineData("{ \"name\": \"Deutsch\", \"texts\": { ", "", "")]
+    [InlineData("""{ "texts": { } }""", "the \"name\" is missing.", "falta o \"name\".")]
+    [InlineData("""{ "name": null, "texts": { } }""", "the \"name\" is missing.", "falta o \"name\".")]
+    [InlineData("""{ "name": " ", "texts": { } }""", "the \"name\" is missing.", "falta o \"name\".")]
+    [InlineData("""{ "name": "Deutsch", "shortDate": "dd 'de", "texts": { } }""", "\"dd 'de\" isn't a valid \"shortDate\".", "\"dd 'de\" não é um \"shortDate\" válido.")]
+    [InlineData("""{ "name": "Deutsch", "texts": { "Packages": "Pakete", "Packages": "Paketen" } }""", "", "")]
+    [InlineData("""{ "name": "Deutsch", "texts": { "{0} mods": { "one": "{0} Mod" } } }""", "the pair with \"{0} Mod\" has no \"other\".", "o par com \"{0} Mod\" não tem \"other\".")]
+    [InlineData("null", "there's nothing in it.", "não há nada nele.")]
+    public void Um_arquivo_estragado_nao_impede_de_abrir_e_o_motivo_e_dito(string content, string reason, string portuguese)
     {
         Write("de", content);
         Write("fr", """{ "name": "Français", "texts": { "Packages": "Paquets" } }""");
@@ -56,9 +56,13 @@ public sealed class LanguagesTests : IDisposable
         var languages = Languages.Load(_folder);
 
         Assert.Equal(["en", "fr"], languages.All.Select(l => l.Code));
-        var problem = Assert.Single(languages.Problems).In(Language.English);
-        Assert.StartsWith($"Couldn't read the translation file {Path.Combine(_folder, "de.json")}, so its language isn't on the list. Fix the file, or take it out of the folder. The reason: ", problem);
-        Assert.EndsWith(reason, problem);
+        var problem = Assert.Single(languages.Problems);
+        var file = Path.Combine(_folder, "de.json");
+        Assert.StartsWith($"Couldn't read the translation file {file}, so its language isn't on the list. Fix the file, or take it out of the folder. The reason: ", problem.In(Language.English));
+        Assert.EndsWith(reason, problem.In(Language.English));
+        // Quem tem o arquivo de outro idioma estragado lê o motivo no seu.
+        Assert.StartsWith($"Não consegui ler o arquivo de tradução {file}, e por isso o idioma dele não está na lista. Corrija o arquivo ou tire-o da pasta. O motivo: ", problem.In(Portuguese));
+        Assert.EndsWith(portuguese, problem.In(Portuguese));
     }
 
     /// <summary>É como fica o arquivo de quem ainda está traduzindo.</summary>
@@ -109,6 +113,8 @@ public sealed class LanguagesTests : IDisposable
         Assert.Equal("'}' erwartet", german.Translate("expected '}'"));
         Assert.EndsWith("Delete {0}? | {0} mods | Closed.", Assert.Single(languages.Problems).In(Language.English));
     }
+
+    private static Language Portuguese => LanguageCollection.All.Find("pt-BR")!;
 
     private void Write(string code, string content) => File.WriteAllText(Path.Combine(_folder, $"{code}.json"), content);
 }
