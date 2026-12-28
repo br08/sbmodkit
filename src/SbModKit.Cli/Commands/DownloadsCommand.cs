@@ -200,7 +200,7 @@ internal static class DownloadsCommand
         {
             AnsiConsole.MarkupLineInterpolated($"  O {inspected.Installed!.Id} instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}.");
             foreach (var change in inspected.Changes) AnsiConsole.MarkupLineInterpolated($"    {change.Setting.File}: {change.Text}");
-            AnsiConsole.MarkupLine("  [grey]O programa não o instala por cima, porque trocaria esses valores pelos do download.[/]");
+            AnsiConsole.MarkupLine("  [grey]Não dá para instalar por cima: esses valores seriam trocados pelos do download.[/]");
         }
         if (mod.Config is { } config) ScanCommand.PrintConfig(config, "  ", limit);
         foreach (var shared in inspected.SharedKeys) AnsiConsole.MarkupLineInterpolated($"  [yellow]![/] A tecla {ScriptText.SharedOf(shared)}");

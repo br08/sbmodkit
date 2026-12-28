@@ -83,7 +83,7 @@ internal sealed class LooseMods(GameScanner scanner, DownloadScanner downloads, 
         var mods = download.Mods.Where(IsPak).ToList();
         if (mods.Count == 0)
         {
-            throw new WorkspaceException($"Não achei nenhum mod em pak em \"{download.File}\": " + (download.Note ?? $"só há {string.Join(", ", download.Mods.Select(m => m.Name))}, e o programa não compara o que esses mods fazem."));
+            throw new WorkspaceException($"Não achei nenhum mod em pak em \"{download.File}\": " + (download.Note ?? $"só há {string.Join(", ", download.Mods.Select(m => m.Name))}, e não dá para comparar o que esses mods fazem."));
         }
         var found = wanted is null ? mods : Inventory.Find(mods, wanted);
         return found.Count switch

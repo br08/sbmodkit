@@ -302,7 +302,7 @@ public class ModsScreenTests
 
         Assert.False(detail.CanEdit);
         Assert.Empty(detail.Groups);
-        Assert.Contains("não compara nem edita", detail.Summary);
+        Assert.Contains("Não dá para comparar nem editar", detail.Summary);
     }
 
     [Fact]

@@ -154,7 +154,7 @@ O motivo aparece no lugar dos mods, e os outros arquivos continuam sendo lidos.
 | está incompleto ou corrompido | baixar de novo |
 | está protegido por senha | extrair com o 7-Zip ou o WinRAR e abrir o `.utoc` |
 | é uma parte de um arquivo dividido | o mesmo |
-| usa uma compressão que o programa não conhece | o mesmo |
+| usa uma compressão desconhecida | o mesmo |
 
 Um mod pode ter um problema só dele num arquivo bom, como um trio incompleto ou um container que o `retoc` não abre. Aí o aviso fica no mod.
 

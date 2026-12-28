@@ -68,7 +68,7 @@
             <RadioButton GroupName="metodo" IsChecked="{Binding IsMove}" AutomationProperties.Name="Mover para ~mods_disabled">
               <StackPanel Spacing="2">
                 <TextBlock Text="Mover para ~mods_disabled" />
-                <TextBlock Classes="muted small wrap" Text="Os arquivos ganham .disabled no nome e vão para outra pasta. É o que o programa sempre fez." />
+                <TextBlock Classes="muted small wrap" Text="Os arquivos ganham .disabled no nome e vão para outra pasta." />
               </StackPanel>
             </RadioButton>
             <RadioButton GroupName="metodo" IsChecked="{Binding IsRename}" AutomationProperties.Name="Renomear no lugar">

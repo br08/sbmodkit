@@ -16,7 +16,7 @@
         </ItemsControl>
       </ScrollViewer>
       <TextBlock Classes="wrap" Text="{Binding Question}" />
-      <TextBlock Classes="muted small wrap" Text="O programa só lê os arquivos baixados. Antes de qualquer mudança no jogo, ele mostra o que achou e pede a sua confirmação." />
+      <TextBlock Classes="muted small wrap" Text="Os arquivos baixados são só lidos, e nada muda no jogo antes de você ver o que foi achado e confirmar." />
       <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
         <ContentControl.ContentTemplate>
           <DataTemplate x:DataType="vm:Notice">

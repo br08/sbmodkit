@@ -28,7 +28,7 @@ internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, 
         {
             if (custom.FirstOrDefault(v => cells.Any(f => f.Path.Contains(v.Path))) is { } inside)
             {
-                throw new EditException($"{ChangeText.Address(inside.Path)}: a célula vai como está no mod, malformada, e não dá para trocar um valor dentro dela. Deixe o programa consertá-la ou desista de trocar este valor.");
+                throw new EditException($"{ChangeText.Address(inside.Path)}: a célula vai como está no mod, malformada, e não dá para trocar um valor dentro dela. Aceite o conserto da célula ou desista de trocar este valor.");
             }
             off = AsInMod(off, cells);
             groups = [.. groups.Select(g => g with { Changes = AsInMod(g.Changes, cells) })];

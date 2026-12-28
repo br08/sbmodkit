@@ -233,7 +233,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         var folder = isSame ? null : PackageFolder(record);
         if (deletePackage && folder is null)
         {
-            if (record.Archive is not null) throw new InstallException("Esta instalação veio de um arquivo baixado, e não de um pacote: o programa não apaga nada na pasta de downloads. Desfaça sem apagar o pacote.");
+            if (record.Archive is not null) throw new InstallException("Esta instalação veio de um arquivo baixado, e não de um pacote: nada na pasta de downloads é apagado. Desfaça sem apagar o pacote.");
             throw new InstallException(isSame
                 ? "O pacote continua no jogo, porque a versão anterior tem os mesmos arquivos de jogo. Desfaça sem apagar o pacote da pasta de saída."
                 : "A pasta de saída não guarda mais a versão instalada deste pacote, então não há o que apagar lá. Desfaça sem apagar o pacote.");

@@ -92,7 +92,7 @@ public sealed partial class NexusClient : INexusClient, IDisposable
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            throw new NexusException("a resposta veio num formato que o programa não conhece", e);
+            throw new NexusException("a resposta veio num formato desconhecido", e);
         }
     }
 

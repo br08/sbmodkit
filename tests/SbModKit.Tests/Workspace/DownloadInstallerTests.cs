@@ -183,7 +183,7 @@ public sealed class DownloadInstallerTests : IDisposable
         Assert.Equal(3, notes.Count);
         Assert.StartsWith("O Luz não traz um enabled.txt, e o UE4SS só o carrega se houver a linha \"Luz : 1\" em ", notes[0]);
         Assert.Equal("A tecla F9 também é usada pelo Outra, que está ligado.", notes[1]);
-        Assert.StartsWith("O download também traz Traje.dekcns.json, que o programa não copia", notes[2]);
+        Assert.StartsWith("O download também traz Traje.dekcns.json, que não é copiado, por não ser parte de nenhum dos mods reconhecidos.", notes[2]);
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public sealed class DownloadInstallerTests : IDisposable
             ($"{cps}/Plugins/sbr.cps", [1]), ($"{cps}/Configs/SBRadar/database.txt", [1]), ($"{cps}/Configs/SBRadar/settings.txt", [2]), ($"{cps}/THIRD_PARTY_NOTICES.md", [3]), ($"{cps}/readme.txt", [4]), ("安装说明.txt", [5]));
 
         Assert.Equal(
-            ["O download também traz database.txt e settings.txt, que o programa não copia, porque não são parte de nenhum dos mods que ele reconhece. Veja na página do mod se eles fazem falta. Dentro do download, eles ficam em SB/Binaries/Win64/CPS/Configs/SBRadar."],
+            ["O download também traz database.txt e settings.txt, que não são copiados, por não serem parte de nenhum dos mods reconhecidos. Veja na página do mod se eles fazem falta. Dentro do download, eles ficam em SB/Binaries/Win64/CPS/Configs/SBRadar."],
             (await PlanAsync(file, [$"{cps}/Plugins/sbr"])).Notes);
     }
 

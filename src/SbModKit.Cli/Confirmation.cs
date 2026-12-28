@@ -12,7 +12,7 @@ internal static class Confirmation
 
     public static readonly Option<string?> Option = new("--confirm")
     {
-        Description = "Código que confirma o plano sem perguntar. O comando o mostra quando não há terminal para digitar.", HelpName = "código",
+        Description = "Código que confirma o plano sem perguntar. Ele aparece quando não há terminal para digitar.", HelpName = "código",
     };
 
     /// <summary>

@@ -17,7 +17,7 @@ internal static class MergeCommand
             HelpName = "nome",
             DefaultValueFactory = _ => PackageName.DefaultMerge,
         };
-        var resolutions = new Option<string?>("--resolutions") { Description = "Arquivo com as decisões dos conflitos. O programa gera um modelo quando falta decidir algo.", HelpName = "res.json" };
+        var resolutions = new Option<string?>("--resolutions") { Description = "Arquivo com as decisões dos conflitos. Um modelo é gerado quando falta decidir algo.", HelpName = "res.json" };
         var prefer = new Option<string?>("--prefer") { Description = "Nos conflitos ainda sem decisão, vale este mod.", HelpName = "mod" };
         var ignore = new Option<string[]>("--ignore-suspect") { Description = "Ignora as mudanças suspeitas deste mod: as que parecem ser só tabela velha e as que citam shows ou arquivos que não existem. Pode repetir.", HelpName = "mod" };
         var keepBroken = FixReport.CreateOption();

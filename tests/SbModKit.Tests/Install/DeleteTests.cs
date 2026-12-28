@@ -209,7 +209,7 @@ public sealed class DeleteTests : IDisposable
         var before = Snapshot();
 
         Assert.All([loader, bundled, opened], m => Assert.False(m.CanDelete));
-        foreach (var mod in new[] { loader, bundled, opened, game }) Assert.Contains("O programa não apaga o", Assert.Throws<InstallException>(() => _installer.PlanDelete(mod)).Message);
+        foreach (var mod in new[] { loader, bundled, opened, game }) Assert.Contains("Não dá para apagar o", Assert.Throws<InstallException>(() => _installer.PlanDelete(mod)).Message);
         Assert.Equal(before, Snapshot());
     }
 

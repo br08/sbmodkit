@@ -188,7 +188,7 @@ internal sealed class DownloadInstaller(
         var isOne = extras.Count == 1;
         // Quem monta o download com as pastas do jogo já diz onde cada arquivo vai.
         var folders = extras.Where(Download.IsInGameFolder).Select(f => f.Path[..f.Path.LastIndexOf('/')]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        return $"O download também traz {ToggleText.Some(extras.Select(f => f.Name))}, que o programa não copia, porque não {(isOne ? "é" : "são")} parte de nenhum dos mods que ele reconhece. Veja na página do mod se {(isOne ? "ele faz" : "eles fazem")} falta."
+        return $"O download também traz {ToggleText.Some(extras.Select(f => f.Name))}, que não {(isOne ? "é copiado, por não ser" : "são copiados, por não serem")} parte de nenhum dos mods reconhecidos. Veja na página do mod se {(isOne ? "ele faz" : "eles fazem")} falta."
             + (folders.Count == 0 ? "" : $" Dentro do download, {(isOne ? "ele fica" : "eles ficam")} em {ToggleText.Some(folders)}.");
     }
 

@@ -115,7 +115,7 @@ public sealed class UnmergeTests : IDisposable
         DiskMods.AddMerge(_game, "Junto/00_Junto_P", "junto", [("A_P", "a", null), ("B_P", "b", null)]);
         var before = DiskMods.Snapshot(_game.Paks);
 
-        Assert.Equal("O Solto_P não é resultado de uma junção feita pelo programa.", (await Assert.ThrowsAsync<InstallException>(() => _profiles.PlanUnmergeAsync(Find("Solto_P"), Cancellation))).Message);
+        Assert.Equal("O Solto_P não é resultado de uma junção feita aqui.", (await Assert.ThrowsAsync<InstallException>(() => _profiles.PlanUnmergeAsync(Find("Solto_P"), Cancellation))).Message);
         Assert.StartsWith("Nenhum dos mods de que o 00_Junto_P foi feito está em ~mods ou em ~mods_disabled, então não há o que restaurar.", (await Assert.ThrowsAsync<InstallException>(() => _profiles.PlanUnmergeAsync(Find("00_Junto_P"), Cancellation))).Message);
         Assert.Equal(before, DiskMods.Snapshot(_game.Paks));
     }

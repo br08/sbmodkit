@@ -134,7 +134,7 @@ public sealed record BuildManifest
             var manifest = JsonSerializer.Deserialize<BuildManifest>(File.ReadAllText(path), Options) ?? throw new InvalidDataException($"{path} está vazio.");
             return manifest.Format == CurrentFormat
                 ? manifest
-                : throw new InvalidDataException($"{path} está no formato {manifest.Format}, e esta versão do programa só lê o {CurrentFormat}.");
+                : throw new InvalidDataException($"{path} está no formato {manifest.Format}, e nesta versão só dá para ler o {CurrentFormat}.");
         }
         catch (JsonException e)
         {

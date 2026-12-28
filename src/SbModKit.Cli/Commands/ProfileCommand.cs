@@ -50,7 +50,7 @@ internal static class ProfileCommand
     private static Command CreateUse()
     {
         var name = Name();
-        var search = new Option<bool>("--search-downloads") { Description = "Procura na pasta de downloads os mods do perfil que faltam no jogo e põe os achados na troca. Sem ela, o comando pergunta, se houver um terminal para responder." };
+        var search = new Option<bool>("--search-downloads") { Description = "Procura na pasta de downloads os mods do perfil que faltam no jogo e põe os achados na troca. Sem ela, a pergunta aparece na hora, se houver um terminal para responder." };
         var command = new Command("use", "Deixa ~mods como estava quando o perfil foi guardado: o que não é dele vai para ~mods_disabled, e o que é dele volta. Mostra o plano e pede confirmação.") { name, search, Confirmation.Option };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {

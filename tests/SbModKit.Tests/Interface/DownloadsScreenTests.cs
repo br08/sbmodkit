@@ -135,7 +135,7 @@ public class DownloadsScreenTests
             ],
             downloads.Items.Select(d => (d.Title, d.State, d.HasRivals)));
         Assert.Equal("5 mods em pak · de 20/06/2025 · 1,8 MB", downloads.Items[2].Subtitle);
-        Assert.Equal("O programa não olhou, porque não são zip, 7z nem rar: baixando.zip.crdownload, Extraídos/", downloads.Ignored);
+        Assert.Equal("Ficaram de fora, porque não são zip, 7z nem rar: baixando.zip.crdownload, Extraídos/", downloads.Ignored);
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public class DownloadsScreenTests
         Assert.Equal("Neste download, KasimSignatureGreen_P, KasimSignatureOrange_P, KasimSignaturePurple_P e mais 1 também trazem arquivos dele.", blue.Siblings);
         var orange = detail.Mods.Single(m => m.Name == "KasimSignatureOrange_P");
         Assert.Equal(("instalado", null), (orange.State, orange.Rivals));
-        Assert.Equal("Extra v2.0 é outro arquivo compactado, e o programa não olhou o que há dentro dele. Para ver, extraia-o para a pasta de downloads.", detail.Inner);
+        Assert.Equal("Extra v2.0 é outro arquivo compactado. Para ver o que há dentro dele, extraia-o para a pasta de downloads.", detail.Inner);
         Assert.Equal("Outros arquivos, que não são parte de nenhum mod (2)", detail.OthersHeader);
 
         downloads.Selected = downloads.Items.Single(d => d.Title == "Luz");

@@ -25,8 +25,8 @@ public static class MissingText
     /// <param name="folder">Nula se o programa não sabe qual é.</param>
     public static string Question(int count, string? folder)
     {
-        var (it, isIt) = count == 1 ? ("o", "Ele não está") : ("os", "Eles não estão");
-        return $"{isIt} em ~mods nem em ~mods_disabled. Quer que o programa {it} procure na pasta de downloads" + (folder is null ? "?" : $", {folder}?");
+        var isIt = count == 1 ? "Ele não está" : "Eles não estão";
+        return $"{isIt} em ~mods nem em ~mods_disabled. Quer procurar na pasta de downloads" + (folder is null ? "?" : $", {folder}?");
     }
 
     /// <summary>

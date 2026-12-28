@@ -19,7 +19,7 @@ public sealed partial class Installer
         EnsureNothingInterrupted();
         if (!mod.CanDelete || !mod.Files.All(f => IsDownloadPlace(f) || GameLayout.IsBelow(game.DisabledMods, f)))
         {
-            throw new InstallException($"O programa não apaga o {mod.Label}: ele não está numa das pastas de mods, ou faz parte do UE4SS ou do CPS, de que outros mods dependem.");
+            throw new InstallException($"Não dá para apagar o {mod.Label} por aqui: ele não está numa das pastas de mods, ou faz parte do UE4SS ou do CPS, de que outros mods dependem.");
         }
         if (!mod.Files.All(File.Exists)) throw new InstallException($"O {mod.Label} não está mais onde estava. Leia os mods de novo.");
 

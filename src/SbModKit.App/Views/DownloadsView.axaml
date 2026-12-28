@@ -6,7 +6,7 @@
   <Panel>
     <StackPanel IsVisible="{Binding NeedsFolder}" Spacing="14" MaxWidth="520" HorizontalAlignment="Center" VerticalAlignment="Center">
       <TextBlock Classes="title" Text="Onde ficam os mods que você baixa?" />
-      <TextBlock Classes="wrap" Text="Escolha a pasta, e o programa mostra o que há em cada zip, 7z e rar: os mods, se já estão instalados e com que mods disputariam arquivos. Daqui também dá para instalá-los. O programa só lê essa pasta: nada nela é alterado nem apagado." />
+      <TextBlock Classes="wrap" Text="Escolha a pasta para ver o que há em cada zip, 7z e rar: os mods, se já estão instalados e com que mods disputariam arquivos. Daqui também dá para instalá-los. Nada nessa pasta é alterado nem apagado." />
       <Button Classes="accent" Command="{Binding ChangeFolderCommand}">Escolher a pasta…</Button>
     </StackPanel>
 

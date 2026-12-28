@@ -175,7 +175,7 @@ public sealed class ModProfiles(
     {
         var mods = await scan(true, cancellation);
         package = Now(package, mods);
-        if (package.GeneratedAs != PackageKind.Merge) throw new InstallException($"O {package.Label} não é resultado de uma junção feita pelo programa.");
+        if (package.GeneratedAs != PackageKind.Merge) throw new InstallException($"O {package.Label} não é resultado de uma junção feita aqui.");
         var sources = PackageSource.Find(package, mods);
         IReadOnlyList<string> notes = [.. UnmergeText.NotesOf(sources, new ModNames(mods.OrderByDescending(m => m.Enabled), given?.Invoke()), FindElsewhere)];
         if (sources.All(s => s.Mod is null)) throw UnmergeText.NothingToRestore(package, notes);
@@ -219,7 +219,7 @@ public sealed class ModProfiles(
     /// <exception cref="InstallException">Não há o que desfazer, ou os mods mudaram de lugar depois.</exception>
     public SwitchPreview PlanUndo()
     {
-        var path = installer.LastSwitch()?.Path ?? throw new InstallException("Não há uma troca de perfil a desfazer, nem um mod ligado ou desligado pelo programa.");
+        var path = installer.LastSwitch()?.Path ?? throw new InstallException("Não há uma troca de perfil a desfazer, nem um mod ligado ou desligado por aqui.");
         return new SwitchPreview(installer.PlanSwitchBack(path)) { Record = path };
     }
 
