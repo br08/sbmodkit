@@ -36,6 +36,7 @@
               <TextBlock Classes="muted small" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
               <WrapPanel>
                 <Border Classes="tag" IsVisible="{Binding IsTurnedOff}" Margin="0,2,6,0"><TextBlock Text="desligado" /></Border>
+                <Border Classes="tag" IsVisible="{Binding IsLoose}" Margin="0,2,6,0" ToolTip.Tip="Só foi aberto de um arquivo, para ver. Não está no jogo."><TextBlock Text="não instalado" /></Border>
                 <Border Classes="tag" IsVisible="{Binding IsMerge}" Margin="0,2,6,0" ToolTip.Tip="{Binding MergeText}"><TextBlock Text="resultado de junção" /></Border>
                 <Border Classes="tag" IsVisible="{Binding Shared, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,2,6,0"><TextBlock Text="{Binding Shared}" /></Border>
                 <Border Classes="tag attention" IsVisible="{Binding HasNoEffect}" Margin="0,2,6,0"><TextBlock Text="sem efeito hoje" /></Border>

@@ -85,6 +85,10 @@ public sealed partial class ModDetailViewModel : ObservableObject
     [RelayCommand]
     private Task ShowSourceAsync(ModPackage mod) => _shell.ShowModAsync(mod);
 
+    /// <summary>Tira da lista um mod que só foi aberto de um arquivo. O que foi desligado ou trocado nele se perde.</summary>
+    [RelayCommand]
+    private Task CloseAsync() => _shell.CloseModAsync(Item.Mod);
+
     /// <summary>A pasta em que o mod está agora, ligado ou desligado.</summary>
     [RelayCommand]
     private Task ShowFolderAsync() => _shell.ShowFolderAsync(Item.Mod.Folder);
