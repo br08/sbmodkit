@@ -278,10 +278,10 @@ Detalhes em [F10_IDIOMAS.md](../tasks/F10_IDIOMAS.md). O programa fala inglês e
 
 **Cenário: tradução estragada**
 
-- Dado um arquivo de tradução que não dá para ler, que sumiu ou que tem um número errado num texto
+- Dado um arquivo de tradução que não dá para ler, que sumiu ou que tem um número ou uma cor errados num texto
 - Quando o programa abre
 - Então ele abre, o que não dá para usar aparece em inglês, e o que há de errado é dito no idioma em uso
-- Teste: `LanguagesTests.Um_arquivo_estragado_nao_impede_de_abrir_e_o_motivo_e_dito`, `LanguagesTests.Um_texto_com_o_numero_errado_sai_em_ingles_e_o_motivo_e_dito`, `LanguageSettingTests.Um_idioma_que_nao_ha_mais_vira_ingles_e_o_motivo_e_dito_ate_escolher_outro` e `LanguageScreenTests.O_que_ha_de_errado_com_as_traducoes_e_dito_ao_abrir`
+- Teste: `LanguagesTests.Um_arquivo_estragado_nao_impede_de_abrir_e_o_motivo_e_dito`, `LanguagesTests.Um_texto_com_o_numero_errado_sai_em_ingles_e_o_motivo_e_dito`, `LanguagesTests.Um_texto_com_a_cor_errada_sai_em_ingles_e_o_motivo_e_dito`, `LanguageSettingTests.Um_idioma_que_nao_ha_mais_vira_ingles_e_o_motivo_e_dito_ate_escolher_outro` e `LanguageScreenTests.O_que_ha_de_errado_com_as_traducoes_e_dito_ao_abrir`
 
 **Cenário: texto esquecido**
 

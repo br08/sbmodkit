@@ -114,6 +114,32 @@ public sealed class LanguagesTests : IDisposable
         Assert.EndsWith("Delete {0}? | {0} mods | Closed.", Assert.Single(languages.Problems).In(Language.English));
     }
 
+    /// <summary>No terminal, uma cor que não fecha ou que não existe derrubaria o comando, às vezes já depois de ele mexer no jogo.</summary>
+    [Fact]
+    public void Um_texto_com_a_cor_errada_sai_em_ingles_e_o_motivo_e_dito()
+    {
+        Write("de", """
+            {
+              "name": "Deutsch",
+              "texts": {
+                "[bold]{0}[/] is on.": "[bold]{0} ist an.", "[bold]{0}[/] is off.": "[fett]{0}[/] ist aus.", "[red]Error[/] in {0}": "[/]Fehler[red] in {0}", "Done.": "[Fertig]", "Closed.": "Zu]",
+                "[bold]{0}[/] is in [grey]{1}[/].": "In [grey]{1}[/] ist [bold]{0}[/].", "{0} [the same as in the game]": "{0} [wie im Spiel]"
+              }
+            }
+            """);
+
+        var languages = Languages.Load(_folder);
+
+        var german = languages.Find("de")!;
+        Assert.Equal("[bold]{0}[/] is on.", german.Translate("[bold]{0}[/] is on."));
+        Assert.Equal("In [grey]{1}[/] ist [bold]{0}[/].", german.Translate("[bold]{0}[/] is in [grey]{1}[/]."));
+        Assert.Equal("{0} [wie im Spiel]", german.Translate("{0} [the same as in the game]"));
+        const string Wrong = "[bold]{0}[/] is on. | [bold]{0}[/] is off. | [red]Error[/] in {0} | Done. | Closed.";
+        var problem = Assert.Single(languages.Problems);
+        Assert.EndsWith($", as the English ones. They appear in English until you fix them there: {Wrong}", problem.In(Language.English));
+        Assert.EndsWith($", dos textos em inglês. Eles aparecem em inglês até você corrigi-los lá: {Wrong}", problem.In(Portuguese));
+    }
+
     private static Language Portuguese => LanguageCollection.All.Find("pt-BR")!;
 
     private void Write(string code, string content) => File.WriteAllText(Path.Combine(_folder, $"{code}.json"), content);

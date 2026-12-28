@@ -28,12 +28,12 @@ Se o idioma pedido não está em `translations/`, ou se o arquivo dele não pode
 
 3. Traduza o lado direito de `texts`. O esquerdo é o texto em inglês e não muda.
    - `{0}`, `{1}`… são valores, como o nome de um mod. Todos precisam continuar no texto, em qualquer ordem.
-   - `[bold]`, `[/]` e parecidos são as cores do terminal e também continuam.
+   - `[bold]`, `[/]` e parecidos são as cores do terminal e também continuam. Outros colchetes não entram: ali, eles seriam lidos como uma cor.
    - Um par `one` e `other` traz o texto para a quantidade 1 e para as outras. Num idioma que não faz essa diferença, basta um texto só.
    - O que vem depois de `##` só explica ao tradutor o sentido do texto, e não entra na tradução.
 4. Rode os testes `TranslationTests`: eles dizem o que falta, o que sobra e onde um valor se perdeu.
 
-O texto que falta, ou que está vazio, aparece em inglês. Um com os números das chaves errados também, e o programa diz qual é ao abrir. Quem só tem o programa pronto pode pôr o arquivo na pasta `translations`, ao lado dele.
+O texto que falta, ou que está vazio, aparece em inglês. Um com os números das chaves ou as cores errados também, porque ele derrubaria a tela ou o comando que o mostrasse, e o programa diz qual é ao abrir. Quem só tem o programa pronto pode pôr o arquivo na pasta `translations`, ao lado dele.
 
 ## Escrever um texto no código
 

@@ -1553,7 +1553,7 @@
     "the \"name\" is missing.": "falta o \"name\".",
     "\"{0}\" isn't a valid \"shortDate\".": "\"{0}\" não é um \"shortDate\" válido.",
     "the pair with \"{0}\" has no \"other\".": "o par com \"{0}\" não tem \"other\".",
-    "In the translation file {0}, these texts don't have the same numbers in braces as the English ones. They appear in English until you fix them there: {1}": "No arquivo de tradução {0}, estes textos não têm os mesmos números entre chaves dos textos em inglês. Eles aparecem em inglês até você corrigi-los lá: {1}",
+    "In the translation file {0}, these texts don't have the same numbers in braces, or the same colors in brackets, as the English ones. They appear in English until you fix them there: {1}": "No arquivo de tradução {0}, estes textos não têm os mesmos números entre chaves, ou as mesmas cores entre colchetes, dos textos em inglês. Eles aparecem em inglês até você corrigi-los lá: {1}",
     "{0} or {1}": "{0} ou {1}",
     "(class default)": "(padrão da classe)",
     "Invalid repetition in the path \"{0}\".": "Repetição inválida no caminho \"{0}\".",

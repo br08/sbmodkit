@@ -61,9 +61,9 @@ public sealed partial class Languages
         if (Filled(read.Name) is not { } name) throw new JsonTextException(Message.Of("the \"name\" is missing."));
         // Um texto vazio é um que ninguém traduziu ainda.
         var texts = (read.Texts ?? []).Where(t => Filled(t.Value.Other) is not null).ToList();
-        // Um {2} que não existe no original derrubaria a tela que o mostrasse.
+        // Um {2} que não existe no original derrubaria a tela que o mostrasse, e uma cor que não fecha, o comando do terminal.
         var wrong = texts.Where(t => !Fits(t.Key, t.Value)).Select(t => t.Key).ToList();
-        if (wrong.Count > 0) problems.Add(Message.Of($"In the translation file {file}, these texts don't have the same numbers in braces as the English ones. They appear in English until you fix them there: {string.Join(" | ", wrong)}"));
+        if (wrong.Count > 0) problems.Add(Message.Of($"In the translation file {file}, these texts don't have the same numbers in braces, or the same colors in brackets, as the English ones. They appear in English until you fix them there: {string.Join(" | ", wrong)}"));
         var english = Language.English;
         var language = new Language(
             Path.GetFileNameWithoutExtension(file), name, Filled(read.GameTexts) ?? english.GameTexts,
@@ -87,7 +87,7 @@ public sealed partial class Languages
         var holes = HolesOf(text);
         // Sem chaves no original, uma solta na tradução é engano; com elas, podem ser do próprio texto, como em "expected '}'".
         var isFormat = holes.Count > 0 || translation.One is not null || text.IndexOfAny(['{', '}']) < 0;
-        return new[] { translation.One, translation.Other }.OfType<string>().All(t => HolesOf(t).IsSubsetOf(holes) && (!isFormat || IsFormat(t)));
+        return new[] { translation.One, translation.Other }.OfType<string>().All(t => HolesOf(t).IsSubsetOf(holes) && (!isFormat || IsFormat(t)) && HasColorsOf(text, t));
     }
 
     /// <summary>Os <c>{0}</c>, <c>{1}</c>… que o texto tem.</summary>
@@ -106,8 +106,22 @@ public sealed partial class Languages
         }
     }
 
+    /// <summary>As cores podem mudar de ordem com a frase, mas nenhuma fecha antes de abrir.</summary>
+    private static bool HasColorsOf(string text, string translation)
+    {
+        var colors = ColorsIn(translation);
+        var open = 0;
+        return colors.Order().SequenceEqual(ColorsIn(text).Order()) && colors.All(c => (open += c == "[/]" ? -1 : c.Length > 1 ? 1 : 0) >= 0);
+    }
+
+    /// <summary>As cores do terminal que o texto tem, como <c>[bold]</c> e <c>[/]</c>, e os colchetes que não são de nenhuma.</summary>
+    private static List<string> ColorsIn(string text) => [.. Color().Matches(text).Select(m => m.Value)];
+
     [GeneratedRegex(@"\{(\d+)[^{}]*\}")]
     private static partial Regex Hole();
+
+    [GeneratedRegex(@"\[(/|(bold|grey|red|green|yellow)[^\[\]]*)\]|[\[\]]")]
+    private static partial Regex Color();
 
     /// <summary>O que há num arquivo de <c>translations/</c>. Só o nome é obrigatório; o que falta fica como em inglês.</summary>
     private sealed class TranslationFile
