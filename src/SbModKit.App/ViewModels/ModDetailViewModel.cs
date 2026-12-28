@@ -89,6 +89,10 @@ public sealed partial class ModDetailViewModel : ObservableObject
     [RelayCommand]
     private Task ShowFolderAsync() => _shell.ShowFolderAsync(Item.Mod.Folder);
 
+    /// <summary>Tira o mod do jogo de vez, depois de o usuário ver o plano e confirmar.</summary>
+    [RelayCommand]
+    private Task DeleteAsync() => _shell.DeleteModAsync(Item.Mod);
+
     [ObservableProperty]
     public partial ModItem Item { get; set; }
 

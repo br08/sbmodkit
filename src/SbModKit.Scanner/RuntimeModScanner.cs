@@ -103,6 +103,7 @@ internal sealed class RuntimeModScanner(IFileHasher hasher, Task<ArchiveCatalog>
                 Enabled = forced || (inText ?? inJson ?? false),
                 EnabledSource = forced ? "enabled.txt" : inText is not null ? "mods.txt" : inJson is not null ? "mods.json" : "não está em mods.txt",
                 Detail = DescribeUe4ss(name, Directory.Exists(Path.Combine(folder, "dlls"))),
+                IsPartOfLoader = BundledUe4ss.Contains(name),
                 Archive = await ArchiveOfAsync(name, files),
             };
         }

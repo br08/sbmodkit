@@ -16,8 +16,9 @@ namespace SbModKit.Install;
 /// saíram de <c>~mods</c>, e desfazer as cria de novo; ao desfazer, as que a própria instalação criou. A do pacote: ao
 /// desfazer, a cópia instalada é apagada, e, numa reinstalação, a versão anterior também, porque reinstalar não é
 /// desativar. Nos dois casos, o usuário pode mandar antes uma cópia para uma pasta que escolher, e o plano avisa quando
-/// não há outra igual. A pedido, o pacote sai também da pasta de saída. Trocar de perfil (<see cref="PlanSwitch"/>) só
-/// move arquivos.
+/// não há outra igual. A pedido, o pacote sai também da pasta de saída. A do mod que o usuário manda apagar
+/// (<see cref="PlanDelete"/>), com o mesmo aviso e a mesma oferta. Trocar de perfil (<see cref="PlanSwitch"/>) só move
+/// arquivos.
 /// </summary>
 /// <param name="recordsFolder">Onde ficam os registros das instalações, fora da pasta do jogo.</param>
 public sealed partial class Installer(GameLayout game, IFileHasher hasher, string recordsFolder)

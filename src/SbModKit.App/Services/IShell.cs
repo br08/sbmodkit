@@ -69,6 +69,9 @@ public interface IShell
     /// <summary>Mostra o que desfazer a junção de um pacote faria e, se o usuário confirmar, o desliga e liga os mods de que ele foi feito.</summary>
     Task UndoMergeAsync(ModPackage package);
 
+    /// <summary>Mostra o que apagar um mod do jogo faria e, se o usuário confirmar, o apaga. Não pode ser desfeito.</summary>
+    Task DeleteModAsync(ModPackage mod);
+
     /// <summary>Mostra o que desfazer a última mudança dos mods ligados faria e, se o usuário confirmar, a desfaz.</summary>
     Task UndoSwitchAsync();
 

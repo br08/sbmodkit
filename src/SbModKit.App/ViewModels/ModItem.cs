@@ -62,6 +62,9 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// <summary>Dá para ligá-lo e desligá-lo pelo programa.</summary>
     public bool CanToggle => Mod.CanToggle;
 
+    /// <summary>Dá para apagá-lo pelo programa.</summary>
+    public bool CanDelete => Mod.CanDelete;
+
     /// <summary>Está em <c>~mods_disabled</c>, mas o jogo ainda o carrega: a chave já o mostra desligado, e falta desligá-lo de vez.</summary>
     public bool IsStillLoaded => Mod.CanToggle && Mod.IsStillLoaded;
 

@@ -157,6 +157,14 @@ public interface IModKit
     /// <summary>O que desfazer a junção de um pacote faria, com os avisos: ele é desligado, e os mods de que foi feito são ligados.</summary>
     Task<SwitchPreview> PlanUnmergeAsync(ModPackage package, CancellationToken cancellation);
 
+    /// <summary>O que apagar um mod do jogo faria, com os avisos.</summary>
+    /// <param name="backupFolder">Guarda nesta pasta uma cópia do mod antes de apagá-lo; nula para não guardar.</param>
+    Task<DeletePreview> PlanDeleteAsync(ModPackage mod, string? backupFolder, CancellationToken cancellation);
+
+    /// <summary>Apaga um mod, depois de o usuário ver o plano e confirmar. Escreve na pasta do jogo e não pode ser desfeito.</summary>
+    /// <returns>Os arquivos que o sistema não deixou apagar, já com um nome que o jogo não lê.</returns>
+    Task<IReadOnlyList<string>> DeleteAsync(DeletePlan confirmed);
+
     /// <summary>O que desfazer a última mudança dos mods ligados faria: uma troca de perfil, ou um mod ligado ou desligado.</summary>
     Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation);
 

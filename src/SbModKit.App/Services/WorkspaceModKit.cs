@@ -143,6 +143,10 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public Task<SwitchPreview> PlanUnmergeAsync(ModPackage package, CancellationToken cancellation) => RunAsync(() => workspace.Profiles.PlanUnmergeAsync(package, cancellation), cancellation);
 
+    public Task<DeletePreview> PlanDeleteAsync(ModPackage mod, string? backupFolder, CancellationToken cancellation) => RunAsync(() => workspace.Deleter.PlanAsync(mod, backupFolder, cancellation), cancellation);
+
+    public Task<IReadOnlyList<string>> DeleteAsync(DeletePlan confirmed) => RunAsync(() => Task.FromResult(workspace.Deleter.Execute(confirmed, confirmed.Code)), CancellationToken.None);
+
     public Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Profiles.PlanUndo()), cancellation);
 
     public Task SwitchAsync(SwitchPreview confirmed) => RunAsync(

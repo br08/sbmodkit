@@ -19,6 +19,7 @@ internal sealed class DiskKit : FakeKit, IDisposable
     private readonly Installer _installer;
     private readonly ModProfiles _profiles;
     private readonly DownloadInstaller _downloads;
+    private readonly ModDeleter _deleter;
 
     public DiskKit()
     {
@@ -26,7 +27,9 @@ internal sealed class DiskKit : FakeKit, IDisposable
         Directory.CreateDirectory(Game.Mods);
         _installer = new Installer(Game, FileHasher.Instance, _root.Combine("registros"));
         var advisor = new ToggleAdvisor(Game, _ => Task.FromResult<IPackageIndex>(new PackageIndex([])), (m, _) => Task.FromResult(m), (m, _) => Task.FromResult<IReadOnlySet<ulong>>(Uses.GetValueOrDefault(m.Fingerprint) ?? []));
-        _profiles = new ModProfiles(Game, _installer, new ProfileStore(_root.Combine("perfis")), (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>(Scan()), advisor, SetName, given: () => new GivenNames(Given));
+        var store = new ProfileStore(_root.Combine("perfis"));
+        _deleter = new ModDeleter(_installer, store, async token => (await ScanAsync(true, token)).Mods, advisor, (m, _) => Task.FromResult(Copies.GetValueOrDefault(m.Fingerprint)));
+        _profiles = new ModProfiles(Game, _installer, store, (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>(Scan()), advisor, SetName, given: () => new GivenNames(Given));
         _downloads = new DownloadInstaller(
             Game, _installer, FileHasher.Instance, advisor, _root.Combine("cache"), (file, _) => Task.FromResult(Downloads.Single(d => d.File == file.FullName)), token => ScanAsync(true, token));
     }
@@ -40,6 +43,9 @@ internal sealed class DiskKit : FakeKit, IDisposable
 
     /// <summary>Os pacotes que cada mod usa e não traz, pelo conteúdo dele.</summary>
     public Dictionary<string, HashSet<ulong>> Uses { get; } = [];
+
+    /// <summary>Onde há uma cópia de cada mod fora do jogo, pelo conteúdo dele.</summary>
+    public Dictionary<string, string> Copies { get; } = [];
 
     /// <summary>Os mods que estão no disco; se o teste preparou uma lista, vale ela.</summary>
     public override Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation) =>
@@ -190,6 +196,10 @@ internal sealed class DiskKit : FakeKit, IDisposable
     public override Task<SwitchPreview> PlanToggleAsync(ModPackage mod, bool isOn, CancellationToken cancellation) => _profiles.PlanToggleAsync([new ModToggle(mod, isOn)], cancellation);
 
     public override Task<SwitchPreview> PlanUnmergeAsync(ModPackage package, CancellationToken cancellation) => _profiles.PlanUnmergeAsync(package, cancellation);
+
+    public override Task<DeletePreview> PlanDeleteAsync(ModPackage mod, string? backupFolder, CancellationToken cancellation) => _deleter.PlanAsync(mod, backupFolder, cancellation);
+
+    public override Task<IReadOnlyList<string>> DeleteAsync(DeletePlan confirmed) => Task.FromResult(_deleter.Execute(confirmed, confirmed.Code));
 
     public override Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation) => Task.FromResult(_profiles.PlanUndo());
 
