@@ -46,14 +46,14 @@ public static class MergeResolver
         var custom = new List<CustomValue>();
         foreach (var conflict in outcome.Conflicts)
         {
-            if (!choices.TryGetValue(conflict.Id, out var choice)) throw new EditException($"Falta decidir o conflito {conflict.Id}: {conflict.Path}.");
+            if (!choices.TryGetValue(conflict.Id, out var choice)) throw new EditException(Tr($"The conflict {conflict.Id} still needs a decision: {conflict.Path}."));
             var winner = choice.Kind == ChoiceKind.Mod ? SideOf(conflict, choice.Value!) : null;
             switch (choice.Kind)
             {
                 case ChoiceKind.Vanilla when !conflict.CanKeepVanilla:
-                    throw new EditException($"{conflict.Path}: a linha é nova e não há valor do jogo para manter. Escolha um dos mods ou digite um valor.");
+                    throw new EditException(Tr($"{conflict.Path}: the row is new, and there's no game value to keep. Choose one of the mods or type a value."));
                 case ChoiceKind.Custom:
-                    if (conflict.Path.Export is null) throw new EditException($"{conflict.Path}: é um arquivo inteiro, e não um valor. Escolha um dos mods.");
+                    if (conflict.Path.Export is null) throw new EditException(Tr($"{conflict.Path}: it's a whole file, not a value. Choose one of the mods."));
                     custom.Add(new CustomValue(conflict.Path, choice.Value!));
                     break;
             }
@@ -65,7 +65,7 @@ public static class MergeResolver
 
     private static ConflictSide SideOf(Conflict conflict, string mod) =>
         conflict.Sides.FirstOrDefault(s => s.Mods.Contains(mod, StringComparer.OrdinalIgnoreCase))
-        ?? throw new EditException($"{conflict.Path}: \"{mod}\" não é um dos mods deste conflito ({string.Join(", ", conflict.Sides.SelectMany(s => s.Mods))}).");
+        ?? throw new EditException(Tr($"{conflict.Path}: \"{mod}\" isn't one of the mods in this conflict ({string.Join(", ", conflict.Sides.SelectMany(s => s.Mods))})."));
 
     /// <summary>
     /// Uma linha nova pode ter partes de mais de um mod. Aqui elas viram um valor só, porque para o jogo a

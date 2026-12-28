@@ -25,7 +25,7 @@ internal sealed class EntryQuery(IReadOnlyCollection<Change> changes, IEnumerabl
     public CustomValue ParseAssignment(string text)
     {
         var split = AssignmentOf(text);
-        if (split < 0) throw new EditException($"\"{text}\": falta o valor. Escreva <entrada>=<valor>.");
+        if (split < 0) throw new EditException(Tr($"\"{text}\": the value is missing. Write <entry>=<value>."));
         return new CustomValue(Parse(text[..split].Trim()), text[(split + 1)..].Trim());
     }
 
@@ -37,9 +37,9 @@ internal sealed class EntryQuery(IReadOnlyCollection<Change> changes, IEnumerabl
             if (text.StartsWith('/')) return EntryPath.Parse(text);
             // Com espaços em volta, a barra também pode fazer parte do nome da linha.
             var parts = text.Contains(Separator, StringComparison.Ordinal) ? text.Split(Separator, 3) : text.Split('/', 3);
-            if (parts.Length < 3) throw new EditException($"\"{text}\" não é um código de mudança nem um endereço. Escreva Tabela/Linha/Campo.");
+            if (parts.Length < 3) throw new EditException(Tr($"\"{text}\" is neither a change code nor an address. Write Table/Row/Field."));
             if (_tables.TryGetValue(parts[0], out var table)) return new EntryPath(table, EntryPath.TableExport, parts[1], ValuePath.Parse(parts[2]));
-            if (!_files.TryGetValue(parts[0], out var file)) throw new EditException($"O jogo não tem a tabela \"{parts[0]}\", e o mod não mexe em nenhum arquivo com esse nome.");
+            if (!_files.TryGetValue(parts[0], out var file)) throw new EditException(Tr($"The game doesn't have the table \"{parts[0]}\", and the mod doesn't change any file with that name."));
             var root = GamePath.ShortName(file);
             return new EntryPath(file, parts[1].StartsWith(root, StringComparison.OrdinalIgnoreCase) ? parts[1] : $"{root}.{parts[1]}", null, ValuePath.Parse(parts[2]));
         }

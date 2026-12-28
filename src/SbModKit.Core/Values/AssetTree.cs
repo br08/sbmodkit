@@ -4,15 +4,15 @@ namespace SbModKit.Core.Values;
 /// <param name="ClassName">Classe do asset principal: <c>DataTable</c>, <c>SBShowData</c>…</param>
 /// <param name="Table">As linhas, se for uma tabela.</param>
 /// <param name="OpaqueReason">Por que o asset não pode ser comparado por dentro; nulo se pode.</param>
-public sealed record AssetTree(string ClassName, TableTree? Table, string? OpaqueReason)
+public sealed record AssetTree(string ClassName, TableTree? Table, Message? OpaqueReason)
 {
     /// <summary>Os objetos, se não for uma tabela.</summary>
     public ObjectTree? Objects { get; init; }
 
     /// <summary>Esquisitices do arquivo que o usuário deve conhecer.</summary>
-    public IReadOnlyList<string> Warnings { get; init; } = [];
+    public IReadOnlyList<Message> Warnings { get; init; } = [];
 
-    public static AssetTree Opaque(string className, string reason) => new(className, null, reason);
+    public static AssetTree Opaque(string className, Message reason) => new(className, null, reason);
 
     /// <summary>Uma linha ou um objeto, com o nome na grafia do arquivo; nulo se não existe.</summary>
     public (string Name, StructNode Value)? Find(string container)

@@ -56,6 +56,9 @@ public sealed class OrderProbe(VanillaPaks vanilla, AssetLoader loader, ZenPacka
 
     public const string ResultFile = "resultado.txt";
 
+    /// <summary>O idioma do jogo em que o último caso troca um texto: o <see cref="MenuText"/> é dele.</summary>
+    public const string TextsLanguage = "pt-BR";
+
     /// <summary>O texto do menu inicial que o último caso troca. Os dois novos têm o mesmo tamanho.</summary>
     public const string MenuText = "Carregar Jogo";
 
@@ -63,7 +66,7 @@ public sealed class OrderProbe(VanillaPaks vanilla, AssetLoader loader, ZenPacka
 
     public const string LastText = "ULTIMO PAK!!!";
 
-    private const string TextsFile = "SB/Content/Localization/Game/pt-BR/Game.locres";
+    private const string TextsFile = $"SB/Content/Localization/Game/{TextsLanguage}/Game.locres";
 
     /// <summary>Um material sem uso nenhum na jogabilidade depois de copiado com outro nome. A densidade guarda o número.</summary>
     private const string Template = "/Game/GameDesign/PhysicalMaterial/M_StatueC_Shot_Projectile1_Bounce";
@@ -74,77 +77,73 @@ public sealed class OrderProbe(VanillaPaks vanilla, AssetLoader loader, ZenPacka
 
     private const string Logic = "LogicMods/" + Folder;
 
-    private const string Alphabetical = "vale o primeiro em ordem alfabética";
-
-    private const string Patch = "o final do nome pesa mais que a ordem alfabética";
-
-    public static IReadOnlyList<OrderCase> Cases { get; } =
+    public static IReadOnlyList<OrderCase> Cases =>
     [
-        new("01", "Controle: duas pastas, como no teste 1",
-            new($"{Mods}/01/Alfa/Ctl2_P", "vale a primeira pasta, como no teste 1"),
-            new($"{Mods}/01/Zeta/Ctl1_P", "o contrário do teste 1: desconfie de todo o resto")),
-        new("02", "O _ contra uma letra, como em MR09G_P e MR09GR_P",
-            new($"{Mods}/02/Mg_P", "o _ vem antes das letras"),
-            new($"{Mods}/02/Mgr_P", "o _ vem depois das letras")),
-        new("03", "Minúsculas e maiúsculas",
-            new($"{Mods}/03/bola_P", "não há diferença entre maiúsculas e minúsculas"),
-            new($"{Mods}/03/CASA_P", "as maiúsculas vêm antes de todas as minúsculas")),
-        new("04", "Uma pasta cujo nome é o começo do de outra, como Smooth Combat",
-            new($"{Mods}/04/Sol/Pre1_P", "a pasta de nome mais curto vem antes: o jogo compara pasta por pasta"),
-            new($"{Mods}/04/Sol - Extra/Pre2_P", "a pasta de nome mais longo vem antes: o jogo compara o caminho inteiro")),
-        new("05", "Uma letra acentuada contra uma sem acento",
-            new($"{Mods}/05/Água_P", "a letra acentuada fica junto da letra sem acento"),
-            new($"{Mods}/05/Zebra_P", "as letras acentuadas vêm depois de todas as outras")),
-        new("06", "Letras acentuadas, minúscula e maiúscula",
-            new($"{Mods}/06/áb_P", "não há diferença entre maiúsculas e minúsculas com acento"),
-            new($"{Mods}/06/Éa_P", "com acento, as maiúsculas vêm antes das minúsculas")),
-        new("07", "Um número antes do _P, como em A2_Hair_Red_2_P",
-            new($"{Mods}/07/Alfb_P", "o número não muda nada"),
-            new($"{Mods}/07/Zetb_2_P", "o número passa na frente dos nomes sem número")),
-        new("08", "O número 0 antes do _P",
-            new($"{Mods}/08/Alfc_P", "o 0 não conta como número"),
-            new($"{Mods}/08/Zetc_0_P", "o 0 também passa na frente")),
-        new("09", "Dois números antes do _P",
-            new($"{Mods}/09/Alfd_9_P", "entre dois com número, " + Alphabetical),
-            new($"{Mods}/09/Zetd_10_P", "entre dois com número, vale o maior")),
-        new("10", "O mesmo número antes do _P nos dois",
-            new($"{Mods}/10/Alfe_3_P", "com o mesmo número, " + Alphabetical),
-            new($"{Mods}/10/Zete_3_P", "com o mesmo número, vale o último em ordem alfabética")),
-        new("11", "Um número com ponto antes do _P",
-            new($"{Mods}/11/Alff_P", "1.3 não conta como número"),
-            new($"{Mods}/11/Zetf_1.3_P", "1.3 também passa na frente")),
-        new("12", "Sem o _P no fim, contra um com _P",
-            new($"{Mods}/12/Alfg", "o _P não muda nada"),
-            new($"{Mods}/12/Zetg_P", "o _P passa na frente dos nomes sem ele")),
-        new("13", "Os dois sem o _P no fim",
-            new($"{Mods}/13/Alfh", "sem _P, " + Alphabetical),
-            new($"{Mods}/13/Zeth", "sem _P, vale o último em ordem alfabética")),
-        new("14", "Um _p minúsculo, contra um sem _P",
-            new($"{Mods}/14/Alfi", "o _p minúsculo não vale como _P"),
-            new($"{Mods}/14/Zeti_p", "o _p minúsculo vale como _P")),
-        new("15", "LogicMods contra ~mods, os dois com _P",
-            new($"{Logic}/15/Zetj_P", "vale o de LogicMods, que vem antes em ordem alfabética"),
-            new($"{Mods}/15/Alfj_P", "vale o de ~mods")),
-        new("16", "LogicMods sem _P, como quase todos, contra ~mods com _P",
-            new($"{Logic}/16/Zetk", "vale o de LogicMods, mesmo sem _P"),
-            new($"{Mods}/16/Alfk_P", "vale o de ~mods: " + Patch)),
-        new("17", "Um pak solto ao lado de uma pasta",
-            new($"{Mods}/17/Base/Dentro_P", "o da pasta vem antes, pela ordem alfabética"),
-            new($"{Mods}/17/Marca_P", "os paks soltos vêm antes das pastas")),
-        new("18", "Algarismos no começo do nome",
-            new($"{Mods}/18/10x_P", "o 10 vem antes do 2: conta um algarismo de cada vez"),
-            new($"{Mods}/18/2x_P", "o 2 vem antes do 10: conta o número inteiro")),
-        new("19", "Um símbolo contra um algarismo",
-            new($"{Mods}/19/#a_P", "os símbolos como # vêm antes dos algarismos"),
-            new($"{Mods}/19/0a_P", "os algarismos vêm antes dos símbolos como #")),
-        new("20", "Um pak sem container contra um com container",
-            new($"{Mods}/20/Alfl_P", "o pak sem container conta como os outros", OrderContent.PakOnly),
-            new($"{Mods}/20/Zetl_P", "vale o que está em container, qualquer que seja o nome")),
-        new("21", "Um asset que só existe num pak sem container",
-            new OrderCandidate($"{Mods}/21/Unico_P", "o jogo lê assets de um pak sem container", OrderContent.PakOnly)),
-        new("22", "Arquivos soltos no .pak, como textos e .ini",
-            new($"{Mods}/22/Alfm_P", $"no menu inicial aparece \"{FirstText}\": {Alphabetical}", OrderContent.Texts),
-            new($"{Mods}/22/Zetm_P", $"no menu inicial aparece \"{LastText}\": vale o último em ordem alfabética", OrderContent.Texts)),
+        new("01", Tr("Control: two folders, as in test 1"),
+            new($"{Mods}/01/Alfa/Ctl2_P", Tr("the first folder wins, as in test 1")),
+            new($"{Mods}/01/Zeta/Ctl1_P", Tr("the opposite of test 1: be suspicious of all the rest"))),
+        new("02", Tr("The _ against a letter, as in MR09G_P and MR09GR_P"),
+            new($"{Mods}/02/Mg_P", Tr("the _ comes before letters")),
+            new($"{Mods}/02/Mgr_P", Tr("the _ comes after letters"))),
+        new("03", Tr("Lowercase and uppercase"),
+            new($"{Mods}/03/bola_P", Tr("there's no difference between uppercase and lowercase")),
+            new($"{Mods}/03/CASA_P", Tr("uppercase letters come before all the lowercase ones"))),
+        new("04", Tr("A folder whose name is the beginning of another's, like Smooth Combat"),
+            new($"{Mods}/04/Sol/Pre1_P", Tr("the folder with the shorter name comes first: the game compares folder by folder")),
+            new($"{Mods}/04/Sol - Extra/Pre2_P", Tr("the folder with the longer name comes first: the game compares the whole path"))),
+        new("05", Tr("An accented letter against one without an accent"),
+            new($"{Mods}/05/Água_P", Tr("the accented letter is next to the letter without the accent")),
+            new($"{Mods}/05/Zebra_P", Tr("accented letters come after all the others"))),
+        new("06", Tr("Accented letters, lowercase and uppercase"),
+            new($"{Mods}/06/áb_P", Tr("there's no difference between uppercase and lowercase with accents")),
+            new($"{Mods}/06/Éa_P", Tr("with accents, uppercase letters come before lowercase ones"))),
+        new("07", Tr("A number before the _P, as in A2_Hair_Red_2_P"),
+            new($"{Mods}/07/Alfb_P", Tr("the number changes nothing")),
+            new($"{Mods}/07/Zetb_2_P", Tr("the number goes ahead of names without a number"))),
+        new("08", Tr("The number 0 before the _P"),
+            new($"{Mods}/08/Alfc_P", Tr("the 0 doesn't count as a number")),
+            new($"{Mods}/08/Zetc_0_P", Tr("the 0 goes ahead too"))),
+        new("09", Tr("Two numbers before the _P"),
+            new($"{Mods}/09/Alfd_9_P", Tr("between two with a number, the first one in alphabetical order wins")),
+            new($"{Mods}/09/Zetd_10_P", Tr("between two with a number, the larger one wins"))),
+        new("10", Tr("The same number before the _P in both"),
+            new($"{Mods}/10/Alfe_3_P", Tr("with the same number, the first one in alphabetical order wins")),
+            new($"{Mods}/10/Zete_3_P", Tr("with the same number, the last one in alphabetical order wins"))),
+        new("11", Tr("A number with a dot before the _P"),
+            new($"{Mods}/11/Alff_P", Tr("1.3 doesn't count as a number")),
+            new($"{Mods}/11/Zetf_1.3_P", Tr("1.3 goes ahead too"))),
+        new("12", Tr("Without the _P at the end, against one with _P"),
+            new($"{Mods}/12/Alfg", Tr("the _P changes nothing")),
+            new($"{Mods}/12/Zetg_P", Tr("the _P goes ahead of names without it"))),
+        new("13", Tr("Both without the _P at the end"),
+            new($"{Mods}/13/Alfh", Tr("without _P, the first one in alphabetical order wins")),
+            new($"{Mods}/13/Zeth", Tr("without _P, the last one in alphabetical order wins"))),
+        new("14", Tr("A lowercase _p, against one without _P"),
+            new($"{Mods}/14/Alfi", Tr("the lowercase _p doesn't work as _P")),
+            new($"{Mods}/14/Zeti_p", Tr("the lowercase _p works as _P"))),
+        new("15", Tr("LogicMods against ~mods, both with _P"),
+            new($"{Logic}/15/Zetj_P", Tr("the one in LogicMods wins, which comes first in alphabetical order")),
+            new($"{Mods}/15/Alfj_P", Tr("the one in ~mods wins"))),
+        new("16", Tr("LogicMods without _P, like almost all of them, against ~mods with _P"),
+            new($"{Logic}/16/Zetk", Tr("the one in LogicMods wins, even without _P")),
+            new($"{Mods}/16/Alfk_P", Tr("the one in ~mods wins: the end of the name weighs more than the alphabetical order"))),
+        new("17", Tr("A loose pak next to a folder"),
+            new($"{Mods}/17/Base/Dentro_P", Tr("the one in the folder comes first, by alphabetical order")),
+            new($"{Mods}/17/Marca_P", Tr("loose paks come before folders"))),
+        new("18", Tr("Digits at the start of the name"),
+            new($"{Mods}/18/10x_P", Tr("10 comes before 2: one digit counts at a time")),
+            new($"{Mods}/18/2x_P", Tr("2 comes before 10: the whole number counts"))),
+        new("19", Tr("A symbol against a digit"),
+            new($"{Mods}/19/#a_P", Tr("symbols like # come before digits")),
+            new($"{Mods}/19/0a_P", Tr("digits come before symbols like #"))),
+        new("20", Tr("A pak without a container against one with a container"),
+            new($"{Mods}/20/Alfl_P", Tr("the pak without a container counts like the others"), OrderContent.PakOnly),
+            new($"{Mods}/20/Zetl_P", Tr("the one in a container wins, whatever its name"))),
+        new("21", Tr("An asset that only exists in a pak without a container"),
+            new OrderCandidate($"{Mods}/21/Unico_P", Tr("the game reads assets from a pak without a container"), OrderContent.PakOnly)),
+        new("22", Tr("Loose files in the .pak, such as texts and .ini"),
+            new($"{Mods}/22/Alfm_P", Tr("the start menu shows \"PRIMEIRO PAK!\": the first one in alphabetical order wins"), OrderContent.Texts),
+            new($"{Mods}/22/Zetm_P", Tr("the start menu shows \"ULTIMO PAK!!!\": the last one in alphabetical order wins"), OrderContent.Texts)),
     ];
 
     /// <summary>
@@ -154,8 +153,7 @@ public sealed class OrderProbe(VanillaPaks vanilla, AssetLoader loader, ZenPacka
     /// <param name="texts">O arquivo de textos em português do jogo.</param>
     public async Task<IReadOnlyList<string>> BuildAsync(string outputDirectory, string texts, CancellationToken cancellation = default)
     {
-        var source = await vanilla.GetAsync(Template, cancellation)
-            ?? throw new ToolchainException($"O vanilla não tem {Template}.");
+        var source = await vanilla.RequireAsync(Template, cancellation);
         var layout = new GameLayout(outputDirectory);
         var published = new List<string>();
         foreach (var test in Cases)
@@ -219,13 +217,13 @@ public sealed class OrderProbe(VanillaPaks vanilla, AssetLoader loader, ZenPacka
         var asset = loader.Load(uasset).Asset;
         if (MarkOf(asset).Value != test.MarkOf(candidate) || asset.Exports.Single().ObjectName.ToString() != GamePath.ShortName(test.Asset))
         {
-            throw new ToolchainException($"O arquivo do caso {test.Id} não saiu como planejado em {candidate.Name}; o pacote foi descartado.");
+            throw new ToolchainException(Tr($"The file of case {test.Id} didn't come out as planned in {candidate.Name}, so the package was discarded."));
         }
     }
 
     private static FloatPropertyData MarkOf(UAsset asset) =>
         asset.Exports.OfType<NormalExport>().Single().Data.OfType<FloatPropertyData>().SingleOrDefault(p => p.Name.ToString() == Mark)
-        ?? throw new ToolchainException($"No jogo atual, {Template} não tem mais o valor {Mark}. O teste precisa ser revisto.");
+        ?? throw new ToolchainException(Tr("In the current game, the material used by the test no longer has the value Density. The test needs a review."));
 
     private static async Task WriteTextsAsync(string texts, string replacement, string root, CancellationToken cancellation)
     {
@@ -243,7 +241,7 @@ public sealed class OrderProbe(VanillaPaks vanilla, AssetLoader loader, ZenPacka
             var copy = Path.Combine(reread, Path.GetRelativePath(content, file));
             if (!File.Exists(copy) || !File.ReadAllBytes(file).AsSpan().SequenceEqual(File.ReadAllBytes(copy)))
             {
-                throw new ToolchainException($"{Path.GetFileName(file)} não saiu igual do .pak; o pacote foi descartado.");
+                throw new ToolchainException(Tr($"{Path.GetFileName(file)} didn't come out of the .pak unchanged, so the package was discarded."));
             }
         }
     }
@@ -261,13 +259,29 @@ public sealed class OrderProbe(VanillaPaks vanilla, AssetLoader loader, ZenPacka
         }
         var script = Path.Combine(folder, "Scripts", "main.lua");
         Directory.CreateDirectory(Path.GetDirectoryName(script)!);
-        File.WriteAllText(script, reader.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal).Replace("    --[[CASOS]]\n", cases.ToString(), StringComparison.Ordinal));
+        File.WriteAllText(script, reader.ReadToEnd().Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace("    --[[CASOS]]\n", cases.ToString(), StringComparison.Ordinal)
+            .Replace("    --[[TEXTOS]]\n", string.Concat(ScriptTexts().Select(t => $"    {t.Key} = {Lua(t.Text)},\n")), StringComparison.Ordinal));
         yield return script;
         // Com este arquivo, o UE4SS liga o script sem que seja preciso mexer no mods.txt.
         var enabled = Path.Combine(folder, "enabled.txt");
         File.WriteAllText(enabled, "");
         yield return enabled;
     }
+
+    /// <summary>O que o script escreve, com os valores no formato do Lua.</summary>
+    private static IEnumerable<(string Key, string Text)> ScriptTexts() =>
+    [
+        ("title", Tr("Order of the mods: %s")),
+        ("summary", Tr("%d of %d cases answered, on %s")),
+        ("wins", Tr("%s wins")),
+        ("noAnswer", Tr("no answer: %s")),
+        ("unexpected", Tr("unexpected number, %s")),
+        ("tooEarly", Tr("the game doesn't let files be loaded yet")),
+        ("notLoaded", Tr("the game didn't load the file")),
+        ("error", Tr("error: %s")),
+        ("notWritten", Tr("Couldn't write the result: %s")),
+    ];
 
     private static string Lua(string text) => $"\"{text.Replace("\\", @"\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
 }

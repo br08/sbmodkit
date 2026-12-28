@@ -39,17 +39,29 @@ public sealed partial class SuspectViewModel(string mod, IReadOnlyList<Suspicion
         var stale = suspicions.Count(s => s.IsStale);
         var missing = suspicions.Count - stale;
         var shows = suspicions.Where(s => !s.IsStale).All(s => s.IsMissingShow);
-        var cites = missing == 1 ? $"cita {(shows ? "um show" : "um arquivo")} que não existe" : $"citam {(shows ? "shows" : "arquivos")} que não existem";
-        if (missing == 0) return $"Ignorar {Counted.Of(stale, "mudança", "mudanças")} de {mod} que {(stale == 1 ? "parece" : "parecem")} vir só de uma versão anterior do jogo";
-        if (stale == 0) return $"Ignorar {Counted.Of(missing, "mudança", "mudanças")} de {mod} que {cites}";
-        return $"Ignorar {suspicions.Count} mudanças suspeitas de {mod}: {stale} que {(stale == 1 ? "parece" : "parecem")} vir só de uma versão anterior do jogo e {missing} que {cites}";
+        if (missing == 0)
+        {
+            return Plural(stale, "Ignore {0} change of {1} that seems to come only from an earlier version of the game",
+                "Ignore {0} changes of {1} that seem to come only from an earlier version of the game", mod);
+        }
+        if (stale == 0)
+        {
+            return shows
+                ? Plural(missing, "Ignore {0} change of {1} that mentions a show that doesn't exist", "Ignore {0} changes of {1} that mention shows that don't exist", mod)
+                : Plural(missing, "Ignore {0} change of {1} that mentions a file that doesn't exist", "Ignore {0} changes of {1} that mention files that don't exist", mod);
+        }
+        var old = Plural(stale, "{0} that seems to come only from an earlier version of the game", "{0} that seem to come only from an earlier version of the game");
+        var cites = shows
+            ? Plural(missing, "{0} that mentions a show that doesn't exist", "{0} that mention shows that don't exist")
+            : Plural(missing, "{0} that mentions a file that doesn't exist", "{0} that mention files that don't exist");
+        return Tr($"Ignore {suspicions.Count} suspicious changes of {mod}: {old} and {cites}");
     }
 }
 
 /// <summary>Um botão que decide de uma vez os conflitos de que um mod participa.</summary>
 public sealed partial class RivalChoice(string mod, ModNames names, Action<string> prefer)
 {
-    public string Text { get; } = $"Usar {names.Of(mod)} nos que faltam";
+    public string Text { get; } = Tr($"Use {names.Of(mod)} for the rest");
 
     [RelayCommand]
     private void Prefer() => prefer(mod);
@@ -61,10 +73,13 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     private List<CandidateViewModel> _all = [];
     private MergePlan? _plan;
 
+    /// <summary>O idioma em que a revisão foi escrita.</summary>
+    private Language? _language;
+
     /// <summary>Várias decisões estão mudando de uma vez; a conta é feita só no fim.</summary>
     private bool _isChangingAll;
 
-    public override string Title => "Juntar mods";
+    public override string Title => Tr("Merge mods");
 
     /// <summary>Verdadeiro no segundo passo, em que os mods já foram comparados.</summary>
     [ObservableProperty]
@@ -88,9 +103,8 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
 
     public string ChosenText => Chosen switch
     {
-        0 => "Escolha pelo menos dois mods",
-        1 => "1 mod escolhido; falta pelo menos mais um",
-        _ => $"{Chosen} mods escolhidos",
+        0 => Tr("Choose at least two mods"),
+        _ => Plural(Chosen, "{0} mod chosen; at least one more is needed", "{0} mods chosen"),
     };
 
     // Passo 2: decidir os conflitos
@@ -147,7 +161,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasClash))]
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
-    public partial string? Clash { get; set; }
+    public partial Message? Clash { get; set; }
 
     public bool HasClash => Clash is not null;
 
@@ -189,7 +203,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         IsReviewing = true;
     }
 
-    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os mods instalados…", async cancellation =>
+    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync(Tr("Reading the installed mods…"), async cancellation =>
     {
         var before = _all.Where(c => c.IsChosen).Select(c => c.Item.Mod).ToList();
         var chosen = before.Select(ModItem.KeyOf).ToHashSet();
@@ -205,6 +219,8 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         Filter();
         // Uma instalação põe o pacote na pasta de saída, e ela pode ter sido trocada por outra.
         CheckClash();
+        // Em outro idioma, a revisão é escrita de novo, com as mesmas decisões.
+        if (_plan is not null && _language != Language.Current) await CompareAgainAsync(cancellation);
     });
 
     private void Count() => Chosen = _all.Count(c => c.IsChosen);
@@ -237,7 +253,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     private bool CanCompare => Chosen >= 2;
 
     [RelayCommand(CanExecute = nameof(CanCompare))]
-    private Task CompareAsync() => Shell.RunAsync("Comparando os mods com o jogo e entre si…", async cancellation =>
+    private Task CompareAsync() => Shell.RunAsync(Tr("Comparing the mods with the game and with each other…"), async cancellation =>
     {
         var plan = await Kit.PlanMergeAsync(new MergeRequest { Mods = [.. _all.Where(c => c.IsChosen).Select(c => c.Item.Mod)] }, cancellation);
         if (_plan is not null && !NamesOf(_plan).SetEquals(NamesOf(plan)))
@@ -259,6 +275,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     private void Show(MergePlan plan, IReadOnlyDictionary<string, Choice> choices)
     {
         _plan = plan;
+        _language = Language.Current;
         CheckClash();
         var outcome = plan.Outcome;
         var names = new ModNames(plan.Request.Mods);
@@ -269,7 +286,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         Replace(Files, accepted.Select(g => g.Key).Union(conflicts.Select(g => g.Key), StringComparer.OrdinalIgnoreCase).Select(path => new SharedFile(path, new MergeOutcome([.. accepted[path]], [.. conflicts[path]]))).OrderByDescending(f => f.HasConflicts));
         Replace(Warnings, plan.Warnings);
         HasWarnings = Warnings.Count > 0;
-        WarningsHeader = Counted.Of(Warnings.Count, "aviso sobre os arquivos dos mods", "avisos sobre os arquivos dos mods");
+        WarningsHeader = Plural(Warnings.Count, "{0} warning about the mods' files", "{0} warnings about the mods' files");
         Replace(Suspects, plan.Diffs.Select(d => (d.ModId, Suspicions: d.Changes.Select(c => c.Suspicion).OfType<Suspicion>().ToList())).Where(d => d.Suspicions.Count > 0)
             .Select(d => new SuspectViewModel(d.ModId, d.Suspicions, plan.Request.IgnoreSuspect.Contains(d.ModId, StringComparer.OrdinalIgnoreCase), ReplanAsync, names)));
         var cells = plan.Diffs.SelectMany(d => d.FixedCells.Select(f => ((string?)d.ModId, f))).ToList();
@@ -300,7 +317,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     {
         if (_isChangingAll) return;
         Remaining = Conflicts.Count(c => !c.IsDecided);
-        Progress = Conflicts.Count == 0 ? "Nenhum conflito: tudo se junta sozinho." : Remaining == 0 ? "Todos os conflitos estão decididos." : $"{(Remaining == 1 ? "Falta" : "Faltam")} {Remaining} de {Counted.Of(Conflicts.Count, "conflito", "conflitos")}.";
+        Progress = Conflicts.Count == 0 ? Tr("No conflicts: everything merges by itself.") : Remaining == 0 ? Tr("All the conflicts are decided.") : Plural(Remaining, "{0} of {1} left to decide.", "{0} of {1} left to decide.", Plural(Conflicts.Count, "{0} conflict", "{0} conflicts"));
         GenerateCommand.NotifyCanExecuteChanged();
         AcceptSuggestionsCommand.NotifyCanExecuteChanged();
     }
@@ -310,11 +327,15 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     /// <summary>As mudanças suspeitas de um mod foram ignoradas ou voltaram a valer, ou mudou o que fazer com as células malformadas.</summary>
     private async Task ReplanAsync()
     {
-        var ignored = Suspects.Where(s => s.IsIgnored).Select(s => s.Mod).ToList();
-        var keepBrokenJson = Fixes is { IsOn: false };
-        var done = await Shell.RunAsync("Comparando de novo…", async cancellation => Show(await Kit.ReplanMergeAsync(_plan!, ignored, keepBrokenJson, cancellation), Choices));
         // Sem um plano novo, as chaves voltam a mostrar o que o atual faz.
-        if (!done) Show(_plan!, Choices);
+        if (!await Shell.RunAsync(Tr("Comparing again…"), CompareAgainAsync)) Show(_plan!, Choices);
+    }
+
+    /// <summary>Refaz o plano com o que as chaves da tela pedem.</summary>
+    private async Task CompareAgainAsync(CancellationToken cancellation)
+    {
+        var ignored = Suspects.Where(s => s.IsIgnored).Select(s => s.Mod).ToList();
+        Show(await Kit.ReplanMergeAsync(_plan!, ignored, keepBrokenJson: Fixes is { IsOn: false }, cancellation), Choices);
     }
 
     /// <summary>Nos conflitos sem decisão de que o mod participa, vale a versão dele.</summary>
@@ -335,7 +356,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     private bool CanGenerate => _plan is not null && Remaining == 0 && (!HasClash || Replaces);
 
     [RelayCommand(CanExecute = nameof(CanGenerate))]
-    private Task GenerateAsync() => Shell.RunAsync("Gerando o pacote e conferindo o resultado…", async cancellation =>
+    private Task GenerateAsync() => Shell.RunAsync(Tr("Building the package and checking the result…"), async cancellation =>
     {
         // A pasta de saída pode ter mudado desde que o nome foi digitado: um aviso novo pede um aceite novo.
         if (CheckClash() && HasClash) return;
@@ -343,6 +364,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         var (merge, package) = await Kit.MergeAsync(_plan!, Choices, PackageName, Replaces, cancellation);
         await Shell.InstallAsync(package, merge.Dependents.Count == 0
             ? []
-            : [$"{Counted.Of(merge.Dependents.Count, "mudança ficou", "mudanças ficaram")} de fora por depender do que perdeu um conflito. O manifest.json do pacote diz quais."]);
+            : [Plural(merge.Dependents.Count, "{0} change was left out because it depends on what lost a conflict. The package's manifest.json says which one.",
+                "{0} changes were left out because they depend on what lost a conflict. The package's manifest.json says which ones.")]);
     });
 }

@@ -8,7 +8,7 @@ namespace SbModKit.Diff;
 public sealed class AssetDiffer(ArrayRules rules)
 {
     /// <summary>Aumentar sempre que o resultado do diff mudar, para invalidar o que está em cache.</summary>
-    public const int EngineVersion = 6;
+    public const int EngineVersion = 7;
 
     /// <summary>Identifica motor e regras; diffs com versões diferentes não são comparáveis.</summary>
     public string Version => $"{EngineVersion}-{rules.Version}";
@@ -17,19 +17,19 @@ public sealed class AssetDiffer(ArrayRules rules)
     {
         if ((vanilla.OpaqueReason ?? mod.OpaqueReason) is { } reason)
         {
-            return Whole(gamePath, mod.ClassName, AssetDiffKind.Replaced, $"Comparado como um arquivo só: {reason}.");
+            return Whole(gamePath, mod.ClassName, AssetDiffKind.Replaced, Message.Of($"Compared as a single file: {reason}."));
         }
         if (vanilla.Objects is { } ours && mod.Objects is { } theirs) return CompareObjects(gamePath, mod.ClassName, ours, theirs);
-        if (vanilla.Table is null || mod.Table is null) return Whole(gamePath, mod.ClassName, AssetDiffKind.Replaced, $"O jogo tem aqui um {vanilla.ClassName}, e o mod, um {mod.ClassName}.");
+        if (vanilla.Table is null || mod.Table is null) return Whole(gamePath, mod.ClassName, AssetDiffKind.Replaced, Message.Of($"The game has {vanilla.ClassName} here, and the mod has {mod.ClassName}."));
         if (!vanilla.Table.RowStruct.Equals(mod.Table.RowStruct, StringComparison.OrdinalIgnoreCase))
         {
-            return Whole(gamePath, mod.ClassName, AssetDiffKind.Replaced, $"A tabela do mod usa outra struct de linha ({mod.Table.RowStruct}); não dá para comparar coluna a coluna.");
+            return Whole(gamePath, mod.ClassName, AssetDiffKind.Replaced, Message.Of($"The mod's table uses another row struct ({mod.Table.RowStruct}), so it can't be compared column by column."));
         }
         return CompareTables(gamePath, vanilla.Table, mod.Table, mod.Warnings);
     }
 
     /// <summary>Asset tratado como um valor só: binário, ou que o vanilla não tem.</summary>
-    public static AssetDiff Whole(string gamePath, string className, AssetDiffKind kind, string? warning = null) => new()
+    public static AssetDiff Whole(string gamePath, string className, AssetDiffKind kind, Message? warning = null) => new()
     {
         GamePath = gamePath,
         ClassName = className,
@@ -55,31 +55,36 @@ public sealed class AssetDiffer(ArrayRules rules)
         var theirs = mod.Nodes.ToDictionary(n => n.Path, StringComparer.OrdinalIgnoreCase);
         var removed = vanilla.Nodes.Where(n => !theirs.ContainsKey(n.Path)).Select(n => n.Path).ToList();
         var added = theirs.Keys.Except(vanilla.Nodes.Select(n => n.Path), StringComparer.OrdinalIgnoreCase).ToList();
-        if (added.Count + removed.Count > 0)
+        switch (added.Count, removed.Count)
         {
-            return Replaced($"o mod {string.Join(" e ", new[] { Cited("acrescenta", added), Cited("tira", removed) }.Where(t => t.Length > 0))}");
+            case ( > 0, > 0): return Replaced(Message.Of($"the mod adds {Cited(added)} and removes {Cited(removed)}"));
+            case ( > 0, _): return Replaced(Message.Of($"the mod adds {Cited(added)}"));
+            case (_, > 0): return Replaced(Message.Of($"the mod removes {Cited(removed)}"));
         }
 
         var changes = new List<Change>();
-        var warnings = new List<string>();
+        var warnings = new List<Message>();
         foreach (var ours in vanilla.Nodes)
         {
             var other = theirs[ours.Path];
-            if (ours.ClassName != other.ClassName || ours.Rest != other.Rest) return Replaced($"{ours.Path} tem dados que não sei comparar por dentro");
+            if (ours.ClassName != other.ClassName || ours.Rest != other.Rest) return Replaced(Message.Of($"{ours.Path} has data inside that can't be compared"));
             var differ = CompareValues(new EntryPath(gamePath, ours.Path), ours.Properties, other.Properties);
             changes.AddRange(differ.Changes);
             warnings.AddRange(differ.Warnings);
         }
         var foreign = changes.SelectMany(c => ObjectsIn(c.Value)).Where(o => !vanilla.References.Contains(o)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         return foreign.Count > 0
-            ? Replaced($"o mod {Cited("passa a usar", foreign)}")
+            ? Replaced(Message.Of($"the mod starts using {Cited(foreign)}"))
             : new AssetDiff { GamePath = gamePath, ClassName = className, Kind = AssetDiffKind.Values, Changes = changes, Warnings = warnings };
 
-        AssetDiff Replaced(string reason) => Whole(gamePath, className, AssetDiffKind.Replaced, $"Só pode ser usado inteiro: {reason}.");
+        AssetDiff Replaced(Message reason) => Whole(gamePath, className, AssetDiffKind.Replaced, Message.Of($"It can only be used whole: {reason}."));
     }
 
-    private static string Cited(string verb, List<string> names) =>
-        names.Count == 0 ? "" : $"{verb} {string.Join(", ", names.Take(3))}{(names.Count > 3 ? $" e mais {names.Count - 3}" : "")}";
+    private static Message Cited(List<string> names)
+    {
+        var first = string.Join(", ", names.Take(3));
+        return names.Count > 3 ? Message.Of($"{first} and {names.Count - 3} more") : Message.Raw(first);
+    }
 
     /// <summary>Objetos a que um valor se refere.</summary>
     private static IEnumerable<string> ObjectsIn(ValueNode? value) => value switch
@@ -91,10 +96,10 @@ public sealed class AssetDiffer(ArrayRules rules)
         _ => [],
     };
 
-    private AssetDiff CompareTables(string gamePath, TableTree vanilla, TableTree mod, IReadOnlyList<string> modWarnings)
+    private AssetDiff CompareTables(string gamePath, TableTree vanilla, TableTree mod, IReadOnlyList<Message> modWarnings)
     {
         var changes = new List<Change>();
-        var warnings = new List<string>(modWarnings);
+        var warnings = new List<Message>(modWarnings);
         var rows = mod.RowNames.Select(PathSegment.Entry).ToList();
         for (var i = 0; i < mod.RowNames.Count; i++)
         {
@@ -116,7 +121,7 @@ public sealed class AssetDiffer(ArrayRules rules)
                 Path = new EntryPath(gamePath, EntryPath.TableExport, row),
                 Kind = ChangeKind.Removed,
                 Vanilla = vanilla[row],
-                Suspicion = new Suspicion(SuspicionReason.MissingRow, "A linha existe no jogo atual e falta no mod. Quase sempre isso quer dizer que o mod partiu de uma tabela mais antiga."),
+                Suspicion = new Suspicion(SuspicionReason.MissingRow, Message.Of("The row exists in the current game and is missing from the mod. That almost always means that the mod started from an older table.")),
             });
         }
         WarnAboutTable(vanilla, mod, warnings);
@@ -127,17 +132,17 @@ public sealed class AssetDiffer(ArrayRules rules)
     /// Diferenças que não pertencem a nenhuma linha. Não têm endereço, então não dá para escolhê-las
     /// uma a uma; nenhum mod conhecido as usa de propósito.
     /// </summary>
-    private static void WarnAboutTable(TableTree vanilla, TableTree mod, List<string> warnings)
+    private static void WarnAboutTable(TableTree vanilla, TableTree mod, List<Message> warnings)
     {
         if (!vanilla.Properties.SameValue(mod.Properties))
         {
-            warnings.Add("O mod também muda propriedades da tabela em si, fora das linhas. Pacotes editados ou mesclados ficam com as do jogo.");
+            warnings.Add(Message.Of("The mod also changes properties of the table itself, outside the rows. Edited or merged packages keep the game's."));
         }
         var before = vanilla.RowNames.Where(mod.Contains);
         var after = mod.RowNames.Where(vanilla.Contains);
         if (!before.SequenceEqual(after, StringComparer.OrdinalIgnoreCase))
         {
-            warnings.Add("O mod também troca a ordem das linhas do jogo. Pacotes editados ou mesclados ficam com a ordem do jogo.");
+            warnings.Add(Message.Of("The mod also changes the order of the game's rows. Edited or merged packages keep the game's order."));
         }
     }
 }

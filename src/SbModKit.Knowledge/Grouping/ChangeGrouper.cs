@@ -39,14 +39,15 @@ public sealed class ChangeGrouper(KnowledgeBase knowledge)
         {
             groups.Add(new Draft([.. suspect], Linked: false, suspect.Key.Item2 switch
             {
-                SuspectKind.Guess => $"{suspect.Key.Table}: talvez tabela velha",
-                SuspectKind.Missing => $"{suspect.Key.Table}: {(suspect.All(i => i.Change.Suspicion!.IsMissingShow) ? "shows" : "arquivos")} que não existem",
-                _ => $"{suspect.Key.Table}: provável tabela velha",
+                SuspectKind.Guess => Tr($"{suspect.Key.Table}: maybe an old table"),
+                SuspectKind.Missing when suspect.All(i => i.Change.Suspicion!.IsMissingShow) => Tr($"{suspect.Key.Table}: shows that don't exist"),
+                SuspectKind.Missing => Tr($"{suspect.Key.Table}: files that don't exist"),
+                _ => Tr($"{suspect.Key.Table}: probably an old table"),
             }));
         }
         rest.RemoveAll(i => i.Change.Suspicion is not null);
         groups.AddRange(Link(rest));
-        if (files.Count > 0) groups.Add(new Draft(files, Linked: false, files.Count == 1 ? GamePath.ShortName(files[0].Change.Path.Asset) : "Arquivos trocados inteiros"));
+        if (files.Count > 0) groups.Add(new Draft(files, Linked: false, files.Count == 1 ? GamePath.ShortName(files[0].Change.Path.Asset) : Tr("Whole files replaced")));
 
         var titles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         return
@@ -158,7 +159,7 @@ public sealed class ChangeGrouper(KnowledgeBase knowledge)
         // Uma mecânica e mudanças soltas com o mesmo nome conhecido são a mesma coisa para quem lê.
         return
         [
-            .. drafts.Select(d => (Draft: d, Known: KnownGroupOf(d))).GroupBy(d => d.Known?.Title ?? (object)d.Draft).Select(g => g.Count() == 1
+            .. drafts.Select(d => (Draft: d, Known: KnownGroupOf(d))).GroupBy(d => d.Known ?? (object)d.Draft).Select(g => g.Count() == 1
                 ? g.First().Draft
                 : new Draft([.. g.SelectMany(d => d.Draft.Items)], g.Any(d => d.Draft.Linked))),
         ];

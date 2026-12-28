@@ -44,7 +44,7 @@ public class ArchivedModFinderTests
         Assert.Equal(["Keybinds", "Luz", "Nativo", "Sangue"], mods.Select(m => m.Name));
         Assert.All(mods, m => Assert.Equal(ModKind.Ue4ssLua, m.Kind));
         Assert.Equal([1, 3, 1, 2], mods.Select(m => m.Files.Count));
-        Assert.Equal(["vem com o UE4SS", null, "mod em C++", null], mods.Select(m => m.Detail));
+        Assert.Equal(["vem com o UE4SS", null, "mod em C++", null], mods.Select(m => (string?)m.Detail));
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class ArchivedModFinderTests
     public void Plugins_do_cps_e_dlls_carregadoras()
     {
         var cps = Find("SB/Binaries/Win64/winmm.dll", "SB/Binaries/Win64/CPS/CPS.dll", "SB/Binaries/Win64/CPS/Plugins/idle_camera.cps");
-        Assert.Equal([("SB/Binaries/Win64/CPS/Plugins/idle_camera", "idle_camera.cps", ModKind.CpsPlugin, null), ("SB/Binaries/Win64/winmm", "winmm.dll", ModKind.DllProxy, "carregador do CPS")], cps.Select(m => (m.Id, m.Name, m.Kind, m.Detail)));
+        Assert.Equal([("SB/Binaries/Win64/CPS/Plugins/idle_camera", "idle_camera.cps", ModKind.CpsPlugin, null), ("SB/Binaries/Win64/winmm", "winmm.dll", ModKind.DllProxy, "carregador do CPS")], cps.Select(m => (m.Id, m.Name, m.Kind, (string?)m.Detail)));
 
         var ue4ss = Assert.Single(Find("SB-UE4SS_v3.1.0-6/dwmapi.dll", "SB-UE4SS_v3.1.0-6/ue4ss/UE4SS.dll", "SB-UE4SS_v3.1.0-6/ue4ss/Mods/shared/UEHelpers/UEHelpers.lua"));
         Assert.Equal((ModKind.DllProxy, "carregador do UE4SS"), (ue4ss.Kind, ue4ss.Detail));

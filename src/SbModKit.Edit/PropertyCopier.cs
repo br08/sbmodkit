@@ -39,7 +39,7 @@ internal sealed class PropertyCopier(UAsset target)
         IDictionary items => CopyMap(items, source),
         IList items => CopyList(items, source),
         _ when value.GetType().Assembly == typeof(UAsset).Assembly => CopyFields(value, source),
-        _ => throw new InvalidOperationException($"Não sei copiar um {value.GetType()} de um asset para outro."),
+        _ => throw new InvalidOperationException(Tr($"Couldn't copy a {value.GetType()} from one asset to another.")),
     };
 
     /// <summary>Nomes fictícios (nome de propriedade, valor de enum) não existem no arquivo e continuam fictícios.</summary>
@@ -52,7 +52,7 @@ internal sealed class PropertyCopier(UAsset target)
         var path = AssetTreeReader.ObjectPath(source, index);
         return Objects.TryGetValue(path, out var mine)
             ? new FPackageIndex(mine)
-            : throw new EditException($"O valor aponta para {path}, que o asset do jogo não usa. Ainda não sei acrescentar esse tipo de ligação.");
+            : throw new EditException(Tr($"The value points to {path}, which the game's asset doesn't use. Adding that kind of link isn't supported yet."));
     }
 
     /// <summary>Número de cada objeto do destino, importado ou próprio, pelo caminho completo.</summary>

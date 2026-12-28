@@ -55,10 +55,10 @@ public sealed partial class ConflictViewModel : ObservableObject
         Conflict = conflict;
         Address = ChangeText.Address(conflict.Path);
         var options = conflict.Sides.Zip(ConflictText.Sides(conflict, 240), (side, text) => new OptionViewModel(
-            conflict.Id, string.Join(" e ", side.Mods.Select((names ?? ModNames.None).Of)), text, Choice.Of(side.Mods[0]), side == conflict.Suggestion ? "sugerido" : ChangeText.Suspicion(side.Changes), OnOptionChanged)).ToList();
-        if (ConflictText.Vanilla(conflict, 240) is { } vanilla) options.Add(new OptionViewModel(conflict.Id, "Manter o jogo", vanilla, Choice.Vanilla, null, OnOptionChanged));
+            conflict.Id, ListOf(side.Mods.Select((names ?? ModNames.None).Of)), text, Choice.Of(side.Mods[0]), side == conflict.Suggestion ? Tr("suggested") : ChangeText.Suspicion(side.Changes), OnOptionChanged)).ToList();
+        if (ConflictText.Vanilla(conflict, 240) is { } vanilla) options.Add(new OptionViewModel(conflict.Id, Tr("Keep the game's version"), vanilla, Choice.Vanilla, null, OnOptionChanged));
         // Uma lista ou estrutura teria de ser digitada no formato interno do jogo.
-        if (!conflict.Path.Field.IsEmpty && conflict.Sides.All(s => s.Value is ScalarNode)) options.Add(new OptionViewModel(conflict.Id, "Outro valor", "", null, null, OnOptionChanged));
+        if (!conflict.Path.Field.IsEmpty && conflict.Sides.All(s => s.Value is ScalarNode)) options.Add(new OptionViewModel(conflict.Id, Tr("Another value"), "", null, null, OnOptionChanged));
         Options = options;
         if (choice is not null) Choose(choice);
     }

@@ -7,40 +7,43 @@ namespace SbModKit.Workspace;
 public static class ToggleText
 {
     /// <summary>O que acontece com os arquivos, dito antes de confirmar.</summary>
-    public const string Promise = "Nenhum arquivo é apagado: o mod desligado vai para ~mods_disabled, com .disabled no nome dos arquivos, e volta para o lugar dele ao ser ligado.";
+    public static string Promise => Tr("No files are deleted: a mod that's turned off goes to ~mods_disabled, with .disabled in the name of its files, and returns to its place when it's turned on.");
 
     /// <summary>O mesmo, ao desfazer.</summary>
-    public const string UndoPromise = "Nenhum arquivo é apagado: cada mod volta para onde estava antes da mudança.";
+    public static string UndoPromise => Tr("No files are deleted: each mod goes back to where it was before the change.");
 
     /// <summary>"Desligar o Azul_P", "Ligar 2 mods e desligar o Azul_P".</summary>
     /// <param name="known">Como chamar os mods; sem ela, pelo nome dos arquivos.</param>
-    public static string ToDo(IReadOnlyList<SwitchedMod> mods, ModNames? known = null) => Join(mods, known, (change, names) => (change == SwitchChange.Enters ? "ligar " : "desligar ") + What(names));
+    public static string ToDo(IReadOnlyList<SwitchedMod> mods, ModNames? known = null) => (NamesOf(mods, SwitchChange.Enters, known), NamesOf(mods, SwitchChange.Leaves, known)) switch
+    {
+        ([], []) => "",
+        (var on, []) => Tr($"Turn on {What(on)}"),
+        ([], var off) => Tr($"Turn off {What(off)}"),
+        var (on, off) => Tr($"Turn on {What(on)} and turn off {What(off)}"),
+    };
 
     /// <summary>"O Azul_P foi desligado", "2 mods foram ligados e o Azul_P foi desligado".</summary>
     /// <param name="known">Como chamar os mods; sem ela, pelo nome dos arquivos.</param>
-    public static string Done(IReadOnlyList<SwitchedMod> mods, ModNames? known = null) => Join(
-        mods, known, (change, names) => $"{What(names)} {(names.Count == 1 ? "foi" : "foram")} {(change == SwitchChange.Enters ? "ligado" : "desligado")}{(names.Count == 1 ? "" : "s")}");
+    public static string Done(IReadOnlyList<SwitchedMod> mods, ModNames? known = null)
+    {
+        var (on, off) = (NamesOf(mods, SwitchChange.Enters, known), NamesOf(mods, SwitchChange.Leaves, known));
+        if (on.Count == 0) return off.Count == 0 ? "" : off is [var one] ? Tr($"{one} was turned off") : Tr($"{off.Count} mods were turned off");
+        var turnedOn = on is [var first] ? Tr($"{first} was turned on") : Tr($"{on.Count} mods were turned on");
+        if (off.Count == 0) return turnedOn;
+        // Depois do "e", a frase não começa mais: em português, "O Azul_P" vira "o Azul_P".
+        return Tr($"{turnedOn} and {(off is [var last] ? Tr($"{last} was turned off##after and") : Tr($"{off.Count} mods were turned off"))}");
+    }
 
     /// <summary>"A_P, B_P e mais 3": os primeiros nomes, em ordem alfabética.</summary>
     internal static string Some(IEnumerable<string> names)
     {
         const int shown = 5;
         var all = names.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
-        return all.Count > shown ? $"{string.Join(", ", all.Take(shown))} e mais {all.Count - shown}" : List(all, "e");
+        return all.Count > shown ? Tr($"{string.Join(", ", all.Take(shown))} and {all.Count - shown} more") : ListOf(all);
     }
 
-    /// <summary>"A_P", "A_P e B_P", "A_P, B_P e C_P".</summary>
-    public static string List(IReadOnlyList<string> names, string last) =>
-        names.Count <= 1 ? string.Concat(names) : $"{string.Join(", ", names.Take(names.Count - 1))} {last} {names[^1]}";
+    private static string What(IReadOnlyList<string> names) => names is [var only] ? Tr($"{only}##the mod") : Plural(names.Count, "{0} mod", "{0} mods");
 
-    private static string What(IReadOnlyList<string> names) => names.Count == 1 ? $"o {names[0]}" : $"{names.Count} mods";
-
-    private static string Join(IReadOnlyList<SwitchedMod> mods, ModNames? known, Func<SwitchChange, IReadOnlyList<string>, string> say)
-    {
-        var text = string.Join(" e ", new[] { SwitchChange.Enters, SwitchChange.Leaves }
-            .Select(c => (Change: c, Names: mods.Where(m => m.Change == c).Select(m => (known ?? ModNames.None).Of(m.Mod)).ToList()))
-            .Where(g => g.Names.Count > 0)
-            .Select(g => say(g.Change, g.Names)));
-        return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
-    }
+    private static IReadOnlyList<string> NamesOf(IReadOnlyList<SwitchedMod> mods, SwitchChange change, ModNames? known) =>
+        [.. mods.Where(m => m.Change == change).Select(m => (known ?? ModNames.None).Of(m.Mod))];
 }

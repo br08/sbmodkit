@@ -11,7 +11,7 @@ public sealed record MergedMod(ModPackage? Mod, string Name, string? FileName, s
 {
     public bool IsMissing => Mod is null;
 
-    public string? Tip => IsMissing ? null : "Clique duas vezes para abrir este mod";
+    public string? Tip => IsMissing ? null : Tr("Double-click to open this mod");
 }
 
 /// <summary>De que mods um resultado de junção foi feito, e se dá para voltar a eles.</summary>
@@ -27,11 +27,11 @@ public sealed class MergeDescription
         _package = package;
         _sources = PackageSource.Find(package, mods);
         Mods = [.. _sources.Select(s => Describe(s, mods, names))];
-        Text = "Junção de " + ListOf(_sources, names);
+        Text = Tr($"Merge of {NamesOf(_sources, names)}");
     }
 
     /// <summary>"Junção de 3 mods".</summary>
-    public string Header => $"Junção de {Counted.Of(Mods.Count, "mod", "mods")}";
+    public string Header => Plural(Mods.Count, "Merge of {0} mod", "Merge of {0} mods");
 
     /// <summary>Numa linha: "Junção de Azul, Cabelos (Curto_P, Longo_P) e Traje".</summary>
     public string Text { get; }
@@ -51,11 +51,11 @@ public sealed class MergeDescription
         get
         {
             if (!_package.CanToggle) return null;
-            if (!Found.Any()) return "Nenhum deles está mais em ~mods ou em ~mods_disabled, então não há o que restaurar.";
-            if (!CanUndo) return "A junção está desfeita: o pacote está desligado, e os mods dele que ainda existem estão ligados.";
+            if (!Found.Any()) return Tr("None of them is in ~mods or ~mods_disabled anymore, so there's nothing to restore.");
+            if (!CanUndo) return Tr("The merge is undone: the package is off, and its mods that still exist are on.");
             var missing = _sources.Count(s => s.Mod is null);
-            return (IsPackageOn ? "Desfazer desliga este pacote e liga de volta os mods originais." : "O pacote está desligado. Desfazer liga de volta os mods originais.")
-                + (missing == 0 ? "" : missing == 1 ? " Um deles não está mais no jogo e não volta." : $" {missing} deles não estão mais no jogo e não voltam.");
+            return (IsPackageOn ? Tr("Undoing turns off this package and turns the original mods back on.") : Tr("The package is off. Undoing turns the original mods back on."))
+                + (missing == 0 ? "" : " " + Plural(missing, "One of them is no longer in the game and won't come back.", "{0} of them are no longer in the game and won't come back."));
         }
     }
 
@@ -65,14 +65,15 @@ public sealed class MergeDescription
         {
             var file = source.Input.Mod[(source.Input.Mod.LastIndexOf('/') + 1)..];
             var name = names.OfPackage(file);
-            return new MergedMod(null, name, name == file ? null : file, "não está mais no jogo", IsOff: false, source.Input.Archive is { } archive ? $"Veio de {archive}" : null);
+            return new MergedMod(null, name, name == file ? null : file, Tr("no longer in the game"), IsOff: false, source.Input.Archive is { } archive ? Tr($"Came from {archive}") : null);
         }
-        var made = mod.MadeFrom.Count == 0 ? null : (mod.GeneratedAs == PackageKind.Merge ? "Também é uma junção, de " : "Versão editada de ") + ListOf(PackageSource.Find(mod, mods), names);
-        var changed = source.IsSame ? null : "Foi atualizado ou trocado depois da junção; este é o de agora";
+        var from = NamesOf(PackageSource.Find(mod, mods), names);
+        var made = mod.MadeFrom.Count == 0 ? null : mod.GeneratedAs == PackageKind.Merge ? Tr($"Also a merge, of {from}") : Tr($"Edited version of {from}");
+        var changed = source.IsSame ? null : Tr("Updated or replaced after the merge; this is the current one");
         var detail = string.Join(". ", new[] { made, changed }.OfType<string>());
         var item = new ModItem(mod);
         return new MergedMod(mod, item.Name, item.FileName, item.State, item.IsOff, detail.Length == 0 ? null : detail);
     }
 
-    private static string ListOf(IEnumerable<PackageSource> sources, ModNames names) => ToggleText.List(names.ListOf(sources.Select(s => s.Mod?.Id ?? s.Input.Mod)), "e");
+    private static string NamesOf(IEnumerable<PackageSource> sources, ModNames names) => ListOf(names.ListOf(sources.Select(s => s.Mod?.Id ?? s.Input.Mod)));
 }

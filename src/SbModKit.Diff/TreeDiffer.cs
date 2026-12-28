@@ -13,11 +13,11 @@ public sealed class TreeDiffer(ArrayRules rules, string scope)
     private static readonly ListNode EmptyJsonList = new("json", [], isJson: true);
 
     private readonly List<Change> _changes = [];
-    private readonly List<string> _warnings = [];
+    private readonly List<Message> _warnings = [];
 
     public IReadOnlyList<Change> Changes => _changes;
 
-    public IReadOnlyList<string> Warnings => _warnings;
+    public IReadOnlyList<Message> Warnings => _warnings;
 
     public void Compare(EntryPath path, ValueNode vanilla, ValueNode mod)
     {
@@ -44,8 +44,8 @@ public sealed class TreeDiffer(ArrayRules rules, string scope)
                 CompareCells(path, a, b, a.Root, EmptyJsonList);
                 break;
             default:
-                WarnIfBrokenJson(path, vanilla, "do jogo");
-                WarnIfBrokenJson(path, mod, "do mod");
+                WarnIfBrokenJson(path, vanilla, isGame: true);
+                WarnIfBrokenJson(path, mod, isGame: false);
                 Add(path, ChangeKind.Modified, vanilla, mod);
                 break;
         }
@@ -137,11 +137,13 @@ public sealed class TreeDiffer(ArrayRules rules, string scope)
         }
     }
 
-    private void WarnIfBrokenJson(EntryPath path, ValueNode node, string side)
+    private void WarnIfBrokenJson(EntryPath path, ValueNode node, bool isGame)
     {
         if (node is ScalarNode { Type: ScalarType.Str } cell && JsonText.TryParse(cell.Text, out var error) is null && error is not null)
         {
-            _warnings.Add($"{path.Local}: o JSON {side} está malformado ({error}); a célula foi comparada como texto.");
+            _warnings.Add(isGame
+                ? Message.Of($"{path.Local}: the game's JSON is malformed ({error}), and the cell was compared as text.")
+                : Message.Of($"{path.Local}: the mod's JSON is malformed ({error}), and the cell was compared as text."));
         }
     }
 

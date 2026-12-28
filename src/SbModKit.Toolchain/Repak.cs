@@ -33,6 +33,6 @@ public sealed class Repak(ToolSet tools)
             ["pack", "--quiet", "--version", version, HostPath.ForTool(inputDirectory), HostPath.ForTool(outputPak)],
             cancellation);
         result.EnsureSuccess();
-        if (!File.Exists(outputPak)) throw new ToolchainException($"O repak pack terminou sem erro, mas não gerou {outputPak}:\n{result.Tail()}");
+        if (!File.Exists(outputPak)) throw new ToolchainException(Tr($"repak pack finished without errors, but didn't produce {outputPak}:\n{result.Tail()}"));
     }
 }

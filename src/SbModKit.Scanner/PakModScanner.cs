@@ -28,7 +28,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
         var files = FindFiles(root);
         foreach (var file in files.Where(f => !enabled && f.Extension.Equals(".pak", StringComparison.OrdinalIgnoreCase)))
         {
-            warnings.Add(new ScanWarning(Relative(root, file.FullName), $"Está em ~mods_disabled sem o final {GameLayout.DisabledSuffix}. A Unreal procura .pak em todas as subpastas de Paks, então o jogo provavelmente ainda o carrega."));
+            warnings.Add(new ScanWarning(Relative(root, file.FullName), Message.Of("It's in ~mods_disabled without the .disabled ending. Unreal looks for .pak files in every subfolder of Paks, so the game probably still loads it.")));
         }
 
         // Um mod desativado no lugar, com .disabled no nome, é outro mod que o ligado de mesmo nome, se houver um.
@@ -53,7 +53,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             contents[i] = known?.Find(fingerprints[i]);
         });
 
-        var failures = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var failures = new ConcurrentDictionary<string, Message>(StringComparer.OrdinalIgnoreCase);
         var listings = await ListContainersAsync([.. groups.Where((g, i) => contents[i] is null && !g.IsRenamed)], failures, cancellation);
         await Parallel.ForEachAsync(Enumerable.Range(0, groups.Count).Where(i => contents[i] is null), options, async (i, token) =>
         {
@@ -124,11 +124,11 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
 
         public bool HasContainer => Find(".utoc") is not null && Find(".ucas") is not null;
 
-        public string? Problem => (Find(".utoc"), Find(".ucas"), Find(".pak")) switch
+        public Message? Problem => (Find(".utoc"), Find(".ucas"), Find(".pak")) switch
         {
-            (not null, null, _) => "Trio incompleto: falta o .ucas. O jogo não carrega este mod.",
-            (null, not null, _) => "Trio incompleto: falta o .utoc. O jogo não carrega este mod.",
-            (not null, not null, null) => "Trio incompleto: falta o .pak. Sem ele o jogo não monta o container.",
+            (not null, null, _) => Message.Of("Incomplete trio: the .ucas is missing. The game doesn't load this mod."),
+            (null, not null, _) => Message.Of("Incomplete trio: the .utoc is missing. The game doesn't load this mod."),
+            (not null, not null, null) => Message.Of("Incomplete trio: the .pak is missing. Without it the game doesn't mount the container."),
             _ => null,
         };
     }
@@ -140,7 +140,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
     /// </summary>
     /// <param name="failures">Recebe o motivo de cada container que o retoc não abriu.</param>
     private async Task<Dictionary<string, IReadOnlyList<ContainerChunk>>> ListContainersAsync(
-        IReadOnlyList<Group> groups, ConcurrentDictionary<string, string> failures, CancellationToken cancellation)
+        IReadOnlyList<Group> groups, ConcurrentDictionary<string, Message> failures, CancellationToken cancellation)
     {
         var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellation };
         var result = new Dictionary<string, IReadOnlyList<ContainerChunk>>(StringComparer.OrdinalIgnoreCase);
@@ -177,7 +177,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             }
             catch (ToolchainException e)
             {
-                failures[group.Stem] = "O retoc não conseguiu ler o container: " + e.Message.Split('\n')[^1];
+                failures[group.Stem] = Message.Of($"retoc couldn't read the container: {e.Message.Split('\n')[^1]}");
             }
         });
         return result;
@@ -185,7 +185,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
 
     /// <summary>Assets do mod; nulo se alguma ferramenta falhou.</summary>
     private async Task<IReadOnlyList<ListedAsset>?> ReadContentAsync(
-        Group group, IReadOnlyList<ContainerChunk>? chunks, ConcurrentDictionary<string, string> failures, CancellationToken cancellation)
+        Group group, IReadOnlyList<ContainerChunk>? chunks, ConcurrentDictionary<string, Message> failures, CancellationToken cancellation)
     {
         var complete = chunks is not null || !group.HasContainer;
         var assets = new List<ListedAsset>();
@@ -202,7 +202,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             catch (ToolchainException e)
             {
                 complete = false;
-                failures.TryAdd(group.Stem, "O repak não conseguiu ler o pak: " + e.Message.Split('\n')[^1]);
+                failures.TryAdd(group.Stem, Message.Of($"repak couldn't read the pak: {e.Message.Split('\n')[^1]}"));
             }
         }
         return complete ? assets : null;
@@ -210,7 +210,7 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
 
     /// <param name="failure">Por que as ferramentas não conseguiram ler os assets; nulo se conseguiram.</param>
     private ModPackage Describe(
-        Group group, string id, bool logicMods, bool enabled, string fingerprint, IReadOnlyList<ListedAsset> assets, string? failure, ArchiveCatalog archives)
+        Group group, string id, bool logicMods, bool enabled, string fingerprint, IReadOnlyList<ListedAsset> assets, Message? failure, ArchiveCatalog archives)
     {
         var name = Path.GetFileName(group.Stem);
         return new ModPackage
@@ -225,8 +225,8 @@ internal sealed class PakModScanner(Retoc retoc, Repak repak, IPackageIndex? van
             EnabledSource = (enabled, group.IsRenamed, group.Problem) switch
             {
                 (false, _, _) => ModPackage.InDisabledFolder,
-                (_, true, _) => $"com {GameLayout.DisabledSuffix} no nome",
-                (_, _, not null) => "trio incompleto",
+                (_, true, _) => Message.Of("with .disabled in the name"),
+                (_, _, not null) => Message.Of("incomplete trio"),
                 _ => null,
             },
             Detail = group.Problem ?? failure,

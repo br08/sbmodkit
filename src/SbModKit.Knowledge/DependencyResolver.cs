@@ -31,7 +31,7 @@ public sealed class DependencyResolver(ReferenceFinder references)
         foreach (var (change, cites) in kept.Where(k => IsRow(k.Change, ChangeKind.Removed) && cited.Contains(RowOf(k.Change))).ToList())
         {
             kept.Remove((change, cites));
-            dependents.Add(new Dependent(change, $"tira {RowOf(change)}, que outra mudança passou a citar"));
+            dependents.Add(new Dependent(change, Tr($"it removes {RowOf(change)}, which another change now mentions")));
         }
         var pending = new Queue<Change>(rejected);
         while (pending.TryDequeue(out var off))
@@ -45,9 +45,9 @@ public sealed class DependencyResolver(ReferenceFinder references)
             {
                 var (change, cites) = kept[i];
                 string? reason = null;
-                if (missing is not null && cites.Contains(missing.Value)) reason = $"cita {missing}, que deixaria de existir";
-                else if (IsRow(change, ChangeKind.Removed) && restored.Contains(RowOf(change))) reason = $"tira {RowOf(change)}, que volta a ser citada";
-                else if (list is not null && list.Equals(repeated.GetValueOrDefault(change))) reason = "mexe na mesma lista, que tem elementos repetidos";
+                if (missing is not null && cites.Contains(missing.Value)) reason = Tr($"it mentions {missing}, which would no longer exist");
+                else if (IsRow(change, ChangeKind.Removed) && restored.Contains(RowOf(change))) reason = Tr($"it removes {RowOf(change)}, which is mentioned again");
+                else if (list is not null && list.Equals(repeated.GetValueOrDefault(change))) reason = Tr("it changes the same list, which has repeated elements");
                 if (reason is null) continue;
                 kept.RemoveAt(i);
                 pending.Enqueue(change);

@@ -35,6 +35,9 @@ public sealed partial class ModDetailViewModel : ObservableObject
         foreach (var warning in item.Warnings) Warnings.Add(warning);
     }
 
+    /// <summary>O idioma em que os textos daqui foram escritos.</summary>
+    public Language Language { get; } = Language.Current;
+
     /// <summary>O mod mudou de lugar: os avisos da varredura são outros, e os da comparação continuam.</summary>
     partial void OnItemChanged(ModItem oldValue, ModItem newValue)
     {
@@ -105,9 +108,9 @@ public sealed partial class ModDetailViewModel : ObservableObject
 
     private RenameViewModel RenameOf(ModPackage mod) => new(_shell, mod.Name, mod.Title, mod.CustomName, mod.PageName);
 
-    public string FilesHeader => $"Arquivos que o mod traz ({Item.Mod.Assets.Count})";
+    public string FilesHeader => Tr($"Files in the mod ({Item.Mod.Assets.Count})");
 
-    public string FilesText => string.Join('\n', Item.Mod.Assets.Select(a => $"{a.GamePath}  ·  {a.AssetClass}").Order(StringComparer.OrdinalIgnoreCase));
+    public string FilesText => string.Join('\n', Item.Mod.Assets.Select(a => $"{a.GamePath}  ·  {AssetClassText.Of(a.AssetClass)}").Order(StringComparer.OrdinalIgnoreCase));
 
     public bool HasFiles => Item.Mod.Assets.Count > 0;
 
@@ -117,7 +120,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
     public bool HasConfig => Item.Mod.Config is { Settings.Count: > 0 };
 
     /// <summary>"Teclas: F9, Page Up e F10"; nulo se o script não usa nenhuma.</summary>
-    public string? KeysText => Item.Mod.Config is { Keys.Count: > 0 } config ? $"Teclas: {ScriptText.KeysOf(config)}." : null;
+    public string? KeysText => Item.Mod.Config is { Keys.Count: > 0 } config ? Tr($"Keys: {ScriptText.KeysOf(config)}.") : null;
 
     public ObservableCollection<GroupViewModel> Groups { get; } = [];
 
@@ -126,7 +129,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
 
     public bool HasWarnings => Warnings.Count > 0;
 
-    public string WarningsHeader => Counted.Of(Warnings.Count, "aviso sobre os arquivos do mod", "avisos sobre os arquivos do mod");
+    public string WarningsHeader => Plural(Warnings.Count, "{0} warning about the mod's files", "{0} warnings about the mod's files");
 
     /// <summary>O que sai junto com o que foi desligado, com o motivo.</summary>
     public ObservableCollection<string> Dependents { get; } = [];
@@ -167,9 +170,9 @@ public sealed partial class ModDetailViewModel : ObservableObject
         {
             Summary = Item.Mod.Config switch
             {
-                { Settings.Count: > 0 } => "Não dá para comparar nem editar o que um script faz. Abaixo estão as configurações que o autor deixa mudar, lidas sem rodar o script, e as teclas que ele usa.",
-                { Keys.Count: > 0 } => "Não dá para comparar nem editar o que um script faz. Este não tem configurações para mudar; abaixo estão as teclas que ele usa.",
-                _ => "Este tipo de mod aparece aqui só para você saber que está instalado. Não dá para comparar nem editar o que ele faz.",
+                { Settings.Count: > 0 } => Tr("What a script does can't be compared or edited. Below are the settings that the author lets you change, read without running the script, and the keys that it uses."),
+                { Keys.Count: > 0 } => Tr("What a script does can't be compared or edited. This one has no settings to change; below are the keys that it uses."),
+                _ => Tr("This type of mod is here just so you know that it's installed. What it does can't be compared or edited."),
             };
             return;
         }
@@ -201,6 +204,24 @@ public sealed partial class ModDetailViewModel : ObservableObject
         }
     }
 
+    /// <summary>Este é o mesmo mod, lido em outro idioma: continua com o que estava desligado, trocado, digitado e aberto.</summary>
+    public void ContinueFrom(ModDetailViewModel before)
+    {
+        Rename = before.Rename;
+        PackageName = before.PackageName;
+        // O aviso não depende do idioma: se é o mesmo, o aceite dado para ele continua valendo.
+        Replaces = before.Replaces && Clash == before.Clash;
+        _isChangingAll = true;
+        if (before.Fixes is { IsOn: false }) Fixes?.IsOn = false;
+        var groups = before.Groups.ToDictionary(g => g.Group.Changes[0].Id);
+        foreach (var group in Groups)
+        {
+            if (groups.TryGetValue(group.Group.Changes[0].Id, out var same)) group.ContinueFrom(same);
+        }
+        _isChangingAll = false;
+        Recalculate();
+    }
+
     /// <summary>Um grupo foi ligado ou desligado: refaz a lista do que sai junto.</summary>
     private void Recalculate()
     {
@@ -224,14 +245,14 @@ public sealed partial class ModDetailViewModel : ObservableObject
         UndoAllCommand.NotifyCanExecuteChanged();
         if (Groups.Count == 0)
         {
-            Summary = "Este mod não muda nada em relação ao jogo atual.";
+            Summary = Tr("This mod changes nothing compared to the current game.");
             return;
         }
-        var parts = new List<string> { Counted.Of(ChangesWhere(isOn: true).Count() - undone, "mudança ligada", "mudanças ligadas") };
-        if (off > 0) parts.Add(Counted.Of(off, "desligada", "desligadas"));
-        if (undone > 0) parts.Add(undone == 1 ? "1 sai junto" : $"{undone} saem junto");
-        if (edited > 0) parts.Add(Counted.Of(edited, "valor trocado", "valores trocados"));
-        if (Fixes is { IsOn: true }) parts.Add(Counted.Of(Fixes.Count, "célula consertada", "células consertadas"));
+        var parts = new List<string> { Plural(ChangesWhere(isOn: true).Count() - undone, "{0} change on", "{0} changes on") };
+        if (off > 0) parts.Add(Plural(off, "{0} off##changes", "{0} off##changes"));
+        if (undone > 0) parts.Add(Plural(undone, "1 undone too", "{0} undone too"));
+        if (edited > 0) parts.Add(Plural(edited, "{0} value replaced", "{0} values replaced"));
+        if (Fixes is { IsOn: true }) parts.Add(Plural(Fixes.Count, "{0} repaired cell", "{0} repaired cells"));
         Summary = string.Join(", ", parts);
     }
 
@@ -263,7 +284,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasClash))]
     [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
-    public partial string? Clash { get; set; }
+    public partial Message? Clash { get; set; }
 
     public bool HasClash => Clash is not null;
 
@@ -289,7 +310,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
     private bool CanGenerate => (HasEdits || Fixes is { IsOn: true }) && (!HasClash || Replaces);
 
     [RelayCommand(CanExecute = nameof(CanGenerate))]
-    private Task GenerateAsync() => _shell.RunAsync("Gerando o pacote e conferindo o resultado…", async cancellation =>
+    private Task GenerateAsync() => _shell.RunAsync(Tr("Building the package and checking the result…"), async cancellation =>
     {
         // A pasta de saída pode ter mudado desde que o nome foi digitado: um aviso novo pede um aceite novo.
         if (CheckClash() && HasClash) return;

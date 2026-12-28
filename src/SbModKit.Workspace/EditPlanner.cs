@@ -28,7 +28,7 @@ internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, 
         {
             if (custom.FirstOrDefault(v => cells.Any(f => f.Path.Contains(v.Path))) is { } inside)
             {
-                throw new EditException($"{ChangeText.Address(inside.Path)}: a célula vai como está no mod, malformada, e não dá para trocar um valor dentro dela. Aceite o conserto da célula ou desista de trocar este valor.");
+                throw new EditException(Tr($"{ChangeText.Address(inside.Path)}: the cell goes as it is in the mod, malformed, and a value inside it can't be changed. Let the cell be repaired, or give up changing this value."));
             }
             off = AsInMod(off, cells);
             groups = [.. groups.Select(g => g with { Changes = AsInMod(g.Changes, cells) })];
@@ -78,18 +78,21 @@ internal sealed class EditPlanner(KnowledgeBase knowledge, VanillaPaks vanilla, 
         {
             if (groups[i].IsSuspect && groups[i].Changes.Any(accepted.Contains))
             {
-                var changes = groups[i].Changes;
-                var why = changes.All(c => c.Suspicion!.IsStale)
-                    ? $"{(changes.All(c => c.Suspicion!.Reason == SuspicionReason.OffTheme) ? "pode" : "parece")} ser só tabela velha, não intenção do mod"
-                    : changes.All(c => !c.Suspicion!.IsStale)
-                        ? $"cita {(changes.All(c => c.Suspicion!.IsMissingShow) ? "shows" : "arquivos")} que não existem no jogo nem no mod"
-                        : "não parece ser intenção do mod";
-                yield return $"O grupo {i + 1} ({groups[i].Title}) continua ligado e {why}. Para ficar com o conteúdo atual do jogo, desligue-o também.";
+                yield return Tr($"The group {i + 1} ({groups[i].Title}) is still on and {DoubtOf(groups[i].Changes)}. To keep the game's current content, turn it off too.");
             }
         }
         foreach (var table in accepted.Where(c => c is { Kind: ChangeKind.Added, Path: { Row: not null, Field.IsEmpty: true } }).Select(c => GamePath.ShortName(c.Path.Asset)).Distinct().Where(t => !knowledge.Catalog.AcceptsNewRows(t)))
         {
-            yield return $"{table}: o jogo ignora linhas novas nesta tabela.";
+            yield return Tr($"{table}: the game ignores new rows in this table.");
         }
+    }
+
+    /// <summary>Por que um grupo suspeito pode não ser o que o autor do mod queria, para completar a frase.</summary>
+    private static string DoubtOf(IReadOnlyList<Change> changes)
+    {
+        if (changes.All(c => c.Suspicion!.Reason == SuspicionReason.OffTheme)) return Tr("may be just an old table, and not what the mod intends");
+        if (changes.All(c => c.Suspicion!.IsStale)) return Tr("seems to be just an old table, and not what the mod intends");
+        if (changes.Any(c => c.Suspicion!.IsStale)) return Tr("doesn't seem to be what the mod intends");
+        return changes.All(c => c.Suspicion!.IsMissingShow) ? Tr("mentions shows that don't exist in the game or in the mod") : Tr("mentions files that don't exist in the game or in the mod");
     }
 }

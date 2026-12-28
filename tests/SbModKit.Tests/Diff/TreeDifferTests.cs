@@ -168,7 +168,7 @@ public class TreeDifferTests
     [Fact]
     public void Asset_que_nao_da_para_abrir_vira_uma_mudanca_do_arquivo_inteiro()
     {
-        var diff = DiffTables(Table(("A", Row(("V", 1)))), AssetTree.Opaque("DataTable", "não entendi"));
+        var diff = DiffTables(Table(("A", Row(("V", 1)))), AssetTree.Opaque("DataTable", Message.Raw("não entendi")));
 
         Assert.Equal(AssetDiffKind.Replaced, diff.Kind);
         Assert.Equal(Asset, Assert.Single(diff.Changes).Path.ToString());

@@ -75,11 +75,11 @@ public sealed record InstallRecord
         try
         {
             var record = JsonSerializer.Deserialize<InstallRecord>(File.ReadAllText(path), Options);
-            return record is { Format: >= 1 and <= CurrentFormat } ? record.WithPaths(HostPath.FromRecord) : throw new InstallException($"{path} não é um registro de instalação que esta versão entenda.");
+            return record is { Format: >= 1 and <= CurrentFormat } ? record.WithPaths(HostPath.FromRecord) : throw new InstallException(Tr($"{path} isn't an installation record that this version understands."));
         }
         catch (Exception e) when (e is JsonException or IOException)
         {
-            throw new InstallException($"Não consegui ler o registro de instalação {path}: {e.Message}", e);
+            throw new InstallException(Tr($"Couldn't read the installation record {path}: {e.Message}"), e);
         }
     }
 

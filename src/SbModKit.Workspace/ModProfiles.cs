@@ -175,7 +175,7 @@ public sealed class ModProfiles(
     {
         var mods = await scan(true, cancellation);
         package = Now(package, mods);
-        if (package.GeneratedAs != PackageKind.Merge) throw new InstallException($"O {package.Label} não é resultado de uma junção feita aqui.");
+        if (package.GeneratedAs != PackageKind.Merge) throw new InstallException(Tr($"{package.Label} isn't the result of a merge made here."));
         var sources = PackageSource.Find(package, mods);
         IReadOnlyList<string> notes = [.. UnmergeText.NotesOf(sources, new ModNames(mods.OrderByDescending(m => m.Enabled), given?.Invoke()), FindElsewhere)];
         if (sources.All(s => s.Mod is null)) throw UnmergeText.NothingToRestore(package, notes);
@@ -191,7 +191,7 @@ public sealed class ModProfiles(
 
     /// <summary>Uma cópia compactada na própria pasta de mods, como a que a instalação faz se o usuário escolheu zip, ou uma fora dela.</summary>
     private string? FindElsewhere(PackageInput input) => Rebaser.ZippedCopies(game, ModReference.NameOf(input.Mod)).FirstOrDefault() is { } zip
-        ? $"Ele está compactado em {Path.GetRelativePath(game.Paks, zip)}: extraia-o antes. Se foi a instalação do pacote que o compactou, desfazer a instalação o traz de volta sozinho."
+        ? Tr($"It's compressed in {Path.GetRelativePath(game.Paks, zip)}: extract it first. If installing the package is what compressed it, undoing the installation brings it back by itself.")
         : findElsewhere?.Invoke(input);
 
     /// <summary>O que dar à pasta de cada mod o nome dele faria, com os avisos. Não toca em nada.</summary>
@@ -219,7 +219,7 @@ public sealed class ModProfiles(
     /// <exception cref="InstallException">Não há o que desfazer, ou os mods mudaram de lugar depois.</exception>
     public SwitchPreview PlanUndo()
     {
-        var path = installer.LastSwitch()?.Path ?? throw new InstallException("Não há uma troca de perfil a desfazer, nem um mod ligado ou desligado por aqui.");
+        var path = installer.LastSwitch()?.Path ?? throw new InstallException(Tr("There's no profile switch to undo, and no mod was turned on or off here."));
         return new SwitchPreview(installer.PlanSwitchBack(path)) { Record = path };
     }
 

@@ -25,24 +25,24 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
 
     public string Title => _plan switch
     {
-        { IsFolders: true, IsUndo: true } => _plan.Rename is null ? "Desfazer a mudança do nome das pastas" : "Desfazer a mudança de nome",
-        { Rename: { } rename } => $"Mudar o nome do {names.Of(rename.File)} para {preview.NewName}",
-        { IsFolders: true } => "Dar às pastas o nome dos mods",
-        { IsToggle: true, IsUndo: true } => "Desfazer a última mudança",
+        { IsFolders: true, IsUndo: true } => _plan.Rename is null ? Tr("Undo the change to the folder names") : Tr("Undo the renaming"),
+        { Rename: { } rename } => Tr($"Rename {names.Of(rename.File)} to {preview.NewName}"),
+        { IsFolders: true } => Tr("Name the folders after the mods"),
+        { IsToggle: true, IsUndo: true } => Tr("Undo the last change"),
         _ when preview.Unmerged is { } package => UnmergeText.ToDo(package, names),
         { IsToggle: true } => ToggleText.ToDo(_plan.Mods, names),
-        { IsUndo: true } => "Desfazer a troca de perfil",
-        _ => $"Trocar para o perfil {_plan.Profile}",
+        { IsUndo: true } => Tr("Undo the profile switch"),
+        _ => Tr($"Switch to the profile {_plan.Profile}"),
     };
 
     public string Action => _plan switch
     {
-        { IsUndo: true } => "Desfazer",
-        _ when preview.Unmerged is not null => "Desfazer a junção",
-        { Rename: not null } => "Mudar o nome",
-        { IsFolders: true } => "Mudar as pastas",
-        { IsToggle: false } => "Trocar",
-        _ => _plan.Count(SwitchChange.Enters) > 0 ? "Ligar" : "Desligar",
+        { IsUndo: true } => Tr("Undo"),
+        _ when preview.Unmerged is not null => Tr("Undo the merge"),
+        { Rename: not null } => Tr("Rename"),
+        { IsFolders: true } => Tr("Rename the folders"),
+        { IsToggle: false } => Tr("Switch"),
+        _ => _plan.Count(SwitchChange.Enters) > 0 ? Tr("Turn on##button") : Tr("Turn off##button"),
     };
 
     /// <summary>O que muda em outros mods e, numa troca de perfil, no que o resultado não vai ser igual ao que foi guardado.</summary>
@@ -54,7 +54,8 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
         .. NotesOf([.. preview.Missing.Where(m => m.Archives.Count == 0)], game, names, preview.Search),
         .. preview.Plan.Changed.Count == 0 ? (IEnumerable<string>)[] :
         [
-            $"{Counted.Of(preview.Plan.Changed.Count, "mod foi atualizado", "mods foram atualizados")} depois que o perfil foi guardado, e vale a versão de agora: {ListOf(preview.Plan.Changed, names)}.",
+            Plural(preview.Plan.Changed.Count, "{0} mod was updated after the profile was saved, and the current version is used: {1}.",
+                "{0} mods were updated after the profile was saved, and the current versions are used: {1}.", NamesOf(preview.Plan.Changed, names)),
         ],
     ];
 
@@ -68,21 +69,22 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
         .. from kind in new[] { SwitchChange.Enters, SwitchChange.Moves, SwitchChange.Leaves }
            let mods = preview.Plan.Mods.Where(m => m.Change == kind).Select(m => m.Mod).ToList()
            where mods.Count > 0
-           select new SwitchGroup(TitleOf(kind, mods.Count), ListOf(mods, names)),
+           select new SwitchGroup(TitleOf(kind, mods.Count), NamesOf(mods, names)),
         .. preview.Plan.Downloads.Count == 0 ? (IEnumerable<SwitchGroup>)[] : [GroupOfDownloads(preview.Plan, names)],
     ];
 
-    public string FilesHeader { get; } = $"Ver cada arquivo ({preview.Plan.Moves.Count() + preview.Plan.Copies.Count()})"
-        + (preview.Plan.EmptyFolders.Count == 0 ? "" : $" e cada pasta que fica vazia ({preview.Plan.EmptyFolders.Count})");
+    public string FilesHeader { get; } = preview.Plan.EmptyFolders.Count == 0
+        ? Tr($"See each file ({preview.Plan.Moves.Count() + preview.Plan.Copies.Count()})")
+        : Tr($"See each file ({preview.Plan.Moves.Count() + preview.Plan.Copies.Count()}) and each folder that's left empty ({preview.Plan.EmptyFolders.Count})");
 
     public string FilesText { get; } = string.Join('\n', preview.Plan.Moves.Select(m => $"{Path.GetRelativePath(game.Paks, m.Source)}  →  {Path.GetRelativePath(game.Paks, m.Target)}")
         .Concat(preview.Plan.Copies.Select(c => preview.Plan.IsUndo
-            ? $"apaga {Path.GetRelativePath(game.Paks, c.File)}, que continua em {Path.GetFileName(c.Archive)}"
+            ? Tr($"deletes {Path.GetRelativePath(game.Paks, c.File)}, which is still in {Path.GetFileName(c.Archive)}")
             : $"{Path.GetFileName(c.Archive)}  →  {Path.GetRelativePath(game.Paks, c.File)}"))
-        .Concat(preview.Plan.EmptyFolders.Select(f => $"tira a pasta vazia {Path.GetRelativePath(game.Paks, f)}")));
+        .Concat(preview.Plan.EmptyFolders.Select(f => Tr($"removes the empty folder {Path.GetRelativePath(game.Paks, f)}"))));
 
     public string Promise => _plan.IsFolders ? FolderText.Promise : preview.Unmerged is not null ? UnmergeText.Promise : _plan is { IsToggle: true, IsUndo: false } ? ToggleText.Promise
-        : MissingText.Promise(_plan, "a tela Perfis");
+        : MissingText.Promise(_plan, Tr("the Profiles screen"));
 
     /// <summary>O conjunto de agora se perderia depois de outra troca: a janela oferece guardá-lo.</summary>
     [ObservableProperty]
@@ -110,13 +112,13 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     [RelayCommand]
     private void Cancel() => close();
 
-    private static SwitchGroup GroupOfFolders(IReadOnlyList<string> lines) => new(Counted.Of(lines.Count, "pasta muda de nome", "pastas mudam de nome"), string.Join('\n', lines));
+    private static SwitchGroup GroupOfFolders(IReadOnlyList<string> lines) => new(Plural(lines.Count, "{0} folder is renamed", "{0} folders are renamed"), string.Join('\n', lines));
 
     /// <summary>De que arquivo baixado vem cada mod que faltava ou, ao desfazer, em qual ele continua.</summary>
     private static SwitchGroup GroupOfDownloads(SwitchPlan plan, ModNames names) => new(
-        plan.IsUndo ? Counted.Of(plan.Downloads.Count, "mod sai do jogo e continua nos downloads", "mods saem do jogo e continuam nos downloads")
-            : Counted.Of(plan.Downloads.Count, "mod que faltava vem dos downloads", "mods que faltavam vêm dos downloads"),
-        string.Join('\n', plan.Downloads.Select(d => $"{names.Of(d.Mod)}, {(plan.IsUndo ? "em" : "de")} {Path.GetFileName(d.Archive)}").Order(StringComparer.OrdinalIgnoreCase)));
+        plan.IsUndo ? Plural(plan.Downloads.Count, "{0} mod leaves the game and stays in the downloads", "{0} mods leave the game and stay in the downloads")
+            : Plural(plan.Downloads.Count, "{0} missing mod comes from the downloads", "{0} missing mods come from the downloads"),
+        string.Join('\n', plan.Downloads.Select(d => (Mod: names.Of(d.Mod), File: Path.GetFileName(d.Archive))).Select(d => plan.IsUndo ? Tr($"{d.Mod}, in {d.File}") : Tr($"{d.Mod}, from {d.File}")).Order(StringComparer.OrdinalIgnoreCase)));
 
     /// <summary>Um aviso só para todos: um perfil antigo pode ter dezenas de mods faltando.</summary>
     /// <param name="missing">Todos com um arquivo compactado, ou todos sem.</param>
@@ -126,29 +128,29 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
         // Dos que têm mais de uma versão nos downloads, o aviso é outro.
         missing = [.. missing.Where(m => search is null || search.Unsure.All(u => u.Mod != m.Mod))];
         if (missing.Count == 0) yield break;
-        var one = missing.Count == 1;
         if (missing[0].Archives.Count == 0)
         {
-            var places = "~mods nem em ~mods_disabled" + (search is null ? "" : ", e também não nos downloads");
-            yield return one
-                ? $"{names.Of(missing[0].Mod)} não está mais em {places}. A troca é feita sem ele."
-                : $"{missing.Count} mods não estão mais em {places}{(search is null ? ", e a" : ". A")} troca é feita sem eles: {ListOf(missing.Select(m => m.Mod), names)}.";
+            var absent = NamesOf(missing.Select(m => m.Mod), names);
+            yield return search is null
+                ? Plural(missing.Count, "{1} is no longer in ~mods or ~mods_disabled. The switch is made without it.",
+                    "{0} mods are no longer in ~mods or ~mods_disabled, and the switch is made without them: {1}.", absent)
+                : Plural(missing.Count, "{1} is no longer in ~mods or ~mods_disabled, nor in the downloads. The switch is made without it.",
+                    "{0} mods are no longer in ~mods or ~mods_disabled, nor in the downloads. The switch is made without them: {1}.", absent);
             yield break;
         }
-        yield return (one
-            ? $"{names.Of(missing[0].Mod)} só aparece compactado, em {Archive(missing[0])}."
-            : $"{missing.Count} mods só aparecem compactados: {string.Join(", ", missing.Select(m => $"{names.Of(m.Mod)} ({Archive(m)})"))}.")
-            + $" A troca não extrai arquivos: se quiser {(one ? "o mod, extraia-o" : "os mods, extraia-os")} antes.";
+        yield return missing is [var only]
+            ? Tr($"{names.Of(only.Mod)} only appears compressed, in {Archive(only)}. The switch doesn't extract files: if you want the mod, extract it first.")
+            : Tr($"{missing.Count} mods only appear compressed: {string.Join(", ", missing.Select(m => $"{names.Of(m.Mod)} ({Archive(m)})"))}. The switch doesn't extract files: if you want the mods, extract them first.");
 
         string Archive(MissingMod mod) => Path.GetRelativePath(game.Paks, mod.Archives[0]);
     }
 
     private static string TitleOf(SwitchChange kind, int count) => kind switch
     {
-        SwitchChange.Enters => Counted.Of(count, "mod passa a valer", "mods passam a valer"),
-        SwitchChange.Leaves => Counted.Of(count, "mod deixa de valer", "mods deixam de valer"),
-        _ => Counted.Of(count, "mod muda de pasta ou de nome", "mods mudam de pasta ou de nome"),
+        SwitchChange.Enters => Plural(count, "{0} mod becomes active", "{0} mods become active"),
+        SwitchChange.Leaves => Plural(count, "{0} mod stops being active", "{0} mods stop being active"),
+        _ => Plural(count, "{0} mod changes folder or name", "{0} mods change folder or name"),
     };
 
-    private static string ListOf(IEnumerable<string> mods, ModNames names) => string.Join(", ", names.ListOf(mods.Order(StringComparer.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase));
+    private static string NamesOf(IEnumerable<string> mods, ModNames names) => string.Join(", ", names.ListOf(mods.Order(StringComparer.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase));
 }

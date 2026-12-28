@@ -26,18 +26,18 @@ public static class ChangeText
     public static string? Suspicion(IReadOnlyCollection<Change> changes)
     {
         if (changes.Count == 0 || changes.Any(c => c.Suspicion is null)) return null;
-        if (changes.All(c => c.Suspicion!.IsStale)) return "pode ser só tabela velha";
-        if (changes.Any(c => c.Suspicion!.IsStale)) return "pode não ser intenção do autor";
-        return changes.All(c => c.Suspicion!.IsMissingShow) ? "cita um show que não existe" : "cita um arquivo que não existe";
+        if (changes.All(c => c.Suspicion!.IsStale)) return Tr("may just be an old table");
+        if (changes.Any(c => c.Suspicion!.IsStale)) return Tr("may not be the author's intention");
+        return changes.All(c => c.Suspicion!.IsMissingShow) ? Tr("mentions a show that doesn't exist") : Tr("mentions a file that doesn't exist");
     }
 
     /// <summary>Aviso de uma célula malformada que o usuário preferiu não consertar.</summary>
-    public static string NotFixed(FixedCell cell) => $"{Address(cell.Path)}: a lista fecha antes da hora, e a célula não foi consertada. O jogo a descarta inteira.";
+    public static string NotFixed(FixedCell cell) => Tr($"{Address(cell.Path)}: the list closes too soon, and the cell wasn't repaired. The game discards all of it.");
 
     /// <summary>O valor antes e depois, por exemplo <c>1.5 → 4</c>.</summary>
     public static string Values(Change change, int width = 120) => change switch
     {
-        { Path.Export: null } => change.Kind == ChangeKind.Added ? "arquivo que o jogo não tem" : "troca o arquivo inteiro",
+        { Path.Export: null } => change.Kind == ChangeKind.Added ? Tr("a file that the game doesn't have") : Tr("replaces the whole file"),
         { Kind: ChangeKind.Added } => change.Value!.ToDisplay(width),
         { Kind: ChangeKind.Removed } => change.Vanilla!.ToDisplay(width),
         _ when ListDelta(change) is { } delta => Cut(delta, width),
@@ -57,14 +57,19 @@ public static class ChangeText
         if (change.Kind != ChangeKind.Modified)
         {
             var node = OutlineNode.Of(key, (change.Kind == ChangeKind.Added ? change.Value : change.Vanilla)!) with { Mark = change.Kind };
-            var what = change.Path.Row is null ? "objeto" : "linha";
-            return key is not null ? node : node with { Value = change.Kind == ChangeKind.Added ? $"{what} que o jogo não tem" : $"{what} do jogo que o mod não tem" };
+            return key is not null ? node : node with { Value = (change.Kind, change.Path.Row) switch
+            {
+                (ChangeKind.Added, null) => Tr("an object that the game doesn't have"),
+                (ChangeKind.Added, _) => Tr("a row that the game doesn't have"),
+                (_, null) => Tr("a game object that the mod doesn't have"),
+                _ => Tr("a game row that the mod doesn't have"),
+            } };
         }
         if (ListChanges(change) is { } items) return new OutlineNode { Key = key, Children = items };
         var (before, after) = (OutlineNode.Of(null, change.Vanilla!), OutlineNode.Of(null, change.Value!));
         return before.Children.Count + after.Children.Count == 0
-            ? new OutlineNode { Key = key, Before = before.Value ?? "vazio", Value = after.Value ?? "vazio" }
-            : new OutlineNode { Key = key, Children = [before with { Key = "antes" }, after with { Key = "depois" }] };
+            ? new OutlineNode { Key = key, Before = before.Value ?? Tr("empty"), Value = after.Value ?? Tr("empty") }
+            : new OutlineNode { Key = key, Children = [before with { Key = Tr("before") }, after with { Key = Tr("after") }] };
     }
 
     /// <summary>

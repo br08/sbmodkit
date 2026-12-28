@@ -11,19 +11,19 @@ internal static class FoldersCommand
 {
     public static Command Create()
     {
-        var command = new Command("folders", "Dá à pasta de cada mod de ~mods e ~mods_disabled o nome com que ele aparece no programa. Mostra o plano e pede confirmação.") { Confirmation.Option };
+        var command = new Command("folders", Tr("Gives each mod's folder in ~mods and ~mods_disabled the name that the mod is shown with. Shows the plan and asks for confirmation.")) { Confirmation.Option };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var preview = await workspace.Profiles.PlanFoldersAsync(cancellation);
             if (preview.Plan.Steps.Count == 0)
             {
-                AnsiConsole.MarkupLine("Não há nada a mover: a pasta de cada mod já tem o nome dele.");
+                Say.Line("There's nothing to move: each mod's folder already has its name.");
                 return CliContext.Ok;
             }
-            AnsiConsole.MarkupLine("[bold]Dar às pastas o nome dos mods[/]:");
+            Say.Line("[bold]Name the folders after the mods[/]:");
             if (!await ConfirmAsync(preview, workspace.Game, parse, cancellation)) return CliContext.NeedsDecision;
             workspace.Profiles.Execute(preview, preview.Plan.Code);
-            AnsiConsole.MarkupLine("[green]Feito.[/] A pasta de cada mod agora tem o nome dele. Para desfazer:");
+            Say.Line("[green]Done.[/] Each mod's folder now has its name. To undo it:");
             CliContext.WriteUnwrapped("  sbmod profile undo");
             return CliContext.Ok;
         });

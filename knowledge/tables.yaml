@@ -1,5 +1,6 @@
 # O que se sabe sobre as tabelas do jogo (PLANO.md, §6). Preenchido aos poucos, a partir de mods reais.
 # As descrições foram deduzidas dos nomes e dos valores das colunas, e não de documentação do jogo.
+# Os textos são em inglês, e a tradução de cada um está em translations/.
 #
 #   title     nome curto, para a interface
 #   about     o que é uma linha da tabela
@@ -12,266 +13,266 @@
 # do tempo de um golpe. Um objeto SBShowTimeScaleKey_3 é da classe SBShowTimeScaleKey.
 classes:
   SBShowCamShakeKey:
-    title: Tremor de câmera
-    about: Um momento do golpe em que a câmera treme.
+    title: Camera shake
+    about: A moment of the attack when the camera shakes.
     columns:
-      "bEnable": ligado
+      "bEnable": enabled
 
   SBShowControlCamLagSpeedKey:
-    title: Atraso da câmera
-    about: Um momento do golpe em que a câmera demora mais ou menos para acompanhar a personagem.
+    title: Camera lag
+    about: A moment of the attack when the camera takes more or less time to follow the character.
     columns:
-      "bEnable": ligado
+      "bEnable": enabled
 
   SBShowTimeScaleKey:
-    title: Câmera lenta
-    about: Um momento do golpe em que o tempo corre em outra velocidade.
+    title: Slow motion
+    about: A moment of the attack when time runs at another speed.
     columns:
-      "bEnable": ligada
-      "Duration": duração em segundos
-      "TimeScale": velocidade do tempo (1 é a normal)
+      "bEnable": switched on
+      "Duration": duration in seconds
+      "TimeScale": speed of time (1 is normal)
 
 tables:
   AcquisitionSkillTable:
-    title: Árvore de habilidades
-    about: Cada linha é um nó da árvore de habilidades.
-    tags: [Progressão]
+    title: Skill tree
+    about: Each row is a node of the skill tree.
+    tags: [Progression]
     rowNames: ["AcqSkill_{0}_Name"]
 
   CharacterAppearanceTable:
-    title: Aparência dos personagens
+    title: Character appearance
     rowNames: ["Char_{0}_Name", "Char_{0}_AlbumName"]
 
   CharacterDeadTable:
-    title: Comportamento ao morrer
-    about: Que animação toca quando cada personagem morre, conforme o tipo de golpe.
+    title: Behavior on death
+    about: Which animation plays when each character dies, depending on the type of attack.
     rowNames: ["Char_{0}_Name", "Char_{0}_AlbumName"]
     columns:
-      "*DeadShow": animação de morte
-      "*RewardDelayTime": espera até soltar a recompensa, em segundos
+      "*DeadShow": death animation
+      "*RewardDelayTime": wait before dropping the reward, in seconds
 
   CharacterLevelTable:
-    title: Evolução por nível
-    about: Atributos que um personagem ou arma ganha em cada nível.
-    tags: [Progressão]
+    title: Growth per level
+    about: Stats that a character or weapon gains at each level.
+    tags: [Progression]
     columns:
-      "StatValue1": valor do 1º atributo neste nível
-      "StatValue2": valor do 2º atributo neste nível
-      "StatValue*": valor do atributo neste nível
+      "StatValue1": value of the 1st stat at this level
+      "StatValue2": value of the 2nd stat at this level
+      "StatValue*": value of the stat at this level
 
   CharacterStanceTable:
-    title: Posturas dos personagens
-    about: "Cada linha é uma postura (espada, arma, Tachy…), com seus comandos e efeitos."
+    title: Character stances
+    about: "Each row is a stance (sword, gun, Tachy…), with its commands and effects."
     columns:
-      "CommandArray": comandos disponíveis
-      "EndEffect": ao sair da postura, aplica
-      "StartEffect": ao entrar na postura, aplica
+      "CommandArray": available commands
+      "EndEffect": on leaving the stance, applies
+      "StartEffect": on entering the stance, applies
 
   CharacterTable:
-    title: Personagens
-    about: Cada linha é um personagem, com atributos e efeitos iniciais.
+    title: Characters
+    about: Each row is a character, with initial stats and effects.
     rowNames: ["Char_{0}_Name", "Char_{0}_AlbumName"]
     columns:
-      "AttackerEffectWhenDead": ao morrer, aplica em quem o derrotou
-      "DeadAlias": comportamento ao morrer
-      "DefaultEffectArray": o personagem já começa com
-      "DefaultStanceAlias": postura inicial
-      "EffectAliasWhenZeroShieldArray": quando o próprio escudo chega a zero, dispara
-      "EffectAliasWhenZeroStaminaArray": quando o próprio equilíbrio chega a zero, dispara
-      "JumpEffectArray": ao pular, dispara
+      "AttackerEffectWhenDead": on death, applies to whoever defeated it
+      "DeadAlias": behavior on death
+      "DefaultEffectArray": the character starts with
+      "DefaultStanceAlias": initial stance
+      "EffectAliasWhenZeroShieldArray": when its own shield reaches zero, triggers
+      "EffectAliasWhenZeroStaminaArray": when its own balance reaches zero, triggers
+      "JumpEffectArray": on jumping, triggers
 
   EffectTable:
-    title: Efeitos
-    about: "Cada linha é um efeito aplicado a um personagem: dano, bônus, regeneração, estado ou gatilho."
+    title: Effects
+    about: "Each row is an effect applied to a character: damage, bonus, regeneration, state or trigger."
     columns:
-      "Action?": ação executada
-      "ActionValue?": argumento da ação
-      "ActiveShowPath": animação ou efeito visual ao começar
-      "ActiveTargetEffectAliasArray": ao começar, aplica
-      "ActorState*": estado imposto ao personagem
-      "CalculationMultipleValue": multiplicador do valor
-      "CalculationValue": valor aplicado ao atributo
-      "ChainEffectAliasArray": em seguida, dispara
-      "ConditionActive_ActorStat?": só age conforme o atributo
-      "ConditionActive_ActorStatCheck?": comparação com o atributo
-      "ConditionActive_ActorStatCheckValue?": valor comparado
-      "ConditionActive_CheckEffectAliasArray": só age se estiver ativo
-      "ConditionActive_CheckNoneEffectAliasArray": só age se não estiver ativo
-      "ConditionChainSelfEffectAliasArray": quando a condição acontece, dispara em si
-      "ConditionChainTargetEffectAliasArray": quando a condição acontece, dispara no alvo
-      "ConditionEnd?.ChainEffectAlias": ao terminar pela condição, dispara
-      "DeactiveTargetEffectAliasArray": ao terminar, aplica
-      "DispelFlagsArray": encerra
-      "ExpansionValue1": acréscimo com a 1ª melhoria
-      "ExpansionValue2": acréscimo com a 2ª melhoria
-      "ExpansionValue3": acréscimo com a 3ª melhoria
-      "ExpansionValue?": acréscimo por melhoria
-      "Flag": nome pelo qual outros efeitos encerram este
-      "LifeTime": duração em segundos
-      "LifeType": o que encerra o efeito
-      "LoopIntervalTime": intervalo entre repetições, em segundos
-      "LoopTargetEffectAliasArray": a cada repetição, aplica
-      "Overlap": o que fazer se já estiver ativo
+      "Action?": action performed
+      "ActionValue?": argument of the action
+      "ActiveShowPath": animation or visual effect at the start
+      "ActiveTargetEffectAliasArray": on starting, applies
+      "ActorState*": state imposed on the character
+      "CalculationMultipleValue": multiplier of the value
+      "CalculationValue": value applied to the stat
+      "ChainEffectAliasArray": next, triggers
+      "ConditionActive_ActorStat?": only acts depending on the stat
+      "ConditionActive_ActorStatCheck?": comparison with the stat
+      "ConditionActive_ActorStatCheckValue?": value it's compared with
+      "ConditionActive_CheckEffectAliasArray": only acts while active
+      "ConditionActive_CheckNoneEffectAliasArray": only acts while not active
+      "ConditionChainSelfEffectAliasArray": when the condition happens, triggers on itself
+      "ConditionChainTargetEffectAliasArray": when the condition happens, triggers on the target
+      "ConditionEnd?.ChainEffectAlias": on ending by the condition, triggers
+      "DeactiveTargetEffectAliasArray": on ending, applies
+      "DispelFlagsArray": ends
+      "ExpansionValue1": increase with the 1st upgrade
+      "ExpansionValue2": increase with the 2nd upgrade
+      "ExpansionValue3": increase with the 3rd upgrade
+      "ExpansionValue?": increase per upgrade
+      "Flag": name by which other effects end this one
+      "LifeTime": duration in seconds
+      "LifeType": what ends the effect
+      "LoopIntervalTime": interval between repetitions, in seconds
+      "LoopTargetEffectAliasArray": on each repetition, applies
+      "Overlap": what to do if it's already active
       "SoundDecibel": volume
-      "StartDelayTime": espera antes de começar, em segundos
-      "StatType": atributo afetado
-      "TargetChainEffectAliasWhenZeroShieldArray": quando o escudo do alvo chega a zero, dispara
+      "StartDelayTime": wait before starting, in seconds
+      "StatType": stat affected
+      "TargetChainEffectAliasWhenZeroShieldArray": when the target's shield reaches zero, triggers
 
   EffectVolumeTable:
-    title: Áreas com efeito
+    title: Areas with an effect
     columns:
-      "AlwaysActiveEffectAlias": enquanto está na área, recebe
-      "EnterEffectAlias": ao entrar na área, recebe
+      "AlwaysActiveEffectAlias": while in the area, receives
+      "EnterEffectAlias": on entering the area, receives
 
   EquipmentTable:
-    title: Equipamentos
-    about: Cada linha é algo que se veste ou se equipa.
+    title: Equipment
+    about: Each row is something that's worn or equipped.
     rowNames: ["Item_{0}_Name"]
 
   EventActorEffectTable:
-    title: Efeitos aplicados por eventos da fase
+    title: Effects applied by level events
     columns:
-      "ActorEffectAlias": um evento da fase aplica
+      "ActorEffectAlias": a level event applies
 
   EventSpawnTable:
-    title: Personagens colocados nas fases
+    title: Characters placed in the levels
     columns:
-      "CharacterAlias": a fase coloca o personagem
-      "SpawnEffectList": ao surgir na fase, recebe
+      "CharacterAlias": the level places the character
+      "SpawnEffectList": on appearing in the level, receives
 
   GearStatTable:
-    title: Atributos dos componentes
-    tags: [Componentes]
+    title: Gear stats
+    tags: [Gear]
     rowNames: ["Item_Gear_{0}_Name"]
     columns:
-      "EffectAliasArray": o componente aplica
+      "EffectAliasArray": the gear applies
 
   ItemConsumableTable:
-    title: Itens consumíveis
+    title: Consumable items
     rowNames: ["Item_{0}_Name"]
     columns:
-      "EffectAliasArray": ao usar o item, aplica
+      "EffectAliasArray": on using the item, applies
 
   ItemEquipableTable:
-    title: Componentes equipáveis
-    tags: [Componentes]
+    title: Equippable gear
+    tags: [Gear]
     rowNames: ["Item_Gear_{0}_Name"]
 
   ItemTable:
-    title: Itens
-    about: Cada linha é um item do inventário.
+    title: Items
+    about: Each row is an inventory item.
     rowNames: ["Item_{0}_Name"]
     # O jogo não registra itens que só existem na tabela.
     newRows: false
 
   PassiveSkillFunctionTable:
-    title: Habilidades passivas
+    title: Passive skills
     columns:
-      "PassiveSkillEffectAliasArray": a habilidade passiva aplica
+      "PassiveSkillEffectAliasArray": the passive skill applies
 
   ProjectileTable:
-    title: Projéteis
-    tags: [Combate]
+    title: Projectiles
+    tags: [Combat]
     columns:
-      "ProjectileArriveEffectAlias": ao chegar, o projétil causa
-      "ProjectileEndEffectAlias": ao acabar, o projétil causa
-      "ProjectileShotEffectAlias": ao disparar, o projétil causa
-      "SkillResultAliasWhenProjectileHit": ao acertar, o projétil causa
+      "ProjectileArriveEffectAlias": on arriving, the projectile causes
+      "ProjectileEndEffectAlias": on ending, the projectile causes
+      "ProjectileShotEffectAlias": on being fired, the projectile causes
+      "SkillResultAliasWhenProjectileHit": on hitting, the projectile causes
 
   QuestTable:
-    title: Missões
+    title: Quests
     rowNames: ["{0}_Title"]
 
   SkillActiveStepTable:
-    title: Etapas das habilidades
-    about: Cada habilidade é uma sequência de etapas; cada linha é uma etapa.
-    tags: [Combate]
+    title: Skill steps
+    about: Each skill is a sequence of steps, and each row is a step.
+    tags: [Combat]
     columns:
-      "bRetargeting": escolhe de novo o alvo
-      "CanCutoff": pode ser interrompida por outro comando
-      "Duration": duração da etapa, em segundos
-      "NextStepAlias": depois desta etapa vem
-      "OverrideTargetFilterAlias": filtro de alvos
-      "PostStep": etapa de encerramento
-      "SkillResultAlias*": o golpe desta etapa causa
-      "SkillResultAlias": o golpe desta etapa causa
-      "StartSelfEffect": a etapa aplica em quem ataca
-      "StartSelfEffect.CalculationValue": intensidade do efeito aplicado em quem ataca
-      "StartSelfEffect.Time": duração do efeito aplicado em quem ataca
-      "StartTargetEffect": a etapa aplica no alvo
-      "StartTargetEffect.Time": duração do efeito aplicado no alvo
+      "bRetargeting": picks the target again
+      "CanCutoff": can be interrupted by another command
+      "Duration": duration of the step, in seconds
+      "NextStepAlias": after this step comes
+      "OverrideTargetFilterAlias": target filter
+      "PostStep": closing step
+      "SkillResultAlias*": the attack of this step causes
+      "SkillResultAlias": the attack of this step causes
+      "StartSelfEffect": the step applies to the attacker
+      "StartSelfEffect.CalculationValue": strength of the effect applied to the attacker
+      "StartSelfEffect.Time": duration of the effect applied to the attacker
+      "StartTargetEffect": the step applies to the target
+      "StartTargetEffect.Time": duration of the effect applied to the target
 
   SkillCommandTable:
-    title: Comandos das habilidades
-    about: Que botão, e em que condições, aciona cada habilidade.
-    tags: [Combate]
+    title: Skill commands
+    about: Which button triggers each skill, and under which conditions.
+    tags: [Combat]
     columns:
-      "bRemainToggleSprint": mantém a corrida ligada
-      "CheckActiveNoneEffectAliasArray": só aceita o comando se não estiver ativo
-      "HoldDuration": tempo segurando o botão, em segundos
-      "InputDuration": janela para apertar o botão, em segundos
-      "InputType": como o botão é usado
+      "bRemainToggleSprint": keeps the sprint on
+      "CheckActiveNoneEffectAliasArray": only accepts the command while not active
+      "HoldDuration": time holding the button, in seconds
+      "InputDuration": window to press the button, in seconds
+      "InputType": how the button is used
 
   SkillResultTable:
-    title: Resultado dos golpes
-    about: O que cada golpe causa quando acerta.
-    tags: [Combate]
+    title: Attack results
+    about: What each attack causes when it hits.
+    tags: [Combat]
     columns:
-      "HitLevelResultTarget*": conforme o nível do impacto, o golpe causa no alvo
-      "ResultSelf*": o golpe causa em quem ataca
-      "ResultSelfCommonEffect": o golpe causa em quem ataca
-      "ResultSelfCommonEffect.CalculationValue": intensidade do efeito em quem ataca
-      "ResultTarget*": o golpe causa no alvo
-      "ResultTargetCommonEffect": o golpe causa no alvo
-      "ResultTargetCommonEffect.CalculationValue": intensidade do efeito no alvo
+      "HitLevelResultTarget*": depending on the impact level, the attack causes to the target
+      "ResultSelf*": the attack causes to the attacker
+      "ResultSelfCommonEffect": the attack causes to the attacker
+      "ResultSelfCommonEffect.CalculationValue": strength of the effect on the attacker
+      "ResultTarget*": the attack causes to the target
+      "ResultTargetCommonEffect": the attack causes to the target
+      "ResultTargetCommonEffect.CalculationValue": strength of the effect on the target
 
   SkillTable:
-    title: Habilidades
-    tags: [Combate]
+    title: Skills
+    tags: [Combat]
     columns:
-      "FirstSkillActiveAlias": a habilidade começa pela etapa
+      "FirstSkillActiveAlias": the skill starts at the step
 
   SoundEquipmentSetTable:
-    title: Sons dos trajes
-    about: Sons de passos e músicas associados a cada traje.
-    tags: [Áudio]
+    title: Outfit sounds
+    about: Footstep sounds and music associated with each outfit.
+    tags: [Audio]
     rowNames: ["Item_{0}_Name"]
     columns:
-      "SoundEventAlias": evento de som disparado ao vestir
+      "SoundEventAlias": sound event triggered on putting it on
 
   TrainingRoomSettingTable:
-    title: Sala de treino
+    title: Training room
     columns:
-      "EnemyStartEffects": na sala de treino, o inimigo começa com
-      "PlayerStartEffects": na sala de treino, EVE começa com
+      "EnemyStartEffects": in the training room, the enemy starts with
+      "PlayerStartEffects": in the training room, EVE starts with
 
 # O que cada valor quer dizer. {0} é o argumento que acompanha o valor.
 values:
-  EffectAction_AreaTimeScale: muda a velocidade do tempo em volta
-  EffectAction_AttachEquipment: equipa {0}
-  EffectAction_CancelInteraction: cancela a interação em curso
-  EffectAction_ImmediateDeath: mata na hora
-  EffectAction_ItemRefill: repõe {0}
-  EffectAction_PlayTheater: toca a cena {0}
-  EffectAction_ResetSkillCommandCoolTime: zera a recarga de {0}
-  EffectAction_Revival: revive
-  EffectAction_Scan: faz a varredura do drone
-  EffectAction_ScreenEffect: liga o efeito de tela {0}
-  EffectAction_SkillCancel: interrompe a habilidade em curso
-  EffectAction_SummonActor: invoca {0}
-  EffectAction_TimeScale: muda a velocidade do tempo
-  EffectAction_UnmountingEquipment: guarda o equipamento
-  EffectAction_UseSkill: usa a habilidade {0}
-  ActorState_BlockMove: impede o movimento
-  ActorState_BlockRotation: impede de virar
-  ActorState_BlockShieldRegen: impede a regeneração do escudo
-  ActorState_BlockSkill: impede o uso de habilidades
-  ActorState_DisableShield: desliga o escudo
-  ActorState_Immortal: impede a morte
-  ActorState_NoDamage: não recebe dano
-  ActorState_NoDamageNoHit: não recebe dano nem golpes
-  ActorStatCheckType_Equal: igual a
-  ActorStatCheckType_Over: acima de
-  ActorStatCheckType_Under: abaixo de
+  EffectAction_AreaTimeScale: changes the speed of time nearby
+  EffectAction_AttachEquipment: equips {0}
+  EffectAction_CancelInteraction: cancels the current interaction
+  EffectAction_ImmediateDeath: kills instantly
+  EffectAction_ItemRefill: refills {0}
+  EffectAction_PlayTheater: plays the scene {0}
+  EffectAction_ResetSkillCommandCoolTime: resets the cooldown of {0}
+  EffectAction_Revival: revives
+  EffectAction_Scan: runs the drone scan
+  EffectAction_ScreenEffect: turns on the screen effect {0}
+  EffectAction_SkillCancel: interrupts the current skill
+  EffectAction_SummonActor: summons {0}
+  EffectAction_TimeScale: changes the speed of time
+  EffectAction_UnmountingEquipment: puts the equipment away
+  EffectAction_UseSkill: uses the skill {0}
+  ActorState_BlockMove: prevents moving
+  ActorState_BlockRotation: prevents turning
+  ActorState_BlockShieldRegen: prevents shield regeneration
+  ActorState_BlockSkill: prevents using skills
+  ActorState_DisableShield: turns the shield off
+  ActorState_Immortal: prevents death
+  ActorState_NoDamage: takes no damage
+  ActorState_NoDamageNoHit: takes no damage and no hits
+  ActorStatCheckType_Equal: equal to
+  ActorStatCheckType_Over: above
+  ActorStatCheckType_Under: below
   # Os demais atributos têm nome nos textos do próprio jogo.
-  ActorStatType_TachyGauge: Energia Tachy
+  ActorStatType_TachyGauge: Tachy Energy

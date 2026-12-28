@@ -149,7 +149,7 @@ public sealed class ValuePath : IEquatable<ValuePath>
                     var occurrence = 1;
                     if (text[pos - 1] == '#' && (!int.TryParse(Read("]"), NumberStyles.None, CultureInfo.InvariantCulture, out occurrence) || occurrence < 2))
                     {
-                        throw new FormatException($"Repetição inválida no caminho \"{text}\".");
+                        throw new FormatException(Tr($"Invalid repetition in the path \"{text}\"."));
                     }
                     segments.Add(name.Length == 0 ? PathSegment.Item(key) : PathSegment.Element(name, key, occurrence));
                     break;
@@ -160,12 +160,12 @@ public sealed class ValuePath : IEquatable<ValuePath>
                 default:
                     if (text[pos] == '.')
                     {
-                        if (segments.Count == 0) throw new FormatException($"O caminho \"{text}\" começa com um ponto.");
+                        if (segments.Count == 0) throw new FormatException(Tr($"The path \"{text}\" starts with a dot."));
                         pos++;
                     }
                     else if (segments.Count > 0)
                     {
-                        throw new FormatException($"Falta um ponto na posição {pos} do caminho \"{text}\".");
+                        throw new FormatException(Tr($"A dot is missing at position {pos} of the path \"{text}\"."));
                     }
                     segments.Add(PathSegment.Field(ReadField()));
                     break;
@@ -183,7 +183,7 @@ public sealed class ValuePath : IEquatable<ValuePath>
                 if (c == '\\' && pos < text.Length) c = text[pos++];
                 sb.Append(c);
             }
-            throw new FormatException($"O caminho \"{text}\" termina antes da hora.");
+            throw new FormatException(Tr($"The path \"{text}\" ends too soon."));
         }
 
         string ReadField()
@@ -195,7 +195,7 @@ public sealed class ValuePath : IEquatable<ValuePath>
                 if (c == '\\' && pos < text.Length) c = text[pos++];
                 sb.Append(c);
             }
-            if (sb.Length == 0) throw new FormatException($"Há um campo sem nome no caminho \"{text}\".");
+            if (sb.Length == 0) throw new FormatException(Tr($"There's a field without a name in the path \"{text}\"."));
             return sb.ToString();
         }
     }

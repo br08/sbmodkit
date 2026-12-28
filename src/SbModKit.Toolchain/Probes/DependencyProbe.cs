@@ -37,8 +37,7 @@ public sealed class DependencyProbe(VanillaPaks vanilla, AssetLoader loader, Zen
     /// <param name="check">Confere o pacote, pelo <c>.utoc</c>, antes que ele vá para a pasta de saída.</param>
     public async Task<IReadOnlyList<string>> BuildAsync(string outputDirectory, Func<string, CancellationToken, Task>? check = null, CancellationToken cancellation = default)
     {
-        var source = await vanilla.GetAsync(Table, cancellation)
-            ?? throw new ToolchainException($"O vanilla não tem {Table}.");
+        var source = await vanilla.RequireAsync(Table, cancellation);
         using var package = new TempDirectory(workDirectory, "sonda");
         var (rows, end) = Write(source, package.Path);
 
@@ -58,12 +57,12 @@ public sealed class DependencyProbe(VanillaPaks vanilla, AssetLoader loader, Zen
         var changed = Row(rows, ChangedRow);
         if (!Text(Cell(changed)).Equals(RemovedRow, StringComparison.OrdinalIgnoreCase))
         {
-            throw new ToolchainException($"No jogo atual, {ChangedRow} não cita {RemovedRow} em {Column}. O mod de teste precisa ser revisto.");
+            throw new ToolchainException(Tr("In the current game, Test_Middle doesn't mention Test_Final in NextTutorialAlias. The test mod needs a review."));
         }
         var end = Cell(removed);
         if (rows.Any(r => Is(r, Text(end))))
         {
-            throw new ToolchainException($"No jogo atual, {RemovedRow} não é mais a última linha da cadeia. O mod de teste precisa ser revisto.");
+            throw new ToolchainException(Tr("In the current game, Test_Final is no longer the last row of the chain. The test mod needs a review."));
         }
 
         // A penúltima passa a terminar a cadeia como a última terminava. O valor vem da mesma tabela, então o
@@ -80,14 +79,14 @@ public sealed class DependencyProbe(VanillaPaks vanilla, AssetLoader loader, Zen
         var changed = rows.SingleOrDefault(r => Is(r, ChangedRow));
         if (rows.Count != expectedRows || rows.Any(r => Is(r, RemovedRow)) || changed is null || Text(Cell(changed)) != end)
         {
-            throw new ToolchainException($"{PackageName} não saiu como planejado; o pacote foi descartado.");
+            throw new ToolchainException(Tr("The test mod didn't come out as planned, so the package was discarded."));
         }
     }
 
     private static List<StructPropertyData> Rows(UAsset asset) => asset.Exports.OfType<DataTableExport>().Single().Table.Data;
 
     private static StructPropertyData Row(List<StructPropertyData> rows, string name) =>
-        rows.SingleOrDefault(r => Is(r, name)) ?? throw new ToolchainException($"No jogo atual, {Table} não tem a linha {name}. O mod de teste precisa ser revisto.");
+        rows.SingleOrDefault(r => Is(r, name)) ?? throw new ToolchainException(Tr($"In the current game, {Table} doesn't have the row {name}. The test mod needs a review."));
 
     private static bool Is(StructPropertyData row, string name) => row.Name.ToString().Equals(name, StringComparison.OrdinalIgnoreCase);
 
@@ -95,5 +94,5 @@ public sealed class DependencyProbe(VanillaPaks vanilla, AssetLoader loader, Zen
 
     private static string Text(PropertyData cell) => AssetTreeReader.ReadProperty(cell) is ScalarNode scalar
         ? scalar.Text
-        : throw new ToolchainException($"{Column} deixou de ser um valor simples em {Table}. O mod de teste precisa ser revisto.");
+        : throw new ToolchainException(Tr("NextTutorialAlias is no longer a simple value in UITutorialTable. The test mod needs a review."));
 }

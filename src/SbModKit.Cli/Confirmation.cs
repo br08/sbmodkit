@@ -5,15 +5,23 @@ using Spectre.Console;
 
 namespace SbModKit.Cli;
 
-/// <summary>A regra 1 da §4.2: sem um "sim" explícito, nada muda na pasta do jogo.</summary>
+/// <summary>A regra 1 da §4.2: sem um "sim" explícito, no idioma em uso, nada muda na pasta do jogo.</summary>
 internal static class Confirmation
 {
-    private const string Yes = "sim";
+    private static readonly Option<string?> Code = new("--confirm");
 
-    public static readonly Option<string?> Option = new("--confirm")
+    /// <summary>A palavra que confirma. A pergunta a mostra a partir daqui, para nunca pedir uma e esperar outra.</summary>
+    public static string Yes => Tr("yes");
+
+    /// <summary>A opção que confirma um plano, com a descrição no idioma em uso.</summary>
+    public static Option<string?> Option
     {
-        Description = "Código que confirma o plano sem perguntar. Ele aparece quando não há terminal para digitar.", HelpName = "código",
-    };
+        get
+        {
+            (Code.Description, Code.HelpName) = (Tr("Code that confirms the plan without asking. It appears when there's no terminal to type in."), Tr("code"));
+            return Code;
+        }
+    }
 
     /// <summary>
     /// Pede a confirmação e, com ela dada, olha se o jogo está aberto: é logo antes de os arquivos mudarem que isso importa.
@@ -22,7 +30,7 @@ internal static class Confirmation
     /// <param name="promise">O que acontece com os arquivos que saem, dito antes da pergunta.</param>
     /// <returns>Verdadeiro se o usuário confirmou e o jogo está fechado.</returns>
     public static Task<bool> IsGivenAsync(ParseResult parse, string code, string promise, CancellationToken cancellation) => IsGivenAsync(
-        parse.GetValue(Option),
+        parse.GetValue(Code),
         code,
         promise,
         CanAsk ? Ask : null,
@@ -32,7 +40,7 @@ internal static class Confirmation
     public static bool CanAsk => AnsiConsole.Profile.Capabilities.Interactive && !Console.IsInputRedirected;
 
     /// <summary>O código do plano já veio na linha de comando: quem chamou não espera perguntas.</summary>
-    public static bool IsCodeGiven(ParseResult parse) => parse.GetValue(Option) is not null;
+    public static bool IsCodeGiven(ParseResult parse) => parse.GetValue(Code) is not null;
 
     /// <summary>Uma pergunta que não muda nada no jogo; só "sim" vale como sim.</summary>
     public static bool Accepts(string question) => AnsiConsole.Prompt(new TextPrompt<string>(Markup.Escape(question)).AllowEmpty()).Trim().Equals(Yes, StringComparison.OrdinalIgnoreCase);
@@ -45,27 +53,27 @@ internal static class Confirmation
         {
             if (given != code)
             {
-                AnsiConsole.MarkupLineInterpolated($"[yellow]O código {given} não é o deste plano.[/] Nada foi feito. Confira o plano acima e, se estiver certo, rode de novo com --confirm {code}");
+                Say.Line($"[yellow]The code {given} isn't the one of this plan.[/] Nothing was done. Check the plan above and, if it's right, run it again with --confirm {code}");
                 return false;
             }
             if (!await isGameRunning()) return true;
-            AnsiConsole.MarkupLineInterpolated($"[yellow]O Stellar Blade está aberto, e nada foi mudado.[/] Feche o jogo e rode de novo com --confirm {code}");
+            Say.Line($"[yellow]Stellar Blade is running, and nothing was changed.[/] Close the game and run it again with --confirm {code}");
             return false;
         }
         if (ask is null)
         {
-            AnsiConsole.MarkupLineInterpolated($"Nada foi feito. Para confirmar este plano, rode de novo com [bold]--confirm {code}[/]");
+            Say.Line($"Nothing was done. To confirm this plan, run it again with [bold]--confirm {code}[/]");
             return false;
         }
         AnsiConsole.MarkupLineInterpolated($"{promise}");
         while (ask().Trim().Equals(Yes, StringComparison.OrdinalIgnoreCase))
         {
             if (!await isGameRunning()) return true;
-            AnsiConsole.MarkupLine("[yellow]O Stellar Blade está aberto, e nada foi mudado.[/] Feche o jogo e confirme de novo, ou só tecle Enter para desistir.");
+            Say.Line("[yellow]Stellar Blade is running, and nothing was changed.[/] Close the game and confirm again, or just press Enter to give up.");
         }
-        AnsiConsole.MarkupLine("Nada foi feito.");
+        Say.Line("Nothing was done.");
         return false;
     }
 
-    private static string Ask() => AnsiConsole.Prompt(new TextPrompt<string>($"Digite [bold]{Yes}[/] para confirmar:").AllowEmpty());
+    private static string Ask() => AnsiConsole.Prompt(new TextPrompt<string>(Tr($"Type [bold]{Markup.Escape(Yes)}[/] to confirm:")).AllowEmpty());
 }

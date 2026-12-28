@@ -36,6 +36,6 @@ internal static class UserFolder
         var folder = HostPath.FromUser(said);
         return folder != said && Directory.Exists(folder)
             ? folder
-            : throw new WorkspaceException($"Não consegui perguntar ao Windows onde fica a pasta %APPDATA%, em que estão os registros, os perfis e as configurações do programa: {(said.Length == 0 ? "o cmd.exe não respondeu" : said)}. Veja se o WSL consegue abrir programas do Windows.");
+            : throw new WorkspaceException(Tr($"Couldn't ask Windows where the %APPDATA% folder is, which has the records, the profiles and the settings: {(said.Length == 0 ? Tr("cmd.exe didn't answer") : said)}. Check whether WSL can open Windows programs."));
     }
 }

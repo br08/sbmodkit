@@ -144,10 +144,10 @@ public sealed class ChangeMerger(AssetDiffer differ)
         /// <summary>O que um mod faz com a quantidade e a ordem dos elementos que têm esta chave.</summary>
         private static string StructureOf(IEnumerable<Vote> votes, string key) => string.Join('\n', votes.Select(v => v.Change switch
         {
-            { Path.Field.Segments: [.., { Kind: SegmentKind.Order }] } => $"ordem {string.Join(' ', Cited(v, key))}",
+            { Path.Field.Segments: [.., { Kind: SegmentKind.Order }] } => $"order {string.Join(' ', Cited(v, key))}",
             { Kind: ChangeKind.Added, Path.Field.Segments: [.., { Kind: SegmentKind.Element } element], Placement: var place } when element.Key.Equals(key, StringComparison.OrdinalIgnoreCase) =>
-                $"põe {element} entre {string.Join(' ', place?.Siblings.Where(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) ?? [])}",
-            { Kind: ChangeKind.Removed, Path.Field.Segments: [.., { Kind: SegmentKind.Element } element] } when element.Key.Equals(key, StringComparison.OrdinalIgnoreCase) => $"tira {element}",
+                $"adds {element} among {string.Join(' ', place?.Siblings.Where(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) ?? [])}",
+            { Kind: ChangeKind.Removed, Path.Field.Segments: [.., { Kind: SegmentKind.Element } element] } when element.Key.Equals(key, StringComparison.OrdinalIgnoreCase) => $"removes {element}",
             _ => "",
         }).Where(s => s.Length > 0).Order(StringComparer.Ordinal));
 

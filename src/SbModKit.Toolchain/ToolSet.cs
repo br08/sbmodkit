@@ -34,15 +34,15 @@ public sealed class ToolSet
 
     public string PathOf(string name) => Entries.TryGetValue(name, out var entry)
         ? Path.Combine(Directory, entry.File)
-        : throw new ToolchainException($"\"{name}\" não está em {Path.Combine(Directory, ManifestName)}.");
+        : throw new ToolchainException(Tr($"\"{name}\" isn't in {Path.Combine(Directory, ManifestName)}."));
 
     public static ToolSet Load(string directory)
     {
         var manifestPath = Path.Combine(directory, ManifestName);
-        if (!File.Exists(manifestPath)) throw new ToolchainException($"Não encontrei {manifestPath}.");
+        if (!File.Exists(manifestPath)) throw new ToolchainException(Tr($"Couldn't find {manifestPath}."));
 
         var manifest = JsonSerializer.Deserialize<ToolManifest>(File.ReadAllText(manifestPath), JsonSerializerOptions.Web)
-            ?? throw new ToolchainException($"{manifestPath} está vazio.");
+            ?? throw new ToolchainException(Tr($"{manifestPath} is empty."));
 
         var problems = new List<string>();
         foreach (var (name, entry) in manifest.Tools)
@@ -50,19 +50,19 @@ public sealed class ToolSet
             var path = Path.Combine(directory, entry.File);
             if (!File.Exists(path))
             {
-                problems.Add($"{entry.File} ({name} {entry.Version}) não está em {directory}");
+                problems.Add(Tr($"{entry.File} ({name} {entry.Version}) isn't in {directory}"));
                 continue;
             }
             using var stream = File.OpenRead(path);
             var hash = Convert.ToHexStringLower(SHA256.HashData(stream));
             if (!hash.Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
             {
-                problems.Add($"{entry.File} tem hash {hash[..12]}…, mas {ManifestName} fixa {entry.Sha256[..12]}… ({name} {entry.Version})");
+                problems.Add(Tr($"{entry.File} has the hash {hash[..12]}…, but {ManifestName} pins {entry.Sha256[..12]}… ({name} {entry.Version})"));
             }
         }
         if (problems.Count > 0)
         {
-            throw new ToolchainException("As ferramentas não conferem com " + manifestPath + ":\n  - " + string.Join("\n  - ", problems));
+            throw new ToolchainException(Tr($"The tools don't match {manifestPath}:") + "\n  - " + string.Join("\n  - ", problems));
         }
         return new ToolSet(directory, manifest.Tools);
     }

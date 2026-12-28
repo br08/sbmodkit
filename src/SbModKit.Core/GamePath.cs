@@ -65,7 +65,7 @@ public static class GamePath
     {
         if (TryStrip(gamePath, "/Game/", out var rest)) return $"{ProjectName}/Content/{rest}{extension}";
         if (TryStrip(gamePath, "/Engine/", out rest)) return $"Engine/Content/{rest}{extension}";
-        throw new ArgumentException($"Não sei converter \"{gamePath}\" para caminho de arquivo.", nameof(gamePath));
+        throw new ArgumentException($"Couldn't turn \"{gamePath}\" into a file path.", nameof(gamePath));
     }
 
     public static bool IsAssetFile(string path) =>

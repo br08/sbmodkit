@@ -57,7 +57,7 @@ public sealed class SbWorkspace
         Snapshots = new SnapshotStore(Path.Combine(cacheDirectory, "builds"));
         if (Snapshots.Register(build) && Snapshots.Before(build) is [{ } previous, ..])
         {
-            notify($"O jogo foi atualizado: da versão de {previous.Build.CompiledAt:yyyy-MM-dd} para a de {build.CompiledAt:yyyy-MM-dd}. Use sbmod rebase para ver e refazer os pacotes feitos para a antiga.");
+            notify(Tr($"The game was updated: the version from {build.CompiledAt:yyyy-MM-dd} replaced the one from {previous.Build.CompiledAt:yyyy-MM-dd}. Use sbmod rebase to see and rebuild the packages made for the old one."));
         }
         Vanilla = new VanillaPaks(Retoc, game.Paks, Snapshots.DirectoryOf(build), token => packages.GetAsync(build.Id, game.Paks, token));
         Extractor = new ModExtractor(Retoc, Vanilla, TempRoot);
@@ -110,7 +110,7 @@ public sealed class SbWorkspace
     public void ChangeOutputDirectory(string folder)
     {
         var full = Path.GetFullPath(HostPath.FromUser(folder));
-        if (Game.Contains(full)) throw new WorkspaceException($"\"{full}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para os pacotes.");
+        if (Game.Contains(full)) throw new WorkspaceException(Tr($"\"{full}\" is inside the game folder. Choose a folder outside it for the packages."));
         OutputDirectory = full;
     }
 
@@ -169,12 +169,12 @@ public sealed class SbWorkspace
         var resolved = options.Resolve();
 
         var game = GameLocator.Find(resolved.Game) ?? throw new WorkspaceException(resolved.Game is null
-            ? "Não encontrei o Stellar Blade. Informe a pasta com --game ou na variável SBMODKIT_GAME."
-            : $"\"{resolved.Game}\" não parece a pasta do jogo: falta SB/Content/Paks/global.utoc.");
+            ? Tr("Couldn't find Stellar Blade. Give its folder with --game or in the SBMODKIT_GAME variable.")
+            : Tr($"\"{resolved.Game}\" doesn't look like the game folder: SB/Content/Paks/global.utoc is missing."));
 
         var toolsDirectory = resolved.Tools
             ?? ToolSet.FindDirectory(AppContext.BaseDirectory, Directory.GetCurrentDirectory())
-            ?? throw new WorkspaceException("Não encontrei a pasta tools/ com versions.json. Informe com --tools ou SBMODKIT_TOOLS.");
+            ?? throw new WorkspaceException(Tr("Couldn't find the tools/ folder with versions.json. Give it with --tools or SBMODKIT_TOOLS."));
 
         var cache = Path.GetFullPath(resolved.Cache ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "SbModKit"));
@@ -281,8 +281,8 @@ public sealed class SbWorkspace
         return found.Count switch
         {
             1 => found[0],
-            0 => throw new WorkspaceException($"Nenhum mod instalado, nem pacote gerado, corresponde a \"{query}\". Use sbmod scan --all para ver os nomes."),
-            _ => throw new WorkspaceException($"\"{query}\" corresponde a mais de um mod:\n" + string.Join('\n', found.Select(f => "  " + f))),
+            0 => throw new WorkspaceException(Tr($"No installed mod or package built here matches \"{query}\". Use sbmod scan --all to see the names.")),
+            _ => throw new WorkspaceException(Tr($"\"{query}\" matches more than one mod:\n") + string.Join('\n', found.Select(f => "  " + f))),
         };
     }
 
@@ -314,8 +314,8 @@ public sealed class SbWorkspace
     /// <exception cref="WorkspaceException">Não há uma pasta de downloads para olhar.</exception>
     public async Task<DownloadReport> ScanDownloadsAsync(bool refresh = false, CancellationToken cancellation = default)
     {
-        if (DownloadsDirectory is not { } folder) throw new WorkspaceException("Não sei onde ficam os mods que você baixa. Informe a pasta com --downloads ou na variável SBMODKIT_DOWNLOADS.");
-        if (!Directory.Exists(folder)) throw new WorkspaceException($"A pasta de downloads {folder} não existe.");
+        if (DownloadsDirectory is not { } folder) throw new WorkspaceException(Tr("The folder with the mods you download isn't set. Give it with --downloads or in the SBMODKIT_DOWNLOADS variable."));
+        if (!Directory.Exists(folder)) throw new WorkspaceException(Tr($"The downloads folder {folder} doesn't exist."));
         var inventory = await ScanAsync(refresh, cancellation);
         var downloads = await (await DownloadScannerAsync(cancellation)).ScanAsync(folder, cancellation);
         // Os ocultos, como o desktop.ini do Windows, não entram.
@@ -378,7 +378,7 @@ public sealed class SbWorkspace
     /// servem para comparar o que trazem com os outros.
     /// </summary>
     public Task<ModPackage> FindPakModAsync(string query, CancellationToken cancellation = default) =>
-        FindAsync(query, m => m.IsMergeable || m.Kind == ModKind.LogicMod, "~mods ou LogicMods", cancellation);
+        FindAsync(query, m => m.IsMergeable || m.Kind == ModKind.LogicMod, Tr("~mods or LogicMods"), cancellation);
 
     /// <summary>
     /// O mod instalado que o usuário quer ligar ou desligar, pelo nome, pelo ID, por um trecho sem ambiguidade ou pelo
@@ -391,11 +391,11 @@ public sealed class SbWorkspace
         var path = Path.GetFullPath(HostPath.FromUser(query));
         var found = inventory.Mods.Where(m => m.Files.Contains(path, StringComparer.OrdinalIgnoreCase)).ToList();
         if (found.Count == 0) found = [.. inventory.Find(query)];
-        if (found.Count == 0) throw new WorkspaceException($"Nenhum mod instalado corresponde a \"{query}\". Use sbmod scan --all para ver os nomes.");
+        if (found.Count == 0) throw new WorkspaceException(Tr($"No installed mod matches \"{query}\". Use sbmod scan --all to see the names."));
         // Um que já está como pedido, ou que não é de ~mods, também serve se for o único: o plano diz o que há com ele.
         var changing = found.Where(m => m.IsMergeable && (isOn ? !m.Enabled : m.Enabled || m.IsStillLoaded)).ToList();
         if (changing.Count > 0) found = changing;
-        return found.Count == 1 ? found[0] : throw new WorkspaceException($"\"{query}\" corresponde a mais de um mod. Informe o caminho do .pak do que você quer:\n" + string.Join('\n', found.Select(m => "  " + (m.Files.FirstOrDefault(f => GameLayout.ActiveName(f).EndsWith(".pak", StringComparison.OrdinalIgnoreCase)) ?? m.Folder))));
+        return found.Count == 1 ? found[0] : throw new WorkspaceException(Tr($"\"{query}\" matches more than one mod. Give the path of the .pak of the one you want:\n") + string.Join('\n', found.Select(m => "  " + (m.Files.FirstOrDefault(f => GameLayout.ActiveName(f).EndsWith(".pak", StringComparison.OrdinalIgnoreCase)) ?? m.Folder))));
     }
 
     private async Task<ModPackage> FindAsync(string query, Func<ModPackage, bool> accepts, string folders, CancellationToken cancellation)
@@ -411,8 +411,8 @@ public sealed class SbWorkspace
         return found.Count switch
         {
             1 => await OpenAsync(found[0], cancellation),
-            0 => throw new WorkspaceException($"Nenhum mod em {folders} corresponde a \"{query}\". Use sbmod scan --all para ver os nomes, ou informe o caminho de um zip, 7z, rar ou .utoc."),
-            _ => throw new WorkspaceException($"\"{query}\" corresponde a mais de um mod:\n" + string.Join('\n', found.Select(m => "  " + m.Id))),
+            0 => throw new WorkspaceException(Tr($"No mod in {folders} matches \"{query}\". Use sbmod scan --all to see the names, or give the path of a zip, 7z, rar or .utoc.")),
+            _ => throw new WorkspaceException(Tr($"\"{query}\" matches more than one mod:\n") + string.Join('\n', found.Select(m => "  " + m.Id))),
         };
     }
 
@@ -427,7 +427,7 @@ public sealed class SbWorkspace
     {
         if (GameLayout.IsArchive(mod.Folder) && !Directory.Exists(mod.Folder))
         {
-            if (!File.Exists(mod.Folder)) throw new WorkspaceException($"{mod.Folder} não está mais na pasta. Olhe os downloads de novo.");
+            if (!File.Exists(mod.Folder)) throw new WorkspaceException(Tr($"{mod.Folder} is no longer in the folder. Read the downloads again."));
             return await (await LooseModsAsync(cancellation)).OpenArchivedAsync(mod.Folder, mod.Id, cancellation);
         }
         return mod.Files.Any(GameLayout.IsDisabledName) ? await (await LooseModsAsync(cancellation)).OpenDisabledAsync(mod, cancellation) : mod;
@@ -489,7 +489,7 @@ public sealed class SbWorkspace
 
     private async Task<GroupedDiff> GroupAsync(ModDiff diff, CancellationToken cancellation)
     {
-        var texts = _texts.LoadAsync(cancellation);
+        var texts = _texts.LoadAsync(Language.Current, cancellation);
         var rows = diff.Changes.Where(c => c.Path.Row is not null).Select(c => new RowId(GamePath.ShortName(c.Path.Asset), c.Path.Row!));
         var callers = await References.CallersOfAsync(rows, cancellation);
         return new GroupedDiff(diff, new ChangeGrouper(Knowledge).Group(diff, callers, new GameNames(Knowledge.Catalog, await texts)));
@@ -523,7 +523,7 @@ public sealed class SbWorkspace
 
     private static PackagePlan PackageOf(EditPlan plan, string? name)
     {
-        if (plan.Accepted.Count == 0) throw new EditException("Não sobrou nenhuma mudança: sem este mod, o jogo já fica assim.");
+        if (plan.Accepted.Count == 0) throw new EditException(Tr("There are no changes left: without this mod, the game is already like that."));
         var fromMod = plan.Diff.Changes.ToHashSet<Change>(ReferenceEqualityComparer.Instance);
         return new PackagePlan
         {
@@ -571,13 +571,13 @@ public sealed class SbWorkspace
     /// <summary>Compara os mods entre si e separa o que se junta sozinho do que precisa de decisão.</summary>
     public async Task<MergePlan> PlanMergeAsync(MergeRequest request, CancellationToken cancellation = default)
     {
-        if (request.Mods.Count < 2) throw new EditException("Um merge precisa de pelo menos dois mods. Para mudar um só, use edit.");
-        if (request.Mods.GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } repeated) throw new EditException($"{repeated.Key} aparece mais de uma vez.");
+        if (request.Mods.Count < 2) throw new EditException(Tr("A merge needs at least two mods. To change just one, use edit."));
+        if (request.Mods.GroupBy(m => m.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } repeated) throw new EditException(Tr($"{repeated.Key} appears more than once."));
         var diffs = new List<ModDiff>();
         // Um de cada vez: cada diff abre a tabela do jogo e a do mod, que podem ser enormes.
         foreach (var mod in request.Mods)
         {
-            _notify($"Lendo {mod.Id}…");
+            _notify(Tr($"Reading {mod.Id}…"));
             diffs.Add(await Differ.ComputeAsync(mod, cancellation));
         }
         return _mergePlanner.Plan(request, diffs);
@@ -636,7 +636,7 @@ public sealed class SbWorkspace
 
     private static PackagePlan PackageOf(FinishedMerge merge, string name)
     {
-        if (merge.Accepted.Count == 0) throw new EditException("Não sobrou nenhuma mudança para pôr no pacote.");
+        if (merge.Accepted.Count == 0) throw new EditException(Tr("There are no changes left to put in the package."));
         var mods = merge.Plan.Request.Mods.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
         return new PackagePlan
         {
@@ -690,11 +690,11 @@ public sealed class SbWorkspace
     private string? FindElsewhere(PackageInput input)
     {
         var name = ModReference.NameOf(input.Mod);
-        if (FindPackages().FirstOrDefault(p => !p.IsInstalled && p.Manifest.Package.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } package) return $"Há um pacote com esse nome em {package.Directory}: instale-o para tê-lo de volta.";
+        if (FindPackages().FirstOrDefault(p => !p.IsInstalled && p.Manifest.Package.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } package) return Tr($"There's a package with this name in {package.Directory}: install it to get it back.");
         if (input.Archive is not { } archive) return null;
         return DownloadsDirectory is { } folder && File.Exists(Path.Combine(folder, archive))
-            ? $"Ele veio de {archive}, que está na pasta de downloads: instale-o de novo para tê-lo de volta."
-            : $"Ele veio de {archive}, que não está na pasta de downloads.";
+            ? Tr($"It came from {archive}, which is in the downloads folder: install it again to get it back.")
+            : Tr($"It came from {archive}, which isn't in the downloads folder.");
     }
 
     /// <summary>Refaz um pacote sobre a versão atual do jogo, com as decisões do manifesto. Ainda não gera nada.</summary>
@@ -706,7 +706,7 @@ public sealed class SbWorkspace
         var manifest = File.Exists(Path.Combine(directory, BuildManifest.FileName))
             ? BuildManifest.Load(Path.Combine(directory, BuildManifest.FileName))
             : FindPackages().FirstOrDefault(p => ModReference.Match(package, [p.Manifest.Package]) is not null)?.Manifest
-                ?? throw new WorkspaceException($"Não achei um pacote gerado pelo SBModKit em \"{package}\", em {OutputDirectory} nem em ~mods.");
+                ?? throw new WorkspaceException(Tr($"Couldn't find a package made by SBModKit in \"{package}\", in {OutputDirectory} or in ~mods."));
         return await new Rebaser(this, DownloadsDirectory).PlanAsync(manifest, keepReversions, cancellation);
     }
 
@@ -721,7 +721,7 @@ public sealed class SbWorkspace
         var given = HostPath.FromUser(package);
         var directory = new[] { Path.GetFullPath(given), Path.Combine(OutputDirectory, package), Path.Combine(OutputDirectory, package + PackageName.Suffix) }
             .FirstOrDefault(d => File.Exists(Path.Combine(d, BuildManifest.FileName)))
-            ?? throw new WorkspaceException($"Não achei um pacote gerado pelo SBModKit em \"{package}\" nem em {OutputDirectory}.");
+            ?? throw new WorkspaceException(Tr($"Couldn't find a package made by SBModKit in \"{package}\" or in {OutputDirectory}."));
         return await PlanInstallAsync(directory, null, null, alsoDisable, method, backupFolder, cancellation);
     }
 
@@ -740,7 +740,7 @@ public sealed class SbWorkspace
         var manifest = BuildManifest.Load(Path.Combine(directory, BuildManifest.FileName));
         if (manifest.Game.Id != Build.Id)
         {
-            throw new WorkspaceException($"{manifest.Package} foi feito para outra versão do jogo ({manifest.Game.ShortId}); a instalada é {Build.ShortId}. Gere o pacote de novo.");
+            throw new WorkspaceException(Tr($"{manifest.Package} was made for another version of the game ({manifest.Game.ShortId}); the installed one is {Build.ShortId}. Build the package again."));
         }
         var enabled = (await ScanAsync(refresh: true, cancellation)).Mods.Where(m => m is { Enabled: true, IsMergeable: true }).ToList();
         var inputs = manifest.Inputs.ToLookup(i => enabled.FirstOrDefault(m => m.Fingerprint == i.Fingerprint));
@@ -789,7 +789,7 @@ public sealed class SbWorkspace
     private void EnsureNoClash(string name, PackageKind kind, IEnumerable<string> inputs)
     {
         if (FindPackageClash(name, kind, inputs) is not { } clash) return;
-        throw new WorkspaceException($"Já existe {clash.Folder}, {clash.Describe(Names)}. Gerar este pacote com o mesmo nome passaria por cima do que está lá. Escolha outro nome ou outra pasta para os pacotes, ou peça para substituir: na janela, marque Substituir; na linha de comando, use --replace.");
+        throw new WorkspaceException(Tr($"{clash.Folder} already exists: {clash.Describe(Names)}. Building this package with the same name would overwrite it. Choose another name or another folder for the packages, or ask to replace it: in the window, check Replace; on the command line, use --replace."));
     }
 
     /// <summary>
@@ -807,7 +807,7 @@ public sealed class SbWorkspace
         {
             // A impressão digital vem do conteúdo: é o mesmo mod, ainda que os arquivos tenham outro nome e outra pasta.
             var found = inventory.Mods.FirstOrDefault(m => m.Fingerprint == mod.Fingerprint)
-                ?? throw new WorkspaceException($"{mod.Label} não está mais onde estava quando os mods foram comparados. Escolha os mods e compare de novo.");
+                ?? throw new WorkspaceException(Tr($"{mod.Label} is no longer where it was when the mods were compared. Choose the mods and compare again."));
             now[mod.Fingerprint] = await OpenAsync(found, cancellation) with { Id = mod.Id };
         }
         return plan with
@@ -827,7 +827,7 @@ public sealed class SbWorkspace
     {
         var index = await Vanilla.GetIndexAsync(cancellation);
         var tables = index.FindUnder(GamePath.TablesFolder);
-        _notify("Extraindo as tabelas do jogo…");
+        _notify(Tr("Extracting the game's tables…"));
         await Vanilla.EnsureAsync(tables, cancellation);
         await References.EnsureAsync(cancellation);
         return new VanillaSnapshot(Build, Vanilla.StoreDirectory, index.Count, tables.Count);
@@ -844,7 +844,7 @@ public sealed class SbWorkspace
     public async Task<IReadOnlyList<string>> BuildOrderProbeAsync(string outputDirectory, CancellationToken cancellation = default)
     {
         Game.EnsureOutside(outputDirectory);
-        return await new OrderProbe(Vanilla, Loader, Packager, Repak, TempRoot).BuildAsync(outputDirectory, await _texts.GetFileAsync(cancellation), cancellation);
+        return await new OrderProbe(Vanilla, Loader, Packager, Repak, TempRoot).BuildAsync(outputDirectory, await _texts.GetFileAsync(OrderProbe.TextsLanguage, cancellation), cancellation);
     }
 
     /// <summary>Gera o pak do teste de qual cópia o jogo lê, a do .ucas ou a do .pak. Não instala nada.</summary>
@@ -873,14 +873,14 @@ public sealed class SbWorkspace
         var changed = changes.SingleOrDefault(c => c.Kind == ChangeKind.Modified && c.Path.Row == DependencyProbe.ChangedRow);
         if (changes.Count != 2 || removed is null || changed is null)
         {
-            throw new WorkspaceException($"{DependencyProbe.PackageName} saiu com {changes.Count} mudanças em relação ao jogo, e não com as duas planejadas; nada foi gravado.");
+            throw new WorkspaceException(Tr($"{DependencyProbe.PackageName} came out with {changes.Count} changes from the game, and not with the two that were planned, so nothing was saved."));
         }
         var off = groups.Single(g => g.Changes.Contains(changed)).Changes;
         var dependencies = new DependencyResolver(Knowledge.References);
         var dependents = dependencies.FindDependents([.. changes.Except(off)], off, keepListsWhole: true);
         if (dependencies.FindDependents(changes, [], keepListsWhole: true).Count > 0 || dependents.Count != 1 || !ReferenceEquals(dependents[0].Change, removed))
         {
-            throw new WorkspaceException($"Desligar o grupo {DependencyProbe.ChangedRow} não mostraria o quadro Isso também desfaz; nada foi gravado.");
+            throw new WorkspaceException(Tr("Turning off the group Test_Middle wouldn't show the box This also undoes, so nothing was saved."));
         }
     }
 }

@@ -13,14 +13,14 @@ internal static class EditCommand
 
     public static Command Create()
     {
-        var mod = new Argument<string>("mod") { Description = "Nome do mod, ou o caminho de um zip, 7z, rar ou .utoc que não está instalado. Se o arquivo traz mais de um mod, ponha o nome dele no fim: Cabelos.zip/Azul_P." };
-        var off = new Option<string[]>("--off") { Description = "Desliga um grupo, pelo número ou pelo nome que aparece no diff, ou uma mudança só, pelo código. Pode repetir.", HelpName = "grupo" };
-        var set = new Option<string[]>("--set") { Description = "Troca um valor: Tabela/Linha/Campo=valor, ou o código da mudança no lugar do endereço. Pode repetir.", HelpName = "entrada=valor" };
-        var name = new Option<string?>("--out") { Description = "Nome do pacote. Padrão: <mod>_edited_P. O pacote aparece no programa com o nome dado; os arquivos levam também o final _P, se faltar.", HelpName = "nome" };
-        var dryRun = new Option<bool>("--dry-run") { Description = "Só mostra o que seria feito." };
-        var replace = new Option<bool>("--replace") { Description = "Grava por cima de um pacote com o mesmo nome feito de outros mods, ou de outro tipo, ou de uma cópia que você guardou ali. Sem isto, o comando recusa." };
+        var mod = new Argument<string>("mod") { Description = Tr("Name of the mod, or the path of a zip, 7z, rar or .utoc that isn't installed. If the file has more than one mod, put its name at the end: Hair.zip/Blue_P.") };
+        var off = new Option<string[]>("--off") { Description = Tr("Turns off a group, by the number or name shown in the diff, or a single change, by its code. Can be repeated."), HelpName = Tr("group") };
+        var set = new Option<string[]>("--set") { Description = Tr("Changes a value: Table/Row/Field=value, or the code of the change instead of the address. Can be repeated."), HelpName = Tr("entry=value") };
+        var name = new Option<string?>("--out") { Description = Tr("Name of the package. Default: <mod>_edited_P. The package is shown with the given name; its files also get the ending _P, if it's missing."), HelpName = Tr("name") };
+        var dryRun = new Option<bool>("--dry-run") { Description = Tr("Only shows what would be done.") };
+        var replace = new Option<bool>("--replace") { Description = Tr("Writes over a package with the same name made from other mods, or of another type, or over a copy that you saved there. Without it, the command refuses.") };
         var keepBroken = FixReport.CreateOption();
-        var command = new Command("edit", "Gera uma versão do mod sem alguns grupos de mudanças ou com valores trocados. Células de JSON malformado saem consertadas. O mod original não é tocado.") { mod, off, set, keepBroken, name, dryRun, replace };
+        var command = new Command("edit", Tr("Builds a version of the mod without some groups of changes or with some values changed. Cells with malformed JSON come out repaired. The original mod isn't touched.")) { mod, off, set, keepBroken, name, dryRun, replace };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var request = new EditRequest { Off = parse.GetValue(off) ?? [], Set = parse.GetValue(set) ?? [], KeepBrokenJson = parse.GetValue(keepBroken) };
@@ -28,7 +28,7 @@ internal static class EditCommand
             // Sem pedir nada, ainda dá para gerar o mod só com as células malformadas consertadas.
             if (request.Off.Count == 0 && request.Set.Count == 0 && (request.KeepBrokenJson || !(await workspace.Differ.DiffAsync(package, cancellation: cancellation)).FixedCells.Any()))
             {
-                AnsiConsole.MarkupLine("Diga o que mudar com [bold]--off[/] ou [bold]--set[/]. Os grupos do mod aparecem em [bold]sbmod diff[/].");
+                Say.Line("Say what to change with [bold]--off[/] or [bold]--set[/]. [bold]sbmod diff[/] shows the mod's groups.");
                 return CliContext.NeedsDecision;
             }
             var plan = await workspace.PlanEditAsync(package, request, cancellation);
@@ -45,11 +45,13 @@ internal static class EditCommand
     public static async Task<int> BuildAsync(SbWorkspace workspace, EditPlan plan, string? name, bool replace, CancellationToken cancellation)
     {
         AnsiConsole.WriteLine();
-        var built = await AnsiConsole.Status().StartAsync("Gerando o pacote e conferindo o resultado…", _ => workspace.BuildEditAsync(plan, name, replace, cancellation));
-        AnsiConsole.MarkupLineInterpolated($"[green]Pacote conferido:[/] difere do jogo exatamente {(plan.Accepted.Count == 1 ? "pela mudança acima" : $"pelas {plan.Accepted.Count} mudanças acima")}.");
+        var built = await AnsiConsole.Status().StartAsync(Tr("Building the package and checking the result…"), _ => workspace.BuildEditAsync(plan, name, replace, cancellation));
+        Say.Plural(
+            plan.Accepted.Count, "[green]Package checked:[/] the change above is the only difference from the game.",
+            "[green]Package checked:[/] the {0} changes above are the only differences from the game.");
         foreach (var file in built.Files) AnsiConsole.MarkupLineInterpolated($"  {file}");
         foreach (var note in PackageNeeds.Describe(built.Manifest, workspace.Names)) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {note}");
-        AnsiConsole.MarkupLineInterpolated($"Nada foi instalado. Para pôr no jogo no lugar de {plan.Mod.Name}: sbmod install {built.Manifest.Package}");
+        Say.Line($"Nothing was installed. To put it in the game in place of {plan.Mod.Name}: sbmod install {built.Manifest.Package}");
         return CliContext.Ok;
     }
 
@@ -59,26 +61,26 @@ internal static class EditCommand
         FixReport.Print(plan.FixedCells.Select(f => ((string?)null, f)));
         if (plan.Off.Count > 0)
         {
-            AnsiConsole.MarkupLine("Desligado:");
+            Say.Line("Off:");
             PrintGroups(plan, "[red]-[/]", plan.Off);
         }
         if (plan.Dependents.Count > 0)
         {
-            AnsiConsole.MarkupLine("Isso também desfaz:");
+            Say.Line("This also undoes:");
             foreach (var dependent in plan.Dependents.Take(DependentLimit)) AnsiConsole.MarkupLineInterpolated($"  [red]-[/] {ChangeText.Address(dependent.Change.Path)} [grey]({dependent.Reason})[/]");
-            if (plan.Dependents.Count > DependentLimit) AnsiConsole.MarkupLineInterpolated($"  [grey]… e mais {plan.Dependents.Count - DependentLimit}[/]");
+            if (plan.Dependents.Count > DependentLimit) Say.Line($"  [grey]… and {plan.Dependents.Count - DependentLimit} more[/]");
         }
         if (plan.Custom.Count > 0)
         {
-            AnsiConsole.MarkupLine("Valores trocados:");
+            Say.Line("Changed values:");
             foreach (var custom in plan.Custom)
             {
                 // Digitar o valor do jogo desfaz a mudança, e aí ela não está mais entre as aceitas.
                 var change = plan.Accepted.FirstOrDefault(c => c.Path.Equals(custom.Path) || c.Path.Contains(custom.Path));
-                AnsiConsole.MarkupLineInterpolated($"  [yellow]~[/] {ChangeText.Address(custom.Path)}: {(change is null ? $"{custom.Text} [igual ao jogo]" : change.Path.Equals(custom.Path) ? ChangeText.Values(change) : custom.Text)}");
+                AnsiConsole.MarkupLineInterpolated($"  [yellow]~[/] {ChangeText.Address(custom.Path)}: {(change is null ? Tr($"{custom.Text} [the same as in the game]") : change.Path.Equals(custom.Path) ? ChangeText.Values(change) : custom.Text)}");
             }
         }
-        if (plan.Groups.SelectMany(g => g.Changes).Any(plan.Accepted.Contains)) AnsiConsole.MarkupLine("Continua ligado:");
+        if (plan.Groups.SelectMany(g => g.Changes).Any(plan.Accepted.Contains)) Say.Line("Still on:");
         PrintGroups(plan, "[green]+[/]", plan.Accepted);
         foreach (var warning in plan.Warnings) AnsiConsole.MarkupLineInterpolated($"[red]![/] {warning}");
     }
@@ -91,9 +93,9 @@ internal static class EditCommand
         {
             var group = plan.Groups[i];
             var found = group.Changes.Count(wanted.Contains);
-            if (found > 0) AnsiConsole.MarkupLine($"  {sign} {i + 1} {Markup.Escape(group.Title)} [grey]({(found == group.Changes.Count ? "" : $"{found} de ")}{Count(group.Changes.Count)})[/]");
+            if (found == 0) continue;
+            var count = found == group.Changes.Count ? Plural(found, "{0} change", "{0} changes") : Plural(group.Changes.Count, "{1} of {0} change", "{1} of {0} changes", found);
+            AnsiConsole.MarkupLine($"  {sign} {i + 1} {Markup.Escape(group.Title)} [grey]({count})[/]");
         }
     }
-
-    private static string Count(int changes) => changes == 1 ? "1 mudança" : $"{changes} mudanças";
 }

@@ -46,8 +46,8 @@ public static class PackageNeeds
         return names.Count switch
         {
             0 => [],
-            1 => [$"O {manifest.Package} usa arquivos do {names[0]}, como o mod original. Deixe o {names[0]} ligado, ou o pacote pode aparecer com defeito."],
-            _ => [$"O {manifest.Package} usa arquivos de outros mods, como os originais: {ToggleText.List(names, "e")}. Deixe-os ligados, ou o pacote pode aparecer com defeito."],
+            1 => [Tr($"{manifest.Package} uses files from {names[0]}, like the original mod. Keep {names[0]} on, or the package may look broken.")],
+            _ => [Tr($"{manifest.Package} uses files from other mods, like the original ones: {ListOf(names)}. Keep them on, or the package may look broken.")],
         };
     }
 
@@ -61,8 +61,8 @@ public static class PackageNeeds
         return
         [
             .. manifest.Needs.Where(n => !n.Packages.All(provided.Contains)).Select(n => (n.Mod, Name: known?.Of(n.Mod) ?? n.Name)).Select(n => leaving.Any(m => m.Id.Equals(n.Mod, StringComparison.OrdinalIgnoreCase))
-                ? $"O {manifest.Package} usa arquivos do {n.Name}, que esta instalação desliga. Ligue o {n.Name} de novo depois, ou o pacote pode aparecer com defeito."
-                : $"O {manifest.Package} usa arquivos do {n.Name}, que não está ligado. Ligue também o {n.Name}, ou o pacote pode aparecer com defeito."),
+                ? Tr($"{manifest.Package} uses files from {n.Name}, which this installation turns off. Turn {n.Name} back on afterwards, or the package may look broken.")
+                : Tr($"{manifest.Package} uses files from {n.Name}, which isn't on. Turn {n.Name} on too, or the package may look broken.")),
         ];
     }
 }

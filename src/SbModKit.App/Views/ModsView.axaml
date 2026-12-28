@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
              xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.ModsView"
@@ -9,22 +10,22 @@
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,10">
         <Grid ColumnDefinitions="*,Auto,Auto">
           <TextBlock Classes="title" Text="{Binding Title}" />
-          <Button Grid.Column="1" Classes="quiet" Command="{Binding OpenFileCommand}" ToolTip.Tip="Ver um mod que não está instalado: o zip, 7z ou rar, ou um dos arquivos dele">Abrir arquivo…</Button>
-          <Button Grid.Column="2" Classes="icon" Margin="4,0,0,0" Command="{Binding ReloadCommand}" ToolTip.Tip="Ler a pasta de mods de novo" AutomationProperties.Name="Ler a pasta de mods de novo"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
+          <Button Content="{l:Tr 'Open file…'}" Grid.Column="1" Classes="quiet" Command="{Binding OpenFileCommand}" ToolTip.Tip="{l:Tr 'See a mod that isn\'t installed: the zip, 7z or rar, or one of its files'}" />
+          <Button Grid.Column="2" Classes="icon" Margin="4,0,0,0" Command="{Binding ReloadCommand}" ToolTip.Tip="{l:Tr 'Read the mods folder again'}" AutomationProperties.Name="{l:Tr 'Read the mods folder again'}"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
         </Grid>
-        <TextBox Name="Search" PlaceholderText="Buscar pelo nome do mod ou do arquivo" Text="{Binding Query}" />
+        <TextBox Name="Search" PlaceholderText="{l:Tr 'Search by mod or file name'}" Text="{Binding Query}" />
         <ComboBox ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter}" HorizontalAlignment="Stretch" />
         <TextBlock Classes="muted small wrap" Text="{Binding Summary}" />
         <Border Classes="warning" IsVisible="{Binding FoldersText, Converter={x:Static ObjectConverters.IsNotNull}}">
           <StackPanel Spacing="8">
             <TextBlock Classes="wrap" Text="{Binding FoldersText}" />
-            <Button Command="{Binding NameFoldersCommand}" ToolTip.Tip="Dar à pasta de cada mod em ~mods e ~mods_disabled o nome dele">Dar às pastas o nome dos mods…</Button>
+            <Button Content="{l:Tr 'Name the folders after the mods…'}" Command="{Binding NameFoldersCommand}" ToolTip.Tip="{l:Tr 'Name each mod\'s folder in ~mods and ~mods_disabled after the mod'}" />
           </StackPanel>
         </Border>
         <TabStrip Name="Tabs" Classes="lists" SelectedIndex="{Binding Tab}">
-          <TabStripItem Content="{Binding PaksTab}" ToolTip.Tip="Os mods em pak, que vão na pasta ~mods, ligados e desligados: são os que você pode ligar, desligar, editar e juntar" />
-          <TabStripItem Content="{Binding LogicModsTab}" ToolTip.Tip="Os Blueprints que vão na pasta LogicMods e que o UE4SS carrega" />
-          <TabStripItem Content="{Binding ScriptsTab}" ToolTip.Tip="Scripts do UE4SS, plugins do CPS e DLLs, cada um na sua pasta" />
+          <TabStripItem Content="{Binding PaksTab}" ToolTip.Tip="{l:Tr 'The pak mods, which go in the ~mods folder, on and off: the ones you can turn on, turn off, edit and merge'}" />
+          <TabStripItem Content="{Binding LogicModsTab}" ToolTip.Tip="{l:Tr 'The Blueprints that go in the LogicMods folder and that UE4SS loads'}" />
+          <TabStripItem Content="{Binding ScriptsTab}" ToolTip.Tip="{l:Tr 'UE4SS scripts, CPS plugins and DLLs, each in its own folder'}" />
         </TabStrip>
       </StackPanel>
       <ListBox Name="List" Classes="mods" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
@@ -35,12 +36,12 @@
               <TextBlock Classes="muted small" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock Classes="muted small" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
               <WrapPanel>
-                <Border Classes="tag" IsVisible="{Binding IsTurnedOff}" Margin="0,2,6,0"><TextBlock Text="desligado" /></Border>
-                <Border Classes="tag" IsVisible="{Binding IsLoose}" Margin="0,2,6,0" ToolTip.Tip="Só foi aberto de um arquivo, para ver. Não está no jogo."><TextBlock Text="não instalado" /></Border>
-                <Border Classes="tag" IsVisible="{Binding IsMerge}" Margin="0,2,6,0" ToolTip.Tip="{Binding MergeText}"><TextBlock Text="resultado de junção" /></Border>
+                <Border Classes="tag" IsVisible="{Binding IsTurnedOff}" Margin="0,2,6,0"><TextBlock Text="{l:Tr 'off'}" /></Border>
+                <Border Classes="tag" IsVisible="{Binding IsLoose}" Margin="0,2,6,0" ToolTip.Tip="{l:Tr 'Opened from a file, just to view it. It isn\'t in the game.'}"><TextBlock Text="{l:Tr 'not installed'}" /></Border>
+                <Border Classes="tag" IsVisible="{Binding IsMerge}" Margin="0,2,6,0" ToolTip.Tip="{Binding MergeText}"><TextBlock Text="{l:Tr 'merge result'}" /></Border>
                 <Border Classes="tag" IsVisible="{Binding Shared, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,2,6,0"><TextBlock Text="{Binding Shared}" /></Border>
-                <Border Classes="tag attention" IsVisible="{Binding HasNoEffect}" Margin="0,2,6,0"><TextBlock Text="sem efeito hoje" /></Border>
-                <Border Classes="tag attention" IsVisible="{Binding HasWarnings}" Margin="0,2,6,0"><TextBlock Text="com aviso" /></Border>
+                <Border Classes="tag attention" IsVisible="{Binding HasNoEffect}" Margin="0,2,6,0"><TextBlock Text="{l:Tr 'no effect now'}" /></Border>
+                <Border Classes="tag attention" IsVisible="{Binding HasWarnings}" Margin="0,2,6,0"><TextBlock Text="{l:Tr 'has a warning'}" /></Border>
               </WrapPanel>
             </StackPanel>
           </DataTemplate>
@@ -48,7 +49,7 @@
       </ListBox>
     </DockPanel>
 
-    <TextBlock Grid.Column="1" Classes="muted" Text="Escolha um mod para ver o que ele muda." HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNull}}" />
+    <TextBlock Grid.Column="1" Classes="muted" Text="{l:Tr 'Choose a mod to see what it changes.'}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNull}}" />
     <ContentControl Grid.Column="1" Content="{Binding Detail}">
       <ContentControl.DataTemplates>
         <DataTemplate DataType="vm:ModDetailViewModel"><v:ModDetailView /></DataTemplate>

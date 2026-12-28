@@ -33,8 +33,8 @@ public sealed class GameScannerTests : IDisposable
 
         Assert.Equal(2, inventory.Mods.Count);
         Assert.All(inventory.Mods, m => Assert.False(m.Enabled));
-        Assert.Contains(inventory.Warnings, w => w.Subject == "SemUcas_P" && w.Message.Contains("falta o .ucas"));
-        Assert.Contains(inventory.Warnings, w => w.Subject == "Pasta/SemUtoc_P" && w.Message.Contains("falta o .utoc"));
+        Assert.Contains(inventory.Warnings, w => w.Subject == "SemUcas_P" && w.Message.ToString().Contains("falta o .ucas"));
+        Assert.Contains(inventory.Warnings, w => w.Subject == "Pasta/SemUtoc_P" && w.Message.ToString().Contains("falta o .utoc"));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class GameScannerTests : IDisposable
     {
         Write(_game.DisabledMods, "Ainda_P.utoc", "Ainda_P.ucas", "Ainda_P.pak");
 
-        Assert.Contains((await ScanAsync()).Warnings, w => w.Subject == "Ainda_P.pak" && w.Message.Contains("provavelmente ainda o carrega"));
+        Assert.Contains((await ScanAsync()).Warnings, w => w.Subject == "Ainda_P.pak" && w.Message.ToString().Contains("provavelmente ainda o carrega"));
     }
 
     [Fact]

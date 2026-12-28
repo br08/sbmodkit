@@ -37,14 +37,14 @@ public sealed partial class Installer
     public async Task<InstallPlan> PlanDownloadAsync(ExtractedDownload download, IReadOnlyList<ModPackage> disable, DisableMethod method = DisableMethod.Move, CancellationToken cancellation = default)
     {
         EnsureNothingInterrupted();
-        if (download.Mods.Count == 0) throw new InstallException("Nenhum mod foi escolhido.");
+        if (download.Mods.Count == 0) throw new InstallException(Tr("No mod was chosen."));
         foreach (var file in download.Mods.SelectMany(m => m.Files)) game.EnsureOutside(file.Source);
 
         var steps = new List<InstallStep>();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var mod in disable)
         {
-            if (mod.Files.Any(f => !GameLayout.IsIn(game.Mods, f))) throw new InstallException($"{mod.Id} não está em {game.Mods}; não há o que tirar.");
+            if (mod.Files.Any(f => !GameLayout.IsIn(game.Mods, f))) throw new InstallException(Tr($"{mod.Id} isn't in {game.Mods}, so there's nothing to remove."));
             var leaving = FilesLeaving(mod, method);
             steps.AddRange(Disable(mod.Id, leaving, method, taken, await HashesAsync(leaving, method, cancellation)));
         }
@@ -69,7 +69,7 @@ public sealed partial class Installer
         var places = new List<(ExtractedMod Mod, ExtractedFile File, string Target)>();
         if (download.Mods.Where(m => m.Kind == ModKind.LogicMod).GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } twice)
         {
-            throw new InstallException($"Há dois Blueprints chamados {twice.Key}, e o UE4SS só carregaria um. Escolha um deles.");
+            throw new InstallException(Tr($"There are two Blueprints named {twice.Key}, and UE4SS would only load one. Choose one of them."));
         }
         // Os de mesmo nome, como os de uma página só, ficam na mesma pasta.
         foreach (var group in download.Mods.Where(m => m.Kind is ModKind.Zen or ModKind.LegacyPak or ModKind.LogicMod)
@@ -83,7 +83,7 @@ public sealed partial class Installer
             {
                 var folder = Path.Combine(root, ModFolder.Numbered(name, n));
                 var found = mods.SelectMany(m => m.Files.Select(f => (m, f, Path.Combine([folder, .. repeated.Contains(m.Name) ? m.Id.Split('/')[..^1].Select(ModFolder.NameFor) : [], SafeName(f.Path)])))).ToList();
-                if (found.Select(f => f.Item3).Distinct(StringComparer.OrdinalIgnoreCase).Count() < found.Count) throw new InstallException($"Dois dos mods escolhidos em {download.Title} iriam para o mesmo lugar. Instale um de cada vez.");
+                if (found.Select(f => f.Item3).Distinct(StringComparer.OrdinalIgnoreCase).Count() < found.Count) throw new InstallException(Tr($"Two of the mods chosen in {download.Title} would go to the same place. Install one at a time."));
                 // Outro mod do mesmo download pode já estar na pasta; ela só não serve se o nome de um arquivo está ocupado.
                 if (found.Any(f => isTaken(f.Item3))) continue;
                 places.AddRange(found);
@@ -92,22 +92,22 @@ public sealed partial class Installer
         }
         foreach (var mod in download.Mods.Where(m => m.Kind == ModKind.Ue4ssLua))
         {
-            if (!Directory.Exists(game.Ue4ssMods)) throw new InstallException($"O {mod.Name} precisa do UE4SS, e não achei a pasta {game.Ue4ssMods}. Instale o UE4SS antes.");
+            if (!Directory.Exists(game.Ue4ssMods)) throw new InstallException(Tr($"{mod.Name} needs UE4SS, and the folder {game.Ue4ssMods} wasn't found. Install UE4SS first."));
             var folder = Path.Combine(game.Ue4ssMods, ModFolder.NameFor(mod.Name));
-            if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) throw new InstallException($"Já existe a pasta {folder}, com arquivos dentro. Tire-a de lá antes.");
+            if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) throw new InstallException(Tr($"The folder {folder} already exists, with files in it. Move it out of there first."));
             places.AddRange(mod.Files.Select(f => (mod, f, Path.Combine([folder, .. f.Path.Split('/').Select(SafeName)]))));
         }
         foreach (var mod in download.Mods.Where(m => m.Kind == ModKind.CpsPlugin))
         {
-            if (!Directory.Exists(game.CpsPlugins)) throw new InstallException($"O {mod.Name} precisa do CPS, e não achei a pasta {game.CpsPlugins}. Instale o CPS antes.");
+            if (!Directory.Exists(game.CpsPlugins)) throw new InstallException(Tr($"{mod.Name} needs CPS, and the folder {game.CpsPlugins} wasn't found. Install CPS first."));
             foreach (var file in mod.Files)
             {
                 var target = Path.Combine(game.CpsPlugins, SafeName(file.Path));
-                if (isTaken(target)) throw new InstallException($"Já existe {target}. Tire-o de lá antes.");
+                if (isTaken(target)) throw new InstallException(Tr($"{target} already exists. Move it out of there first."));
                 places.Add((mod, file, target));
             }
         }
-        if (download.Mods.FirstOrDefault(m => places.All(p => p.Mod != m)) is { } other) throw new InstallException($"Não dá para instalar o {other.Name} por aqui.");
+        if (download.Mods.FirstOrDefault(m => places.All(p => p.Mod != m)) is { } other) throw new InstallException(Tr($"{other.Name} can't be installed here."));
         // O que faz o jogo, ou o UE4SS, carregar o mod vem por último: sem isso, um mod pela metade não vale.
         return places.OrderBy(p => Path.GetExtension(p.Target).Equals(".utoc", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(p.Target).Equals("enabled.txt", StringComparison.OrdinalIgnoreCase));
     }
@@ -134,5 +134,5 @@ public sealed partial class Installer
     /// <summary>O nome de um arquivo tem de ficar igual ao do download; se ele sairia da pasta ou mudaria, não serve.</summary>
     private static string SafeName(string name) => name.Length > 0 && ModFolder.NameFor(name) == name
         ? name
-        : throw new InstallException($"O download tem um arquivo com um nome que o Windows não aceita: \"{name}\". Nada foi instalado.");
+        : throw new InstallException(Tr($"The download has a file with a name that Windows doesn't accept: \"{name}\". Nothing was installed."));
 }

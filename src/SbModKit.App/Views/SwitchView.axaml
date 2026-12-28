@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
              x:Class="SbModKit.App.Views.SwitchView"
              x:DataType="vm:SwitchViewModel">
@@ -17,7 +18,7 @@
           </ContentControl.ContentTemplate>
         </ContentControl>
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-          <Button Command="{Binding CancelCommand}" IsCancel="True">Agora não</Button>
+          <Button Content="{l:Tr 'Not now'}" Command="{Binding CancelCommand}" IsCancel="True" />
           <Button Classes="accent" Command="{Binding ConfirmCommand}" Content="{Binding Action}" />
         </StackPanel>
       </StackPanel>
@@ -25,10 +26,10 @@
         <StackPanel Spacing="12">
           <Border Classes="warning" IsVisible="{Binding OffersSave}">
             <StackPanel Spacing="8">
-              <TextBlock Text="O conjunto de agora não está guardado em nenhum perfil. Esta troca pode ser desfeita, mas só até a próxima. Para poder voltar a ele quando quiser, guarde-o:" />
+              <TextBlock Text="{l:Tr 'The current set isn\'t saved in any profile. This switch can be undone, but only until the next one. To be able to return to it whenever you want, save it:'}" />
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBox Text="{Binding SaveName}" Width="280" PlaceholderText="Nome do perfil" AutomationProperties.Name="Nome para o conjunto de agora" />
-                <Button Command="{Binding SaveCommand}">Guardar antes</Button>
+                <TextBox Text="{Binding SaveName}" Width="280" PlaceholderText="{l:Tr 'Profile name'}" AutomationProperties.Name="{l:Tr 'Name for the current set'}" />
+                <Button Content="{l:Tr 'Save first'}" Command="{Binding SaveCommand}" />
               </StackPanel>
             </StackPanel>
           </Border>

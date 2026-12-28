@@ -31,7 +31,7 @@ public sealed record SwitchRecord
     public NameChange? Rename { get; init; }
 
     /// <summary>O que foi feito, para começar uma frase no meio: "a troca para o perfil X".</summary>
-    internal string Subject => IsFolders ? "a mudança do nome das pastas" : IsToggle ? "a mudança dos mods ligados" : $"a troca para o perfil {Profile}";
+    internal string Subject => IsFolders ? Tr("the change to the folder names") : IsToggle ? Tr("the change to the active mods") : Tr($"the switch to the profile {Profile}");
 
     public required DateTimeOffset StartedAt { get; init; }
 
@@ -64,11 +64,11 @@ public sealed record SwitchRecord
         try
         {
             var record = JsonSerializer.Deserialize<SwitchRecord>(File.ReadAllText(path), InstallRecord.Options);
-            return record is { Format: CurrentFormat } ? record.WithPaths(HostPath.FromRecord) : throw new InstallException($"{path} não é um registro de troca de perfil que esta versão entenda.");
+            return record is { Format: CurrentFormat } ? record.WithPaths(HostPath.FromRecord) : throw new InstallException(Tr($"{path} isn't a profile switch record that this version understands."));
         }
         catch (Exception e) when (e is JsonException or IOException)
         {
-            throw new InstallException($"Não consegui ler o registro de troca de perfil {path}: {e.Message}", e);
+            throw new InstallException(Tr($"Couldn't read the profile switch record {path}: {e.Message}"), e);
         }
     }
 

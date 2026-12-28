@@ -52,9 +52,9 @@ internal sealed class DownloadInstaller(
     private async Task<(InspectedDownload Download, Inventory Inventory)> CompareAsync(string archive, CancellationToken cancellation)
     {
         var file = new FileInfo(archive);
-        if (!file.Exists) throw new WorkspaceException($"{archive} não está mais na pasta. Olhe os downloads de novo.");
+        if (!file.Exists) throw new WorkspaceException(Tr($"{archive} is no longer in the folder. Read the downloads again."));
         var download = await inspect(file, cancellation);
-        if (download.Problem is { } problem) throw new WorkspaceException($"Não consegui ler \"{download.File}\": {problem}");
+        if (download.Problem is { } problem) throw new WorkspaceException(Tr($"Couldn't read \"{download.File}\": {problem}"));
         var inventory = await scan(cancellation);
         return (DownloadReport.Compare([download], inventory)[0], inventory);
     }
@@ -67,9 +67,9 @@ internal sealed class DownloadInstaller(
     public async Task<DownloadPreview> PlanAsync(string archive, IReadOnlyCollection<string> mods, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation)
     {
         var (inspected, inventory) = await CompareAsync(archive, cancellation);
-        if (mods.FirstOrDefault(id => inspected.Mods.All(m => m.Mod.Id != id)) is { } unknown) throw new WorkspaceException($"Não há nenhum mod \"{unknown}\" em \"{archive}\". Olhe os downloads de novo.");
+        if (mods.FirstOrDefault(id => inspected.Mods.All(m => m.Mod.Id != id)) is { } unknown) throw new WorkspaceException(Tr($"There's no mod \"{unknown}\" in \"{archive}\". Read the downloads again."));
         var chosen = inspected.Mods.Where(m => mods.Contains(m.Mod.Id)).ToList();
-        if (chosen.Where(m => m.Obstacle is not null).Select(m => $"O {m.Mod.Label} {m.Obstacle}").ToList() is { Count: > 0 } obstacles) throw new WorkspaceException(string.Join('\n', obstacles));
+        if (chosen.Select(m => m.ObstacleFor(m.Mod.Label)).OfType<string>().ToList() is { Count: > 0 } obstacles) throw new WorkspaceException(string.Join('\n', obstacles));
 
         var extracted = await ExtractAsync(inspected.Download, [.. chosen.Select(m => m.Mod)], cancellation);
         DeleteLeftovers([extracted]);
@@ -83,7 +83,7 @@ internal sealed class DownloadInstaller(
             .Where(r => r.Precedence is not null || r.IsOtherVersion).OrderByDescending(r => r.IsOtherVersion).ToList();
         var notes = new List<string>(await advisor.FindInstallNotesAsync(entering, alsoDisable, [.. rivals.Select(r => r.Mod)], inventory.Mods, cancellation));
         notes.AddRange(DescribeRuntime(chosen));
-        notes.AddRange(chosen.SelectMany(m => m.SharedKeys).DistinctBy(s => (s.Key.Identity, s.Mod.Id)).Select(s => $"A tecla {ScriptText.SharedOf(s)}."));
+        notes.AddRange(chosen.SelectMany(m => m.SharedKeys).DistinctBy(s => (s.Key.Identity, s.Mod.Id)).Select(s => Tr($"The key {ScriptText.SharedOf(s)}.")));
         if (DescribeExtras(inspected.Download) is { } extras) notes.Add(extras);
         return new DownloadPreview(plan, entering, rivals, notes) { Names = new ModNames(named) };
     }
@@ -177,7 +177,7 @@ internal sealed class DownloadInstaller(
             .Where(s => s.Files.Count > 0).Select(s => LoadOrder.Of([rival, s.Mod], s.Files)).ToList();
         if (found.Count == 0) return null;
         if (found.Find(p => p.Winner is null) is { } unsure) return unsure;
-        return found.Select(p => ReferenceEquals(p.Winner, rival)).Distinct().Count() == 1 ? found[0] : Precedence.Unknown("em alguns desses arquivos vale ele, e em outros, um dos mods baixados");
+        return found.Select(p => ReferenceEquals(p.Winner, rival)).Distinct().Count() == 1 ? found[0] : Precedence.Unknown(Tr("the game uses it for some of these files, and one of the downloaded mods for others"));
     }
 
     /// <summary>O que o download traz e o programa não copia, e pode fazer falta; nulo se não há nada.</summary>
@@ -185,11 +185,12 @@ internal sealed class DownloadInstaller(
     {
         var extras = download.Extras.ToList();
         if (extras.Count == 0) return null;
-        var isOne = extras.Count == 1;
         // Quem monta o download com as pastas do jogo já diz onde cada arquivo vai.
         var folders = extras.Where(Download.IsInGameFolder).Select(f => f.Path[..f.Path.LastIndexOf('/')]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        return $"O download também traz {ToggleText.Some(extras.Select(f => f.Name))}, que não {(isOne ? "é copiado, por não ser" : "são copiados, por não serem")} parte de nenhum dos mods reconhecidos. Veja na página do mod se {(isOne ? "ele faz" : "eles fazem")} falta."
-            + (folders.Count == 0 ? "" : $" Dentro do download, {(isOne ? "ele fica" : "eles ficam")} em {ToggleText.Some(folders)}.");
+        var note = Plural(
+            extras.Count, "The download also has {1}, which isn't copied because it isn't part of any of the recognized mods. See on the mod's page whether it's needed.",
+            "The download also has {1}, which aren't copied because they aren't part of any of the recognized mods. See on the mod's page whether they're needed.", ToggleText.Some(extras.Select(f => f.Name)));
+        return folders.Count == 0 ? note : note + " " + Plural(extras.Count, "Inside the download, it's in {1}.", "Inside the download, they're in {1}.", ToggleText.Some(folders));
     }
 
     /// <summary>O que falta para o jogo carregar um mod que não é de <c>~mods</c>.</summary>
@@ -197,10 +198,15 @@ internal sealed class DownloadInstaller(
     {
         foreach (var mod in chosen.Select(m => m.Mod).Where(m => m.Kind == ModKind.Ue4ssLua && !m.Files.Any(f => IsAtRoot(m, f, "enabled.txt"))))
         {
-            yield return $"O {mod.Label} não traz um enabled.txt, e o UE4SS só o carrega se houver a linha \"{mod.Name} : 1\" em {Path.Combine(game.Ue4ssMods, "mods.txt")}.";
+            yield return Tr($"{mod.Label} doesn't have an enabled.txt, and UE4SS only loads it if the line \"{mod.Name} : 1\" is in {Path.Combine(game.Ue4ssMods, "mods.txt")}.");
         }
         var blueprints = chosen.Where(m => m.Mod.Kind == ModKind.LogicMod).Select(m => m.Mod.Label).ToList();
-        if (blueprints.Count > 0 && !Directory.Exists(game.Ue4ssMods)) yield return $"{(blueprints.Count == 1 ? $"O {blueprints[0]} é um Blueprint de LogicMods, que só funciona" : $"{ToggleText.Some(blueprints)} são Blueprints de LogicMods, que só funcionam")} com o UE4SS, e ele não está instalado.";
+        if (blueprints.Count > 0 && !Directory.Exists(game.Ue4ssMods))
+        {
+            yield return Plural(
+                blueprints.Count, "{1} is a LogicMods Blueprint, which only works with UE4SS, and UE4SS isn't installed.",
+                "{1} are LogicMods Blueprints, which only work with UE4SS, and UE4SS isn't installed.", ToggleText.Some(blueprints));
+        }
     }
 
     private static bool IsAtRoot(ModPackage script, string file, string name) => PathIn(script, file).Equals(name, StringComparison.OrdinalIgnoreCase);
@@ -241,7 +247,7 @@ internal sealed class DownloadInstaller(
         if (Directory.Exists(folder) && !extracted.SelectMany(m => m.Files).All(f => File.Exists(f.Source))) Delete(folder);
         if (!Directory.Exists(folder))
         {
-            notify?.Invoke($"Extraindo {download.Title}…");
+            notify?.Invoke(Tr($"Extracting {download.Title}…"));
             using var staging = new TempDirectory(storeDirectory, "extraindo");
             await Task.Run(() => ModArchive.Extract(download.File, f => places.TryGetValue(f.Path, out var place) ? staging.Combine(place) : null, cancellation), cancellation);
             try
@@ -253,7 +259,7 @@ internal sealed class DownloadInstaller(
                 // Outra execução extraiu os mesmos mods enquanto isso.
             }
         }
-        if (extracted.SelectMany(m => m.Files).FirstOrDefault(f => !File.Exists(f.Source)) is { } missing) throw new WorkspaceException($"Não consegui extrair {missing.Path} de \"{download.File}\". Baixe-o de novo.");
+        if (extracted.SelectMany(m => m.Files).FirstOrDefault(f => !File.Exists(f.Source)) is { } missing) throw new WorkspaceException(Tr($"Couldn't extract {missing.Path} from \"{download.File}\". Download it again."));
         return new ExtractedDownload(download.File, hash, download.Title, extracted);
     }
 

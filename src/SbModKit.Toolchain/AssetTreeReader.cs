@@ -29,17 +29,17 @@ public static class AssetTreeReader
         var className = main.GetExportClassType().ToString();
         if (loaded.UnreadableExports.Count > 0)
         {
-            return AssetTree.Opaque(className, $"o UAssetAPI não entendeu {string.Join(", ", loaded.UnreadableExports.Take(3))}");
+            return AssetTree.Opaque(className, Message.Of($"UAssetAPI didn't understand {string.Join(", ", loaded.UnreadableExports.Take(3))}"));
         }
         if (exports is [DataTableExport table])
         {
-            var warnings = new List<string>();
+            var warnings = new List<Message>();
             return new AssetTree(DataTableClass, ReadTable(loaded.Asset, table, warnings), null) { Warnings = warnings };
         }
         // Subclasses de NormalExport têm conteúdo próprio além das propriedades (malha, código de Blueprint).
         return IsGameData(className) && exports.All(e => e.GetType() == typeof(NormalExport))
             ? new AssetTree(className, null, null) { Objects = ReadObjects(loaded.Asset) }
-            : AssetTree.Opaque(className, "não é uma tabela nem um arquivo de dados do jogo");
+            : AssetTree.Opaque(className, Message.Of("it's neither a table nor one of the game's data files"));
     }
 
     /// <summary>
@@ -66,7 +66,7 @@ public static class AssetTreeReader
         return new ObjectTree(nodes, known.ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
-    private static TableTree ReadTable(UAsset asset, DataTableExport export, List<string> warnings)
+    private static TableTree ReadTable(UAsset asset, DataTableExport export, List<Message> warnings)
     {
         var reader = new ValueReader(asset);
         var rowStruct = export.Data.OfType<ObjectPropertyData>().FirstOrDefault(p => p.Name.ToString() == "RowStruct");
@@ -78,7 +78,7 @@ public static class AssetTreeReader
             if (!rows.TryAdd(name, row))
             {
                 rows[name] = row;
-                warnings.Add($"A linha {name} aparece mais de uma vez no arquivo. O jogo usa a última, e o diff também.");
+                warnings.Add(Message.Of($"The row {name} appears more than once in the file. The game uses the last one, and so does the diff."));
             }
         }
         return new TableTree(
@@ -216,7 +216,7 @@ internal sealed class ValueReader(UAsset asset)
 
     private void Append(StringBuilder sb, object? value, int depth)
     {
-        if (depth > 12) throw new ToolchainException($"Um valor do tipo {value?.GetType().Name} é aninhado demais para ser comparado.");
+        if (depth > 12) throw new ToolchainException(Tr($"A value of the type {value?.GetType().Name} is nested too deeply to be compared."));
         switch (value)
         {
             case null:

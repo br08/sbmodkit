@@ -42,7 +42,7 @@ public sealed class DownloadScanner(
                     done++;
                     if (clock.Elapsed - noticed < NoticeInterval || done == files.Count) return;
                     noticed = clock.Elapsed;
-                    notify?.Invoke($"Olhando os arquivos baixados: {done} de {files.Count}…");
+                    notify?.Invoke(Tr($"Looking at the downloaded files: {done} of {files.Count}…"));
                 }
             });
         return downloads;
@@ -163,7 +163,7 @@ public sealed class DownloadScanner(
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Pode ser só por agora, como um arquivo em uso: não fica guardado, e os outros downloads continuam.
-            return content with { Problem = e.Message };
+            return content with { Problem = Message.Raw(e.Message) };
         }
         archives.Save(file, content);
         return content;

@@ -313,7 +313,7 @@ public class ModsScreenTests
         detail.Groups[0].IsOn = false;
 
         // A instalação tirou o mod de ~mods: mesmo conteúdo, outro lugar.
-        var moved = kit.Mods[0] with { Enabled = false, EnabledSource = "~mods_disabled" };
+        var moved = kit.Mods[0] with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder };
         kit.Mods[0] = moved;
         shell.Refresh();
         await mods.ShowAsync();
@@ -327,7 +327,7 @@ public class ModsScreenTests
     [Fact]
     public async Task Abrir_um_zip_mostra_o_mod_que_nao_esta_instalado()
     {
-        var loose = Samples.Mod("Avulso_P", Samples.Effects) with { Enabled = false, EnabledSource = "fora da instalação" };
+        var loose = Samples.Mod("Avulso_P", Samples.Effects) with { Enabled = false, EnabledSource = ModPackage.NotInstalled };
         var (shell, mods, kit) = await OpenAsync(kit => kit.Loose = loose);
         ((FakePlatform)typeof(ShellViewModel).GetField("_platform", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(shell)!).PickedMod = "/baixados/Avulso.zip";
 

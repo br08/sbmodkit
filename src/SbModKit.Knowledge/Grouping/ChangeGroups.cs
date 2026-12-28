@@ -16,8 +16,8 @@ public static class ChangeGroups
         return similar.Count switch
         {
             1 => similar[0],
-            0 => throw new KnowledgeException($"Nenhum grupo corresponde a \"{query}\". Há {groups.Count}, numerados a partir de 1."),
-            _ => throw new KnowledgeException($"\"{query}\" corresponde a mais de um grupo:\n" + string.Join('\n', similar.Select(g => "  " + g.Title))),
+            0 => throw new KnowledgeException(Tr($"No group matches \"{query}\". There are {groups.Count}, numbered from 1.")),
+            _ => throw new KnowledgeException(Tr($"\"{query}\" matches more than one group:") + "\n" + string.Join('\n', similar.Select(g => "  " + g.Title))),
         };
     }
 

@@ -30,10 +30,10 @@ public sealed partial class EntryPath : IEquatable<EntryPath>
         Export = export;
         Row = row;
         Field = field ?? ValuePath.Empty;
-        if (export is null && (row is not null || !Field.IsEmpty)) throw new ArgumentException("Linha e campo só existem dentro de um export.", nameof(export));
+        if (export is null && (row is not null || !Field.IsEmpty)) throw new ArgumentException("Rows and fields only exist inside an export.", nameof(export));
         if ((row is not null) != (export == TableExport) && (row is not null || !Field.IsEmpty))
         {
-            throw new ArgumentException($"Linhas existem só em {TableExport}, e nele todo campo fica dentro de uma linha.", nameof(row));
+            throw new ArgumentException("Rows only exist in DataTable, and there every field is inside a row.", nameof(row));
         }
 
         var parts = new List<string> { asset };
@@ -93,10 +93,10 @@ public sealed partial class EntryPath : IEquatable<EntryPath>
     public static EntryPath Parse(string text)
     {
         var parts = text.Split(Separator).Select(p => p.Replace(EscapedSeparator, Separator, StringComparison.Ordinal)).ToList();
-        if (parts[0].Length == 0 || parts.Count > 4) throw new FormatException($"Endereço inválido: \"{text}\".");
+        if (parts[0].Length == 0 || parts.Count > 4) throw new FormatException(Tr($"Invalid address: \"{text}\"."));
         if (parts.Count == 1) return new EntryPath(parts[0]);
         var isTable = parts[1] == TableExport;
-        if (!isTable && parts.Count == 4) throw new FormatException($"Só {TableExport} tem linhas: \"{text}\".");
+        if (!isTable && parts.Count == 4) throw new FormatException(Tr($"Only {TableExport} has rows: \"{text}\"."));
         var row = isTable ? parts.ElementAtOrDefault(2) : null;
         var field = parts.ElementAtOrDefault(isTable ? 3 : 2);
         return new EntryPath(parts[0], parts[1], row, field is null ? null : ValuePath.Parse(field));

@@ -5,11 +5,11 @@ namespace SbModKit.Knowledge;
 /// <summary>O que se sabe sobre uma tabela do jogo.</summary>
 public sealed class TableInfo
 {
-    public string Title { get; init; } = "";
+    public string Title { get => Language.Current.Translate(field); init; } = "";
 
-    public string About { get; init; } = "";
+    public string About { get => Language.Current.Translate(field); init; } = "";
 
-    public IReadOnlyList<string> Tags { get; init; } = [];
+    public IReadOnlyList<string> Tags { get => [.. field.Select(Language.Current.Translate)]; init; } = [];
 
     /// <summary>Falso se o jogo ignora linhas que não existiam nesta tabela.</summary>
     public bool NewRows { get; init; } = true;
@@ -17,7 +17,7 @@ public sealed class TableInfo
     /// <summary>Chaves, nos textos traduzidos do jogo, do nome de uma linha; <c>{0}</c> é a linha.</summary>
     public IReadOnlyList<string> RowNames { get; init; } = [];
 
-    /// <summary>Descrição por coluna; a chave pode ter curingas.</summary>
+    /// <summary>Descrição por coluna, em inglês, como está no arquivo; a chave pode ter curingas. Para mostrar, <see cref="Catalog.Column"/>.</summary>
     public IReadOnlyDictionary<string, string> Columns { get; init; } = new Dictionary<string, string>();
 }
 
@@ -40,8 +40,8 @@ public sealed class Catalog(IReadOnlyDictionary<string, TableInfo> tables, IRead
         if (Table(table) is not { } info) return null;
         while (true)
         {
-            if (info.Columns.TryGetValue(column, out var exact)) return exact;
-            if (info.Columns.FirstOrDefault(c => FileSystemName.MatchesSimpleExpression(c.Key, column)).Value is { } similar) return similar;
+            if (info.Columns.TryGetValue(column, out var exact)) return Language.Current.Translate(exact);
+            if (info.Columns.FirstOrDefault(c => FileSystemName.MatchesSimpleExpression(c.Key, column)).Value is { } similar) return Language.Current.Translate(similar);
             var parent = column.LastIndexOf('.');
             if (parent < 0) return null;
             column = column[..parent];
@@ -49,7 +49,7 @@ public sealed class Catalog(IReadOnlyDictionary<string, TableInfo> tables, IRead
     }
 
     /// <summary>Texto de um valor conhecido, com <c>{0}</c> no lugar do argumento; nulo se não há.</summary>
-    public string? Value(string value) => _values.GetValueOrDefault(value);
+    public string? Value(string value) => _values.GetValueOrDefault(value) is { } text ? Language.Current.Translate(text) : null;
 
     public bool AcceptsNewRows(string table) => Table(table)?.NewRows ?? true;
 }

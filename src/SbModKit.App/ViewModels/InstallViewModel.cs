@@ -27,20 +27,20 @@ public sealed partial class RivalViewModel(ModPackage mod, string effect, Func<T
     public static RivalViewModel OfPackage(ModPackage mod, Precedence precedence, Func<Task> changed) => new(
         mod,
         precedence.Winner is null
-            ? $"Não dá para saber qual dos dois valeria: {precedence.Doubt}."
+            ? Tr($"There's no way to know which of the two would win: {precedence.Doubt}.")
             : precedence.Winner.Id == mod.Id
-                ? "Se ficar ligado, vale ele nesses arquivos, e não o pacote."
-                : "Se ficar ligado, vale o pacote nesses arquivos.",
+                ? Tr("If it stays on, the game uses it for these files, and not the package.")
+                : Tr("If it stays on, the game uses the package for these files."),
         changed);
 
     public static RivalViewModel OfDownload(DownloadRival rival, Func<Task> changed) => new(
         rival.Mod,
-        (rival.IsOtherVersion ? "É outra versão de um dos mods que entram. " : "") + rival.Precedence switch
+        (rival.IsOtherVersion ? Tr("It's another version of one of the mods coming in.") + " " : "") + rival.Precedence switch
         {
-            null => "Se ficar ligado, valem os dois: eles não têm nenhum arquivo em comum.",
-            { Winner: null } doubt => $"Não dá para saber qual dos dois valeria nos arquivos em comum: {doubt.Doubt}.",
-            { Winner: { } winner } when winner.Id == rival.Mod.Id => "Se ficar ligado, vale ele nos arquivos em comum, e não o mod baixado.",
-            _ => "Se ficar ligado, vale o mod baixado nos arquivos em comum.",
+            null => Tr("If it stays on, both apply: they have no files in common."),
+            { Winner: null } doubt => Tr($"There's no way to know which of the two would win for the files in common: {doubt.Doubt}."),
+            { Winner: { } winner } when winner.Id == rival.Mod.Id => Tr("If it stays on, the game uses it for the files in common, and not the downloaded mod."),
+            _ => Tr("If it stays on, the game uses the downloaded mod for the files in common."),
         },
         changed);
 
@@ -98,7 +98,10 @@ public sealed partial class InstallViewModel : ObservableObject
     /// <summary>O que acontece com o pacote que ainda não foi salvo; nulo se não há um.</summary>
     public string? PendingText => Pending is null
         ? null
-        : $"O pacote ainda não foi salvo. Ao instalar, ele vai também para {Pending.Destination}. Com \"Agora não\", nada é salvo nem instalado.";
+        : Tr($"The package hasn't been saved yet. Installing it also saves it in {Pending.Destination}. With \"Not now\", nothing is saved or installed.");
+
+    /// <summary>Com a constante no lugar desta propriedade, uma frase em que ela é o único valor viraria também uma constante, sem tradução.</summary>
+    private static string DisabledSuffix => GameLayout.DisabledSuffix;
 
     /// <summary>O pacote do plano, com o nome que o usuário deu a ele.</summary>
     private string PackageName => Names.OfPackage(Plan!.Package);
@@ -120,8 +123,8 @@ public sealed partial class InstallViewModel : ObservableObject
     public bool HasRivals => Rivals.Count > 0;
 
     public string RivalsText => IsDownload
-        ? "Estes mods estão ligados e trazem arquivos do que você vai instalar, ou são outra versão dele. Em cada arquivo em comum, só um vale. Marque os que devem ser desligados:"
-        : "Estes mods continuariam ligados e trazem arquivos do pacote. Em cada arquivo desses, só um dos dois vale. Marque os que devem sair também:";
+        ? Tr("These mods are on and share files with what you're going to install, or are another version of it. For each file in common, only one wins. Check the ones to turn off:")
+        : Tr("These mods would stay on, and they share files with the package. For each of those files, only one of the two wins. Check the ones to take out too:");
 
     /// <summary>O que entra, ou sai, são mods de um arquivo baixado, e não um pacote gerado pelo programa.</summary>
     private bool IsDownload => Plan?.Archive is not null;
@@ -147,7 +150,7 @@ public sealed partial class InstallViewModel : ObservableObject
     /// <summary>Ao desfazer, a pasta de saída guarda exatamente o que foi instalado, e o pacote pode sair de lá também.</summary>
     public bool CanDeletePackage => DeletePackageChanged is not null && Plan?.PackageFolder is not null;
 
-    public string DeletePackageText => $"Apagar também o pacote de {Plan?.PackageFolder}";
+    public string DeletePackageText => Tr($"Also delete the package from {Plan?.PackageFolder}");
 
     /// <summary>
     /// Pede uma pasta ao usuário e refaz o plano guardando lá o que sai do pacote: ao desfazer, a versão instalada; numa
@@ -186,12 +189,12 @@ public sealed partial class InstallViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     public partial bool AcceptsLoss { get; set; }
 
-    public string LossText => $"{Action} sem guardar";
+    public string LossText => Tr($"{Action} without saving a copy");
 
     /// <summary>Falta dizer o que fazer com a versão que sai e se perderia.</summary>
     public bool NeedsBackupChoice => WarnsLoss && !AcceptsLoss;
 
-    public string BackupChoiceText => $"Escolha onde guardar uma cópia, ou marque \"{LossText}\".";
+    public string BackupChoiceText => Tr($"Choose where to save a copy, or check \"{LossText}\".");
 
     /// <summary>A versão que sai existe igual em outro lugar: a oferta aparece sem alarde.</summary>
     public bool OffersQuietly => OffersBackup && !WarnsLoss;
@@ -200,24 +203,24 @@ public sealed partial class InstallViewModel : ObservableObject
     {
         null => "",
         { DownloadLoss: { } loss } => loss,
-        { IsUndo: true } => $"A versão instalada de {PackageName} não existe em nenhum outro lugar, nem na pasta de saída. Desfeita a instalação, ela se perde.",
-        { IsSameVersion: true } => $"A versão de {PackageName} instalada hoje tem os mesmos arquivos de jogo que esta. Instalar de novo não muda nada no jogo.",
-        { UniqueFiles.Count: > 0 } => $"A versão de {PackageName} instalada hoje não existe em nenhum outro lugar. Com a nova, ela é apagada de ~mods e se perde.",
-        _ => $"A versão de {PackageName} instalada hoje é apagada de ~mods. {KeptCopy(Plan)}",
+        { IsUndo: true } => Tr($"The installed version of {PackageName} doesn't exist anywhere else, not even in the output folder. Once the installation is undone, it's lost."),
+        { IsSameVersion: true } => Tr($"The version of {PackageName} installed now has the same game files as this one. Installing it again changes nothing in the game."),
+        { UniqueFiles.Count: > 0 } => Tr($"The version of {PackageName} installed now doesn't exist anywhere else. With the new one, it's deleted from ~mods and lost."),
+        _ => Tr($"The version of {PackageName} installed now is deleted from ~mods. An identical copy stays in {KeptIn(Plan)}."),
     };
 
     public bool HasBackup => Plan?.BackupDirectory is not null;
 
     public string BackupText => IsDownload
-        ? $"Ao desfazer, uma cópia do que foi instalado vai para {Plan!.BackupDirectory}, antes de sair do jogo."
+        ? Tr($"Before undoing, a copy of what was installed is saved in {Plan!.BackupDirectory}.")
         : Plan?.IsUndo == true
-        ? $"Ao desfazer, uma cópia da versão instalada vai para {Plan.BackupDirectory}, antes de ela sair de ~mods."
-        : $"Ao instalar, a versão anterior vai para {Plan?.BackupDirectory}, antes de a nova entrar.";
+        ? Tr($"Before undoing, a copy of the installed version is saved in {Plan.BackupDirectory}.")
+        : Tr($"Before installing, a copy of the previous version is saved in {Plan?.BackupDirectory}.");
 
     /// <summary>Ao desfazer uma reinstalação, a versão anterior não volta, porque não ficou uma cópia dela.</summary>
     public bool WarnsMissing => Plan?.MissingFiles.Count > 0;
 
-    public string MissingText => Plan is null ? "" : $"A versão anterior de {PackageName} não volta para ~mods, porque não ficou uma cópia dela, ou a que ficou mudou. Desfeita esta instalação, o pacote sai do jogo.";
+    public string MissingText => Plan is null ? "" : Tr($"The previous version of {PackageName} won't go back to ~mods, because no copy of it was kept, or the one that was kept has changed. Once this installation is undone, the package is no longer in the game.");
 
     [RelayCommand]
     private Task ChooseBackupAsync() => ChooseBackup?.Invoke() ?? Task.CompletedTask;
@@ -288,12 +291,12 @@ public sealed partial class InstallViewModel : ObservableObject
         if (plan.IsSameVersion)
         {
             Lines.Add(new InstallLine(Names.Of(plan.Package), true, plan.IsUndo
-                ? "continua em ~mods: a versão anterior tem os mesmos arquivos de jogo"
-                : "já está em ~mods com os mesmos arquivos de jogo: para o jogo, nada muda") { IsStaying = true });
+                ? Tr("stays in ~mods: the previous version has the same game files")
+                : Tr("is already in ~mods with the same game files: nothing changes for the game")) { IsStaying = true });
         }
         var files = plan.Steps.Count + plan.PackageFiles.Count;
-        FilesHeader = plan.EmptyFolders.Count == 0 ? $"Ver cada arquivo ({files})" : $"Ver cada arquivo ({files}) e cada pasta ({plan.EmptyFolders.Count})";
-        FilesText = string.Join('\n', plan.Steps.Select(Describe).Concat(plan.EmptyFolders.Select(f => $"tira a pasta vazia {Shorten(f)}")).Concat(plan.PackageFiles.Select(f => $"apaga {f}")));
+        FilesHeader = plan.EmptyFolders.Count == 0 ? Tr($"See each file ({files})") : Tr($"See each file ({files}) and each folder ({plan.EmptyFolders.Count})");
+        FilesText = string.Join('\n', plan.Steps.Select(Describe).Concat(plan.EmptyFolders.Select(f => Tr($"removes the empty folder {Shorten(f)}"))).Concat(plan.PackageFiles.Select(f => Tr($"deletes {f}"))));
         // O método vale para os mods que saem; a versão anterior do pacote sai apagada, qualquer que seja ele.
         ShowsMethods = CanChooseMethod && plan.Steps.Any(s => s.Kind is StepKind.Move or StepKind.Compress);
         Promise = PromiseOf(plan);
@@ -324,15 +327,14 @@ public sealed partial class InstallViewModel : ObservableObject
     /// <summary>O que acontece com um mod baixado: entra na pasta do tipo dele ou, ao desfazer, sai dela.</summary>
     private string OfDownload(StepKind kind, IReadOnlyList<InstallStep> steps)
     {
-        if (kind == StepKind.Copy) return $"entra em {Place(steps.Select(s => s.Target))}";
-        var lost = steps.Count(s => Plan!.UniqueFiles.Contains(s.Source));
-        return $"é apagado de {Place(steps.Select(s => s.Source))}" + (Plan!.BackupDirectory, lost) switch
+        if (kind == StepKind.Copy) return Tr($"goes into {Place(steps.Select(s => s.Target))}");
+        var from = Place(steps.Select(s => s.Source));
+        return (Plan!.BackupDirectory, steps.Count(s => Plan.UniqueFiles.Contains(s.Source))) switch
         {
-            ({ } backup, _) => $"; antes, uma cópia vai para {backup}",
-            (_, 0) => "; o arquivo baixado continua na pasta de downloads",
-            _ when lost == steps.Count => ", e não fica outra cópia",
-            (_, 1) => "; de um dos arquivos, não fica outra cópia",
-            _ => $"; de {lost} dos arquivos, não fica outra cópia",
+            ({ } backup, _) => Tr($"is deleted from {from}; before that, a copy goes to {backup}"),
+            (_, 0) => Tr($"is deleted from {from}; the downloaded file stays in the downloads folder"),
+            var (_, lost) when lost == steps.Count => Tr($"is deleted from {from}, and no other copy is left"),
+            var (_, lost) => Plural(lost, "is deleted from {1}; one of its files has no other copy", "is deleted from {1}; {0} of its files have no other copy", from),
         };
 
         // Dentro de Paks, o caminho a partir dela, que é como o usuário conhece ~mods.
@@ -350,73 +352,62 @@ public sealed partial class InstallViewModel : ObservableObject
     {
         if (step.Kind == StepKind.Delete)
         {
-            var where = deletesPackage ? " de ~mods e da pasta de saída"
-                : Plan!.BackupDirectory is { } backup ? $" de ~mods; antes, uma cópia vai para {backup}"
-                : Plan.UniqueFiles.Count > 0 ? " de ~mods, e não fica outra cópia"
-                : " de ~mods; " + char.ToLowerInvariant(KeptCopy(Plan)[0]) + KeptCopy(Plan)[1..^1];
-            return (current ? "a cópia atual é apagada" : "é apagado") + where;
+            var what = current ? Tr("the current copy is deleted") : Tr("is deleted");
+            return deletesPackage ? Tr($"{what} from ~mods and from the output folder")
+                : Plan!.BackupDirectory is { } backup ? Tr($"{what} from ~mods; before that, a copy goes to {backup}")
+                : Plan.UniqueFiles.Count > 0 ? Tr($"{what} from ~mods, and no other copy is left")
+                : Plan.IsUndo ? Tr($"{what} from ~mods; the output folder has the same files")
+                : Tr($"{what} from ~mods; an identical copy stays in {KeptIn(Plan)}");
         }
-        return (current ? "a cópia atual " : "") + step.Kind switch
+        var text = step.Kind switch
         {
-            StepKind.Compress => $"vira {Path.GetFileName(step.Target)}, na mesma pasta",
-            _ when GameLayout.IsIn(_disabledMods, step.Target) => "sai de ~mods e vai para ~mods_disabled",
-            _ => $"fica em ~mods, com {GameLayout.DisabledSuffix} no nome",
+            StepKind.Compress => Tr($"becomes {Path.GetFileName(step.Target)}, in the same folder"),
+            _ when GameLayout.IsIn(_disabledMods, step.Target) => Tr("goes from ~mods to ~mods_disabled"),
+            _ => Tr($"stays in ~mods, with {DisabledSuffix} in the name"),
         };
+        return current ? Tr($"the current copy {text}") : text;
     }
 
     private string Describe(InstallStep step) => step.Kind switch
     {
         // A origem é uma cópia no cache, com um número no lugar do nome.
-        StepKind.Copy when IsDownload && !Plan!.IsUndo => $"copia {Shorten(step.Target)}",
-        StepKind.Delete when IsDownload && step.Target.Length == 0 && !Plan!.UniqueFiles.Contains(step.Source) => $"apaga {Shorten(step.Source)}  (o arquivo baixado guarda uma cópia igual)",
-        StepKind.Delete when step.Target.Length == 0 => $"apaga {Shorten(step.Source)}  (não fica outra cópia)",
-        StepKind.Delete => $"apaga {Shorten(step.Source)}  (fica uma cópia igual em {Shorten(step.Target)})",
-        _ => $"{Verb(step)} {Shorten(step.Source)}  →  {Shorten(step.Target)}",
+        StepKind.Copy when IsDownload && !Plan!.IsUndo => Tr($"copies {Shorten(step.Target)}"),
+        StepKind.Delete when IsDownload && step.Target.Length == 0 && !Plan!.UniqueFiles.Contains(step.Source) => Tr($"deletes {Shorten(step.Source)}  (the downloaded file has an identical copy)"),
+        StepKind.Delete when step.Target.Length == 0 => Tr($"deletes {Shorten(step.Source)}  (no other copy is left)"),
+        StepKind.Delete => Tr($"deletes {Shorten(step.Source)}  (an identical copy stays in {Shorten(step.Target)})"),
+        StepKind.Copy => Tr($"copies {Move(step)}"),
+        StepKind.Compress => Tr($"compresses {Move(step)}"),
+        StepKind.Extract => Tr($"extracts {Move(step)}"),
+        _ when string.Equals(Path.GetDirectoryName(step.Source), Path.GetDirectoryName(step.Target), StringComparison.OrdinalIgnoreCase) => Tr($"renames {Move(step)}"),
+        _ => Tr($"moves {Move(step)}"),
     };
 
-    /// <summary>
-    /// Onde fica uma cópia igual do que é apagado: ao desfazer, a pasta de saída, de onde a instalação copiou; numa
-    /// reinstalação, a pasta de onde a versão anterior foi instalada.
-    /// </summary>
-    private static string KeptCopy(InstallPlan plan) => plan.IsUndo
-        ? "A pasta de saída guarda os mesmos arquivos."
-        : $"Fica uma cópia igual em {Path.GetDirectoryName(plan.Steps.FirstOrDefault(s => s.Kind == StepKind.Delete)?.Target)}.";
+    private string Move(InstallStep step) => $"{Shorten(step.Source)}  →  {Shorten(step.Target)}";
+
+    /// <summary>Numa reinstalação, onde fica uma cópia igual à versão que é apagada: a pasta de onde ela foi instalada.</summary>
+    private static string? KeptIn(InstallPlan plan) => Path.GetDirectoryName(plan.Steps.FirstOrDefault(s => s.Kind == StepKind.Delete)?.Target);
 
     private string Entering(InstallStep step) => step.Kind switch
     {
-        StepKind.Copy when Plan!.IsUndo => $"volta para ~mods, da cópia em {Path.GetDirectoryName(step.Source)}",
-        StepKind.Copy => "entra em ~mods",
-        StepKind.Move when step.Source.EndsWith(Installer.TempSuffix, StringComparison.OrdinalIgnoreCase) => "volta a valer",
-        StepKind.Extract => $"sai de {Path.GetFileName(step.Source)} e volta a valer",
-        _ when GameLayout.IsIn(_disabledMods, step.Source) => "volta de ~mods_disabled para ~mods",
-        _ => $"perde o {GameLayout.DisabledSuffix} do nome e volta a valer",
-    };
-
-    private static string Verb(InstallStep step) => step.Kind switch
-    {
-        StepKind.Copy => "copia",
-        StepKind.Compress => "compacta",
-        StepKind.Extract => "extrai",
-        _ when string.Equals(Path.GetDirectoryName(step.Source), Path.GetDirectoryName(step.Target), StringComparison.OrdinalIgnoreCase) => "renomeia",
-        _ => "move",
+        StepKind.Copy when Plan!.IsUndo => Tr($"goes back to ~mods, from the copy in {Path.GetDirectoryName(step.Source)}"),
+        StepKind.Copy => Tr("goes into ~mods"),
+        StepKind.Move when step.Source.EndsWith(Installer.TempSuffix, StringComparison.OrdinalIgnoreCase) => Tr("is used again"),
+        StepKind.Extract => Tr($"is extracted from {Path.GetFileName(step.Source)} and used again"),
+        _ when GameLayout.IsIn(_disabledMods, step.Source) => Tr("goes back from ~mods_disabled to ~mods"),
+        _ => Tr($"loses the {DisabledSuffix} in its name and is used again"),
     };
 
     private static string PromiseOf(InstallPlan plan)
     {
-        // Com pastas saindo, "nada é apagado" deixaria de ser verdade; nenhum arquivo é, e as pastas estão vazias.
-        if (plan is { Archive: not null, IsUndo: false, Disabled.Count: 0 }) return "Nenhum mod instalado muda: os arquivos do download só são copiados, e a tela Pacotes desfaz a instalação.";
-        var nothing = plan.EmptyFolders.Count == 0 ? "Nada é apagado" : "Nenhum arquivo é apagado";
-        var promise = plan.UndoPromise ?? Previous(plan, plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
-            ? "Nada se perde: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que tudo o que está nele volta para o lugar, conferido. A tela Pacotes desfaz a instalação."
+        if (plan is { Archive: not null, IsUndo: false, Disabled.Count: 0 }) return Tr("No installed mod changes: the downloaded files are only copied, and the installation can be undone on the Packages screen.");
+        var promise = plan.UndoPromise ?? (plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
+            ? Tr($"{plan.NothingIsLost}: a file is only removed once it's in a zip that was read back and checked, and a zip only once everything in it is back in place and checked. The installation can be undone on the Packages screen.")
             : plan.Method == DisableMethod.Rename
-                ? $"{nothing}: o que sai fica em ~mods, com {GameLayout.DisabledSuffix} no nome, e a tela Pacotes desfaz a instalação."
-                : $"{nothing}: o que sai de ~mods vai para ~mods_disabled, e a tela Pacotes desfaz a instalação.");
-        return plan.FoldersPromise is { } folders ? $"{promise} {folders}" : promise;
+                ? Tr($"{plan.NothingIsDeleted}: the mods taken out stay in ~mods, with {DisabledSuffix} in the name, and the installation can be undone on the Packages screen.")
+                : Tr($"{plan.NothingIsDeleted}: the mods taken out go to ~mods_disabled, and the installation can be undone on the Packages screen."));
+        // Numa reinstalação, a promessa vale para tudo fora a versão anterior do pacote, que é dita antes.
+        return string.Join(' ', new[] { plan.PreviousPromise, promise, plan.FoldersPromise }.OfType<string>());
     }
-
-    /// <summary>Numa reinstalação, a promessa vale para tudo fora a versão anterior do pacote, que é dita antes.</summary>
-    private static string Previous(InstallPlan plan, string promise) =>
-        plan.PreviousPromise is { } previous ? $"{previous} Fora ela, {char.ToLowerInvariant(promise[0])}{promise[1..]}" : promise;
 
     private string Shorten(string path) => path.StartsWith(_root, StringComparison.OrdinalIgnoreCase) ? path[_root.Length..].TrimStart('/', '\\') : path;
 

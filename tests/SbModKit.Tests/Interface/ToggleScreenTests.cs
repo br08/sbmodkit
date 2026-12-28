@@ -271,7 +271,7 @@ public sealed class ToggleScreenTests : IDisposable
         using var kit = new DiskKit();
         var on = Samples.Mod("Um_P");
         kit.Mods.AddRange([on, Samples.Script("UE4SS/Teleport"), on with { Id = "LogicMods/Sprint", Name = "Sprint", Fingerprint = "l", Kind = ModKind.LogicMod },
-            on with { Id = "Meio_P", Name = "Meio_P", Fingerprint = "m", Enabled = false, EnabledSource = "trio incompleto", Files = [on.Files[0], on.Files[1]] }]);
+            on with { Id = "Meio_P", Name = "Meio_P", Fingerprint = "m", Enabled = false, EnabledSource = Message.Raw("trio incompleto"), Files = [on.Files[0], on.Files[1]] }]);
         var shell = new ShellViewModel(new FakePlatform(_ => kit));
         await shell.StartAsync();
         var mods = (ModsViewModel)shell.Page!;

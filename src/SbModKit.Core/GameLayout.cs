@@ -83,7 +83,7 @@ public sealed record GameLayout(string Root)
     {
         if (Contains(path))
         {
-            throw new InvalidOperationException($"\"{path}\" fica dentro da pasta do jogo. Escolha outra pasta de saída; para instalar um pacote, use o comando install.");
+            throw new InvalidOperationException(Tr($"\"{path}\" is inside the game folder. Choose another output folder; to install a package, use the install command."));
         }
     }
 }

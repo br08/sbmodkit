@@ -112,7 +112,7 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
                 // Sem o nome de tudo o que o asset importa, a cópia quebraria no jogo.
                 if (!files.TryGetValue(asset.GamePath, out var file) || loader.Load(file).UnresolvedImports.Count > 0)
                 {
-                    throw new WorkspaceException($"{GamePath.ShortName(asset.GamePath)}, de {mod.Id}, cita arquivos que não estão no jogo nem em outro mod instalado, e não pode ser copiado para um pacote novo. Deixe esse mod instalado como está.");
+                    throw new WorkspaceException(Tr($"{GamePath.ShortName(asset.GamePath)}, from {mod.Id}, mentions files that aren't in the game or in another installed mod, and can't be copied to a new package. Leave that mod installed as it is."));
                 }
                 return new AssetCopySource(asset.GamePath, file, asset.PackageId is { } id ? imports?[id] : null);
             }),
@@ -122,6 +122,6 @@ internal sealed class PackageWriter(PackageBuilder builder, ModAssetStore modAss
     private async Task<IReadOnlyList<LooseFile>> LooseFilesAsync(ModPackage mod, IReadOnlyList<ProvidedAsset> assets, CancellationToken cancellation)
     {
         var files = await modAssets.GetAsync(mod, assets, cancellation);
-        return [.. assets.Select(a => new LooseFile(a.FilePath, files.GetValueOrDefault(a.GamePath) ?? throw new WorkspaceException($"Não consegui extrair {a.FilePath} de {mod.Id}.")))];
+        return [.. assets.Select(a => new LooseFile(a.FilePath, files.GetValueOrDefault(a.GamePath) ?? throw new WorkspaceException(Tr($"Couldn't extract {a.FilePath} from {mod.Id}."))))];
     }
 }

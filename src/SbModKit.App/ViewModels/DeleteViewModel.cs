@@ -17,11 +17,11 @@ public sealed partial class DeleteViewModel(DeletePreview preview, GameLayout ga
 {
     private readonly DeletePlan _plan = preview.Plan;
 
-    public string Title => $"Apagar o {_plan.Label}";
+    public string Title => Tr($"Delete {_plan.Label}");
 
     /// <summary>"Os 3 arquivos dele saem de ~mods/Golpes. Isso não pode ser desfeito…"</summary>
-    public string Text => $"{(_plan.Files.Count() == 1 ? "O arquivo dele sai" : $"Os {_plan.Files.Count()} arquivos dele saem")} de {Place(InstallPlan.FolderOf(_plan.Files))}. "
-        + "Isso não pode ser desfeito" + (preview.Mod is { Enabled: true, CanToggle: true } ? ": para só tirar o mod do jogo, desligue-o." : ".");
+    public string Text => Plural(_plan.Files.Count(), "Its file is removed from {1}.", "Its {0} files are removed from {1}.", Place(InstallPlan.FolderOf(_plan.Files))) + " "
+        + (preview.Mod is { Enabled: true, CanToggle: true } ? Tr("This can't be undone: to just take the mod out of the game, turn it off.") : Tr("This can't be undone."));
 
     /// <summary>O que muda em outros mods, nos perfis e no que podia ser desfeito.</summary>
     public IReadOnlyList<string> Notes => preview.Notes;
@@ -29,9 +29,9 @@ public sealed partial class DeleteViewModel(DeletePreview preview, GameLayout ga
     /// <summary>Onde o mod continua depois de apagado; nulo se não fica nenhuma cópia.</summary>
     public string? CopyText => _plan switch
     {
-        { BackupDirectory: { } backup } => $"Antes de o mod sair, uma cópia dele vai para {backup}.",
-        { Copy: { } copy } when GameLayout.IsArchive(copy) => $"O mod continua em {copy}, e dá para instalá-lo de novo na tela Downloads.",
-        { Copy: { } copy } => $"O pacote continua em {copy}, e dá para instalá-lo de novo na tela Pacotes.",
+        { BackupDirectory: { } backup } => Tr($"Before that, a copy of the mod goes to {backup}."),
+        { Copy: { } copy } when GameLayout.IsArchive(copy) => Tr($"The mod is still in {copy}, and can be installed again on the Downloads screen."),
+        { Copy: { } copy } => Tr($"The package is still in {copy}, and can be installed again on the Packages screen."),
         _ => null,
     };
 
@@ -49,9 +49,9 @@ public sealed partial class DeleteViewModel(DeletePreview preview, GameLayout ga
     /// <summary>Falta dizer o que fazer com o mod que se perderia.</summary>
     public bool NeedsChoice => WarnsLoss && !AcceptsLoss;
 
-    public string FilesHeader => _plan.EmptyFolders.Count == 0 ? $"Ver cada arquivo ({_plan.Files.Count()})" : $"Ver cada arquivo ({_plan.Files.Count()}) e cada pasta que fica vazia ({_plan.EmptyFolders.Count})";
+    public string FilesHeader => _plan.EmptyFolders.Count == 0 ? Tr($"See each file ({_plan.Files.Count()})") : Tr($"See each file ({_plan.Files.Count()}) and each folder that's left empty ({_plan.EmptyFolders.Count})");
 
-    public string FilesText => string.Join('\n', _plan.Files.Select(f => $"apaga {Place(f)}").Concat(_plan.EmptyFolders.Select(f => $"tira a pasta vazia {Place(f)}")));
+    public string FilesText => string.Join('\n', _plan.Files.Select(f => Tr($"deletes {Place(f)}")).Concat(_plan.EmptyFolders.Select(f => Tr($"removes the empty folder {Place(f)}"))));
 
     /// <summary>O recado que chegou com a janela aberta: a faixa do alto da tela fica apagada atrás dela.</summary>
     [ObservableProperty]

@@ -53,7 +53,7 @@ public sealed class NexusPages(NexusStore store, INexusClient? client, Action<st
         catch (NexusException e)
         {
             _waitUntil = _clock.GetUtcNow() + RetryAfter;
-            notify?.Invoke($"Não consegui buscar no Nexus os nomes dos mods: {e.Message}. Os que ainda não conheço aparecem com o nome do arquivo.");
+            notify?.Invoke(Tr($"Couldn't get the mod names from Nexus: {e.Message}. The ones that aren't known yet are shown with the file name."));
         }
         finally
         {
@@ -64,7 +64,7 @@ public sealed class NexusPages(NexusStore store, INexusClient? client, Action<st
     private async Task UpdatePagesAsync(IReadOnlyList<int> ids, CancellationToken cancellation)
     {
         if (ids.Count == 0) return;
-        notify?.Invoke("Buscando os nomes dos mods no Nexus…");
+        notify?.Invoke(Tr("Getting the mod names from Nexus…"));
         var names = (await client!.FindPagesAsync(ids, cancellation)).DistinctBy(p => p.Id).ToDictionary(p => p.Id, p => p.Name);
         // Um mod tirado do Nexus continua com o nome que tinha.
         Save([.. ids.Select(id => new SavedPage(id, names.GetValueOrDefault(id) ?? Current.Pages.GetValueOrDefault(id)?.Name, _clock.GetUtcNow()))], []);
@@ -73,7 +73,7 @@ public sealed class NexusPages(NexusStore store, INexusClient? client, Action<st
     private async Task UpdateFilesAsync(IReadOnlyList<FileInfo> files, CancellationToken cancellation)
     {
         if (files.Count == 0) return;
-        notify?.Invoke("Procurando no Nexus de que mod são os arquivos sem número no nome…");
+        notify?.Invoke(Tr("Asking Nexus which mods the files without a number in the name belong to…"));
         var hashes = new List<(FileInfo File, string Md5)>();
         foreach (var file in files)
         {

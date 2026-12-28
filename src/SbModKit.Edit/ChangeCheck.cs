@@ -19,8 +19,8 @@ public static class ChangeCheck
         if (diff.Kind != AssetDiffKind.Values) return [$"{diff.GamePath}: {string.Join(" ", diff.Warnings)}"];
         var problems = new List<string>(FindProblems(accepted, diff.Changes));
         if (vanilla.Table is not { } before || result.Table is not { } after) return problems;
-        if (!before.Properties.SameValue(after.Properties)) problems.Add($"{diff.GamePath}: as propriedades da tabela mudaram sem ninguém pedir");
-        if (!before.RowNames.Where(after.Contains).SequenceEqual(after.RowNames.Where(before.Contains), StringComparer.OrdinalIgnoreCase)) problems.Add($"{diff.GamePath}: a ordem das linhas mudou sem ninguém pedir");
+        if (!before.Properties.SameValue(after.Properties)) problems.Add(Tr($"{diff.GamePath}: the table's properties changed without anyone asking"));
+        if (!before.RowNames.Where(after.Contains).SequenceEqual(after.RowNames.Where(before.Contains), StringComparer.OrdinalIgnoreCase)) problems.Add(Tr($"{diff.GamePath}: the order of the rows changed without anyone asking"));
         return problems;
     }
 
@@ -37,18 +37,18 @@ public static class ChangeCheck
             if (actual is not null) candidates.Remove(actual);
             if (IsOrder(wanted.Path))
             {
-                if (!SameOrder(wanted, actual, accepted)) problems.Add($"{wanted.Path}: a ordem dos elementos não ficou como pedido");
+                if (!SameOrder(wanted, actual, accepted)) problems.Add(Tr($"{wanted.Path}: the elements aren't in the requested order"));
             }
             else if (actual is null)
             {
-                problems.Add($"{wanted.Path}: a mudança pedida não está no pacote");
+                problems.Add(Tr($"{wanted.Path}: the requested change isn't in the package"));
             }
             else if (!IsSame(wanted, actual))
             {
-                problems.Add($"{wanted.Path}: deveria ficar {wanted.Value?.ToDisplay() ?? "sem essa entrada"} e ficou {actual.Value?.ToDisplay() ?? "sem essa entrada"}");
+                problems.Add(Tr($"{wanted.Path}: it should be {wanted.Value?.ToDisplay() ?? Tr("no such entry")}, but it's {actual.Value?.ToDisplay() ?? Tr("no such entry")}"));
             }
         }
-        problems.AddRange(left.Values.SelectMany(c => c).Select(c => $"{c.Path}: mudou sem ninguém pedir ({ChangeText.Values(c)})"));
+        problems.AddRange(left.Values.SelectMany(c => c).Select(c => Tr($"{c.Path}: it changed without anyone asking ({ChangeText.Values(c)})")));
         return problems;
     }
 

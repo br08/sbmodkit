@@ -33,7 +33,7 @@ public class DownloadsScreenTests
             },
             Samples.Download("Luz 3972 4 2026-10-17T18-42Z GexC8iZpo.zip", 7, Samples.Script("Luz") with { Files = ["main.lua", "config.lua"] }),
             Samples.Download("StellarTool-0.6.10.zip", 4) with { Note = "é um programa (StellarTool.exe).", Others = [new ArchivedFile("StellarTool.exe", 4_495_872, null)] },
-            Samples.Download("Cortado-9-1-0-1755820800.rar", 3) with { Problem = "está incompleto ou corrompido. Baixe-o de novo." },
+            Samples.Download("Cortado-9-1-0-1755820800.rar", 3) with { Problem = Message.Raw("está incompleto ou corrompido. Baixe-o de novo.") },
         ]);
         kit.Ignored.AddRange(["baixando.zip.crdownload", "Extraídos/"]);
         return kit;

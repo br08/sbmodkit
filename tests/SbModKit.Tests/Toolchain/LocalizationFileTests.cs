@@ -46,7 +46,7 @@ public class LocalizationFileTests
         Assert.Throws<InvalidDataException>(() => LocalizationFile.ReplaceText(content, "Fechad", "Sair !"));
     }
 
-    private static MemoryStream Build(byte version, params (string Key, string Text)[] texts)
+    internal static MemoryStream Build(byte version, params (string Key, string Text)[] texts)
     {
         var body = new MemoryStream();
         using (var writer = new BinaryWriter(body, Encoding.UTF8, leaveOpen: true))

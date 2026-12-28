@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
              x:Class="SbModKit.App.Views.ProfilesView"
              x:DataType="vm:ProfilesViewModel">
@@ -7,9 +8,9 @@
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,14">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Classes="title" Text="{Binding Title}" />
-        <Button Grid.Column="1" Classes="icon" Command="{Binding ReloadCommand}" ToolTip.Tip="Ler de novo" AutomationProperties.Name="Ler de novo"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
+        <Button Grid.Column="1" Classes="icon" Command="{Binding ReloadCommand}" ToolTip.Tip="{l:Tr 'Read again'}" AutomationProperties.Name="{l:Tr 'Read again'}"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
       </Grid>
-      <TextBlock Classes="muted wrap" Text="Um perfil guarda quais mods de ~mods estão ligados e onde fica cada um, para voltar ao mesmo conjunto depois. Os de LogicMods, do UE4SS e do CPS não entram." />
+      <TextBlock Classes="muted wrap" Text="{l:Tr 'A profile saves which mods in ~mods are on and where each one is, so you can return to the same set later. LogicMods, UE4SS and CPS mods aren\'t included.'}" />
     </StackPanel>
     <ScrollViewer>
       <StackPanel Spacing="10">
@@ -25,12 +26,12 @@
           <StackPanel Spacing="10">
             <TextBlock Classes="wrap" Text="{Binding CurrentText}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBox Text="{Binding NewName}" Width="300" PlaceholderText="Nome do perfil" AutomationProperties.Name="Nome do perfil" />
-              <Button Classes="accent" Command="{Binding SaveCommand}">Guardar o conjunto de agora</Button>
+              <TextBox Text="{Binding NewName}" Width="300" PlaceholderText="{l:Tr 'Profile name'}" AutomationProperties.Name="{l:Tr 'Profile name'}" />
+              <Button Content="{l:Tr 'Save the current set'}" Classes="accent" Command="{Binding SaveCommand}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="16" IsVisible="{Binding HasClash}">
               <TextBlock Classes="warn" VerticalAlignment="Center" Text="{Binding Clash}" />
-              <CheckBox IsChecked="{Binding Replaces}">Guardar por cima dele</CheckBox>
+              <CheckBox Content="{l:Tr 'Save over it'}" IsChecked="{Binding Replaces}" />
             </StackPanel>
           </StackPanel>
         </Border>
@@ -41,11 +42,11 @@
               <TextBlock Text="{Binding LastSwitchTitle}" FontWeight="SemiBold" />
               <TextBlock Classes="muted small wrap" Text="{Binding LastSwitchText}" />
             </StackPanel>
-            <Button Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}">Desfazer…</Button>
+            <Button Content="{l:Tr 'Undo…'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
           </Grid>
         </Border>
 
-        <TextBlock Classes="muted wrap" IsVisible="{Binding IsEmpty}" Text="Nenhum perfil guardado ainda. Guarde o conjunto de agora, mude os mods como quiser e guarde o novo conjunto com outro nome: daí em diante, dá para trocar de um para o outro." />
+        <TextBlock Classes="muted wrap" IsVisible="{Binding IsEmpty}" Text="{l:Tr 'No profile saved yet. Save the current set, change the mods as you like and save the new set with another name: from then on, you can switch from one to the other.'}" />
         <ItemsControl ItemsSource="{Binding Profiles}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ProfileItem">
@@ -54,30 +55,30 @@
                   <StackPanel Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding !IsRenaming}">
                       <TextBlock Classes="subtitle" Text="{Binding Name}" />
-                      <Border Classes="tag" Margin="0" IsVisible="{Binding IsInUse}"><TextBlock Text="Em uso" /></Border>
+                      <Border Classes="tag" Margin="0" IsVisible="{Binding IsInUse}"><TextBlock Text="{l:Tr 'In use'}" /></Border>
                     </StackPanel>
-                    <TextBox Text="{Binding NewName}" IsVisible="{Binding IsRenaming}" Width="300" HorizontalAlignment="Left" AutomationProperties.Name="Nome novo do perfil" />
+                    <TextBox Text="{Binding NewName}" IsVisible="{Binding IsRenaming}" Width="300" HorizontalAlignment="Left" AutomationProperties.Name="{l:Tr 'New profile name'}" />
                     <TextBlock Classes="muted small" Text="{Binding Contents}" />
                     <TextBlock Classes="wrap" Text="{Binding Effect}" IsVisible="{Binding Effect, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <TextBlock Classes="warn" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <TextBlock Classes="warn" Text="{Binding MissingText}" IsVisible="{Binding MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <TextBlock Classes="warn" Text="{Binding ChangedText}" IsVisible="{Binding ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <TextBlock Classes="wrap" Text="Apagar este perfil? Os mods ficam onde estão." IsVisible="{Binding IsDeleting}" />
+                    <TextBlock Classes="wrap" Text="{l:Tr 'Delete this profile? The mods stay where they are.'}" IsVisible="{Binding IsDeleting}" />
                   </StackPanel>
                   <Panel Grid.Column="1" VerticalAlignment="Top" Margin="12,0,0,0">
                     <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsIdle}">
-                      <Button Classes="quiet" Command="{Binding StartRenamingCommand}">Mudar o nome</Button>
-                      <Button Classes="quiet" Command="{Binding StartDeletingCommand}">Apagar</Button>
-                      <Button Classes="accent" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}">Trocar…</Button>
-                      <Button Classes="accent" Command="{Binding UseCommand}" IsVisible="{Binding CanSearch}">Procurar o que falta…</Button>
+                      <Button Content="{l:Tr 'Rename'}" Classes="quiet" Command="{Binding StartRenamingCommand}" />
+                      <Button Content="{l:Tr 'Delete'}" Classes="quiet" Command="{Binding StartDeletingCommand}" />
+                      <Button Content="{l:Tr 'Switch…'}" Classes="accent" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" />
+                      <Button Content="{l:Tr 'Find what\'s missing…'}" Classes="accent" Command="{Binding UseCommand}" IsVisible="{Binding CanSearch}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsRenaming}">
-                      <Button Classes="quiet" Command="{Binding GoBackCommand}">Deixar como está</Button>
-                      <Button Classes="accent" Command="{Binding RenameCommand}">Guardar o nome</Button>
+                      <Button Content="{l:Tr 'Leave it as it is'}" Classes="quiet" Command="{Binding GoBackCommand}" />
+                      <Button Content="{l:Tr 'Save the name'}" Classes="accent" Command="{Binding RenameCommand}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsDeleting}">
-                      <Button Classes="quiet" Command="{Binding GoBackCommand}">Não apagar</Button>
-                      <Button Classes="accent" Command="{Binding DeleteCommand}">Apagar o perfil</Button>
+                      <Button Content="{l:Tr 'Don\'t delete'}" Classes="quiet" Command="{Binding GoBackCommand}" />
+                      <Button Content="{l:Tr 'Delete the profile'}" Classes="accent" Command="{Binding DeleteCommand}" />
                     </StackPanel>
                   </Panel>
                 </Grid>

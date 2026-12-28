@@ -28,15 +28,15 @@ public sealed record SharedFile(string Path, string Summary, bool HasConflicts)
     {
         switch (asset.Content)
         {
-            case ContentMatch.Identical: return "idêntico nos mods";
-            case ContentMatch.Different: return "cada um tem a sua versão do arquivo";
-            case ContentMatch.Unknown: return "não deu para comparar o conteúdo";
+            case ContentMatch.Identical: return Tr("identical in the mods");
+            case ContentMatch.Different: return Tr("each one has its own version of the file");
+            case ContentMatch.Unknown: return Tr("couldn't compare the content");
         }
         var outcome = asset.Outcome;
         var parts = new List<string>();
-        if (outcome.Automatic > 0) parts.Add(Counted.Of(outcome.Automatic, "mudança se junta sozinha", "mudanças se juntam sozinhas"));
-        if (outcome.Identical > 0) parts.Add(Counted.Of(outcome.Identical, "é igual nos mods", "são iguais nos mods"));
-        parts.Add(outcome.Conflicts.Count == 0 ? "nenhum conflito" : Counted.Of(outcome.Conflicts.Count, "conflito", "conflitos"));
+        if (outcome.Automatic > 0) parts.Add(Plural(outcome.Automatic, "{0} change merges by itself", "{0} changes merge by themselves"));
+        if (outcome.Identical > 0) parts.Add(Plural(outcome.Identical, "{0} is the same in the mods", "{0} are the same in the mods"));
+        parts.Add(outcome.Conflicts.Count == 0 ? Tr("no conflicts") : Plural(outcome.Conflicts.Count, "{0} conflict", "{0} conflicts"));
         return string.Join(", ", parts);
     }
 }
@@ -51,7 +51,7 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
 
     public IReadOnlyList<SharedFile> Files { get; } = [.. assets.Take(Visible).Select(a => new SharedFile(a))];
 
-    public string? More { get; } = assets.Count > Visible ? $"e mais {Counted.Of(assets.Count - Visible, "arquivo", "arquivos")}" : null;
+    public string? More { get; } = assets.Count > Visible ? Plural(assets.Count - Visible, "and {0} more file", "and {0} more files") : null;
 
     /// <summary>Todos os mods podem ir para um pacote e mudam valores, e não só arquivos inteiros, então um merge aproveita todos.</summary>
     public bool CanMerge { get; } = mods.All(m => m.IsMergeable)
@@ -60,11 +60,11 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
     public string Verdict { get; } = Judge(assets, mods, PrecedenceOf(mods, assets));
 
     /// <summary>Por que a frase não diz qual deles vale; nulo quando diz.</summary>
-    public string? Doubt { get; } = PrecedenceOf(mods, assets).Doubt is { } doubt ? $"Não dá para saber qual deles vale hoje: {doubt}." : null;
+    public string? Doubt { get; } = PrecedenceOf(mods, assets).Doubt is { } doubt ? Tr($"There's no way to know which of them wins now: {doubt}.") : null;
 
     /// <summary>Por que não há como juntar: algum dos mods fica em LogicMods. Nulo se nenhum fica.</summary>
     public string? Note { get; } = mods.Any(m => m.Kind == ModKind.LogicMod)
-        ? "Os mods de LogicMods são carregados pelo UE4SS e não entram em pacotes: aqui eles só são comparados pelo conteúdo."
+        ? Tr("LogicMods mods are loaded by UE4SS and don't go into packages: here they're only compared by their content.")
         : null;
 
     /// <summary>O mod que a frase diz para desligar, se o programa pode desligá-lo; nulo se não há um.</summary>
@@ -72,7 +72,7 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
 
     public bool CanTurnOff => _inTheWay is not null;
 
-    public string? TurnOffText => _inTheWay is null ? null : $"Desligar o {_inTheWay.Label}…";
+    public string? TurnOffText => _inTheWay is null ? null : Tr($"Turn off {_inTheWay.Label}…");
 
     [RelayCommand]
     private Task MergeAsync() => shell.MergeAsync(mods);
@@ -91,43 +91,47 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
     private static string Judge(IReadOnlyList<SharedAsset> assets, IReadOnlyList<ModPackage> mods, Precedence precedence)
     {
         var winner = precedence.Winner;
-        var only = winner is null ? "só um deles" : $"só o {winner.Label}";
+        var only = winner is null ? Tr("only one of them") : Tr($"only {winner.Label}");
         var others = winner is null ? [] : mods.Where(m => m.Id != winner.Id).ToList();
         var conflicts = assets.SelectMany(a => a.Outcome.Conflicts).ToList();
         if (conflicts.Count == 0)
         {
-            if (assets.Any(a => a.Outcome.Automatic > 0)) return $"Hoje {only} tem efeito nestes arquivos. Dá para juntar sem nenhum conflito.";
+            if (assets.Any(a => a.Outcome.Automatic > 0)) return Tr($"For now, {only} has an effect on these files. The mods can be merged without any conflict.");
             return winner is null
-                ? "Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar um deles por outra versão, a cópia do outro pode continuar valendo."
-                : $"Trazem exatamente o mesmo conteúdo: hoje tanto faz qual deles vale. Se você trocar {(others.Count == 1 ? $"o {others[0].Label}" : "outro deles")} por outra versão, a cópia do {winner.Label} continua valendo.";
+                ? Tr("They have exactly the same content, so for now it doesn't matter which of them wins. If you replace one of them with another version, the other one's copy may still win.")
+                : others.Count == 1
+                    ? Tr($"They have exactly the same content, so for now it doesn't matter which of them wins. If you replace {others[0].Label} with another version, the copy in {winner.Label} still wins.")
+                    : Tr($"They have exactly the same content, so for now it doesn't matter which of them wins. If you replace one of the others with another version, the copy in {winner.Label} still wins.");
         }
         if (conflicts.Any(c => c.Path.Export is not null))
         {
-            return $"Hoje {only} tem efeito nestes arquivos. Dá para juntar decidindo {Counted.Of(conflicts.Count, "conflito", "conflitos")}.";
+            return Plural(conflicts.Count, "For now, {1} has an effect on these files. The mods can be merged by deciding {0} conflict.", "For now, {1} has an effect on these files. The mods can be merged by deciding {0} conflicts.", only);
         }
         var unknown = assets.Any(a => a.Content == ContentMatch.Unknown);
         if (winner is null)
         {
             return unknown
-                ? "Só a versão de um deles aparece no jogo, e não deu para comparar o conteúdo de todos os arquivos. Para escolher qual vale, desligue o outro."
-                : "Só a versão de um deles aparece no jogo. Para escolher qual, desligue o outro.";
+                ? Tr("Only the version from one of them appears in the game, and the content of some files couldn't be compared. To choose which one wins, turn off the other.")
+                : Tr("Only the version from one of them appears in the game. To choose which one, turn off the other.");
         }
-        return $"Hoje aparece a versão do {winner.Label}{(unknown ? ", e não deu para comparar o conteúdo de todos os arquivos" : "")}. "
-            + (others.Count == 1 ? $"Para usar a do {others[0].Label}, desligue o {winner.Label}." : $"Para usar a de outro, desligue o {winner.Label}.");
+        var now = unknown
+            ? Tr($"The game now shows the version from {winner.Label}, and the content of some files couldn't be compared.")
+            : Tr($"The game now shows the version from {winner.Label}.");
+        return now + " " + (others.Count == 1 ? Tr($"To use the one from {others[0].Label}, turn off {winner.Label}.") : Tr($"To use another one, turn off {winner.Label}."));
     }
 }
 
 /// <summary>A matriz de sobreposição: que arquivos mais de um mod ligado traz, e de que mods.</summary>
 public sealed partial class SharedViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
 {
-    public override string Title => "Arquivos em comum";
+    public override string Title => Tr("Files in common");
 
     public ObservableCollection<SharedGroup> Groups { get; } = [];
 
     [ObservableProperty]
     public partial string Summary { get; set; } = "";
 
-    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Comparando os mods que trazem os mesmos arquivos…", async cancellation =>
+    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync(Tr("Comparing the mods that share files…"), async cancellation =>
     {
         if (refresh) await Kit.ScanAsync(true, cancellation);
         var report = await Kit.FindSharedAsync(cancellation);
@@ -138,7 +142,8 @@ public sealed partial class SharedViewModel(IShell shell, IModKit kit) : PageVie
         Groups.Clear();
         foreach (var group in groups) Groups.Add(group);
         Summary = Groups.Count == 0
-            ? "Nenhum arquivo é trazido por mais de um mod ligado."
-            : $"{Counted.Of(report.Assets.Count, "arquivo é trazido", "arquivos são trazidos")} por mais de um mod. Em cada um deles, o jogo usa só a versão de um dos mods e ignora as outras: {LoadOrder.Rule}.";
+            ? Tr("No file is in more than one active mod.")
+            : Plural(report.Assets.Count, "{0} file is in more than one mod. The game only uses the version from one of the mods and ignores the others: {1}.",
+                "{0} files are in more than one mod. For each of them, the game only uses the version from one of the mods and ignores the others: {1}.", LoadOrder.Rule);
     });
 }

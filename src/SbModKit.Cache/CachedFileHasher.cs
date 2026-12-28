@@ -10,7 +10,7 @@ public sealed class CachedFileHasher(CacheDatabase database, IFileHasher? inner 
     public async Task<string> Sha256Async(string path, CancellationToken cancellation = default)
     {
         var info = new FileInfo(Path.GetFullPath(path));
-        if (!info.Exists) throw new FileNotFoundException($"Arquivo não encontrado: {path}", path);
+        if (!info.Exists) throw new FileNotFoundException(Tr($"File not found: {path}"), path);
         var mtime = info.LastWriteTimeUtc.Ticks;
 
         await using var connection = database.Open();

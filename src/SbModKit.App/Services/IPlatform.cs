@@ -1,10 +1,14 @@
 using SbModKit.Install;
+using SbModKit.Workspace;
 
 namespace SbModKit.App.Services;
 
 /// <summary>O que as telas precisam do sistema: abrir o jogo, escolher arquivos, guardar a configuração e os erros.</summary>
 public interface IPlatform
 {
+    /// <summary>Os idiomas que há e o que o usuário escolheu, que fica guardado.</summary>
+    LanguageSetting Languages { get; }
+
     /// <param name="folder">Pasta do jogo; nula para detectar.</param>
     /// <param name="progress">Recebe um texto antes de cada etapa demorada, agora e nas operações seguintes.</param>
     Task<IModKit> OpenGameAsync(string? folder, IProgress<string> progress, CancellationToken cancellation);

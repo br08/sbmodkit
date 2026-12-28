@@ -25,7 +25,7 @@ internal static class KeyedSequence
             if (entry.Id is not null && left.Remove(entry.Id, out var node))
             {
                 if (node.Own() is { Kind: ChangeKind.Removed }) continue;
-                if (node.Items.Any(c => c.Kind == ChangeKind.Added)) throw new InvalidOperationException($"{node.Items[0].Path} já existe.");
+                if (node.Items.Any(c => c.Kind == ChangeKind.Added)) throw new InvalidOperationException(Tr($"{node.Items[0].Path} already exists."));
                 result.Append(entry with { Item = patch(entry.Item, node) });
             }
             else
@@ -43,14 +43,14 @@ internal static class KeyedSequence
         return result.ToList();
     }
 
-    internal static InvalidOperationException Missing(PathTree<Change> node) => new($"{node.All().First().Path} não existe no asset que está sendo editado.");
+    internal static InvalidOperationException Missing(PathTree<Change> node) => new(Tr($"{node.All().First().Path} doesn't exist in the asset being edited."));
 
     /// <summary>A mudança que troca, tira ou põe o elemento inteiro; nula se todas são dentro dele.</summary>
     internal static Change? Own(this PathTree<Change> node) => node switch
     {
         { Items: [] } => null,
         { Items: [var change], Children: [] } => change,
-        _ => throw new InvalidOperationException($"Há mais de uma mudança para {node.Items[0].Path}."),
+        _ => throw new InvalidOperationException(Tr($"There's more than one change for {node.Items[0].Path}.")),
     };
 
     /// <summary>
@@ -61,7 +61,7 @@ internal static class KeyedSequence
     {
         var rank = order.Items.Select((item, i) => (Id: (PathSegment)item.Source!, Rank: i)).ToDictionary(o => o.Id, o => o.Rank);
         var places = Enumerable.Range(0, entries.Count).Where(i => entries[i].Id is { } id && rank.ContainsKey(id)).ToList();
-        if (places.Count != rank.Count) throw new InvalidOperationException("A nova ordem cita elementos que a lista não tem.");
+        if (places.Count != rank.Count) throw new InvalidOperationException(Tr("The new order mentions elements that the list doesn't have."));
         var result = entries.ToList();
         foreach (var (place, entry) in places.Zip(places.Select(i => entries[i]).OrderBy(e => rank[e.Id!]))) result[place] = entry;
         return result;

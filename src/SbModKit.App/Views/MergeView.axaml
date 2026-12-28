@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
              xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.MergeView"
@@ -9,19 +10,19 @@
       <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
         <Grid ColumnDefinitions="*,Auto,Auto">
           <TextBlock Classes="title" Text="{Binding Title}" />
-          <Button Grid.Column="1" Classes="quiet" Command="{Binding AddFileCommand}" ToolTip.Tip="Juntar um mod que não está instalado: o zip, 7z ou rar, ou um dos arquivos dele">Adicionar arquivo…</Button>
-          <Button Grid.Column="2" Classes="icon" Margin="4,0,0,0" Command="{Binding ReloadCommand}" ToolTip.Tip="Ler a pasta de mods de novo" AutomationProperties.Name="Ler a pasta de mods de novo"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
+          <Button Content="{l:Tr 'Add file…'}" Grid.Column="1" Classes="quiet" Command="{Binding AddFileCommand}" ToolTip.Tip="{l:Tr 'Merge a mod that isn\'t installed: the zip, 7z or rar, or one of its files'}" />
+          <Button Grid.Column="2" Classes="icon" Margin="4,0,0,0" Command="{Binding ReloadCommand}" ToolTip.Tip="{l:Tr 'Read the mods folder again'}" AutomationProperties.Name="{l:Tr 'Read the mods folder again'}"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
         </Grid>
-        <TextBlock Classes="muted wrap" Text="Escolha os mods que mexem nos mesmos arquivos. O resultado é um pacote novo, com o que cada um muda; os mods originais continuam como estão." />
+        <TextBlock Classes="muted wrap" Text="{l:Tr 'Choose the mods that change the same files. The result is a new package, with what each one changes; the original mods stay as they are.'}" />
         <Grid ColumnDefinitions="*,Auto">
-          <TextBox PlaceholderText="Buscar pelo nome do mod ou do arquivo" Text="{Binding Query}" />
-          <CheckBox Grid.Column="1" IsChecked="{Binding ShowAll}" Margin="16,0,0,0">Mostrar também os que só trocam arquivos inteiros</CheckBox>
+          <TextBox PlaceholderText="{l:Tr 'Search by mod or file name'}" Text="{Binding Query}" />
+          <CheckBox Content="{l:Tr 'Also show the ones that only replace whole files'}" Grid.Column="1" IsChecked="{Binding ShowAll}" Margin="16,0,0,0" />
         </Grid>
       </StackPanel>
       <Border DockPanel.Dock="Bottom" Classes="footer">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Text="{Binding ChosenText}" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Classes="accent" Command="{Binding CompareCommand}">Comparar</Button>
+          <Button Content="{l:Tr 'Compare'}" Grid.Column="1" Classes="accent" Command="{Binding CompareCommand}" />
         </Grid>
       </Border>
       <ScrollViewer>
@@ -33,10 +34,10 @@
                   <WrapPanel>
                     <TextBlock Text="{Binding Item.Name}" VerticalAlignment="Center" Margin="0,0,10,0" />
                     <Border Classes="tag" Classes.off="{Binding Item.IsOff}" Margin="0,0,6,0"><TextBlock Text="{Binding Item.State}" /></Border>
-                    <Border Classes="tag" IsVisible="{Binding Item.IsMerge}" Margin="0" ToolTip.Tip="Pacote feito aqui, juntando outros mods">
+                    <Border Classes="tag" IsVisible="{Binding Item.IsMerge}" Margin="0" ToolTip.Tip="{l:Tr 'Package made here, by merging other mods'}">
                       <StackPanel Orientation="Horizontal" Spacing="5">
                         <PathIcon Data="{StaticResource MergeIcon}" Width="11" Height="11" Foreground="{DynamicResource TagTextBrush}" />
-                        <TextBlock Text="resultado de junção" FontSize="12" Foreground="{DynamicResource TagTextBrush}" />
+                        <TextBlock Text="{l:Tr 'merge result'}" FontSize="12" Foreground="{DynamicResource TagTextBrush}" />
                       </StackPanel>
                     </Border>
                   </WrapPanel>
@@ -53,20 +54,20 @@
 
     <DockPanel Margin="20,20,20,14" IsVisible="{Binding IsReviewing}">
       <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
-        <Button Classes="quiet" Command="{Binding BackCommand}">← Escolher outros mods</Button>
+        <Button Content="{l:Tr '← Choose other mods'}" Classes="quiet" Command="{Binding BackCommand}" />
         <TextBlock Classes="title" Text="{Binding Heading}" />
       </StackPanel>
       <Border DockPanel.Dock="Bottom" Classes="footer">
         <StackPanel Spacing="10">
           <StackPanel Spacing="4" IsVisible="{Binding HasClash}">
             <TextBlock Classes="warn wrap" Text="{Binding Clash}" />
-            <CheckBox IsChecked="{Binding Replaces}">Substituir o que está lá</CheckBox>
+            <CheckBox Content="{l:Tr 'Replace what\'s there'}" IsChecked="{Binding Replaces}" />
           </StackPanel>
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="wrap" Text="{Binding Progress}" VerticalAlignment="Center" Margin="0,0,16,0" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-              <TextBox Text="{Binding PackageName}" Width="250" ToolTip.Tip="O pacote aparece com este nome no programa e na pasta dele. Os arquivos levam também o final _P: sem ele, o jogo dá preferência aos outros mods." AutomationProperties.Name="Nome do pacote" />
-              <Button Classes="accent" Command="{Binding GenerateCommand}">Gerar pacote</Button>
+              <TextBox Text="{Binding PackageName}" Width="250" ToolTip.Tip="{l:Tr 'The package and its folder get this name. The files also end in _P: without it, the game prefers the other mods.'}" AutomationProperties.Name="{l:Tr 'Package name'}" />
+              <Button Content="{l:Tr 'Build package'}" Classes="accent" Command="{Binding GenerateCommand}" />
             </StackPanel>
           </Grid>
         </StackPanel>
@@ -88,7 +89,7 @@
 
           <Border Classes="card">
             <StackPanel Spacing="6">
-              <TextBlock Classes="subtitle" Text="Arquivos" />
+              <TextBlock Classes="subtitle" Text="{l:Tr 'Files'}" />
               <ItemsControl ItemsSource="{Binding Files}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SharedFile">
@@ -110,8 +111,8 @@
 
           <Border Classes="card" IsVisible="{Binding HasSuspects}">
             <StackPanel Spacing="6">
-              <TextBlock Classes="subtitle" Text="Mudanças suspeitas" />
-              <TextBlock Classes="muted wrap" Text="Mudanças que não parecem ser intenção do autor: um mod feito para uma versão anterior do jogo pode trazer de volta valores que a atualização mudou, e um mod pode citar shows ou arquivos que não existem. Ignorá-las deixa esses valores como estão no jogo." />
+              <TextBlock Classes="subtitle" Text="{l:Tr 'Suspicious changes'}" />
+              <TextBlock Classes="muted wrap" Text="{l:Tr 'Changes that don\'t seem to be what the author meant: a mod made for an earlier version of the game can bring back values that the update changed, and a mod can mention shows or files that don\'t exist. Ignoring them leaves those values as they are in the game.'}" />
               <ItemsControl ItemsSource="{Binding Suspects}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SuspectViewModel">
@@ -123,8 +124,8 @@
           </Border>
 
           <StackPanel Spacing="8" IsVisible="{Binding HasConflicts}">
-            <TextBlock Classes="subtitle" Text="Conflitos" />
-            <TextBlock Classes="muted wrap" Text="Os mods deixam estes valores de jeitos diferentes. Escolha qual vale em cada um, ou decida vários de uma vez:" />
+            <TextBlock Classes="subtitle" Text="{l:Tr 'Conflicts'}" />
+            <TextBlock Classes="muted wrap" Text="{l:Tr 'The mods set these values differently. Choose which one wins for each, or decide several at once:'}" />
             <ItemsControl ItemsSource="{Binding Rivals}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -135,7 +136,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Button Classes="quiet" Command="{Binding AcceptSuggestionsCommand}" IsVisible="{Binding HasSuggestions}">Aceitar as sugestões nos que faltam</Button>
+            <Button Content="{l:Tr 'Accept the suggestions for the rest'}" Classes="quiet" Command="{Binding AcceptSuggestionsCommand}" IsVisible="{Binding HasSuggestions}" />
             <ItemsControl ItemsSource="{Binding Conflicts}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:ConflictViewModel">
@@ -152,7 +153,7 @@
                                   <Border Classes="tag" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0"><TextBlock Text="{Binding Note}" /></Border>
                                 </StackPanel>
                                 <TextBlock Classes="wrap" Text="{Binding Text}" IsVisible="{Binding !IsTyped}" />
-                                <TextBox Text="{Binding Typed}" IsVisible="{Binding IsTyped}" PlaceholderText="Digite o valor" MinWidth="240" HorizontalAlignment="Left" />
+                                <TextBox Text="{Binding Typed}" IsVisible="{Binding IsTyped}" PlaceholderText="{l:Tr 'Type the value'}" MinWidth="240" HorizontalAlignment="Left" />
                               </StackPanel>
                             </RadioButton>
                           </DataTemplate>

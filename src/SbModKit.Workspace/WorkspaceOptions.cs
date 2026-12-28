@@ -38,6 +38,9 @@ public sealed record WorkspaceOptions
     [JsonConverter(typeof(JsonStringEnumConverter<DisableMethod>))]
     public DisableMethod? DisableMethod { get; init; }
 
+    /// <summary>O código do idioma da janela e da linha de comando, como <c>pt-BR</c>: veja <see cref="LanguageSetting"/>.</summary>
+    public string? Language { get; init; }
+
     /// <summary>A última escolha guardada; sem ela, o padrão.</summary>
     public static DisableMethod SavedDisableMethod => ReadSettings()?.DisableMethod ?? Install.DisableMethod.Move;
 
@@ -90,10 +93,12 @@ public sealed record WorkspaceOptions
     /// <summary>Guarda como desativar os mods que saem, sem mexer nas outras configurações.</summary>
     public static void SaveDisableMethod(DisableMethod method) => Save(o => o with { DisableMethod = method });
 
-    private static void Save(Func<WorkspaceOptions, WorkspaceOptions> change)
+    private static void Save(Func<WorkspaceOptions, WorkspaceOptions> change) => Save(SettingsPath, change);
+
+    internal static void Save(string path, Func<WorkspaceOptions, WorkspaceOptions> change)
     {
-        Directory.CreateDirectory(UserFolder.Location);
-        File.WriteAllText(SettingsPath, JsonSerializer.Serialize(change(ReadSettings() ?? new WorkspaceOptions()), new JsonSerializerOptions(JsonSerializerOptions.Web) { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, JsonSerializer.Serialize(change(ReadSettings(path) ?? new WorkspaceOptions()), new JsonSerializerOptions(JsonSerializerOptions.Web) { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
     }
 
     private static string? Pick(string? option, string variable, string? setting)
@@ -102,16 +107,19 @@ public sealed record WorkspaceOptions
         return value is null ? null : HostPath.FromUser(value);
     }
 
-    private static WorkspaceOptions? ReadSettings()
+    private static WorkspaceOptions? ReadSettings() => ReadSettings(SettingsPath);
+
+    /// <returns>Nulo se o arquivo não existe.</returns>
+    internal static WorkspaceOptions? ReadSettings(string path)
     {
-        if (!File.Exists(SettingsPath)) return null;
+        if (!File.Exists(path)) return null;
         try
         {
-            return JsonSerializer.Deserialize<WorkspaceOptions>(File.ReadAllText(SettingsPath), JsonSerializerOptions.Web);
+            return JsonSerializer.Deserialize<WorkspaceOptions>(File.ReadAllText(path), JsonSerializerOptions.Web);
         }
         catch (JsonException e)
         {
-            throw new WorkspaceException($"{SettingsPath} não é um JSON válido: {e.Message}");
+            throw new WorkspaceException(Tr($"{path} isn't valid JSON: {e.Message}"));
         }
     }
 }

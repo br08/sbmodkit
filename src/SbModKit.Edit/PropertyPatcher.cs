@@ -75,7 +75,7 @@ internal sealed class PropertyPatcher(UAsset asset)
                 p.IsZero = p.Value is null && !isElement;
                 break;
             default:
-                throw new InvalidOperationException($"{changes.All().First().Path} fica dentro de um {property.PropertyType}, que não tem partes.");
+                throw new InvalidOperationException(Tr($"{changes.All().First().Path} is inside a {property.PropertyType}, which has no parts."));
         }
     }
 
@@ -88,7 +88,7 @@ internal sealed class PropertyPatcher(UAsset asset)
 
     private void PatchMap(MapPropertyData map, PathTree<Change> changes)
     {
-        var ids = ListAligner.Identify((MapNode)AssetTreeReader.ReadProperty(map)) ?? throw new InvalidOperationException($"As chaves de {changes.All().First().Path} não são valores simples.");
+        var ids = ListAligner.Identify((MapNode)AssetTreeReader.ReadProperty(map)) ?? throw new InvalidOperationException(Tr($"The keys of {changes.All().First().Path} aren't simple values."));
         var entries = KeyedSequence.Apply(
             [.. map.Value], ids, changes,
             (entry, inner) => KeyValuePair.Create(entry.Key, PatchElement(entry.Value, inner)),

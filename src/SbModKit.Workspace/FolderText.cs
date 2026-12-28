@@ -8,7 +8,7 @@ namespace SbModKit.Workspace;
 public static class FolderText
 {
     /// <summary>O que acontece com os arquivos, dito antes de confirmar.</summary>
-    public const string Promise = "Nenhum arquivo é apagado nem muda de nome: só a pasta em que eles ficam. Isso pode ser desfeito.";
+    public static string Promise => Tr("No files are deleted or renamed: only the folder they're in changes. This can be undone.");
 
     /// <summary>De que pasta para que pasta, uma vez cada: "9_Trajes → Trajes da Eve".</summary>
     public static IReadOnlyList<string> Lines(SwitchPlan plan, GameLayout game) =>
@@ -16,8 +16,9 @@ public static class FolderText
 
     /// <summary>"O nome do 00_Merged_P mudou para Tudo junto, e o da pasta também", "As pastas de 3 mods mudaram de nome".</summary>
     public static string Done(SwitchRecord record, ModNames names) => record.Rename is { } rename
-        ? $"O nome do {rename.File} mudou para {rename.To ?? names.Of(rename.File)}, e o da pasta dele também"
-        : record.Mods.Count == 1 ? $"A pasta do {names.Of(record.Mods[0].Mod)} mudou de nome" : $"As pastas de {record.Mods.Count} mods mudaram de nome";
+        ? Tr($"{rename.File} is now called {rename.To ?? names.Of(rename.File)}, and so is its folder")
+        : record.Mods is [var only] ? Tr($"The folder of {names.Of(only.Mod)} was renamed")
+        : Tr($"The folders of {record.Mods.Count} mods were renamed");
 
     private static string LineOf(GameLayout game, InstallStep move)
     {
@@ -27,7 +28,7 @@ public static class FolderText
         // O fim do caminho é igual nos dois: só a primeira pasta muda.
         var same = 0;
         while (same < from.Length && same < to.Length && from[^(same + 1)] == to[^(same + 1)]) same++;
-        var before = same == from.Length ? "sem pasta" : string.Join('/', from[..^same]);
-        return $"{before} → {string.Join('/', to[..^same])}{(isOff ? ", em ~mods_disabled" : "")}";
+        var line = $"{(same == from.Length ? Tr("no folder") : string.Join('/', from[..^same]))} → {string.Join('/', to[..^same])}";
+        return isOff ? Tr($"{line}, in ~mods_disabled") : line;
     }
 }

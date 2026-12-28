@@ -29,13 +29,21 @@ public sealed class ModDeleter(
         if (!mods.Any(m => m.Fingerprint == mod.Fingerprint && !m.Files.Intersect(mod.Files, StringComparer.OrdinalIgnoreCase).Any()))
         {
             var merges = mods.Where(m => m.GeneratedAs == PackageKind.Merge && m.MadeFrom.Any(i => i.Fingerprint == mod.Fingerprint)).Select(m => m.Label).ToList();
-            if (merges.Count == 1) notes.Add($"O {merges[0]} foi feito com ele e continua funcionando, mas desfazer essa junção não o traz mais de volta.");
-            if (merges.Count > 1) notes.Add($"{merges.Count} pacotes foram feitos com ele e continuam funcionando, mas desfazer essas junções não o traz mais de volta: {ToggleText.Some(merges)}.");
+            if (merges.Count > 0)
+            {
+                notes.Add(Plural(
+                    merges.Count, "{1} was made with it and still works, but undoing that merge no longer brings it back.",
+                    "{0} packages were made with it and still work, but undoing those merges no longer brings it back: {1}.", ToggleText.Some(merges)));
+            }
             var saved = profiles.All().Where(p => p.Mods.Any(m => m.IsOn && m.Fingerprint == mod.Fingerprint)).Select(p => p.Name).ToList();
-            if (saved.Count == 1) notes.Add($"O perfil {saved[0]} tem este mod ligado. Ao trocar para esse perfil, ele vai faltar.");
-            if (saved.Count > 1) notes.Add($"{saved.Count} perfis têm este mod ligado: {ToggleText.Some(saved)}. Ao trocar para um deles, ele vai faltar.");
+            if (saved.Count > 0)
+            {
+                notes.Add(Plural(
+                    saved.Count, "The profile {1} has this mod on. When you switch to that profile, it will be missing.",
+                    "{0} profiles have this mod on: {1}. When you switch to one of them, it will be missing.", ToggleText.Some(saved)));
+            }
         }
-        if (IsInLastSwitch(mod)) notes.Add("Este mod faz parte da última mudança dos mods ligados. Sem ele, essa mudança não pode mais ser desfeita na tela Perfis.");
+        if (IsInLastSwitch(mod)) notes.Add(Tr("This mod is part of the last change to the active mods. Without it, that change can no longer be undone on the Profiles screen."));
         return new DeletePreview(mod, plan, notes);
     }
 

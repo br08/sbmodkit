@@ -5,7 +5,10 @@ using YamlDotNet.Serialization.NamingConventions;
 
 namespace SbModKit.Knowledge;
 
-/// <summary>O que se sabe sobre as tabelas do jogo, lido dos arquivos de <c>knowledge/</c>.</summary>
+/// <summary>
+/// O que se sabe sobre as tabelas do jogo, lido dos arquivos de <c>knowledge/</c>. Os textos deles são em inglês, como os do
+/// código, e são traduzidos só quando alguém os lê: a base continua aberta quando o usuário troca de idioma.
+/// </summary>
 public sealed class KnowledgeBase
 {
     private readonly IReadOnlyList<KnownGroup> _groups;
@@ -62,23 +65,23 @@ public sealed class KnowledgeBase
 
     /// <summary>Etiquetas da tabela e as que reconhecem algum dos nomes.</summary>
     public IEnumerable<string> TagsOf(string table, IReadOnlyList<string> names) =>
-        _tags.Where(t => names.Any(n => t.Patterns.Any(p => p.Matches(table, n)))).Select(t => t.Tag)
+        _tags.Where(t => names.Any(n => t.Patterns.Any(p => p.Matches(table, n)))).Select(t => Language.Current.Translate(t.Tag))
             .Concat(Catalog.Table(table)?.Tags ?? [])
             .Distinct(StringComparer.OrdinalIgnoreCase);
 
     private static T Read<T>(string directory, string name)
     {
         var path = Path.Combine(directory, name);
-        if (!File.Exists(path)) throw new KnowledgeException($"Não encontrei {path}.");
+        if (!File.Exists(path)) throw new KnowledgeException(Tr($"Couldn't find {path}."));
         try
         {
             using var reader = File.OpenText(path);
             return new DeserializerBuilder().WithNamingConvention(CamelCaseNamingConvention.Instance).Build().Deserialize<T>(reader)
-                ?? throw new KnowledgeException($"{path} está vazio.");
+                ?? throw new KnowledgeException(Tr($"{path} is empty."));
         }
         catch (YamlException e)
         {
-            throw new KnowledgeException($"{path}, linha {e.Start.Line}: {e.InnerException?.Message ?? e.Message}", e);
+            throw new KnowledgeException(Tr($"{path}, line {e.Start.Line}: {e.InnerException?.Message ?? e.Message}"), e);
         }
     }
 

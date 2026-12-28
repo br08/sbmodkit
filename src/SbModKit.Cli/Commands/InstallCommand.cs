@@ -12,24 +12,24 @@ internal static class InstallCommand
 {
     public static Command CreateInstall()
     {
-        var package = new Argument<string>("pacote") 
+        var package = new Argument<string>(Tr("package"))
         {
-            Description = "Nome do pacote na pasta de saída, ou o caminho da pasta dele. Ou um arquivo baixado (zip, 7z ou rar): o caminho dele, ou o nome na pasta de downloads. Para um só dos mods do arquivo, ponha o nome no fim: Cabelos.zip/Azul_P.",
+            Description = Tr("Name of the package in the output folder, or the path of its folder. Or a downloaded file (zip, 7z or rar): its path, or its name in the downloads folder. For just one of the mods in the file, put the name at the end: Hair.zip/Blue_P."),
         };
-        var mod = new Option<string[]>("--mod") { Description = "Num arquivo baixado com mais de um mod, qual instalar: o nome ou o caminho dentro do arquivo. Pode repetir.", HelpName = "mod", AllowMultipleArgumentsPerToken = true };
-        var all = new Option<bool>("--all") { Description = "Num arquivo baixado com mais de um mod, instala todos os que ainda não estão instalados." };
-        var disable = new Option<string[]>("--disable") { Description = "Outro mod instalado que deve sair. Os que o pacote junta já saem sozinhos. Pode repetir.", HelpName = "mod", AllowMultipleArgumentsPerToken = true };
+        var mod = new Option<string[]>("--mod") { Description = Tr("In a downloaded file with more than one mod, which one to install: its name or its path inside the file. Can be repeated."), HelpName = "mod", AllowMultipleArgumentsPerToken = true };
+        var all = new Option<bool>("--all") { Description = Tr("In a downloaded file with more than one mod, installs all the ones that aren't installed yet.") };
+        var disable = new Option<string[]>("--disable") { Description = Tr("Another installed mod to take out. The ones that the package merges are taken out anyway. Can be repeated."), HelpName = "mod", AllowMultipleArgumentsPerToken = true };
         var method = new Option<DisableMethod>("--disable-method")
         {
-            Description = "Como os mods que saem deixam de valer: move (vão para ~mods_disabled, o padrão), rename (ficam onde estão, com .disabled no nome) ou zip (viram um zip na mesma pasta; os originais só saem depois que o zip é relido e conferido).",
+            Description = Tr("How the mods are taken out: move (they go to ~mods_disabled, the default), rename (they stay where they are, with .disabled in the name) or zip (they become a zip in the same folder; the originals are only removed once the zip is read back and checked)."),
             HelpName = "move|rename|zip",
         };
         var backup = new Option<string?>("--backup")
         {
-            Description = "Numa reinstalação, manda para esta pasta a versão do pacote que já está instalada, antes de apagá-la de ~mods. O plano avisa quando ela não existe em nenhum outro lugar.",
-            HelpName = "pasta",
+            Description = Tr("When reinstalling, saves to this folder a copy of the version that's already installed, before deleting it from ~mods. The plan warns when it doesn't exist anywhere else."),
+            HelpName = Tr("folder"),
         };
-        var command = new Command("install", "Põe um pacote gerado em ~mods e tira os mods que ele substitui, ou instala mods de um arquivo baixado. Mostra o plano e pede confirmação.") { package, mod, all, disable, method, backup, Confirmation.Option };
+        var command = new Command("install", Tr("Puts a package you built in ~mods and takes out the mods it replaces, or installs mods from a downloaded file. Shows the plan and asks for confirmation.")) { package, mod, all, disable, method, backup, Confirmation.Option };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var mods = new List<ModPackage>();
@@ -38,34 +38,39 @@ internal static class InstallCommand
             var chosen = parse.GetValue(mod) ?? [];
             if (workspace.FindDownload(parse.GetRequiredValue(package)) is var (archive, inside))
             {
-                if (backupFolder is not null) throw new WorkspaceException("--backup só vale para a versão anterior de um pacote. Um mod instalado só sai se você pedir, com --disable, e aí nada dele é apagado.");
+                if (backupFolder is not null) throw new WorkspaceException(Tr("--backup only applies to the previous version of a package. An installed mod is only taken out if you ask for it, with --disable, and then none of its files are deleted."));
                 return await InstallDownloadAsync(workspace, parse, archive, inside is null ? chosen : [inside, .. chosen], parse.GetValue(all), mods, parse.GetValue(method), cancellation);
             }
-            if (chosen.Length > 0 || parse.GetValue(all)) throw new WorkspaceException($"--mod e --all só valem para um arquivo baixado, e não achei \"{parse.GetRequiredValue(package)}\" {(workspace.DownloadsDirectory is { } folder ? $"em {folder}" : "")}.");
+            if (chosen.Length > 0 || parse.GetValue(all))
+            {
+                throw new WorkspaceException(workspace.DownloadsDirectory is { } folder
+                    ? Tr($"--mod and --all only apply to a downloaded file, and \"{parse.GetRequiredValue(package)}\" wasn't found in {folder}.")
+                    : Tr($"--mod and --all only apply to a downloaded file, and \"{parse.GetRequiredValue(package)}\" wasn't found."));
+            }
             var preview = await workspace.PlanInstallAsync(parse.GetRequiredValue(package), mods, parse.GetValue(method), backupFolder, cancellation);
 
-            AnsiConsole.MarkupLineInterpolated($"Instalar [bold]{preview.Plan.Package}[/] em {workspace.Game.Mods}");
+            Say.Line($"Install [bold]{preview.Plan.Package}[/] in {workspace.Game.Mods}");
             Print(preview.Plan, workspace.Game);
             if (preview.Plan.UniqueFiles.Count > 0)
             {
-                AnsiConsole.MarkupLineInterpolated($"[yellow]Atenção:[/] a versão de {preview.Plan.Package} instalada hoje não existe em nenhum outro lugar. Com a nova, ela é apagada de ~mods e se perde. Para guardá-la antes: --backup <pasta>");
+                Say.Line($"[yellow]Warning:[/] the version of {preview.Plan.Package} that's installed now doesn't exist anywhere else. With the new one, it's deleted from ~mods and lost. To save it first: --backup <folder>");
             }
-            foreach (var mod in preview.NotInstalled) AnsiConsole.MarkupLineInterpolated($"  [grey]{mod} faz parte do pacote e não está instalado[/]");
+            foreach (var mod in preview.NotInstalled) Say.Line($"  [grey]{mod} is part of the package and isn't installed[/]");
             foreach (var mod in preview.Overlapping)
             {
                 var precedence = preview.Against(mod);
                 var effect = precedence.Winner is null
-                    ? $"em cada um deles só um dos dois teria efeito, e não dá para saber qual: {precedence.Doubt}"
+                    ? Tr($"in each of them only one of the two would have an effect, and there's no way to tell which: {precedence.Doubt}")
                     : precedence.Winner.Id == mod.Id
-                        ? "nesses arquivos valeria ele, e não o pacote"
-                        : "nesses arquivos valeria o pacote, e o que ele muda neles deixaria de ter efeito";
-                AnsiConsole.MarkupLineInterpolated($"[red]![/] {mod.Id} continua ligado e traz arquivos que também estão no pacote; {effect}. Para tirá-lo: --disable \"{mod.Name}\"");
+                        ? Tr("for these files the game would use it, and not the package")
+                        : Tr("for these files the game would use the package, and what the mod changes in them would no longer have an effect");
+                Say.Line($"[red]![/] {mod.Id} is still on and has files that are also in the package; {effect}. To take it out: --disable \"{mod.Name}\"");
             }
             foreach (var note in preview.MissingNeeds) AnsiConsole.MarkupLineInterpolated($"[red]![/] {note}");
             if (!await Confirmation.IsGivenAsync(parse, preview.Plan.Code, Promise(preview.Plan), cancellation)) return CliContext.NeedsDecision;
 
             workspace.Install(preview.Plan, preview.Plan.Code);
-            AnsiConsole.MarkupLine("[green]Instalado.[/] Para desfazer:");
+            Say.Line("[green]Installed.[/] To undo it:");
             CliContext.WriteUnwrapped("  " + Installer.RollbackCommand(preview.Plan.Package));
             PrintKept(preview.Plan.EmptyFolders.Where(Directory.Exists), workspace.Game);
             return CliContext.Ok;
@@ -79,24 +84,25 @@ internal static class InstallCommand
         var mods = Choose(await workspace.InspectDownloadAsync(archive, cancellation), names, all);
         var preview = await workspace.PlanDownloadAsync(archive, [.. mods.Select(m => m.Mod.Id)], disable, method, cancellation);
 
-        AnsiConsole.MarkupLineInterpolated($"Instalar {MergeReport.Count(mods.Count, "mod", "mods")} de [bold]{Path.GetFileName(archive)}[/]");
+        Say.Plural(mods.Count, "Install {0} mod from [bold]{1}[/]", "Install {0} mods from [bold]{1}[/]", Path.GetFileName(archive));
         Print(preview.Plan, workspace.Game);
         foreach (var (rival, precedence, isOtherVersion) in preview.Rivals)
         {
             var effect = precedence switch
             {
-                null => "não traz nenhum dos arquivos deste, e os dois valeriam",
-                { Winner: null } => $"traz arquivos em comum, e não dá para saber qual dos dois valeria neles: {precedence.Doubt}",
-                { Winner: { } winner } when winner.Id == rival.Id => "traz arquivos em comum, e nesses arquivos valeria ele, e não o mod baixado",
-                _ => "traz arquivos em comum, e nesses arquivos valeria o mod baixado",
+                null => Tr("it has no files in common with this one, and both would work"),
+                { Winner: null } => Tr($"it has files in common, and there's no way to tell which of the two the game would use for them: {precedence.Doubt}"),
+                { Winner: { } winner } when winner.Id == rival.Id => Tr("it has files in common, and for those files the game would use it, and not the downloaded mod"),
+                _ => Tr("it has files in common, and for those files the game would use the downloaded mod"),
             };
-            AnsiConsole.MarkupLineInterpolated($"[red]![/] {rival.Id} continua ligado; {(isOtherVersion ? "é outra versão de um dos mods que entram, " : "")}{effect}. Para desligá-lo: --disable \"{rival.Id}\"");
+            if (isOtherVersion) Say.Line($"[red]![/] {rival.Id} is still on; it's another version of one of the mods coming in, {effect}. To turn it off: --disable \"{rival.Id}\"");
+            else Say.Line($"[red]![/] {rival.Id} is still on; {effect}. To turn it off: --disable \"{rival.Id}\"");
         }
         foreach (var note in preview.Notes) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {note}");
-        if (!await Confirmation.IsGivenAsync(parse, preview.Plan.Code, preview.Plan.Disabled.Count == 0 ? "Nenhum mod instalado muda: os arquivos do download só são copiados." : Promise(preview.Plan), cancellation)) return CliContext.NeedsDecision;
+        if (!await Confirmation.IsGivenAsync(parse, preview.Plan.Code, preview.Plan.Disabled.Count == 0 ? Tr("No installed mod changes: the downloaded files are only copied.") : Promise(preview.Plan), cancellation)) return CliContext.NeedsDecision;
 
         workspace.Install(preview.Plan, preview.Plan.Code);
-        AnsiConsole.MarkupLine("[green]Instalado.[/] Para desfazer:");
+        Say.Line("[green]Installed.[/] To undo it:");
         CliContext.WriteUnwrapped("  " + Installer.RollbackCommand(preview.Plan.Package));
         PrintKept(preview.Plan.EmptyFolders.Where(Directory.Exists), workspace.Game);
         return CliContext.Ok;
@@ -109,18 +115,18 @@ internal static class InstallCommand
     internal static IReadOnlyList<InspectedMod> Choose(InspectedDownload inspected, IReadOnlyList<string> names, bool all)
     {
         var file = Path.GetFileName(inspected.Download.File);
-        if (inspected.Mods.Count == 0) throw new WorkspaceException($"Não há nenhum mod em \"{file}\": {inspected.Download.Note}");
+        if (inspected.Mods.Count == 0) throw new WorkspaceException(Tr($"There are no mods in \"{file}\": {inspected.Download.Note}"));
         if (names.Count > 0)
         {
-            if (all) throw new WorkspaceException("Use --all ou diga quais são os mods, e não os dois.");
+            if (all) throw new WorkspaceException(Tr("Use --all or say which mods, not both."));
             return [.. names.Select(Find).DistinctBy(m => m.Mod.Id)];
         }
         if (all)
         {
             var possible = inspected.Mods.Where(m => m.Obstacle is null).ToList();
-            return possible.Count > 0 ? possible : throw new WorkspaceException($"Não há o que instalar de \"{file}\":\n" + string.Join('\n', inspected.Mods.Select(m => $"  O {m.Mod.Name} {m.Obstacle}")));
+            return possible.Count > 0 ? possible : throw new WorkspaceException(Tr($"There's nothing to install from \"{file}\":\n") + string.Join('\n', inspected.Mods.Select(m => "  " + m.Obstacle)));
         }
-        return inspected.Mods.Count == 1 ? inspected.Mods : throw new WorkspaceException($"Há {inspected.Mods.Count} mods em \"{file}\". Diga quais instalar, com --mod <nome> para cada um, ou use --all:\n{List(inspected.Mods)}");
+        return inspected.Mods.Count == 1 ? inspected.Mods : throw new WorkspaceException(Tr($"There are {inspected.Mods.Count} mods in \"{file}\". Say which ones to install, with --mod <name> for each one, or use --all:\n{List(inspected.Mods)}"));
 
         InspectedMod Find(string name)
         {
@@ -129,8 +135,8 @@ internal static class InstallCommand
             return mods.Count switch
             {
                 1 => mods[0],
-                0 => throw new WorkspaceException($"Não há nenhum mod \"{name}\" em \"{file}\". Os que há são:\n{List(inspected.Mods)}"),
-                _ => throw new WorkspaceException($"\"{name}\" corresponde a mais de um mod de \"{file}\":\n{List(mods)}"),
+                0 => throw new WorkspaceException(Tr($"There's no mod \"{name}\" in \"{file}\". These are the ones in it:\n{List(inspected.Mods)}")),
+                _ => throw new WorkspaceException(Tr($"\"{name}\" matches more than one mod in \"{file}\":\n{List(mods)}")),
             };
         }
 
@@ -139,21 +145,21 @@ internal static class InstallCommand
 
     public static Command CreateRollback()
     {
-        var record = new Argument<string?>("pacote")
+        var record = new Argument<string?>(Tr("package"))
         {
-            Description = "Nome do pacote, ou do arquivo baixado: desfaz a instalação mais recente dele. Também aceita o caminho do registro da instalação. Sem isto, lista as instalações feitas.",
+            Description = Tr("Name of the package, or of the downloaded file: undoes its most recent installation. Also accepts the path of the installation record. Without it, lists the installations made."),
             Arity = ArgumentArity.ZeroOrOne,
         };
         var deletePackage = new Option<bool>("--delete-package")
         {
-            Description = "Apaga também o pacote da pasta de saída. Só vale se ela ainda guarda a versão instalada; sem ele, as escolhas com que o pacote foi feito se perdem.",
+            Description = Tr("Also deletes the package from the output folder. Only applies if the folder still has the installed version; once it's deleted, the choices that the package was made with are lost."),
         };
         var backup = new Option<string?>("--backup")
         {
-            Description = "Guarda nesta pasta uma cópia da versão instalada do pacote antes de apagá-la de ~mods. Útil quando ela não existe em nenhum outro lugar; o plano avisa.",
-            HelpName = "pasta",
+            Description = Tr("Saves a copy of the installed version of the package in this folder before deleting it from ~mods. Useful when it doesn't exist anywhere else; the plan warns about it."),
+            HelpName = Tr("folder"),
         };
-        var command = new Command("rollback", "Desfaz uma instalação: o que ela copiou é apagado do jogo, os mods que ela tirou voltam, e saem as pastas que ela criou e que ficaram vazias.") { record, deletePackage, backup, Confirmation.Option };
+        var command = new Command("rollback", Tr("Undoes an installation: what it copied is deleted from the game, the mods it took out return, and the folders that it created and that were left empty are removed.")) { record, deletePackage, backup, Confirmation.Option };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             if (parse.GetValue(record) is not { } argument)
@@ -164,29 +170,29 @@ internal static class InstallCommand
             var path = workspace.Installer.FindRecord(HostPath.FromUser(argument));
             var backupFolder = parse.GetValue(backup) is { } given ? HostPath.FromUser(given) : null;
             var plan = workspace.Installer.PlanRollback(path, parse.GetValue(deletePackage), backupFolder);
-            AnsiConsole.MarkupLineInterpolated($"Desfazer a instalação de [bold]{plan.Package}[/] feita em {InstallRecord.Load(path).StartedAt:yyyy-MM-dd HH:mm}");
+            Say.Line($"Undo the installation of [bold]{plan.Package}[/] made on {InstallRecord.Load(path).StartedAt:yyyy-MM-dd HH:mm}");
             Print(plan, workspace.Game);
-            if (plan.DownloadLoss is { } loss) AnsiConsole.MarkupLineInterpolated($"[yellow]Atenção:[/] {loss} Para guardar uma cópia antes: --backup <pasta>");
+            if (plan.DownloadLoss is { } loss) Say.Line($"[yellow]Warning:[/] {loss} To save a copy first: --backup <folder>");
             else if (plan.UniqueFiles.Count > 0)
             {
-                AnsiConsole.MarkupLineInterpolated($"[yellow]Atenção:[/] a versão instalada de {plan.Package} não existe em nenhum outro lugar, nem na pasta de saída. Desfeita a instalação, ela se perde. Para guardar uma cópia antes: --backup <pasta>");
+                Say.Line($"[yellow]Warning:[/] the installed version of {plan.Package} doesn't exist anywhere else, not even in the output folder. Once the installation is undone, it's lost. To save a copy first: --backup <folder>");
             }
             if (plan.MissingFiles.Count > 0)
             {
-                AnsiConsole.MarkupLineInterpolated($"[yellow]Atenção:[/] a versão anterior de {plan.Package} não volta para ~mods, porque não ficou uma cópia dela, ou a que ficou mudou.");
+                Say.Line($"[yellow]Warning:[/] the previous version of {plan.Package} won't go back to ~mods, because no copy of it was kept, or the one that was kept has changed.");
             }
             if (!await Confirmation.IsGivenAsync(parse, plan.Code, Promise(plan), cancellation)) return CliContext.NeedsDecision;
             var result = workspace.Installer.Rollback(path, plan.Code, plan.PackageFiles.Count > 0, backupFolder);
-            AnsiConsole.MarkupLine("[green]Desfeito.[/]");
+            Say.Line("[green]Undone.[/]");
             PrintKept(plan.EmptyFolders.Except(result.RemovedFolders, StringComparer.OrdinalIgnoreCase), workspace.Game);
             if (result.UndeletedFiles.Count > 0)
             {
-                AnsiConsole.MarkupLineInterpolated($"[yellow]Não consegui apagar estes arquivos, que mudaram depois do plano ou estão em uso; o jogo não os lê, e você pode apagá-los à mão:[/]");
+                Say.Line("[yellow]Couldn't delete these files, which changed after the plan or are in use; the game doesn't read them, and you can delete them by hand:[/]");
                 foreach (var file in result.UndeletedFiles) CliContext.WriteUnwrapped("  " + file);
             }
             else if (plan.PackageFolder is { } folder && plan.PackageFiles.Count == 0)
             {
-                AnsiConsole.MarkupLineInterpolated($"[grey]O pacote continua em {folder}. Para apagá-lo também, desfaça com --delete-package.[/]");
+                Say.Line($"[grey]The package is still in {folder}. To delete it too, undo with --delete-package.[/]");
             }
             return CliContext.Ok;
         });
@@ -196,19 +202,21 @@ internal static class InstallCommand
     private static void List(Installer installer)
     {
         var records = installer.Records();
-        if (records.Count == 0) AnsiConsole.MarkupLine("Nenhuma instalação foi feita pelo SBModKit.");
+        if (records.Count == 0) Say.Line("No installation was made by SBModKit.");
         foreach (var (path, record) in records)
         {
             var state = record switch
             {
-                { UndoneAt: { } undone } => $"desfeita em {undone:yyyy-MM-dd HH:mm}",
-                { FinishedAt: null } => "interrompida",
-                _ => "em uso",
+                { UndoneAt: { } undone } => Tr($"undone on {undone:yyyy-MM-dd HH:mm}"),
+                { FinishedAt: null } => Tr("interrupted"),
+                _ => Tr("in use"),
             };
-            AnsiConsole.MarkupLineInterpolated($"[bold]{record.Package}[/]{(record.Archive is null ? "" : " (mods baixados)")}, {record.StartedAt:yyyy-MM-dd HH:mm} ({state}); tirou {(record.Disabled.Count == 0 ? "nenhum mod" : string.Join(", ", record.Disabled))}");
+            var taken = record.Disabled.Count == 0 ? Tr("no mods") : string.Join(", ", record.Disabled);
+            if (record.Archive is null) Say.Line($"[bold]{record.Package}[/], {record.StartedAt:yyyy-MM-dd HH:mm} ({state}); took out {taken}");
+            else Say.Line($"[bold]{record.Package}[/] (downloaded mods), {record.StartedAt:yyyy-MM-dd HH:mm} ({state}); took out {taken}");
             CliContext.WriteUnwrapped("  " + path);
         }
-        if (records.Any(r => r.Record.UndoneAt is null)) AnsiConsole.WriteLine("Para desfazer a mais recente de um pacote ou download: sbmod rollback <nome>");
+        if (records.Any(r => r.Record.UndoneAt is null)) AnsiConsole.WriteLine(Tr("To undo the most recent one of a package or download: sbmod rollback <name>"));
     }
 
     /// <summary>Um bloco por mod, com o que acontece com os arquivos dele: de onde saem e para onde vão.</summary>
@@ -222,9 +230,9 @@ internal static class InstallCommand
             var (from, to) = (InstallPlan.FolderOf(group.Select(s => s.Source)), group.Key.Kind == StepKind.Copy ? InstallPlan.FolderOf(group.Select(s => s.Target)) : "");
             var lost = group.Count(s => plan.UniqueFiles.Contains(s.Source));
             var (verb, detail) = group.Key.Kind == StepKind.Copy
-                ? ("copia", plan.IsUndo ? $"{Show(from)} → {Show(to)}" : $"para {Show(to)}")
-                : ("apaga", $"{Show(from)}{(lost == 0 ? "" : lost == 1 ? "; de 1 deles não há outra cópia igual" : $"; de {lost} deles não há outra cópia igual")}");
-            AnsiConsole.MarkupLineInterpolated($"  {verb,-8} [bold]{group.Key.Mod}[/] ({(group.Count() == 1 ? "1 arquivo" : $"{group.Count()} arquivos")}): {detail}");
+                ? (Tr("copy##in a plan"), plan.IsUndo ? $"{Show(from)} → {Show(to)}" : Tr($"to {Show(to)}"))
+                : (Tr("delete##in a plan"), lost == 0 ? Show(from) : Plural(lost, "{1}; {0} of them has no other identical copy", "{1}; {0} of them have no other identical copy", Show(from)));
+            Step(verb, group.Key.Mod, group.Count(), detail);
         }
         foreach (var group in plan.Steps.Except(ofDownload).GroupBy(s => (s.Mod, s.Kind, From: Path.GetDirectoryName(s.Source)!, To: s.Target.Length == 0 ? "" : Path.GetDirectoryName(s.Target)!)))
         {
@@ -232,34 +240,40 @@ internal static class InstallCommand
             var first = group.First();
             var (verb, detail) = kind switch
             {
-                StepKind.Copy => ("copia", $"{Show(from)} → {Show(to)}"),
-                StepKind.Compress => ("compacta", $"{Show(from)} → {Show(first.Target)}"),
-                StepKind.Extract => ("extrai", $"{Show(first.Source)} → {Show(to)}"),
-                StepKind.Delete when to.Length == 0 => ("apaga", $"{Show(from)}; não há outra cópia igual"),
-                StepKind.Delete => ("apaga", $"{Show(from)}; fica uma cópia igual em {to}"),
-                _ when from.Equals(to, StringComparison.OrdinalIgnoreCase) => ("renomeia", $"{Show(from)}, {(GameLayout.IsDisabledName(first.Target) ? "com" : "sem")} {GameLayout.DisabledSuffix} no nome"),
-                _ => ("move", $"{Show(from)} → {Show(to)}"),
+                StepKind.Copy => (Tr("copy##in a plan"), $"{Show(from)} → {Show(to)}"),
+                StepKind.Compress => (Tr("compress##in a plan"), $"{Show(from)} → {Show(first.Target)}"),
+                StepKind.Extract => (Tr("extract##in a plan"), $"{Show(first.Source)} → {Show(to)}"),
+                StepKind.Delete when to.Length == 0 => (Tr("delete##in a plan"), Tr($"{Show(from)}; there's no other identical copy")),
+                StepKind.Delete => (Tr("delete##in a plan"), Tr($"{Show(from)}; an identical copy stays in {to}")),
+                _ when from.Equals(to, StringComparison.OrdinalIgnoreCase) => (Tr("rename##in a plan"), GameLayout.IsDisabledName(first.Target)
+                    ? Tr($"{Show(from)}, with {GameLayout.DisabledSuffix} in the name")
+                    : Tr($"{Show(from)}, without {GameLayout.DisabledSuffix} in the name")),
+                _ => (Tr("move##in a plan"), $"{Show(from)} → {Show(to)}"),
             };
-            AnsiConsole.MarkupLineInterpolated($"  {verb,-8} [bold]{group.Key.Mod}[/] ({(group.Count() == 1 ? "1 arquivo" : $"{group.Count()} arquivos")}): {detail}");
+            Step(verb, group.Key.Mod, group.Count(), detail);
         }
-        if (plan.IsSameVersion) AnsiConsole.MarkupLineInterpolated($"  {"fica",-8} [bold]{plan.Package}[/]: a versão {(plan.IsUndo ? "anterior" : "instalada")} tem os mesmos arquivos de jogo, e para o jogo nada muda");
+        if (plan.IsSameVersion)
+        {
+            var same = plan.IsUndo ? Tr("the previous version has the same game files, and nothing changes for the game") : Tr("the installed version has the same game files, and nothing changes for the game");
+            AnsiConsole.MarkupLineInterpolated($"  {Tr("keep##in a plan"),-8} [bold]{plan.Package}[/]: {same}");
+        }
         if (plan.EmptyFolders.Count > 0)
         {
             var folders = string.Join(", ", plan.EmptyFolders.Select(Show));
-            var which = (plan.IsUndo, plan.EmptyFolders.Count) switch
-            {
-                (true, 1) => "a pasta vazia que a instalação criou",
-                (true, var count) => $"as {count} pastas vazias que a instalação criou",
-                (false, 1) => "a pasta que fica vazia",
-                (false, var count) => $"as {count} pastas que ficam vazias",
-            };
-            AnsiConsole.MarkupLineInterpolated($"  {"tira",-8} {which}: {folders}");
+            var which = plan.IsUndo
+                ? Plural(plan.EmptyFolders.Count, "the empty folder that the installation created", "the {0} empty folders that the installation created")
+                : Plural(plan.EmptyFolders.Count, "the folder that's left empty", "the {0} folders that are left empty");
+            AnsiConsole.MarkupLineInterpolated($"  {Tr("remove##in a plan"),-8} {which}: {folders}");
         }
         if (plan.PackageFiles.Count > 0)
         {
-            AnsiConsole.MarkupLineInterpolated($"  {"apaga",-8} [bold]{plan.Package}[/] da pasta de saída ({plan.PackageFiles.Count} arquivos): {plan.PackageFolder}");
+            var verb = $"{Tr("delete##in a plan"),-8}";
+            Say.Plural(
+                plan.PackageFiles.Count, "  {1} [bold]{2}[/] from the output folder ({0} file): {3}", "  {1} [bold]{2}[/] from the output folder ({0} files): {3}", verb, plan.Package, plan.PackageFolder);
         }
     }
+
+    private static void Step(string verb, string mod, int files, string detail) => AnsiConsole.MarkupLineInterpolated($"  {verb,-8} [bold]{mod}[/] ({Plural(files, "{0} file", "{0} files")}): {detail}");
 
     /// <summary>Dentro de Paks, o caminho a partir dela; no resto do jogo, a partir da pasta dele; fora, o caminho inteiro.</summary>
     private static string Show(GameLayout game, string path) => (GameLayout.IsIn(game.Paks, path) ? game.Paks : game.Contains(path) ? game.Root : null) is { } root ? Path.GetRelativePath(root, path) : path;
@@ -268,23 +282,18 @@ internal static class InstallCommand
     private static void PrintKept(IEnumerable<string> folders, GameLayout game)
     {
         var kept = folders.Select(f => Show(game, f)).ToList();
-        if (kept.Count > 0) AnsiConsole.MarkupLineInterpolated($"[grey]Estas pastas ficaram, porque não estavam vazias ou não puderam sair; elas não atrapalham o jogo: {string.Join(", ", kept)}[/]");
+        if (kept.Count > 0) Say.Line($"[grey]These folders stayed, because they weren't empty or couldn't be removed; they don't affect the game: {string.Join(", ", kept)}[/]");
     }
 
     /// <summary>O que acontece com o que sai, conforme o método.</summary>
     private static string Promise(InstallPlan plan)
     {
-        // Com pastas saindo, "nada é apagado" deixaria de ser verdade; nenhum arquivo é, e as pastas estão vazias.
-        var nothing = plan.EmptyFolders.Count == 0 ? "Nada é apagado" : "Nenhum arquivo é apagado";
-        var promise = plan.UndoPromise ?? Previous(plan, plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
-            ? "Nada se perde: um arquivo só sai depois que está num zip relido e conferido, e um zip só sai depois que tudo o que está nele volta para o lugar, conferido."
+        var promise = plan.UndoPromise ?? (plan.Steps.Any(s => s.Kind is StepKind.Compress or StepKind.Extract)
+            ? Tr($"{plan.NothingIsLost}: a file is only removed once it's in a zip that was read back and checked, and a zip only once everything in it is back in place and checked.")
             : plan.Method == DisableMethod.Rename
-                ? $"{nothing}: o que sai fica onde está, com {GameLayout.DisabledSuffix} no nome."
-                : $"{nothing}: o que sai vai para ~mods_disabled.");
-        return plan.FoldersPromise is { } folders ? $"{promise} {folders}" : promise;
+                ? Tr($"{plan.NothingIsDeleted}: the mods taken out stay where they are, with {GameLayout.DisabledSuffix} in the name.")
+                : Tr($"{plan.NothingIsDeleted}: the mods taken out go to ~mods_disabled."));
+        // Numa reinstalação, a promessa vale para tudo fora a versão anterior do pacote, que é dita antes.
+        return string.Join(' ', new[] { plan.PreviousPromise, promise, plan.FoldersPromise }.OfType<string>());
     }
-
-    /// <summary>Numa reinstalação, a promessa vale para tudo fora a versão anterior do pacote, que é dita antes.</summary>
-    private static string Previous(InstallPlan plan, string promise) =>
-        plan.PreviousPromise is { } previous ? $"{previous} Fora ela, {char.ToLowerInvariant(promise[0])}{promise[1..]}" : promise;
 }

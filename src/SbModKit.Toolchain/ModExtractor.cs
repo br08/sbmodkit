@@ -89,7 +89,7 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
             var source = extracted.Combine(file);
             if (!File.Exists(source))
             {
-                errors.Add($"O retoc não extraiu {file}.");
+                errors.Add(Tr($"retoc didn't extract {file}."));
                 continue;
             }
             var target = Path.Combine(outputDirectory, file);
@@ -222,7 +222,7 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
         await retoc.UnpackRawAsync(sourceUtoc, raw, cancellation);
         var manifest = Path.Combine(raw, "manifest.json");
         var node = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(manifest, cancellation))
-            ?? throw new ToolchainException($"O retoc unpack-raw gerou um manifesto vazio para {sourceUtoc}.");
+            ?? throw new ToolchainException(Tr($"retoc unpack-raw produced an empty manifest for {sourceUtoc}."));
         node["version"] = ModTocVersion;
         await File.WriteAllTextAsync(manifest, node.ToJsonString(), cancellation);
 
@@ -265,7 +265,7 @@ public sealed class ModExtractor(Retoc retoc, VanillaPaks vanilla, string workDi
         foreach (var extension in (string[])[".ucas", ".utoc"])
         {
             var source = Path.ChangeExtension(sourceUtoc, extension);
-            if (!File.Exists(source)) throw new ToolchainException($"Falta {source}: o trio .utoc/.ucas/.pak está incompleto.");
+            if (!File.Exists(source)) throw new ToolchainException(Tr($"{source} is missing: the .utoc/.ucas/.pak trio is incomplete."));
             File.Copy(source, Path.ChangeExtension(targetUtoc, extension), overwrite: true);
         }
     }

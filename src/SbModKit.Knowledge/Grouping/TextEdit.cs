@@ -22,11 +22,12 @@ internal sealed record TextEdit(string Before, string After)
         return start + end < MinCommon ? null : new TextEdit(before[start..^end], after[start..^end]);
     }
 
-    /// <summary>A troca em palavras; completa-se com a quantidade de textos.</summary>
-    public string Describe(string count) => (Before, After) switch
+    /// <summary>A troca em palavras.</summary>
+    /// <param name="count">Em quantos textos ela foi feita.</param>
+    public string Describe(int count) => (Before, After) switch
     {
-        ("", _) => $"acrescenta \"{After}\" a {count}",
-        (_, "") => $"tira \"{Before}\" de {count}",
-        _ => $"troca \"{Before}\" por \"{After}\" em {count}",
+        ("", _) => Plural(count, "adds \"{1}\" to {0} text", "adds \"{1}\" to {0} texts", After),
+        (_, "") => Plural(count, "removes \"{1}\" from {0} text", "removes \"{1}\" from {0} texts", Before),
+        _ => Plural(count, "replaces \"{1}\" with \"{2}\" in {0} text", "replaces \"{1}\" with \"{2}\" in {0} texts", Before, After),
     };
 }

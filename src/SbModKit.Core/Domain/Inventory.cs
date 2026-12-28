@@ -52,10 +52,10 @@ public sealed record ProvidedAsset(
 public sealed record ModPackage
 {
     /// <summary>O <see cref="EnabledSource"/> de um mod que não está na pasta do jogo.</summary>
-    public const string NotInstalled = "fora da instalação";
+    public static Message NotInstalled { get; } = Message.Of("not part of the installation");
 
     /// <summary>O <see cref="EnabledSource"/> de um mod que está em <c>~mods_disabled</c>.</summary>
-    public const string InDisabledFolder = "~mods_disabled";
+    public static Message InDisabledFolder { get; } = Message.Raw("~mods_disabled");
 
     /// <summary>Caminho relativo à pasta do tipo, sem extensão: <c>ESE-Shield/ESE-Shield_P</c>.</summary>
     public required string Id { get; init; }
@@ -102,9 +102,9 @@ public sealed record ModPackage
     public bool Enabled { get; init; } = true;
 
     /// <summary>De onde saiu a informação de ligado/desligado, por exemplo <c>mods.txt</c>.</summary>
-    public string? EnabledSource { get; init; }
+    public Message? EnabledSource { get; init; }
 
-    public string? Detail { get; init; }
+    public Message? Detail { get; init; }
 
     public SourceArchive? Archive { get; init; }
 
@@ -161,7 +161,7 @@ public sealed record ModPackage
 public sealed record AssetEntry(string GamePath, string AssetClass, bool ClassIsGuess, IReadOnlyList<ModPackage> ProvidedBy);
 
 /// <param name="Subject">Arquivo ou mod a que o aviso se refere.</param>
-public sealed record ScanWarning(string Subject, string Message);
+public sealed record ScanWarning(string Subject, Message Message);
 
 public sealed record Inventory(
     GameLayout Game,

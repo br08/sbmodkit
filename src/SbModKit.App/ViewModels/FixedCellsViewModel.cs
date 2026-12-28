@@ -33,10 +33,10 @@ public sealed partial class FixedCellsViewModel(IEnumerable<(string? Mod, FixedC
 
     public int Count => _cells.Count;
 
-    public string Title => IsOn ? Counted.Of(Count, "célula consertada", "células consertadas") : Counted.Of(Count, "célula malformada", "células malformadas");
+    public string Title => IsOn ? Plural(Count, "{0} repaired cell", "{0} repaired cells") : Plural(Count, "{0} malformed cell", "{0} malformed cells");
 
-    public string Text => "O autor fechou a lista antes da hora, e o jogo descarta uma célula assim inteira, com tudo o que ela faria. "
-        + (IsOn ? "No pacote, as partes saem numa lista só." : "No pacote, fica como está no mod, e o jogo continua a descartá-la.");
+    public string Text => Tr("The author closed the list too soon, and the game discards the whole cell, with everything it would do.") + " "
+        + (IsOn ? Tr("In the package, the parts come out in a single list.") : Tr("In the package, it stays as it is in the mod, and the game keeps discarding it."));
 
     partial void OnIsOnChanged(bool value) => switched();
 }

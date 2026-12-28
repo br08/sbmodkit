@@ -138,7 +138,7 @@ public sealed class CacheTests : IDisposable
         var content = new ArchiveContent
         {
             Files = [new ArchivedFile("Pasta/Mod_P.utoc", 10, DateTimeOffset.UnixEpoch), new ArchivedFile("Extra v2.0", 20, null) { IsArchive = true }],
-            Mods = [new ArchivedMod("Pasta/Mod_P", "Mod_P", ModKind.Zen, ["Pasta/Mod_P.utoc"], "impressão", "Trio incompleto")],
+            Mods = [new ArchivedMod("Pasta/Mod_P", "Mod_P", ModKind.Zen, ["Pasta/Mod_P.utoc"], "impressão", Message.Raw("Trio incompleto"))],
         };
         var index = new ArchiveIndex(new CacheDatabase(DatabasePath));
         Assert.Null(index.Find(new FileInfo(file)));
@@ -165,7 +165,7 @@ public sealed class CacheTests : IDisposable
         // Baixado de novo com o mesmo tamanho: a data muda.
         File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(5));
         Assert.Null(index.Find(new FileInfo(file)));
-        index.Save(new FileInfo(file), new ArchiveContent { Files = [], Problem = "está vazio" });
+        index.Save(new FileInfo(file), new ArchiveContent { Files = [], Problem = Message.Raw("está vazio") });
         Assert.Equal("está vazio", index.Find(new FileInfo(file))!.Problem);
         File.WriteAllText(file, "outro tamanho");
         Assert.Null(index.Find(new FileInfo(file)));

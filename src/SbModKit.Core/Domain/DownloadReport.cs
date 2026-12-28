@@ -30,18 +30,22 @@ public sealed record InspectedMod(ModPackage Mod, InstallState State, ModPackage
     public bool IsInstalled => State is InstallState.Installed or InstallState.Disabled or InstallState.OtherSettings;
 
     /// <summary>
-    /// Por que o programa não instala este mod, para completar "O X …"; nulo se instala. De um pak, outra versão pode ficar
-    /// no jogo ou ser desligada; os outros tipos têm um lugar só, e o programa não os liga nem desliga.
+    /// Por que o programa não instala este mod; nulo se instala. De um pak, outra versão pode ficar no jogo ou ser
+    /// desligada; os outros tipos têm um lugar só, e o programa não os liga nem desliga.
     /// </summary>
-    public string? Obstacle => this switch
+    public string? Obstacle => ObstacleFor(Mod.Name);
+
+    /// <inheritdoc cref="Obstacle"/>
+    /// <param name="name">Como a frase chama o mod.</param>
+    public string? ObstacleFor(string name) => this switch
     {
-        { State: InstallState.Installed } => "já está instalado.",
-        { State: InstallState.Disabled, Installed.CanToggle: true } => "já está instalado, mas desligado. Basta ligá-lo.",
-        { State: InstallState.Disabled } => $"já está instalado, mas desligado, em {Installed!.Folder}.",
-        { State: InstallState.OtherSettings } => $"já está instalado, com outra configuração, em {Installed!.Folder}.",
-        { Mod.Kind: ModKind.DllProxy } => "é um carregador de mods, como o do UE4SS e o do CPS, e não funciona sozinho. Instale à mão o arquivo inteiro de onde ele vem.",
-        { Mod.IsMergeable: false, Installed: not null } => $"já está instalado com outro conteúdo, em {Installed.Folder}, e só dá para trocar a versão de mods em pak. Tire o de lá antes.",
-        _ when IsPak && !IsWhole => "está incompleto: faltam arquivos do trio .pak, .utoc e .ucas.",
+        { State: InstallState.Installed } => Tr($"{name} is already installed."),
+        { State: InstallState.Disabled, Installed.CanToggle: true } => Tr($"{name} is already installed, but off. Just turn it on."),
+        { State: InstallState.Disabled } => Tr($"{name} is already installed, but off, in {Installed!.Folder}."),
+        { State: InstallState.OtherSettings } => Tr($"{name} is already installed, with other settings, in {Installed!.Folder}."),
+        { Mod.Kind: ModKind.DllProxy } => Tr($"{name} is a mod loader, like the ones from UE4SS and CPS, and doesn't work on its own. Install by hand the whole file that it comes in."),
+        { Mod.IsMergeable: false, Installed: not null } => Tr($"{name} is already installed with other content, in {Installed.Folder}, and only pak mods can have their version replaced. Take the installed one out first."),
+        _ when IsPak && !IsWhole => Tr($"{name} is incomplete: files are missing from the .pak, .utoc and .ucas trio."),
         _ => null,
     };
 

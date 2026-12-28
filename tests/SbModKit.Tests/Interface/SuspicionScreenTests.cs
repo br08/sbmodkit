@@ -15,9 +15,9 @@ public class SuspicionScreenTests
     private const string DeadEnemy = "Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P";
     private const string SlowMotion = "Better Gunplay/RemoveSlowMotion_P";
 
-    private static readonly Suspicion MissingShow = new(SuspicionReason.MissingAsset, "Aponta para o show Dead/Dead_Monster_AnimalRankNoTimeScaleNoTimeScale, que não existe no jogo nem no mod.", "/Game/Art/Show/Dead/Dead_Monster_AnimalRankNoTimeScaleNoTimeScale");
-    private static readonly Suspicion MissingFile = new(SuspicionReason.MissingAsset, "Aponta para o arquivo /Game/Art/Item/BP_Caixa, que não existe no jogo nem no mod.", "/Game/Art/Item/BP_Caixa");
-    private static readonly Suspicion Old = new(SuspicionReason.OldVersion, "É como o jogo era na versão de 2025-06-01.");
+    private static readonly Suspicion MissingShow = new(SuspicionReason.MissingAsset, Message.Raw("Aponta para o show Dead/Dead_Monster_AnimalRankNoTimeScaleNoTimeScale, que não existe no jogo nem no mod."), "/Game/Art/Show/Dead/Dead_Monster_AnimalRankNoTimeScaleNoTimeScale");
+    private static readonly Suspicion MissingFile = new(SuspicionReason.MissingAsset, Message.Raw("Aponta para o arquivo /Game/Art/Item/BP_Caixa, que não existe no jogo nem no mod."), "/Game/Art/Item/BP_Caixa");
+    private static readonly Suspicion Old = new(SuspicionReason.OldVersion, Message.Raw("É como o jogo era na versão de 2025-06-01."));
 
     private static readonly Change Good = Samples.Set(DeadTable, "M_Gorilla", "StandDeadShow", "Dead/Dead_Monster_AnimalRank", "Dead/Dead_Monster_AnimalRankNoTimeScale");
     private static readonly Change Doubled = Samples.Set(DeadTable, "M_DollHead", "StandDeadShow", "Dead/Dead_Monster_AnimalRankNoTimeScale", "Dead/Dead_Monster_AnimalRankNoTimeScaleNoTimeScale") with { Suspicion = MissingShow };

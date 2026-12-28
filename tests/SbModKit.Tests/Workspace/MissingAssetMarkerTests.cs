@@ -64,8 +64,8 @@ public sealed class MissingAssetMarkerTests : IDisposable
     [Fact]
     public async Task Tabela_velha_comprovada_continua_valendo_e_o_palpite_da_lugar()
     {
-        var old = new Suspicion(SuspicionReason.OldVersion, "É como o jogo era.");
-        var guess = new Suspicion(SuspicionReason.OffTheme, "Foge do tema.");
+        var old = new Suspicion(SuspicionReason.OldVersion, Message.Raw("É como o jogo era."));
+        var guess = new Suspicion(SuspicionReason.OffTheme, Message.Raw("Foge do tema."));
         var diff = Rows(("A", "Dead/Dead_Monster_Sumiu"), ("B", "Dead/Dead_Monster_Sumiu"));
         diff = diff with { Assets = [diff.Assets[0] with { Changes = [diff.Assets[0].Changes[0] with { Suspicion = old }, diff.Assets[0].Changes[1] with { Suspicion = guess }] }] };
 

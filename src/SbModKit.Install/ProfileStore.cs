@@ -47,7 +47,7 @@ public sealed class ProfileStore(string folder)
         var name = Checked(profile.Name);
         // Trocar só as maiúsculas do nome é mexer no mesmo perfil; no Linux, seriam dois arquivos.
         var existing = FindName(name);
-        if (existing is not null && !replace) throw new InstallException($"Já existe um perfil chamado {existing}.");
+        if (existing is not null && !replace) throw new InstallException(Tr($"There's already a profile named {existing}."));
         var path = PathOf(name);
         // Por um arquivo temporário: uma gravação interrompida não estraga o perfil que já estava lá.
         var temp = path + Installer.TempSuffix;
@@ -64,7 +64,7 @@ public sealed class ProfileStore(string folder)
     {
         var existing = NameOf(name);
         var target = Checked(newName);
-        if (FindName(target) is { } other && other != existing) throw new InstallException($"Já existe um perfil chamado {other}.");
+        if (FindName(target) is { } other && other != existing) throw new InstallException(Tr($"There's already a profile named {other}."));
         Save(Load(PathOf(existing)) with { Name = target }, replace: true);
         // Se só mudaram as maiúsculas, o Save já trocou o nome do arquivo.
         if (!existing.Equals(target, StringComparison.OrdinalIgnoreCase)) File.Delete(PathOf(existing));
@@ -84,10 +84,10 @@ public sealed class ProfileStore(string folder)
     private static string Checked(string given)
     {
         var name = given.Trim();
-        if (name.Length == 0) throw new InstallException("Dê um nome ao perfil.");
-        if (name.Length > 80) throw new InstallException("O nome do perfil tem mais de 80 caracteres.");
-        if (name.Any(c => char.IsControl(c) || Forbidden.Contains(c)) || name.EndsWith('.')) throw new InstallException($"O nome do perfil não pode terminar em ponto nem ter {string.Join(' ', Forbidden.AsEnumerable())}");
-        if (Reserved.Contains(name.Split('.')[0].Trim(), StringComparer.OrdinalIgnoreCase)) throw new InstallException($"O Windows reserva o nome {name}. Escolha outro para o perfil.");
+        if (name.Length == 0) throw new InstallException(Tr("Give the profile a name."));
+        if (name.Length > 80) throw new InstallException(Tr("The profile name is longer than 80 characters."));
+        if (name.Any(c => char.IsControl(c) || Forbidden.Contains(c)) || name.EndsWith('.')) throw new InstallException(Tr($"The profile name can't end in a period or contain {string.Join(' ', Forbidden.AsEnumerable())}"));
+        if (Reserved.Contains(name.Split('.')[0].Trim(), StringComparer.OrdinalIgnoreCase)) throw new InstallException(Tr($"Windows reserves the name {name}. Choose another one for the profile."));
         return name;
     }
 
@@ -96,8 +96,8 @@ public sealed class ProfileStore(string folder)
         : [];
 
     private string NameOf(string name) => FindName(name) ?? throw new InstallException(Names().ToList() is { Count: > 0 } names
-        ? $"Não há um perfil chamado \"{name.Trim()}\". Os guardados são: {string.Join(", ", names)}."
-        : $"Não há um perfil chamado \"{name.Trim()}\": nenhum foi guardado ainda.");
+        ? Tr($"There's no profile named \"{name.Trim()}\". The saved ones are: {string.Join(", ", names)}.")
+        : Tr($"There's no profile named \"{name.Trim()}\": none has been saved yet."));
 
     private string PathOf(string name) => Path.Combine(folder, name + Extension);
 
@@ -108,11 +108,11 @@ public sealed class ProfileStore(string folder)
             return JsonSerializer.Deserialize<ModProfile>(File.ReadAllText(path), InstallRecord.Options) is { Format: ModProfile.CurrentFormat, Mods: { } mods, EmptyFolders: not null } profile && mods.All(m => m is { Id: not null, Fingerprint: not null, Files: not null })
                 // O nome é o do arquivo: copiar ou renomear um à mão também vale.
                 ? profile with { Name = Path.GetFileNameWithoutExtension(path) }
-                : throw new InstallException($"{path} não é um perfil que esta versão entenda.");
+                : throw new InstallException(Tr($"{path} isn't a profile that this version understands."));
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            throw new InstallException($"Não consegui ler o perfil {path}: {e.Message}", e);
+            throw new InstallException(Tr($"Couldn't read the profile {path}: {e.Message}"), e);
         }
     }
 }

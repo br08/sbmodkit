@@ -47,7 +47,10 @@ public sealed partial class Installer
         }
         if (FirstOccupied(steps, present) is { } blocked)
         {
-            throw new InstallException($"Não dá para {(GameLayout.IsDisabledName(blocked.Target) ? "desligar" : "ligar")} o {blocked.Mod[(blocked.Mod.LastIndexOf('/') + 1)..]}: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes, ou desligue junto o mod que está nesse lugar.");
+            var name = blocked.Mod[(blocked.Mod.LastIndexOf('/') + 1)..];
+            throw new InstallException(GameLayout.IsDisabledName(blocked.Target)
+                ? Tr($"Can't turn off {name}: there's already another file in {blocked.Target}. Move it out of there first, or also turn off the mod that's in that place.")
+                : Tr($"Can't turn on {name}: there's already another file in {blocked.Target}. Move it out of there first, or also turn off the mod that's in that place."));
         }
         return new SwitchPlan { Profile = "", Steps = steps, Mods = switched, EmptyFolders = WillBeEmpty(FoldersLeftBy(steps), steps) };
     }
@@ -56,10 +59,10 @@ public sealed partial class Installer
     {
         if (!mod.IsMergeable || mod.Files.Count == 0 || !(GameLayout.IsIn(game.Mods, mod.Files[0]) || GameLayout.IsIn(game.DisabledMods, mod.Files[0])))
         {
-            throw new InstallException($"O {mod.Label} não é um pak de ~mods. Os de LogicMods, do UE4SS e do CPS se ligam cada um de um jeito, e não dá para ligá-los nem desligá-los por aqui.");
+            throw new InstallException(Tr($"{mod.Label} isn't a pak in ~mods. LogicMods, UE4SS and CPS mods are each turned on in their own way, and can't be turned on or off here."));
         }
-        if (!mod.Files.All(present.Contains)) throw new InstallException($"O {mod.Label} não está mais onde estava. Leia os mods de novo.");
-        return UnitsOf([mod], present) is [var unit] ? unit : throw new InstallException($"O {mod.Label} está incompleto, e o jogo não o carrega: faltam arquivos do trio .pak, .utoc e .ucas.");
+        if (!mod.Files.All(present.Contains)) throw new InstallException(Tr($"{mod.Label} is no longer where it was. Read the mods again."));
+        return UnitsOf([mod], present) is [var unit] ? unit : throw new InstallException(Tr($"{mod.Label} is incomplete, and the game doesn't load it: files are missing from the .pak, .utoc and .ucas trio."));
     }
 
     /// <summary>

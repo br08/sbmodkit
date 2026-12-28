@@ -1,4 +1,5 @@
 using SbModKit.Core;
+using SbModKit.Core.Domain;
 
 namespace SbModKit.Scanner;
 
@@ -47,7 +48,7 @@ public static class AssetClassifier
         ("/Mesh/", "SkeletalMesh"),
         ("/Animation/", "AnimSequence"),
         ("/Sound/", "Sound"),
-        ("/FX/", "Efeito visual"),
+        ("/FX/", AssetClassText.VisualEffect),
     ];
 
     public static string Guess(string gamePath, bool hasBulkData)
@@ -55,7 +56,7 @@ public static class AssetClassifier
         var extension = Path.GetExtension(gamePath);
         if (!gamePath.StartsWith("/Game/", StringComparison.OrdinalIgnoreCase) && extension.Length is > 1 and <= 8)
         {
-            return extension.Equals(".ini", StringComparison.OrdinalIgnoreCase) ? "Config (ini)" : $"Arquivo {extension}";
+            return extension.Equals(".ini", StringComparison.OrdinalIgnoreCase) ? AssetClassText.Settings : extension;
         }
         foreach (var (folder, name) in Folders)
         {
@@ -70,6 +71,6 @@ public static class AssetClassifier
         {
             if (gamePath.Contains(marker, StringComparison.OrdinalIgnoreCase)) return name;
         }
-        return hasBulkData ? "Malha ou textura" : "Asset";
+        return hasBulkData ? AssetClassText.MeshOrTexture : "Asset";
     }
 }

@@ -38,7 +38,7 @@ public class ScreenTests
         kit.Mods.AddRange(
         [
             aio, med, Samples.Mod("CombatOverhaul_v1.3_P", Samples.Effects), Samples.Mod("ESE-Shield/ESE-Shield_P", Samples.Effects),
-            Samples.Costume("Outfits/CrimsonWings_P"), Samples.Costume("Outfits/CrimsonWings_NoJacket_P"), Samples.Script("UE4SS/ActorDumperMod") with { Enabled = false, EnabledSource = "mods.txt" },
+            Samples.Costume("Outfits/CrimsonWings_P"), Samples.Costume("Outfits/CrimsonWings_NoJacket_P"), Samples.Script("UE4SS/ActorDumperMod") with { Enabled = false, EnabledSource = Message.Raw("mods.txt") },
         ]);
         kit.Diffs[aio.Id] = Samples.Diff(
             aio,

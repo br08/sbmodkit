@@ -65,7 +65,7 @@ public sealed partial class Retoc(ToolSet tools)
 
             // O código de saída é 0 mesmo quando nada foi extraído: só os contadores dizem a verdade.
             var summary = ExtractedPattern().Match(result.StdOut);
-            if (!summary.Success) throw new ToolchainException($"Saída inesperada do retoc to-legacy:\n{result.Tail()}");
+            if (!summary.Success) throw new ToolchainException(Tr($"Unexpected output from retoc to-legacy:\n{result.Tail()}"));
             extracted += int.Parse(summary.Groups[1].ValueSpan, CultureInfo.InvariantCulture);
             failed += int.Parse(summary.Groups[2].ValueSpan, CultureInfo.InvariantCulture);
             errors.AddRange(result.StdOut.Split('\n', StringSplitOptions.TrimEntries).Where(l => l.StartsWith("Failed to convert", StringComparison.Ordinal)));
@@ -85,7 +85,7 @@ public sealed partial class Retoc(ToolSet tools)
         foreach (var extension in (string[])[".utoc", ".ucas", ".pak"])
         {
             var file = Path.ChangeExtension(outputUtoc, extension);
-            if (!File.Exists(file)) throw new ToolchainException($"O retoc to-zen terminou sem erro, mas não gerou {file}:\n{result.Tail()}");
+            if (!File.Exists(file)) throw new ToolchainException(Tr($"retoc to-zen finished without errors, but didn't produce {file}:\n{result.Tail()}"));
         }
     }
 
@@ -108,7 +108,7 @@ public sealed partial class Retoc(ToolSet tools)
             .GroupBy(parts => parts[0])
             .ToDictionary(g => g.Key, g => g.First()[1]);
         return new ContainerInfo(
-            values.GetValueOrDefault("version") ?? throw new ToolchainException($"Saída inesperada do retoc info:\n{result.Tail()}"),
+            values.GetValueOrDefault("version") ?? throw new ToolchainException(Tr($"Unexpected output from retoc info:\n{result.Tail()}")),
             values.GetValueOrDefault("mount_point") ?? "");
     }
 
@@ -127,7 +127,7 @@ public sealed partial class Retoc(ToolSet tools)
             if (line.Length == 0) continue;
             // O nome do container vem primeiro e pode ter espaços; o ID hexadecimal do chunk é a âncora.
             var match = ListPattern().Match(line);
-            if (!match.Success) throw new ToolchainException($"Linha inesperada do retoc list: {line}");
+            if (!match.Success) throw new ToolchainException(Tr($"Unexpected line from retoc list: {line}"));
 
             var path = match.Groups["path"].Value;
             var imports = new List<ulong>();

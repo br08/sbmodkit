@@ -34,14 +34,14 @@ public class MergeScreenTests
             if (ids.Contains(Aio) && ids.Contains(Ese))
             {
                 // O lado do ESE parece tabela velha; o do AiO é o sugerido.
-                conflicts.Add(new Conflict(AioOverlap.Path, AioOverlap.Vanilla, [Samples.Side(AioOverlap, Aio), Samples.Side(EseOverlap with { Suspicion = new Suspicion(SuspicionReason.OldVersion, "igual à versão anterior") }, Ese)]) { CanKeepVanilla = true });
+                conflicts.Add(new Conflict(AioOverlap.Path, AioOverlap.Vanilla, [Samples.Side(AioOverlap, Aio), Samples.Side(EseOverlap with { Suspicion = new Suspicion(SuspicionReason.OldVersion, Message.Raw("igual à versão anterior")) }, Ese)]) { CanKeepVanilla = true });
             }
             var accepted = request.Mods.Select(m => new MergedChange(Samples.Set(Samples.Effects, "Row_" + m.Name, "Value", 1, 2), [m.Id])).ToList();
             var plan = Samples.Plan(request, accepted, [.. conflicts]);
             // O ESE tem uma mudança suspeita; ignorá-la tira o conflito em que ela está.
             if (ids.Contains(Ese))
             {
-                plan = plan with { Diffs = [.. plan.Diffs.Select(d => d.ModId == Ese ? d with { Assets = [new AssetDiff { GamePath = Samples.Effects, ClassName = "DataTable", Kind = AssetDiffKind.Values, Changes = [EseOverlap with { Suspicion = new Suspicion(SuspicionReason.OldVersion, "x") }] }] } : d)] };
+                plan = plan with { Diffs = [.. plan.Diffs.Select(d => d.ModId == Ese ? d with { Assets = [new AssetDiff { GamePath = Samples.Effects, ClassName = "DataTable", Kind = AssetDiffKind.Values, Changes = [EseOverlap with { Suspicion = new Suspicion(SuspicionReason.OldVersion, Message.Raw("x")) }] }] } : d)] };
                 if (request.IgnoreSuspect.Contains(Ese)) plan = plan with { Outcome = new MergeOutcome(accepted, [.. conflicts.Where(c => c.Path != AioOverlap.Path)]) };
             }
             return plan;

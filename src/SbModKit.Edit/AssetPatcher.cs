@@ -24,7 +24,7 @@ public static class AssetPatcher
         var objects = asset.Exports.Select((e, i) => (Export: e, Path: AssetTreeReader.ObjectPath(asset, FPackageIndex.FromExport(i)))).ToDictionary(o => o.Path, o => o.Export, StringComparer.OrdinalIgnoreCase);
         foreach (var group in changes.GroupBy(c => c.Path.Export!, StringComparer.OrdinalIgnoreCase))
         {
-            if (!objects.TryGetValue(group.Key, out var target) || target is not NormalExport export) throw new InvalidOperationException($"{group.First().Path} não existe no asset que está sendo editado.");
+            if (!objects.TryGetValue(group.Key, out var target) || target is not NormalExport export) throw new InvalidOperationException(Tr($"{group.First().Path} doesn't exist in the asset being edited."));
             patcher.PatchMembers(export.Data, PathTree<Change>.Build(group, c => c.Path.Field));
         }
     }

@@ -30,7 +30,7 @@ internal sealed class ValueNodeJsonConverter : JsonConverter<ValueNode>
             "map" => new MapNode([.. parts[1].EnumerateArray().Chunk(2).Select(p => new MapEntry(Read(p[0]), Read(p[1])))]),
             "cell" => JsonText.ToCell(parts[1].GetString()),
             { } type => new ScalarNode(Enum.Parse<ScalarType>(type), parts[1].GetString()),
-            null => throw new JsonException("Nó de valor sem tipo."),
+            null => throw new JsonException("Value node without a type."),
         };
     }
 
@@ -79,7 +79,7 @@ internal sealed class ValueNodeJsonConverter : JsonConverter<ValueNode>
                 writer.WriteStringValue(cell.Raw);
                 break;
             default:
-                throw new JsonException($"Não sei gravar um {value.GetType().Name}.");
+                throw new JsonException($"Can't write a {value.GetType().Name}.");
         }
         writer.WriteEndArray();
     }
