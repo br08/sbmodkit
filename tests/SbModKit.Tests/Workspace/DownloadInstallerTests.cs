@@ -23,6 +23,7 @@ public sealed class DownloadInstallerTests : IDisposable
     private readonly GameLayout _game;
     private readonly Installer _installer;
     private readonly GameScanner _scanner;
+    private readonly DownloadScanner _reader;
     private readonly DownloadInstaller _downloads;
 
     public DownloadInstallerTests(GameFixture fixture)
@@ -37,11 +38,11 @@ public sealed class DownloadInstallerTests : IDisposable
         var database = new CacheDatabase(_root.Combine("cache", "cache.db"));
         var (index, archives) = (new ModIndex(database, "jogo"), new ArchiveIndex(database));
         _scanner = new GameScanner(fixture.Retoc, fixture.Repak, FileHasher.Instance, known: index, archives: archives, pages: _pages);
-        var downloads = new DownloadScanner(fixture.Retoc, fixture.Repak, null, index, archives, _root.Combine("cache", "tmp"), pages: _pages);
+        _reader = new DownloadScanner(fixture.Retoc, fixture.Repak, null, index, archives, _root.Combine("cache", "tmp"), pages: _pages);
         _installer = new Installer(_game, FileHasher.Instance, _root.Combine("registros"));
         var imports = new ModImports(fixture.Retoc, new ImportStore(database), (mod, _) => Task.FromResult(mod));
         var advisor = new ToggleAdvisor(_game, _ => Task.FromResult<IPackageIndex>(new PackageIndex([])), (mod, _) => Task.FromResult(mod), imports.OfAsync);
-        _downloads = new DownloadInstaller(_game, _installer, FileHasher.Instance, advisor, Store, downloads.InspectAsync, ScanAsync);
+        _downloads = new DownloadInstaller(_game, _installer, FileHasher.Instance, advisor, Store, _reader.InspectAsync, ScanAsync);
     }
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
@@ -182,7 +183,7 @@ public sealed class DownloadInstallerTests : IDisposable
         Assert.Equal(3, notes.Count);
         Assert.StartsWith("O Luz não traz um enabled.txt, e o UE4SS só o carrega se houver a linha \"Luz : 1\" em ", notes[0]);
         Assert.Equal("A tecla F9 também é usada pelo Outra, que está ligado.", notes[1]);
-        Assert.StartsWith("O download também traz Traje.dekcns.json, que o programa não copia", notes[2]);
+        Assert.StartsWith("O download também traz Traje.dekcns.json, que não é copiado, por não ser parte de nenhum dos mods reconhecidos.", notes[2]);
     }
 
     [Fact]
@@ -195,7 +196,7 @@ public sealed class DownloadInstallerTests : IDisposable
             ($"{cps}/Plugins/sbr.cps", [1]), ($"{cps}/Configs/SBRadar/database.txt", [1]), ($"{cps}/Configs/SBRadar/settings.txt", [2]), ($"{cps}/THIRD_PARTY_NOTICES.md", [3]), ($"{cps}/readme.txt", [4]), ("安装说明.txt", [5]));
 
         Assert.Equal(
-            ["O download também traz database.txt e settings.txt, que o programa não copia, porque não são parte de nenhum dos mods que ele reconhece. Veja na página do mod se eles fazem falta. Dentro do download, eles ficam em SB/Binaries/Win64/CPS/Configs/SBRadar."],
+            ["O download também traz database.txt e settings.txt, que não são copiados, por não serem parte de nenhum dos mods reconhecidos. Veja na página do mod se eles fazem falta. Dentro do download, eles ficam em SB/Binaries/Win64/CPS/Configs/SBRadar."],
             (await PlanAsync(file, [$"{cps}/Plugins/sbr"])).Notes);
     }
 
@@ -238,6 +239,75 @@ public sealed class DownloadInstallerTests : IDisposable
         Assert.Equal(before, DiskMods.Snapshot(_game.Root));
         Assert.Empty(Directory.EnumerateFileSystemEntries(Store));
     }
+
+    /// <summary>Do zip de verdade ao lugar que o perfil guardou, com a impressão digital que o programa calcula nos dois lados.</summary>
+    [Fact]
+    public async Task O_que_falta_num_perfil_e_achado_nos_downloads_pelo_conteudo_e_so_entao_pelo_nome()
+    {
+        await PutAsync("Cabelo/Azul_P", "Azul_P", 1, Effects);
+        await PutAsync("Trajes/Longo_P", "Longo_P", 2, Skills);
+        await PutAsync("Curto_P", "Curto_P", 3, Skills);
+        await PutAsync("Sumiu_P", "Sumiu_P", 4, Skills);
+        var profiles = new ModProfiles(
+            _game, _installer, new ProfileStore(_root.Combine("perfis")), async (_, token) => (await ScanAsync(token)).Mods,
+            search: async (missing, token) => await _downloads.FindMissingAsync(missing, await ReportAsync(token), token), forget: plan => _downloads.DeleteExtracted(plan.Steps));
+        await profiles.SaveAsync("Tudo", cancellation: Cancellation);
+        var before = DiskMods.Snapshot(_game.Paks).Keys.ToList();
+        foreach (var folder in (string[])["Cabelo", "Trajes"]) Directory.Delete(Path.Combine(_game.Mods, folder), recursive: true);
+        foreach (var file in Directory.GetFiles(_game.Mods)) File.Delete(file);
+        // O Azul está igual, com outro nome; do Longo há outra versão; do Curto, duas; o Sumiu não está em lugar nenhum.
+        var (same, other) = (await SyntheticMod.CreateAsync(_fixture.Retoc, "Azul_P", 1, Effects), await SyntheticMod.CreateAsync(_fixture.Retoc, "Azul_P", 9, Effects));
+        Archives.Write(Path.Combine(Baixados, "Cores.zip"), "zip", [.. other.In("Outro"), .. same.Select(f => ("Renomeado_P" + Path.GetExtension(f.Name), f.Content))]);
+        await ZipAsync("Longo-2.zip", ("Longo_P", 12, Skills));
+        await ZipAsync("Curto-1.zip", ("Curto_P", 13, Skills));
+        await ZipAsync("Curto-2.zip", ("Curto_P", 14, Skills));
+        File.WriteAllText(Path.Combine(Baixados, "Quebrado.zip"), "PK, mas não é um zip");
+
+        Assert.Equal((4, null), ((await profiles.PlanAsync("Tudo", Cancellation)).Missing.Count, (await profiles.PlanAsync("Tudo", Cancellation)).Search));
+        Assert.False(Directory.Exists(Store));
+        var preview = await profiles.PlanAsync("Tudo", Cancellation, searchDownloads: true);
+
+        Assert.Equal([("Cabelo/Azul_P", "Cores.zip", false), ("Trajes/Longo_P", "Longo-2.zip", true)], preview.Search!.Found.Select(f => (f.Source.Mod, Path.GetFileName(f.Source.Archive), f.IsOtherVersion)));
+        Assert.Equal(["Curto_P: Curto-1.zip, Curto-2.zip"], preview.Search.Unsure.Select(u => $"{u.Mod}: {string.Join(", ", u.Archives.Select(Path.GetFileName))}"));
+        Assert.Equal(["Quebrado.zip"], preview.Search.Unread.Select(Path.GetFileName));
+        Assert.Equal(["Curto_P", "Sumiu_P"], preview.Missing.Select(m => m.Mod).Order());
+        // Procurar de novo dá o mesmo plano: na linha de comando, o código do primeiro ainda vale.
+        Assert.Equal(preview.Plan.Code, (await profiles.PlanAsync("Tudo", Cancellation, searchDownloads: true)).Plan.Code);
+        Assert.Empty(DiskMods.Scan(_game));
+
+        profiles.Execute(preview, preview.Plan.Code);
+
+        Assert.Equal(before.Where(f => !f.Contains("Curto") && !f.Contains("Sumiu")), DiskMods.Snapshot(_game.Paks).Keys);
+        Assert.Empty(Directory.GetDirectories(Store));
+        var view = await profiles.ViewAsync(cancellation: Cancellation);
+        Assert.True(Assert.Single(view.Profiles).IsCurrentWithChanges);
+        Assert.Null(view.LastSwitch!.Problem);
+        var undo = profiles.PlanUndo();
+        profiles.Execute(undo, undo.Plan.Code);
+        Assert.DoesNotContain(DiskMods.Snapshot(_game.Paks), f => f.Value != "pasta");
+        Assert.Equal(5, Directory.GetFiles(Baixados).Length);
+    }
+
+    /// <summary>Uma extração que sobrou de horas atrás é reaproveitada, e não some ao procurar o mod seguinte.</summary>
+    [Fact]
+    public async Task Sobras_velhas_do_cache_que_servem_ao_plano_de_agora_ficam_ate_a_troca()
+    {
+        await ZipAsync("A.zip", ("A_P", 1, Effects));
+        await ZipAsync("B.zip", ("B_P", 2, Skills));
+        ProfileMod[] missing = [.. (await ReportAsync(Cancellation)).Downloads.Select(d => d.Mods[0].Mod).Select(m => new ProfileMod(m.Name, m.Fingerprint, [m.Name + ".pak"]))];
+        await _downloads.FindMissingAsync(missing, await ReportAsync(Cancellation), Cancellation);
+        var leftover = Directory.CreateDirectory(Path.Combine(Store, "de outro plano")).FullName;
+        foreach (var folder in Directory.GetDirectories(Store)) Directory.SetCreationTimeUtc(folder, DateTime.UtcNow.AddHours(-3));
+
+        var search = await _downloads.FindMissingAsync(missing, await ReportAsync(Cancellation), Cancellation);
+
+        Assert.Equal(2, search.Found.Count);
+        Assert.All(search.Found.SelectMany(f => f.Files.Keys), f => Assert.True(File.Exists(f)));
+        Assert.False(Directory.Exists(leftover));
+    }
+
+    private async Task<DownloadReport> ReportAsync(CancellationToken cancellation) =>
+        new(Baixados, DownloadReport.Compare(await _reader.ScanAsync(Baixados, cancellation), await ScanAsync(cancellation)), []);
 
     private Task<Inventory> ScanAsync(CancellationToken cancellation) => _scanner.ScanAsync(_game, Samples.Build, cancellation: cancellation);
 

@@ -19,7 +19,23 @@ public enum SwitchChange
 
 public sealed record SwitchedMod(string Mod, SwitchChange Change);
 
-/// <summary>Tudo o que uma troca de perfil faria, para mostrar antes de pedir a confirmação. Só move arquivos; nenhum é apagado.</summary>
+/// <summary>Um mod que uma troca copiou de um arquivo baixado, porque faltava no jogo.</summary>
+/// <param name="Mod">O ID dele no perfil.</param>
+/// <param name="Archive">O arquivo baixado, que o programa só lê.</param>
+/// <param name="ArchiveSha256">O hash dele quando a troca foi planejada. Ao desfazer, diz se ele ainda guarda o mod.</param>
+public sealed record SwitchedDownload(string Mod, string Archive, string ArchiveSha256);
+
+/// <summary>Um mod de um arquivo baixado, já extraído e conferido, para pôr no lugar de um que falta num perfil.</summary>
+/// <param name="Source">De onde ele vem; o ID é o do mod no perfil.</param>
+/// <param name="Title">O nome com que ele aparece no programa.</param>
+/// <param name="Files">Onde está cada arquivo dele, fora da pasta do jogo, e o hash.</param>
+/// <param name="IsOtherVersion">Ele tem o nome do que o perfil guardou, e outro conteúdo.</param>
+public sealed record DownloadedMod(SwitchedDownload Source, string Title, IReadOnlyDictionary<string, string> Files, bool IsOtherVersion = false);
+
+/// <summary>
+/// Tudo o que uma troca de perfil faria, para mostrar antes de pedir a confirmação. Só move arquivos, e nenhum é apagado; a
+/// exceção são os mods que faltavam e que o usuário mandou buscar nos downloads (<see cref="Downloads"/>).
+/// </summary>
 public sealed record SwitchPlan
 {
     /// <summary>
@@ -33,20 +49,39 @@ public sealed record SwitchPlan
 
     /// <summary>
     /// De onde para onde vai cada arquivo, no fim das contas: um que espera a vez com um nome temporário aparece uma vez só.
+    /// Os que vêm de um download não entram: veja <see cref="Copies"/>.
     /// </summary>
     public IEnumerable<InstallStep> Moves
     {
         get
         {
             var later = Steps.Where(s => s.Source.EndsWith(Installer.TempSuffix, StringComparison.OrdinalIgnoreCase)).ToDictionary(s => s.Source, StringComparer.OrdinalIgnoreCase);
-            return Steps.Where(s => !later.ContainsKey(s.Source)).Select(s => later.TryGetValue(s.Target, out var end) ? s with { Target = end.Target } : s);
+            return Steps.Where(s => s.Kind == StepKind.Move && !later.ContainsKey(s.Source)).Select(s => later.TryGetValue(s.Target, out var end) ? s with { Target = end.Target } : s);
         }
     }
+
+    /// <summary>
+    /// O lugar no jogo de cada arquivo que vem de um download e o arquivo baixado que o traz. Ao desfazer, são os que saem do
+    /// jogo e continuam só no arquivo baixado.
+    /// </summary>
+    public IEnumerable<(string Mod, string File, string Archive)> Copies =>
+        from step in Steps
+        where step.Kind != StepKind.Move
+        select (step.Mod, step.Kind == StepKind.Copy ? step.Target : step.Source, Downloads.First(d => d.Mod == step.Mod).Archive);
+
+    /// <summary>
+    /// Os mods que faltavam no jogo e que a troca copia de arquivos baixados. Ao desfazer, os que ela copiou, que saem do
+    /// jogo: desfazer não é desativar, e o arquivo baixado continua com eles.
+    /// </summary>
+    public IReadOnlyList<SwitchedDownload> Downloads { get; init; } = [];
 
     /// <summary>Os mods que mudam. Os outros ficam como estão.</summary>
     public required IReadOnlyList<SwitchedMod> Mods { get; init; }
 
-    /// <summary>Os mods do perfil que não estão em <c>~mods</c> nem em <c>~mods_disabled</c>. A troca é feita sem eles.</summary>
+    /// <summary>
+    /// Os mods do perfil que não estão em <c>~mods</c> nem em <c>~mods_disabled</c>, nem vêm de um download. A troca é feita
+    /// sem eles.
+    /// </summary>
     public IReadOnlyList<string> Missing { get; init; } = [];
 
     /// <summary>

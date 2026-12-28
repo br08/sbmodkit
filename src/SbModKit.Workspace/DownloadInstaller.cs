@@ -72,6 +72,7 @@ internal sealed class DownloadInstaller(
         if (chosen.Where(m => m.Obstacle is not null).Select(m => $"O {m.Mod.Label} {m.Obstacle}").ToList() is { Count: > 0 } obstacles) throw new WorkspaceException(string.Join('\n', obstacles));
 
         var extracted = await ExtractAsync(inspected.Download, [.. chosen.Select(m => m.Mod)], cancellation);
+        DeleteLeftovers([extracted]);
         var plan = await installer.PlanDownloadAsync(extracted, alsoDisable, method, cancellation);
 
         // O nome da página só basta se nenhum outro mod do download, nem da instalação, veio dela. Os do download vêm antes.
@@ -87,16 +88,73 @@ internal sealed class DownloadInstaller(
         return new DownloadPreview(plan, entering, rivals, notes) { Names = new ModNames(named) };
     }
 
+    /// <summary>
+    /// Acha, nos arquivos baixados, os mods que faltam num perfil, e os extrai para o cache. Vale primeiro o de mesmo
+    /// conteúdo. Sem ele, o de mesmo nome, se há uma versão só e o jogo não tem nenhuma: como na troca de perfil, escolher
+    /// entre duas seria adivinhar. Não toca no jogo nem na pasta de downloads.
+    /// </summary>
+    /// <param name="missing">Os mods do perfil que não estão no jogo.</param>
+    /// <param name="report">O que há na pasta de downloads, comparado com a instalação de agora.</param>
+    public async Task<MissingSearch> FindMissingAsync(IReadOnlyList<ProfileMod> missing, DownloadReport report, CancellationToken cancellation)
+    {
+        var mods = report.Downloads.SelectMany(d => d.Mods.Where(m => m.Mod.IsMergeable && m.IsWhole).Select(m => (d.Download, m.Mod, m.State))).ToList();
+        var chosen = new List<(ProfileMod Wanted, Download Download, ModPackage Mod)>();
+        var unsure = new List<UnsureMod>();
+        foreach (var wanted in missing)
+        {
+            var found = mods.FindAll(m => m.Mod.Fingerprint == wanted.Fingerprint);
+            if (found.Count == 0) found = [.. mods.Where(m => m.State == InstallState.Absent && m.Mod.Name.Equals(wanted.Name, StringComparison.OrdinalIgnoreCase)).DistinctBy(m => m.Mod.Fingerprint)];
+            else found = [found[0]];
+            if (found is [var only]) chosen.Add((wanted, only.Download, only.Mod));
+            else if (found.Count > 1) unsure.Add(new UnsureMod(wanted.Id, [.. found.Select(f => f.Download.File)]));
+        }
+
+        var unread = report.Downloads.Where(d => d.Download.Problem is not null).Select(d => d.Download.File).ToList();
+        var ready = new List<DownloadedMod>();
+        var extractions = new List<ExtractedDownload>();
+        foreach (var group in chosen.GroupBy(c => c.Download.File))
+        {
+            ExtractedDownload extracted;
+            try
+            {
+                extracted = await ExtractAsync(group.First().Download, [.. group.Select(c => c.Mod).DistinctBy(m => m.Id)], cancellation);
+            }
+            catch (Exception e) when (e is ModArchiveException or WorkspaceException)
+            {
+                // Um arquivo estragado não impede de aproveitar os outros: os mods dele continuam faltando.
+                unread.Add(group.Key);
+                continue;
+            }
+            extractions.Add(extracted);
+            foreach (var (wanted, _, mod) in group)
+            {
+                var files = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var file in extracted.Mods.First(m => m.Id == mod.Id).Files) files[file.Source] = await FileHasher.Instance.Sha256Async(file.Source, cancellation);
+                ready.Add(new DownloadedMod(new SwitchedDownload(wanted.Id, extracted.Archive, extracted.Sha256), mod.Title, files, mod.Fingerprint != wanted.Fingerprint));
+            }
+        }
+        DeleteLeftovers(extractions);
+        // Com tudo achado, um arquivo que não abriu não interessa.
+        return new MissingSearch(report.Folder, ready, unsure, ready.Count == missing.Count ? [] : unread);
+    }
+
     /// <summary>Executa um plano que o usuário viu e confirmou, e apaga do cache o que foi extraído para ele.</summary>
     /// <returns>O caminho do registro da instalação.</returns>
     public string Execute(InstallPlan plan, string confirmation)
     {
         var record = installer.Execute(plan, confirmation);
-        foreach (var folder in plan.Steps.Where(s => s.Kind == StepKind.Copy && GameLayout.IsBelow(storeDirectory, s.Source)).Select(s => FolderOf(s.Source)).Distinct(StringComparer.Ordinal)) Delete(folder);
+        DeleteExtracted(plan.Steps);
         return record;
-
-        string FolderOf(string file) => Path.Combine(storeDirectory, GameLayout.RelativeTo(storeDirectory, file).Split('/', '\\')[0]);
     }
+
+    /// <summary>Apaga do cache o que foi extraído para um plano que já foi executado.</summary>
+    public void DeleteExtracted(IEnumerable<InstallStep> steps)
+    {
+        foreach (var folder in steps.Where(s => s.Kind == StepKind.Copy && GameLayout.IsBelow(storeDirectory, s.Source)).Select(s => FolderOf(s.Source)).Distinct(StringComparer.Ordinal)) Delete(folder);
+    }
+
+    /// <summary>A pasta do cache em que está um arquivo extraído.</summary>
+    private string FolderOf(string file) => Path.Combine(storeDirectory, GameLayout.RelativeTo(storeDirectory, file).Split('/', '\\')[0]);
 
     /// <summary>
     /// O mod como vai ficar: o lugar em <c>~mods</c> é o que decide quem vale. Os arquivos continuam sendo os extraídos, que
@@ -130,7 +188,7 @@ internal sealed class DownloadInstaller(
         var isOne = extras.Count == 1;
         // Quem monta o download com as pastas do jogo já diz onde cada arquivo vai.
         var folders = extras.Where(Download.IsInGameFolder).Select(f => f.Path[..f.Path.LastIndexOf('/')]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        return $"O download também traz {ToggleText.Some(extras.Select(f => f.Name))}, que o programa não copia, porque não {(isOne ? "é" : "são")} parte de nenhum dos mods que ele reconhece. Veja na página do mod se {(isOne ? "ele faz" : "eles fazem")} falta."
+        return $"O download também traz {ToggleText.Some(extras.Select(f => f.Name))}, que não {(isOne ? "é copiado, por não ser" : "são copiados, por não serem")} parte de nenhum dos mods reconhecidos. Veja na página do mod se {(isOne ? "ele faz" : "eles fazem")} falta."
             + (folders.Count == 0 ? "" : $" Dentro do download, {(isOne ? "ele fica" : "eles ficam")} em {ToggleText.Some(folders)}.");
     }
 
@@ -179,7 +237,6 @@ internal sealed class DownloadInstaller(
             extracted.Add(new ExtractedMod(mod.Id, mod.Name, mod.Kind, files) { Title = mod.Title });
         }
 
-        DeleteLeftovers(folder);
         // Sobra de uma limpeza que parou no meio.
         if (Directory.Exists(folder) && !extracted.SelectMany(m => m.Files).All(f => File.Exists(f.Source))) Delete(folder);
         if (!Directory.Exists(folder))
@@ -200,10 +257,12 @@ internal sealed class DownloadInstaller(
         return new ExtractedDownload(download.File, hash, download.Title, extracted);
     }
 
-    private void DeleteLeftovers(string current)
+    /// <param name="current">O que foi extraído para o plano de agora, e fica.</param>
+    private void DeleteLeftovers(IEnumerable<ExtractedDownload> current)
     {
         if (!Directory.Exists(storeDirectory)) return;
-        foreach (var folder in Directory.GetDirectories(storeDirectory).Where(d => d != current && DateTime.UtcNow - Directory.GetCreationTimeUtc(d) > LeftoverAge)) Delete(folder);
+        var kept = current.SelectMany(d => d.Mods).SelectMany(m => m.Files).Select(f => FolderOf(f.Source)).ToHashSet(StringComparer.Ordinal);
+        foreach (var folder in Directory.GetDirectories(storeDirectory).Where(d => !kept.Contains(d) && DateTime.UtcNow - Directory.GetCreationTimeUtc(d) > LeftoverAge)) Delete(folder);
     }
 
     private static void Delete(string folder)

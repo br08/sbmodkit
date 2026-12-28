@@ -33,7 +33,7 @@
                   <WrapPanel>
                     <TextBlock Text="{Binding Item.Name}" VerticalAlignment="Center" Margin="0,0,10,0" />
                     <Border Classes="tag" Classes.off="{Binding Item.IsOff}" Margin="0,0,6,0"><TextBlock Text="{Binding Item.State}" /></Border>
-                    <Border Classes="tag" IsVisible="{Binding Item.IsMerge}" Margin="0" ToolTip.Tip="Pacote que o programa fez juntando outros mods">
+                    <Border Classes="tag" IsVisible="{Binding Item.IsMerge}" Margin="0" ToolTip.Tip="Pacote feito aqui, juntando outros mods">
                       <StackPanel Orientation="Horizontal" Spacing="5">
                         <PathIcon Data="{StaticResource MergeIcon}" Width="11" Height="11" Foreground="{DynamicResource TagTextBrush}" />
                         <TextBlock Text="resultado de junção" FontSize="12" Foreground="{DynamicResource TagTextBrush}" />

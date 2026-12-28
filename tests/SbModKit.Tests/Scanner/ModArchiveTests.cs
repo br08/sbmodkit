@@ -94,7 +94,7 @@ public sealed class ModArchiveTests : IDisposable
     {
         Assert.Equal("o arquivo está vazio. Baixe-o de novo.", ReasonOf([]));
         Assert.Equal("apesar do nome, não é um zip, 7z nem rar. Baixe-o de novo.", ReasonOf("<!DOCTYPE html><html>403 Forbidden</html>"u8.ToArray()));
-        Assert.Equal("é uma parte de um arquivo dividido, e o programa não junta as partes. Extraia-o com o 7-Zip ou o WinRAR.", ReasonOf(Archives.Rar(Archives.Sample, isPart: true)));
+        Assert.Equal("é uma parte de um arquivo dividido, e não dá para juntar as partes por aqui. Extraia-o com o 7-Zip ou o WinRAR.", ReasonOf(Archives.Rar(Archives.Sample, isPart: true)));
         Assert.Equal("está protegido por senha.", ReasonOf(Encrypt(File.ReadAllBytes(Archives.Write(_root.Combine("aberto"), "zip", Archives.Sample)))));
 
         string ReasonOf(byte[] content)

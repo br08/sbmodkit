@@ -70,7 +70,7 @@ internal static partial class ArchivedModFinder
         // O programa principal costuma estar na raiz; os que ele usa, nas subpastas.
         if (files.Where(f => IsExtension(f.Name, ".exe")).MinBy(f => f.Path.Count(c => c == '/')) is { } program) return $"é um programa ({program.Name}).";
         if (files.FirstOrDefault(f => f.IsArchive) is { } inner) return $"só há outro arquivo compactado dentro ({inner.Name}). Extraia-o para a pasta de downloads para ver o que há nele.";
-        if (files.FirstOrDefault(f => EngineSettings.Contains(f.Name, StringComparer.OrdinalIgnoreCase)) is { } settings) return $"são configurações do jogo ({settings.Name}), que o programa não gerencia.";
+        if (files.FirstOrDefault(f => EngineSettings.Contains(f.Name, StringComparer.OrdinalIgnoreCase)) is { } settings) return $"são configurações do jogo ({settings.Name}), que não dá para instalar por aqui.";
         if (files.Any(f => GamePath.IsAssetFile(f.Name))) return "são assets soltos, que o jogo só lê dentro de um pak.";
         if (files.All(f => Download.IsDocument(f.Name)))
         {

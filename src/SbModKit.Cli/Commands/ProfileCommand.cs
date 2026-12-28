@@ -50,20 +50,25 @@ internal static class ProfileCommand
     private static Command CreateUse()
     {
         var name = Name();
-        var command = new Command("use", "Deixa ~mods como estava quando o perfil foi guardado: o que não é dele vai para ~mods_disabled, e o que é dele volta. Mostra o plano e pede confirmação.") { name, Confirmation.Option };
+        var search = new Option<bool>("--search-downloads") { Description = "Procura na pasta de downloads os mods do perfil que faltam no jogo e põe os achados na troca. Sem ela, a pergunta aparece na hora, se houver um terminal para responder." };
+        var command = new Command("use", "Deixa ~mods como estava quando o perfil foi guardado: o que não é dele vai para ~mods_disabled, e o que é dele volta. Mostra o plano e pede confirmação.") { name, search, Confirmation.Option };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
-            var preview = await workspace.Profiles.PlanAsync(parse.GetRequiredValue(name), cancellation);
+            var preview = await workspace.Profiles.PlanAsync(parse.GetRequiredValue(name), cancellation, parse.GetValue(search));
+            if (preview is { Missing.Count: > 0, Search: null } && !Confirmation.IsCodeGiven(parse) && Confirmation.CanAsk && AsksToSearch(preview, workspace))
+            {
+                preview = await workspace.Profiles.PlanAsync(preview.Plan.Profile, cancellation, searchDownloads: true);
+            }
             var plan = preview.Plan;
             if (plan.Steps.Count == 0)
             {
-                AnsiConsole.MarkupLineInterpolated($"Não há nada a mover: os mods ligados já são os do perfil [bold]{plan.Profile}[/].");
-                PrintDifferences(preview, workspace.Game.Paks);
+                AnsiConsole.MarkupLineInterpolated($"Não há nada a mover: os mods ligados já são os do perfil [bold]{plan.Profile}[/]{(preview.Missing.Count > 0 ? ", menos os que faltam" : "")}.");
+                PrintDifferences(preview, workspace.Game.Paks, workspace.Names);
                 return CliContext.Ok;
             }
             AnsiConsole.MarkupLineInterpolated($"Trocar para o perfil [bold]{plan.Profile}[/]: {Summary(plan)}");
             SwitchReport.Print(plan, workspace.Game.Paks);
-            PrintDifferences(preview, workspace.Game.Paks);
+            PrintDifferences(preview, workspace.Game.Paks, workspace.Names);
             if (!preview.IsSaved) AnsiConsole.MarkupLine("[yellow]Atenção:[/] o conjunto de agora não está guardado em nenhum perfil. Para poder voltar a ele quando quiser, guarde-o antes: sbmod profile save <nome>");
             if (!await Confirmation.IsGivenAsync(parse, plan.Code, Promise(plan), cancellation)) return CliContext.NeedsDecision;
 
@@ -73,6 +78,14 @@ internal static class ProfileCommand
             return CliContext.Ok;
         });
         return command;
+    }
+
+    /// <summary>Pergunta se é para procurar nos downloads os mods que faltam.</summary>
+    private static bool AsksToSearch(SwitchPreview preview, SbWorkspace workspace)
+    {
+        AnsiConsole.MarkupLineInterpolated($"[yellow]{MissingText.Title(preview.Missing.Count, preview.Plan.Profile)}:[/] {string.Join(", ", workspace.Names.ListOf(preview.Missing.Select(m => m.Mod)))}");
+        AnsiConsole.MarkupLineInterpolated($"{MissingText.Question(preview.Missing.Count, workspace.DownloadsDirectory)}");
+        return Confirmation.Accepts("Digite sim para procurar, ou só tecle Enter para seguir sem procurar:");
     }
 
     private static Command CreateUndo()
@@ -149,12 +162,14 @@ internal static class ProfileCommand
     }
 
     /// <summary>No que o resultado não vai ser igual ao que foi guardado.</summary>
-    private static void PrintDifferences(SwitchPreview preview, string paks)
+    private static void PrintDifferences(SwitchPreview preview, string paks, ModNames names)
     {
-        foreach (var (mod, archives) in preview.Missing)
+        foreach (var note in preview.Search is { } search ? MissingText.NotesOf(search, names) : []) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] {note}");
+        foreach (var (mod, archives) in preview.Missing.Where(m => preview.Search?.Unsure.Any(u => u.Mod == m.Mod) != true))
         {
-            AnsiConsole.MarkupLineInterpolated($"[yellow]![/] [bold]{mod}[/] não está mais em ~mods nem em ~mods_disabled; {(archives.Count == 0 ? "a troca é feita sem ele" : $"há {Path.GetRelativePath(paks, archives[0])}, com o nome dele: a troca não extrai arquivos compactados, então extraia-o antes se quiser o mod")}");
+            AnsiConsole.MarkupLineInterpolated($"[yellow]![/] [bold]{mod}[/] não está mais em ~mods nem em ~mods_disabled{(preview.Search is null ? "" : ", e também não nos downloads")}; {(archives.Count == 0 ? "a troca é feita sem ele" : $"há {Path.GetRelativePath(paks, archives[0])}, com o nome dele: a troca não extrai arquivos compactados, então extraia-o antes se quiser o mod")}");
         }
+        if (preview is { Missing.Count: > 0, Search: null }) AnsiConsole.MarkupLine("Para procurar na pasta de downloads o que falta, rode de novo com [bold]--search-downloads[/].");
         foreach (var mod in preview.Plan.Changed) AnsiConsole.MarkupLineInterpolated($"[yellow]![/] [bold]{mod}[/] foi atualizado ou trocado depois que o perfil foi guardado; vale a versão de agora");
     }
 
@@ -169,7 +184,5 @@ internal static class ProfileCommand
 
     private static string Some(IReadOnlyList<string> mods) => string.Join(", ", mods.Take(5)) + (mods.Count > 5 ? $" e mais {mods.Count - 5}" : "");
 
-    private static string Promise(SwitchPlan plan) => plan.IsUndo
-        ? ToggleText.UndoPromise
-        : "Nenhum arquivo é apagado: o que sai vai para ~mods_disabled, e sbmod profile undo desfaz a troca.";
+    private static string Promise(SwitchPlan plan) => MissingText.Promise(plan, "sbmod profile undo");
 }

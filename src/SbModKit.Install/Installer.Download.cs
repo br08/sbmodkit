@@ -107,7 +107,7 @@ public sealed partial class Installer
                 places.Add((mod, file, target));
             }
         }
-        if (download.Mods.FirstOrDefault(m => places.All(p => p.Mod != m)) is { } other) throw new InstallException($"O programa não instala o {other.Name}.");
+        if (download.Mods.FirstOrDefault(m => places.All(p => p.Mod != m)) is { } other) throw new InstallException($"Não dá para instalar o {other.Name} por aqui.");
         // O que faz o jogo, ou o UE4SS, carregar o mod vem por último: sem isso, um mod pela metade não vale.
         return places.OrderBy(p => Path.GetExtension(p.Target).Equals(".utoc", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(p.Target).Equals("enabled.txt", StringComparison.OrdinalIgnoreCase));
     }

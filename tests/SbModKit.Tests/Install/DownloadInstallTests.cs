@@ -244,7 +244,7 @@ public sealed class DownloadInstallTests : IDisposable
         Directory.Delete(_game.CpsPlugins, recursive: true);
         Assert.Contains("precisa do UE4SS", await FailAsync("Luzes", Script("Luz", "Scripts/main.lua")));
         Assert.Contains("precisa do CPS", await FailAsync("Fotos", Plugin("Foto.cps")));
-        Assert.Equal("O programa não instala o dwmapi.dll.", await FailAsync("UE4SS", new ExtractedMod("dwmapi", "dwmapi.dll", ModKind.DllProxy, [File_("dwmapi.dll")])));
+        Assert.Equal("Não dá para instalar o dwmapi.dll por aqui.", await FailAsync("UE4SS", new ExtractedMod("dwmapi", "dwmapi.dll", ModKind.DllProxy, [File_("dwmapi.dll")])));
         Assert.Equal("Nenhum mod foi escolhido.", await FailAsync("Nada"));
     }
 
@@ -267,7 +267,7 @@ public sealed class DownloadInstallTests : IDisposable
     {
         var record = await InstallAsync("Cabelos", [Pak("Azul_P")]);
 
-        Assert.Contains("não apaga nada na pasta de downloads", Assert.Throws<InstallException>(() => { _installer.PlanRollback(record, deletePackage: true); }).Message);
+        Assert.Contains("nada na pasta de downloads é apagado", Assert.Throws<InstallException>(() => { _installer.PlanRollback(record, deletePackage: true); }).Message);
         Assert.Null(_installer.PlanRollback(record).PackageFolder);
     }
 

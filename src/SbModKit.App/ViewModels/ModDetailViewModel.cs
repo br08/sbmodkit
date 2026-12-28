@@ -167,9 +167,9 @@ public sealed partial class ModDetailViewModel : ObservableObject
         {
             Summary = Item.Mod.Config switch
             {
-                { Settings.Count: > 0 } => "O programa não compara nem edita o que um script faz. Abaixo estão as configurações que o autor deixa mudar, lidas sem rodar o script, e as teclas que ele usa.",
-                { Keys.Count: > 0 } => "O programa não compara nem edita o que um script faz. Este não tem configurações para mudar; abaixo estão as teclas que ele usa.",
-                _ => "Este tipo de mod aparece aqui só para você saber que está instalado. O programa não compara nem edita o que ele faz.",
+                { Settings.Count: > 0 } => "Não dá para comparar nem editar o que um script faz. Abaixo estão as configurações que o autor deixa mudar, lidas sem rodar o script, e as teclas que ele usa.",
+                { Keys.Count: > 0 } => "Não dá para comparar nem editar o que um script faz. Este não tem configurações para mudar; abaixo estão as teclas que ele usa.",
+                _ => "Este tipo de mod aparece aqui só para você saber que está instalado. Não dá para comparar nem editar o que ele faz.",
             };
             return;
         }

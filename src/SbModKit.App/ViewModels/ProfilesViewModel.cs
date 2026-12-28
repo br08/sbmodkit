@@ -25,6 +25,9 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
 
     public bool CanUse => state.Plan is { Steps.Count: > 0 };
 
+    /// <summary>Os mods ligados já são os dele, menos os que faltam: não há o que trocar, mas dá para procurá-los nos downloads.</summary>
+    public bool CanSearch => state.Plan is { Steps.Count: 0, Missing.Count: > 0 };
+
     /// <summary>O que trocar para ele faria, ou por que não dá.</summary>
     public string? Effect => state.Plan is { Steps.Count: > 0 } plan
         ? "Trocar para ele: " + string.Join(", ", new[]

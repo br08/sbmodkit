@@ -47,7 +47,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public partial string? StartError { get; set; }
 
     /// <summary>Nada cobre as telas: dá para usá-las.</summary>
-    public bool IsFree => !IsBusy && Dialog is null && SwitchDialog is null && DeleteDialog is null && StartError is null;
+    public bool IsFree => !IsBusy && Dialog is null && SwitchDialog is null && MissingDialog is null && DeleteDialog is null && StartError is null;
 
     [ObservableProperty]
     public partial string GameText { get; set; } = "";
@@ -165,6 +165,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         Dialog?.Notice = notice;
         SwitchDialog?.Notice = notice;
+        MissingDialog?.Notice = notice;
         DeleteDialog?.Notice = notice;
     }
 
@@ -179,6 +180,11 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial SwitchViewModel? SwitchDialog { get; set; }
+
+    /// <summary>A pergunta sobre os mods que faltam no perfil para o qual se quer trocar. Nunca está aberta junto com as outras.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFree))]
+    public partial MissingViewModel? MissingDialog { get; set; }
 
     /// <summary>A confirmação de apagar um mod. Nunca está aberta junto com as outras.</summary>
     [ObservableProperty]
@@ -596,17 +602,41 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     public Task SwitchProfileAsync(string name) => RunAsync("Vendo o que muda…", async cancellation =>
     {
-        var preview = await _kit!.PlanSwitchAsync(name, cancellation);
-        if (preview.Plan.Steps.Count == 0)
+        var preview = await _kit!.PlanSwitchAsync(name, searchDownloads: false, cancellation);
+        if (preview.Missing.Count == 0)
         {
-            // A pasta mudou depois que a lista foi lida.
-            Refresh();
-            if (Page is not null) await Page.ShowAsync();
-            Tell($"Não há nada a mover: os mods ligados já são os do perfil {preview.Plan.Profile}.");
+            await ConfirmSwitchAsync(preview);
             return;
         }
-        Confirm(preview, "Trocando os mods…", $"Os mods ligados agora são os do perfil {preview.Plan.Profile}. Para voltar atrás, use Desfazer na tela Perfis.");
+        Notice = null;
+        MissingDialog = new MissingViewModel(preview, _kit.DownloadsFolder, _kit.Names, SearchAsync, () => ConfirmSwitchAsync(preview), () => MissingDialog = null);
+
+        async Task SearchAsync()
+        {
+            Notice = null;
+            if (_kit.DownloadsFolder is null) await ChangeDownloadsFolderAsync();
+            // Sem escolher a pasta, a pergunta continua na tela.
+            if (_kit.DownloadsFolder is null) return;
+            SwitchPreview? found = null;
+            if (await RunAsync("Procurando nos downloads…", async c => found = await _kit.PlanSwitchAsync(name, searchDownloads: true, c))) await ConfirmSwitchAsync(found!);
+        }
     });
+
+    private async Task ConfirmSwitchAsync(SwitchPreview preview)
+    {
+        MissingDialog = null;
+        if (preview.Plan.Steps.Count > 0)
+        {
+            Confirm(preview, "Trocando os mods…", $"Os mods ligados agora são os do perfil {preview.Plan.Profile}. Para voltar atrás, use Desfazer na tela Perfis.");
+            return;
+        }
+        // A pasta mudou depois que a lista foi lida, ou não se achou nada do que faltava.
+        Refresh();
+        if (Page is not null) await Page.ShowAsync();
+        Tell(preview.Search is { } search
+            ? string.Join(' ', [$"Não achei o que falta do perfil {preview.Plan.Profile} em {search.Folder}, e nada mudou.", .. MissingText.NotesOf(search, _kit!.Names)])
+            : $"Não há nada a mover: os mods ligados já são os do perfil {preview.Plan.Profile}.");
+    }
 
     public async Task ToggleModAsync(ModPackage mod, bool isOn, Action? givenUp = null)
     {
@@ -737,6 +767,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         Dialog = null;
         SwitchDialog = null;
+        MissingDialog = null;
         DeleteDialog = null;
         Refresh();
         await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));

@@ -194,7 +194,7 @@ public static class ModArchive
             _ => ArchiveFactory.OpenArchive(stream, options),
         };
         if (archive.Entries.Any(e => e.IsEncrypted)) throw Protected(file);
-        if (!archive.IsComplete) throw new ModArchiveException(file, "é uma parte de um arquivo dividido, e o programa não junta as partes. Extraia-o com o 7-Zip ou o WinRAR.");
+        if (!archive.IsComplete) throw new ModArchiveException(file, "é uma parte de um arquivo dividido, e não dá para juntar as partes por aqui. Extraia-o com o 7-Zip ou o WinRAR.");
         return archive;
     });
 
@@ -275,7 +275,7 @@ public static class ModArchive
         }
         catch (Exception e) when (e is NotSupportedException or NotImplementedException)
         {
-            throw new ModArchiveException(file, "usa uma compressão que o programa não conhece. Extraia-o com o 7-Zip ou o WinRAR.", e);
+            throw new ModArchiveException(file, "usa uma compressão desconhecida. Extraia-o com o 7-Zip ou o WinRAR.", e);
         }
         // Não há um erro só para arquivo estragado: depende do ponto em que a leitura parou.
         catch (Exception e) when (e is EndOfStreamException || e is not (ModArchiveException or OperationCanceledException or IOException or UnauthorizedAccessException or OutOfMemoryException))

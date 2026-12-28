@@ -89,7 +89,7 @@ public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspect
     public string? Difference => inspected.State switch
     {
         InstallState.Different => $"O {inspected.Installed!.Label} que está instalado tem outro conteúdo: é outra versão, ou é esta com algum arquivo mudado.",
-        InstallState.OtherSettings => $"O {inspected.Installed!.Label} que está instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}. O programa não o instala por cima, porque trocaria esses valores pelos do download."
+        InstallState.OtherSettings => $"O {inspected.Installed!.Label} que está instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}. Não dá para instalar por cima: esses valores seriam trocados pelos do download."
             + string.Concat(inspected.Changes.Select(c => $"\n    {c.Text}")),
         _ => null,
     };
@@ -213,7 +213,7 @@ public sealed partial class DownloadDetailViewModel : ObservableObject
 
     /// <summary>Outro arquivo compactado dentro deste; nulo se não há, ou se a <see cref="Note"/> já fala dele.</summary>
     public string? Inner => Mods.Count > 0 && Download.Others.FirstOrDefault(f => f.IsArchive) is { } inner
-        ? $"{inner.Name} é outro arquivo compactado, e o programa não olhou o que há dentro dele. Para ver, extraia-o para a pasta de downloads."
+        ? $"{inner.Name} é outro arquivo compactado. Para ver o que há dentro dele, extraia-o para a pasta de downloads."
         : null;
 
     public bool HasOthers => Download.Others.Count > 0;
@@ -279,7 +279,7 @@ public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : Page
         Summary = NeedsFolder ? "" : $"{Counted.Of(_all.Count, "arquivo", "arquivos")} em {report.Folder}"
             + (absent == 0 ? "" : $"; {Counted.Of(absent, "não instalado", "não instalados")}")
             + (unreadable == 0 ? "" : $"; {unreadable} que não deu para ler");
-        Ignored = report.Ignored.Count == 0 ? null : $"O programa não olhou, porque não são zip, 7z nem rar: {string.Join(", ", report.Ignored)}";
+        Ignored = report.Ignored.Count == 0 ? null : $"Ficaram de fora, porque não são zip, 7z nem rar: {string.Join(", ", report.Ignored)}";
         var open = _all.Find(d => d.FileName == Detail?.Item.FileName);
         Detail = open is null ? null : new DownloadDetailViewModel(Shell, open);
         Apply();

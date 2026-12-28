@@ -56,7 +56,7 @@ public sealed partial class Installer
     {
         if (!mod.IsMergeable || mod.Files.Count == 0 || !(GameLayout.IsIn(game.Mods, mod.Files[0]) || GameLayout.IsIn(game.DisabledMods, mod.Files[0])))
         {
-            throw new InstallException($"O {mod.Label} não é um pak de ~mods. Os de LogicMods, do UE4SS e do CPS se ligam cada um de um jeito, e o programa não os liga nem desliga.");
+            throw new InstallException($"O {mod.Label} não é um pak de ~mods. Os de LogicMods, do UE4SS e do CPS se ligam cada um de um jeito, e não dá para ligá-los nem desligá-los por aqui.");
         }
         if (!mod.Files.All(present.Contains)) throw new InstallException($"O {mod.Label} não está mais onde estava. Leia os mods de novo.");
         return UnitsOf([mod], present) is [var unit] ? unit : throw new InstallException($"O {mod.Label} está incompleto, e o jogo não o carrega: faltam arquivos do trio .pak, .utoc e .ucas.");

@@ -149,7 +149,9 @@ public interface IModKit
     /// <summary>Apaga só o perfil; os mods ficam onde estão.</summary>
     Task DeleteProfileAsync(string name, CancellationToken cancellation);
 
-    Task<SwitchPreview> PlanSwitchAsync(string profile, CancellationToken cancellation);
+    /// <summary>O que trocar para um perfil faria.</summary>
+    /// <param name="searchDownloads">Procura na pasta de downloads os mods do perfil que faltam no jogo e põe os achados na troca.</param>
+    Task<SwitchPreview> PlanSwitchAsync(string profile, bool searchDownloads, CancellationToken cancellation);
 
     /// <summary>O que ligar ou desligar um mod faria, com os avisos.</summary>
     Task<SwitchPreview> PlanToggleAsync(ModPackage mod, bool isOn, CancellationToken cancellation);

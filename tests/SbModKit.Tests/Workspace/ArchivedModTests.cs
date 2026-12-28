@@ -130,7 +130,7 @@ public sealed class ArchivedModTests : IDisposable
     public async Task Sem_nenhum_mod_em_pak_diz_o_que_ha()
     {
         Assert.EndsWith(": é um programa (StellarTool.exe).", await FailAsync(Archives.Write(_root.Combine("Ferramenta.zip"), "zip", ("StellarTool.exe", [1]))));
-        Assert.EndsWith(": só há camera.cps, e o programa não compara o que esses mods fazem.", await FailAsync(Archives.Write(_root.Combine("Camera.zip"), "zip", ("CPS/Plugins/camera.cps", [1]))));
+        Assert.EndsWith(": só há camera.cps, e não dá para comparar o que esses mods fazem.", await FailAsync(Archives.Write(_root.Combine("Camera.zip"), "zip", ("CPS/Plugins/camera.cps", [1]))));
         Assert.EndsWith(": o arquivo está vazio. Baixe-o de novo.", await FailAsync(Touch("Vazio.rar")));
         Assert.StartsWith("Não sei abrir", await FailAsync(Touch("foto.png")));
     }

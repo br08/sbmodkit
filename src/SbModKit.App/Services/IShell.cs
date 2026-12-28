@@ -66,7 +66,10 @@ public interface IShell
     /// <summary>Mostra o que desfazer uma instalação faria e, se o usuário confirmar, a desfaz.</summary>
     Task RollbackAsync(string record);
 
-    /// <summary>Mostra o que trocar para um perfil faria e, se o usuário confirmar, troca.</summary>
+    /// <summary>
+    /// Mostra o que trocar para um perfil faria e, se o usuário confirmar, troca. Se faltam mods dele no jogo, pergunta antes
+    /// se é para procurá-los na pasta de downloads.
+    /// </summary>
     Task SwitchProfileAsync(string name);
 
     /// <summary>Mostra o que ligar ou desligar um mod faria e, se o usuário confirmar, o liga ou desliga.</summary>

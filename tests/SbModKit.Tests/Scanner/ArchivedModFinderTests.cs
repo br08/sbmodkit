@@ -77,7 +77,7 @@ public class ArchivedModFinderTests
     [Theory]
     [InlineData("é um programa (StellarTool.exe).", "tools/retoc.exe", "StellarTool.exe", "Qt6Core.dll")]
     [InlineData("só há outro arquivo compactado dentro (Principal.7z). Extraia-o para a pasta de downloads para ver o que há nele.", "leia.txt", "Principal.7z")]
-    [InlineData("são configurações do jogo (Engine.ini), que o programa não gerencia.", "Engine.ini")]
+    [InlineData("são configurações do jogo (Engine.ini), que não dá para instalar por aqui.", "Engine.ini")]
     [InlineData("são assets soltos, que o jogo só lê dentro de um pak.", "SB/Content/Local/Data/EffectTable.uasset", "SB/Content/Local/Data/EffectTable.uexp")]
     [InlineData("só há um arquivo de texto ou imagem (ReadMe.txt).", "ReadMe.txt")]
     [InlineData("só há textos e imagens.", "ReadMe.txt", "antes.png")]

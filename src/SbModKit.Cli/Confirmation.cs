@@ -12,7 +12,7 @@ internal static class Confirmation
 
     public static readonly Option<string?> Option = new("--confirm")
     {
-        Description = "Código que confirma o plano sem perguntar. O comando o mostra quando não há terminal para digitar.", HelpName = "código",
+        Description = "Código que confirma o plano sem perguntar. Ele aparece quando não há terminal para digitar.", HelpName = "código",
     };
 
     /// <summary>
@@ -25,8 +25,17 @@ internal static class Confirmation
         parse.GetValue(Option),
         code,
         promise,
-        AnsiConsole.Profile.Capabilities.Interactive && !Console.IsInputRedirected ? Ask : null,
+        CanAsk ? Ask : null,
         () => GameProcess.IsRunningAsync(GameLayout.ExecutableName, cancellation));
+
+    /// <summary>Há um terminal em que o usuário possa responder.</summary>
+    public static bool CanAsk => AnsiConsole.Profile.Capabilities.Interactive && !Console.IsInputRedirected;
+
+    /// <summary>O código do plano já veio na linha de comando: quem chamou não espera perguntas.</summary>
+    public static bool IsCodeGiven(ParseResult parse) => parse.GetValue(Option) is not null;
+
+    /// <summary>Uma pergunta que não muda nada no jogo; só "sim" vale como sim.</summary>
+    public static bool Accepts(string question) => AnsiConsole.Prompt(new TextPrompt<string>(Markup.Escape(question)).AllowEmpty()).Trim().Equals(Yes, StringComparison.OrdinalIgnoreCase);
 
     /// <param name="given">O código que veio na linha de comando; nulo se não veio.</param>
     /// <param name="ask">Pergunta ao usuário e devolve o que ele digitou; nulo se não há terminal.</param>

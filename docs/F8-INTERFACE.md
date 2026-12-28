@@ -92,7 +92,9 @@ Dois cliques num cartão abrem a tela **Mods** com ele escolhido; de um download
 
 Os conjuntos de mods guardados, com o que trocar para cada um faria e a marca **Em uso** no que está ligado. Se faltam mods de um perfil, ou se algum foi atualizado, a lista diz quais. Em cima, quantos mods estão ligados e um campo para guardar esse conjunto; um nome já usado pede **Guardar por cima dele**. A última mudança, seja uma troca de perfil, um mod ligado, desligado ou renomeado, ou a mudança do nome das pastas, tem **Desfazer…**, e cada perfil pode mudar de nome ou ser apagado, sem mexer nos mods.
 
-**Trocar…** abre a confirmação, com o que entra, o que sai e cada arquivo, e só troca com o jogo fechado. Se o conjunto de agora não está em nenhum perfil, ela oferece guardá-lo antes. As regras da troca estão em [F9-PERFIS.md](F9-PERFIS.md).
+**Trocar…** abre a confirmação, com o que entra, o que sai e cada arquivo, e só troca com o jogo fechado. Se o conjunto de agora não está em nenhum perfil, ela oferece guardá-lo antes.
+
+Se faltam mods do perfil, uma pergunta vem antes da confirmação: **Procurar nos downloads**, **Trocar sem eles** ou **Agora não**. Os achados entram na mesma troca, e a confirmação diz de que arquivo baixado vem cada um e o que continuou faltando. Num perfil em uso com mods faltando, o botão é **Procurar o que falta…**. As regras da troca estão em [F9-PERFIS.md](F9-PERFIS.md).
 
 ### A confirmação de instalação
 
