@@ -1,6 +1,6 @@
 ---
 name: roteiro-de-teste
-description: Escreve, refaz e confere roteiros de teste no jogo (docs/TESTES-NO-JOGO.md), seguindo nas tabelas do Stellar Blade que comando aciona a linha testada, em que zona o inimigo aparece e como cada coisa se chama em português. Use antes de escrever qualquer passo do tipo "faça tal golpe" ou "mate tal inimigo", quando pedirem um teste no jogo para um pacote ou mod, e quando o usuário contar o que viu num teste.
+description: Escreve, refaz e confere roteiros de teste no jogo (docs/TESTES_NO_JOGO.md), seguindo nas tabelas do Stellar Blade que comando aciona a linha testada, em que zona o inimigo aparece e como cada coisa se chama em português. Use antes de escrever qualquer passo do tipo "faça tal golpe" ou "mate tal inimigo", quando pedirem um teste no jogo para um pacote ou mod, e quando o usuário contar o que viu num teste.
 ---
 
 # Roteiro de teste no jogo
@@ -26,7 +26,7 @@ dotnet run --no-build $T -- texto <texto…>
 
 Rode no máximo duas consultas por vez: cada uma leva uns 5 s e usa perto de 750 MB. Sem o `--no-build`, duas ao mesmo tempo compilam juntas e uma falha.
 
-`golpe` e `inimigo` mostram a tabela do **jogo**, não a do mod. O que o mod muda está em `sbmod diff <mod>`. O que esses dois não respondem está em [tabelas.md](tabelas.md).
+`golpe` e `inimigo` mostram a tabela do **jogo**, não a do mod. O que o mod muda está em `sbmod diff <mod>`. O que esses dois não respondem está em [TABELAS.md](TABELAS.md).
 
 ## Antes de escrever
 
@@ -34,7 +34,7 @@ Rode no máximo duas consultas por vez: cada uma leva uns 5 s e usa perto de 750
 2. **Que linhas mudam**, pelo `sbmod diff` do pacote ou do mod.
 3. **O comando de cada golpe**, com `golpe <linha>`. Leia o `COMANDO` e o `depois de`: a continuação de um golpe tem comando próprio. Veja também a `parte do dano`; se for pequena, o jogador não nota a diferença.
 4. **Os inimigos**, com `inimigo <nome>`:
-   - a zona tem de ser uma a que o save do usuário chega (veja os registros das sessões em [tabelas.md](tabelas.md));
+   - a zona tem de ser uma a que o save do usuário chega (veja os registros das sessões em [TABELAS.md](TABELAS.md));
    - variantes com o mesmo nome podem usar linhas diferentes da `CharacterDeadTable`;
    - `Equilíbrio não tem` quer dizer que não dá para medir Equilíbrio nesse inimigo.
 5. **O save tem o que o teste usa**: habilidade, equipamento, traje e ponto da história. O usuário ainda não chegou ao Novo Jogo+ (em 25/12/2026): nada de Componentes Mk2 nem de inimigos que só existem nele.
@@ -46,7 +46,7 @@ Se uma dessas conferências falhar, mude o teste em vez de escrever o passo assi
 
 ## Como escrever
 
-Escreva no fim de `docs/TESTES-NO-JOGO.md`, com o próximo número: `## N. Assunto (F<fase>)`. Nesta ordem, só com o que o teste precisa:
+Escreva no fim de `docs/TESTES_NO_JOGO.md`, com o próximo número: `## N. Assunto (F<fase>)`. Nesta ordem, só com o que o teste precisa:
 
 - **O que o teste confere** e com que pacote, em um ou dois parágrafos.
 - **Por que os passos são esses**: a tabela com golpe, linha e valor, e os inimigos, com aparência e zona pelos nomes dos acampamentos.

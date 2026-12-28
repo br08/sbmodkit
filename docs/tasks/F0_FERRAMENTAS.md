@@ -1,6 +1,6 @@
 # F0: o que aprendemos sobre as ferramentas
 
-Tudo aqui foi medido com `retoc` 0.1.5, `repak` 0.2.3 e o build `cd3d0b17e6ee` do jogo. As duas perguntas que só o jogo aberto respondia, qual pak vence e qual cópia vale, foram respondidas pelos testes 1 e 8 do [roteiro](TESTES-NO-JOGO.md).
+Tudo aqui foi medido com `retoc` 0.1.5, `repak` 0.2.3 e o build `cd3d0b17e6ee` do jogo. As duas perguntas que só o jogo aberto respondia, qual pak vence e qual cópia vale, foram respondidas pelos testes 1 e 8 do [roteiro](../TESTES_NO_JOGO.md).
 
 ## Listar um `.utoc` sem extrair
 
@@ -44,7 +44,7 @@ O que ainda sobra sem nome são subobjetos privados de sons (`SoundNodeWavePlaye
 
 ## Qual mod vale quando dois trazem o mesmo arquivo
 
-A regra, medida no jogo pelos testes 1 e 11 do [roteiro](TESTES-NO-JOGO.md), nesta ordem:
+A regra, medida no jogo pelos testes 1 e 11 do [roteiro](../TESTES_NO_JOGO.md), nesta ordem:
 
 1. **Um número antes do `_P` passa na frente**, como em `A2_Hair_Red_2_P`. Entre dois com número, vale o maior: o 10 ganha do 9. O `_0_P` não conta como número; o `_1.3_P` conta. Um número colado em outra coisa, como em `_v1.3_P` ou `-435_P`, também não conta.
 2. **Depois vêm os que terminam em `_P`**, ou em `_p`, e por último os sem esse final.
@@ -60,7 +60,7 @@ O que decorre disso:
 
 Como foi medido:
 
-- **Teste 1 do [roteiro](TESTES-NO-JOGO.md).** Dos quatro paks, apareceu a dica do que está na primeira pasta, `SBModKit_A`. Os nomes dos arquivos estavam em outra ordem, então quem decidiu foi a pasta.
+- **Teste 1 do [roteiro](../TESTES_NO_JOGO.md).** Dos quatro paks, apareceu a dica do que está na primeira pasta, `SBModKit_A`. Os nomes dos arquivos estavam em outra ordem, então quem decidiu foi a pasta.
 - **Confirmação com os mods instalados, em pastas diferentes.** Na `EffectTable`, o ESE-Shield, na pasta `ESE-Shield`, vence o All-in-One, na pasta `Modified Execution Damage`. A varredura do drone deixou os inimigos marcados por uns 8 s, o tempo do jogo original com a primeira melhoria da varredura: 3,5 s mais 5 s. Com o All-in-One, seriam uns 30 s, como mostrou o teste 2. O que conta é o tempo dos inimigos marcados; a onda da varredura leva 3,5 s com ou sem o All-in-One.
 - **Confirmação com os mods instalados, na mesma pasta.** O Bloqueio Perfeito tirou 2 pontos de Equilíbrio, o valor do All-in-One. Na `SkillResultTable`, ele e o Modified Execution Damage estão na mesma pasta, e o `Eve-All-in-One-Mod_P` vence o `Modified Execution Damage_P` pelo nome do arquivo.
 - O resultado concorda com um conjunto de mods instalado que numera a variante com `0_` e a versão base com `9_`. Também concorda com o funcionamento conhecido da UE 4.26 para containers IoStore: os paks são montados em ordem decrescente de caminho e, com prioridade igual, vale o último montado. O modelo do `retoc`, em que vence o último nome, não vale para este jogo.
@@ -82,7 +82,7 @@ O que o programa faz com isso:
 
 ## Duas cópias do mesmo asset no mesmo trio: vale a do container
 
-Alguns mods, como os do Smooth Combat, trazem cada arquivo duas vezes: no container (`.ucas`) e, em formato legacy, no `.pak`. No teste 8 do [roteiro](TESTES-NO-JOGO.md), cada cópia da tabela de dicas da tela de carregamento trazia uma dica diferente, e apareceu a do container, a do Modo de Fotografia. É a cópia que o SBModKit lê; a do `.pak` ele ignora quando as duas existem. O trio também carregou com arquivos dentro do `.pak`, que nos paks do teste 1 ia vazio.
+Alguns mods, como os do Smooth Combat, trazem cada arquivo duas vezes: no container (`.ucas`) e, em formato legacy, no `.pak`. No teste 8 do [roteiro](../TESTES_NO_JOGO.md), cada cópia da tabela de dicas da tela de carregamento trazia uma dica diferente, e apareceu a do container, a do Modo de Fotografia. É a cópia que o SBModKit lê; a do `.pak` ele ignora quando as duas existem. O trio também carregou com arquivos dentro do `.pak`, que nos paks do teste 1 ia vazio.
 
 O pak do teste, gerado por `sbmod lab copias`, tem o mesmo formato do pak do BetaBurst: versão V8B, montagem em `../../../`, sem compressão nem criptografia. No BetaBurst, em que as duas cópias do show da sequência de estocadas aprimorada são diferentes, vale então a do container.
 

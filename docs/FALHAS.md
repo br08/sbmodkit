@@ -1,0 +1,73 @@
+# Tentativas que falharam e por quê
+
+Leia antes de escolher uma abordagem. O que está aqui já foi tentado, ou presumido, e não deu certo.
+
+## Tentativas em andamento
+
+Nenhuma.
+
+Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
+
+```markdown
+### F10, tentativa 2: FALHOU
+- Mudança: o que foi alterado, e em que arquivo
+- Resultado: o teste ou o item da rubrica que reprovou, com a mensagem
+- Causa: por que falhou
+- Não repetir: o que a próxima tentativa não deve fazer
+- Próxima ideia: o que tentar em seguida
+```
+
+Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas listas abaixo, no formato delas: **o que não repetir**, o que aconteceu e por quê, e o que vale *hoje*, com a decisão, o teste ou o commit em que dá para conferir. O que deu certo de primeira vai para o [DECISOES.md](DECISOES.md).
+
+## Ferramentas e formato dos arquivos
+
+- **Confiar no código de saída do `retoc`.** Sem o `global.utoc`, ele termina com código 0 e não extrai nada; só o texto diz `Extracted 0 (1 failed)`. *Hoje:* os contadores da saída são lidos. ([F0](tasks/F0_FERRAMENTAS.md))
+- **Extrair um mod sozinho, com `to-legacy` na pasta dele.** Os imports de um container são só números, e sem o pacote citado por perto viram `/Engine/UnknownPackage`. Empacotar isso quebra o asset. *Hoje:* a extração põe ao lado os pacotes do jogo e os mods vizinhos que ele cita. ([F0](tasks/F0_FERRAMENTAS.md), [F9](tasks/F9_TRAJES.md))
+- **Abrir juntos os containers do jogo e os dos mods.** As versões do índice são diferentes, e o `retoc` recusa. *Hoje:* o `global` é reempacotado na versão dos mods. ([F0](tasks/F0_FERRAMENTAS.md))
+- **Copiar os dados crus de um mod, sem converter.** O `pack-raw` não refaz o cabeçalho: tirado um arquivo de dois, o container continuou anunciando os dois. *Hoje:* tudo passa pela conversão, com os vizinhos. ([F9](tasks/F9_TRAJES.md))
+- **Usar `retoc verify` para julgar mods de outras pessoas.** Outros empacotadores gravam o hash do cabeçalho de outro jeito, e o `WalkFix_P`, íntegro, é reprovado. *Hoje:* ele só vale para os pacotes gerados aqui. ([F0](tasks/F0_FERRAMENTAS.md))
+- **Usar o mesmo usmap para todos os assets.** Ao ler um Blueprint, o UAssetAPI registra o schema dele no usmap, e a versão do mod mudaria a gravação da versão do jogo. *Hoje:* cada asset usa uma cópia isolada. ([F0](tasks/F0_FERRAMENTAS.md))
+- **Carregar a `EffectTable` do jeito padrão.** Menos de 1 MB em disco ocupava 515 MB de memória, quase tudo em nomes repetidos. *Hoje:* os nomes são compartilhados, e ela ocupa 104 MB. (`158e920`)
+
+## Comparar e juntar
+
+- **Tratar como conflito todo arquivo tocado por dois mods**, como faz o StellarTool. Dois mods podem mudar entradas diferentes do mesmo arquivo, e aí não há o que escolher. Além disso, os paks que ele gerou saíram corrompidos. *Hoje:* o merge é por valor, e todo pacote é relido e comparado antes de ser gravado. ([PLANO, §5.1](tasks/PLANO.md))
+- **Chamar o pacote de `ZZ_Merged_P`, para carregar por último.** Neste jogo vale o mod que vem primeiro em ordem alfabética, e o pacote perdia para qualquer outro que trouxesse os mesmos arquivos. *Hoje:* `00_Merged_P`. O final `_P` dos arquivos também não pode sair, porque quem não o tem perde. (decisões 59, 99 e 133)
+- **Copiar como estão as células em que o autor fechou a lista antes da hora.** O jogo descarta a célula inteira, e o golpe fica mais fraco que no original. *Hoje:* a lista é consertada antes da comparação. (teste 6, decisão 80)
+- **Usar a data do arquivo como idade do jogo ou do mod.** Ela muda a cada cópia ou instalação. *Hoje:* vale a data de compilação do executável e a de publicação do download. (decisões 6 e 7)
+- **Diferenciar maiúsculas ao conferir os imports.** O jogo não diferencia, e pacotes corretos eram recusados por `materials` no lugar de `Materials`. *Hoje:* só os imports são comparados sem essa diferença. (`41ec8e1`)
+- **Descrever a troca de traje do All-in-One pelos nomes das linhas.** O plano citava `TR_Player_EquipDefaultNanoSuit`, que é da sala de treino e em que o mod não mexe. *Hoje:* a cadeia vem do grafo de citações de todas as tabelas. (decisões 12 e 13)
+
+## Instalar e desfazer
+
+- **Desativar um mod só mudando-o de pasta.** A Unreal procura `.pak` em todas as subpastas de `Paks`. *Hoje:* os arquivos ganham também o final `.disabled`. (decisão 21)
+- **Guardar em `~mods_disabled` o pacote desinstalado, a versão anterior ou os registros.** Foram três versões do desfazer e duas da reinstalação até a regra do usuário: a pasta é só para mods desativados. *Hoje:* a cópia do pacote é apagada, com aviso e a oferta de guardar outra, e os registros ficam em `%APPDATA%\SbModKit`. (decisões 51, 62, 63, 65, 67, 68 e 71)
+- **Devolver só os arquivos que faltam da versão anterior.** O `.pak` é igual em todo pacote e parecia já estar no lugar: o desfazer o apagou, e o merge ficou pela metade em `~mods`. Depois, a correção passou a contar o `manifest.json`, que muda a cada geração, e tirava do jogo um pacote que estava certo. *Hoje:* a versão anterior volta inteira ou não volta, e o manifesto não conta. (decisões 73 e 74)
+- **Mostrar a recusa da cópia só na faixa do alto da janela.** Ela ficava apagada atrás da confirmação, o usuário não viu, e a única cópia foi apagada. *Hoje:* o recado aparece na própria confirmação, que exige uma cópia ou o aceite explícito da perda. (decisão 77)
+- **Confiar que mover um arquivo no WSL é uma operação só.** Quando não consegue renomear, o .NET cria o nome novo antes de tirar o antigo; com o jogo aberto, o mod ficava nos dois lugares. *Hoje:* a cópia que sobra é tirada. (`6231490`)
+- **Guardar registros e perfis em `~/.config` no WSL.** A janela, no Windows, não via o que o `sbmod` fazia, e o `rollback` de um lado calculava o plano errado. *Hoje:* os dois usam `%APPDATA%\SbModKit`. (decisão 132)
+- **Normalizar os caminhos de `~mods` a cada passo.** No Windows, um caminho com `~` faz o .NET ir ao disco, e planejar com 120 mods levava 10 segundos. *Hoje:* as pastas são lidas uma vez só. (`0196605`, `aa70bbc`)
+
+## Janela e linha de comando
+
+- **Mostrar o caminho do registro no comando de `rollback`.** O terminal o quebrou em duas linhas, e a quebra foi junto ao colar. *Hoje:* o comando usa o nome do pacote. (teste 3, decisão 61)
+- **Gravar o pacote na pasta de saída antes da confirmação, na janela.** Quem clicava em **Agora não** ficava com um pacote que não quis. *Hoje:* ele fica numa pasta temporária até a instalação. (decisão 131)
+- **Pedir ao usuário que marcasse "o jogo está fechado".** Dava para marcar com o jogo aberto. *Hoje:* isso é conferido na hora de confirmar. (decisão 130)
+- **Explicar um grupo de mudanças em frases.** Um só grupo ocupava várias telas. *Hoje:* a explicação é uma árvore que começa recolhida. (decisão 140)
+- **Escrever o `--json` na codificação do console do Windows.** Caracteres viravam `??`. *Hoje:* o que não é ASCII sai como `\uXXXX`. (`d9fb612`)
+
+## Testes
+
+- **Escrever o roteiro de um golpe sem conferir que comando o aciona.** O teste 6 mandava fazer o Reflexo, e as células testadas eram as do Reflexo Encadeado: a sessão de jogo não respondeu nada. *Hoje:* a skill `roteiro-de-teste` confere golpe, inimigo e zona nas tabelas.
+- **Dividir a suíte completa em partes para ir mais rápido.** Não encurta. *Hoje:* ela roda de uma vez, em segundo plano. (skill `suite`)
+
+## Ainda sem explicação
+
+- **As VIP Guard morrem em câmera lenta** mesmo com o pacote que a tira dos outros inimigos. O show da morte em pé é o mesmo que funciona nos outros, então a causa deve estar na luta ou no golpe. Falta refazer o teste 3 quando o save chegar lá. ([TESTES_NO_JOGO.md](TESTES_NO_JOGO.md))
+
+## Descartado sem tentar
+
+Não proponha de novo sem um motivo novo.
+
+- **Descrições escritas por um LLM.** Trabalho demais para um extra desnecessário: o objetivo é juntar mods. Decisão do usuário, em 2026-12-25. ([F9](tasks/F9_DESCRICOES.md))
+- **Rodar os scripts do UE4SS num interpretador de Lua fechado para ler as configurações.** Seria executar código de um download só para listá-lo. (decisão 107)

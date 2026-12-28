@@ -42,7 +42,7 @@ Desligar uma mudança pode obrigar a desfazer outras. O programa calcula isso e 
 
 ## Células malformadas
 
-Alguns mods trazem células em que o autor fechou a lista antes da hora, e o jogo descarta uma célula assim inteira ([F2](F2-DIFF.md#avisos)). No pacote, elas saem consertadas, com as partes numa lista só, e o programa mostra cada uma antes de gerar. Se o mod tem alguma, `sbmod edit <mod>` sem `--off` nem `--set` já serve: gera o mod igual, só com o conserto.
+Alguns mods trazem células em que o autor fechou a lista antes da hora, e o jogo descarta uma célula assim inteira ([F2](F2_DIFF.md#avisos)). No pacote, elas saem consertadas, com as partes numa lista só, e o programa mostra cada uma antes de gerar. Se o mod tem alguma, `sbmod edit <mod>` sem `--off` nem `--set` já serve: gera o mod igual, só com o conserto.
 
 `--keep-broken-json` copia essas células como estão no mod. Os números dos grupos e os códigos continuam os que o `diff` mostra, mas uma célula assim vai inteira ou não vai: desligar uma das mudanças dela a deixa toda como no jogo, e trocar só um valor lá dentro é recusado. Uma célula digitada inteira com `--set` vale como foi digitada, com ou sem o conserto.
 

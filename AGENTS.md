@@ -1,21 +1,104 @@
 # Regras para agentes (e para quem contribui)
 
-O plano completo está em [docs/PLANO.md](docs/PLANO.md). Estas regras valem sempre:
+As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO.md).
+
+## Sempre
 
 - Siga PLANO.md. Trabalhe fase a fase; não avance sem os critérios de aceite da fase atual.
 - Merge é por VALOR (caminho Asset/Export/RowName/FieldPath), nunca por arquivo. Arquivo ou linha em comum não é conflito. Siga a tabela da §5.1.
 - Todo merge/edição termina com a invariante anti-corrupção da §5.1; se falhar, não grave nem instale nada.
-- Nunca escreva, mova ou apague nada em `D:\Games\Stellar Blade` sem confirmação explícita do usuário no chat, salvo nas pastas de `.claude/pastas-seguras.txt`: essas ele já autorizou. Nelas, faça sem perguntar o que a tarefa exige, sem apagar mods (§4.2 do plano), e diga o que mudou. A lista é dele: só cresce quando ele autoriza a pergunta do hook ou a edita.
-- `~mods_disabled` é exclusivamente para mods desativados. Nada mais vai para lá: nem cópias de pacotes desinstalados, nem a versão anterior de um pacote reinstalado (reinstalar não é desativar), nem cópias de segurança, nem registros. Regra imutável do usuário.
-- Nunca parseie bytes de .uasset/.uexp/.ucas manualmente; use UAssetAPI, retoc ou repak.
 - Toda escrita de asset: adicionar FNames novos ao NameMap, salvar, verificar que o arquivo existe, recarregar, rodar `retoc verify` no pak final.
 - Round-trip sem mudanças deve ser byte a byte idêntico (teste obrigatório).
+- Depois de cada mudança no código, rode `dotnet build` e `dotnet test --no-build --filter "Categoria!=Integração"`.
+- Se o comportamento mudou, atualize na mesma tarefa o documento da parte, em `docs/tasks/`, e, se ele diverge do plano, o [docs/DECISOES.md](docs/DECISOES.md). O README.md é em inglês; o resto, em português.
+- Nome de documento `.md` em CAIXA_ALTA, com underscore entre as palavras. O `DocumentationTests` confere.
+- Rascunhos e scripts de uso único ficam em `scratch/`, fora do git.
+
+## Perguntar antes
+
+- Nunca escreva, mova ou apague nada em `D:\Games\Stellar Blade` sem confirmação explícita do usuário no chat, salvo nas pastas de `.claude/pastas-seguras.txt`: essas ele já autorizou. Nelas, faça sem perguntar o que a tarefa exige, sem apagar mods (§4.2 do plano), e diga o que mudou. A lista é dele: só cresce quando ele autoriza a pergunta do hook ou a edita.
+- Ferramentas em tools/ com versões fixadas em tools/versions.json; não atualize sem pedir. O mesmo vale para acrescentar um pacote NuGet.
+- Merge na `main`, push e qualquer ação sem volta.
+
+## Nunca
+
+- `~mods_disabled` é exclusivamente para mods desativados. Nada mais vai para lá: nem cópias de pacotes desinstalados, nem a versão anterior de um pacote reinstalado (reinstalar não é desativar), nem cópias de segurança, nem registros. Regra imutável do usuário.
+- Nunca parseie bytes de .uasset/.uexp/.ucas manualmente; use UAssetAPI, retoc ou repak.
 - Não serialize EffectTable inteira para JSON; trabalhe por linha sobre o modelo de objetos.
-- Ferramentas em tools/ com versões fixadas em tools/versions.json; não atualize sem pedir.
 - Arquivos extraídos do jogo nunca vão para o git.
+- Não pule, apague nem afrouxe um teste, nem silencie um aviso, para a conferência passar. Corrija a causa.
 
 ## Fluxo de trabalho no git
 
-- Uma branch por fase: `feat/f<N>-<assunto>`.
+- Uma branch por fase: `feat/f<N>-<assunto>`. Fora de uma fase, uma por alteração. Toda branch sai da `main`, nunca de outra.
 - Um commit por mudança relevante, em [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
 - Ao concluir a fase, merge na `main` (`--no-ff`) antes de começar a próxima.
+
+## Onde está cada coisa
+
+| Arquivo | Para quê |
+|---|---|
+| [docs/specs/SPEC.md](docs/specs/SPEC.md) | O que construir e por quê, com os cenários de aceite e o teste de cada um |
+| [docs/tasks/PLANO.md](docs/tasks/PLANO.md) | Como construir, em fases. Ao lado dele, um documento por parte, de `F0_…` a `F9_…` |
+| [docs/RUBRIC.md](docs/RUBRIC.md) | Critérios de aceite, em sim ou não |
+| [docs/FALHAS.md](docs/FALHAS.md) | Tentativas que falharam e por quê |
+| [docs/DECISOES.md](docs/DECISOES.md) | O que foi decidido e o que mudou em relação ao plano |
+| [docs/TESTES_NO_JOGO.md](docs/TESTES_NO_JOGO.md) | O que só dá para conferir com o jogo aberto |
+
+## Peso do processo
+
+| Mudança | Onde fica o plano | Camadas da [rubrica](docs/RUBRIC.md) |
+|---|---|---|
+| Só documentação | Na conversa | 1, só com o `DocumentationTests` |
+| Correção ou ajuste de uma sessão | Na conversa | 1 e 3. Também a 2, se mexe no merge, na edição de assets ou no que grava na pasta do jogo |
+| Feature, ou trabalho de várias fases | SPEC.md e PLANO.md | 1, 2 e 3 |
+
+## Protocolo do loop
+
+Vale para toda mudança no código. Num ajuste sem fase, o pedido do usuário faz o papel dela.
+
+**Antes de editar**
+
+- Leia a fase e o [docs/FALHAS.md](docs/FALHAS.md).
+- Numa feature, escreva primeiro os cenários na SPEC.md e procure neles o que falta: casos de borda, erros, jogo aberto, queda no meio. Pergunte ao usuário o que mudaria o plano, uma pergunta por vez.
+- Escreva em uma frase o objetivo da tentativa.
+
+**Ao editar**
+
+- Comece por um teste que falha pelo motivo certo.
+- Faça a menor mudança que resolve, uma por tentativa.
+
+**Para avaliar**
+
+- Rode a camada 1 da rubrica. Se ela falhar, não siga para a 2.
+- Entregue a camada 2 ao agente `revisor`, que não viu a implementação.
+- Com tudo em "sim", faça o commit na branch. A camada 3 roda uma vez, no fim da fase.
+
+**Se falhar**
+
+- Registre em docs/FALHAS.md e tente de novo, sem pedir permissão. Erro de compilação ou de digitação corrigido na hora não conta como tentativa.
+- Numa feature, da 2ª tentativa em diante, use um subagente novo, que recebe só a fase, os arquivos e a última falha. Um por vez: a memória do WSL não comporta dois builds.
+
+**Pare e chame o usuário se**
+
+- a rubrica não melhorar em 3 tentativas, ou chegar a 5 no total;
+- a spec for ambígua ou se contradisser;
+- o próximo passo não tiver volta, ou a resposta depender do jogo aberto.
+
+No chat, um resumo de até 250 palavras: o que mudou, por quê e o que ainda falha. O código fica nos arquivos.
+
+## Cada erro vira uma trava
+
+Corrigir o agente na conversa resolve só naquele dia. Descubra primeiro onde está a falha:
+
+- **Fez outra coisa, parou cedo ou repetiu a mesma tentativa:** mude o objetivo, a rubrica ou o registro em docs/FALHAS.md.
+- **O comando não rodou, faltou permissão ou o tempo acabou:** conserte a ferramenta ou a configuração. Insistir no pedido não adianta.
+
+Depois, ponha a trava no primeiro destes lugares em que ela couber:
+
+1. um teste;
+2. um hook em `.claude/hooks/`;
+3. um item na RUBRIC.md;
+4. uma regra neste arquivo.
+
+Um procedimento que se repete vira uma skill em `.claude/skills/`, como a `suite` e a `roteiro-de-teste`.

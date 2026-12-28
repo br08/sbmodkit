@@ -9,7 +9,7 @@ namespace SbModKit.Tests.Toolchain;
 
 /// <summary>
 /// Um mod cuja malha cita a física que o autor não incluiu e que nenhum mod tem: a extração descobre o nome dela pelos nomes
-/// automáticos da Unreal (docs/F9-TRAJES.md). A malha é uma pequena do jogo, gravada num caminho novo.
+/// automáticos da Unreal (docs/tasks/F9_TRAJES.md). A malha é uma pequena do jogo, gravada num caminho novo.
 /// </summary>
 [Collection(GameCollection.Name)]
 [Trait("Categoria", "Integração")]

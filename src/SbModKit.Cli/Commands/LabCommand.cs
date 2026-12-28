@@ -26,7 +26,7 @@ internal static class LabCommand
             }
             AnsiConsole.Write(table);
             AnsiConsole.MarkupLineInterpolated($"Paks gerados em [bold]{directory}[/]. Nada foi instalado.");
-            AnsiConsole.MarkupLine("Para testar, siga [bold]docs/TESTES-NO-JOGO.md[/].");
+            AnsiConsole.MarkupLine("Para testar, siga [bold]docs/TESTES_NO_JOGO.md[/].");
             return CliContext.Ok;
         });
         lab.Subcommands.Add(priority);
@@ -39,7 +39,7 @@ internal static class LabCommand
 
             AnsiConsole.MarkupLineInterpolated($"{OrderProbe.Cases.Count} casos, {files.Count} arquivos. Nada foi instalado. Para testar, copie para a pasta do jogo a pasta SB que está em:");
             CliContext.WriteUnwrapped("  " + directory);
-            AnsiConsole.MarkupLineInterpolated($"O resultado sai em ue4ss/Mods/{OrderProbe.ScriptMod}/{OrderProbe.ResultFile}. Siga [bold]docs/TESTES-NO-JOGO.md[/].");
+            AnsiConsole.MarkupLineInterpolated($"O resultado sai em ue4ss/Mods/{OrderProbe.ScriptMod}/{OrderProbe.ResultFile}. Siga [bold]docs/TESTES_NO_JOGO.md[/].");
             return CliContext.Ok;
         });
         lab.Subcommands.Add(order);
@@ -60,7 +60,7 @@ internal static class LabCommand
             table.AddRow(new Markup("[bold]Dicas variadas[/]\n[grey]as de sempre[/]"), new Text("o jogo não carregou o pak"));
             AnsiConsole.Write(table);
             AnsiConsole.MarkupLineInterpolated($"Pak gerado em [bold]{directory}[/]. Nada foi instalado.");
-            AnsiConsole.MarkupLine("Para testar, siga [bold]docs/TESTES-NO-JOGO.md[/].");
+            AnsiConsole.MarkupLine("Para testar, siga [bold]docs/TESTES_NO_JOGO.md[/].");
             return CliContext.Ok;
         });
         lab.Subcommands.Add(copies);
@@ -74,7 +74,7 @@ internal static class LabCommand
             AnsiConsole.MarkupLine("Mod gerado e conferido. Nada foi instalado, e este mod não é para instalar:");
             CliContext.WriteUnwrapped("  " + Path.Combine(directory, DependencyProbe.Folder, DependencyProbe.PackageName + ".utoc"));
             AnsiConsole.MarkupLineInterpolated($"Abra-o na tela Mods com [bold]Abrir arquivo…[/] e desligue o grupo [bold]{DependencyProbe.ChangedRow}[/]: aparece o quadro [bold]Isso também desfaz[/].");
-            AnsiConsole.MarkupLine("Para testar, siga [bold]docs/TESTES-NO-JOGO.md[/].");
+            AnsiConsole.MarkupLine("Para testar, siga [bold]docs/TESTES_NO_JOGO.md[/].");
             return CliContext.Ok;
         });
         lab.Subcommands.Add(dependency);

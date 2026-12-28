@@ -34,7 +34,7 @@ The program's interface, its messages and the documents in `docs/` are in Portug
 
 ## Known issues
 
-- **Slow motion when VIP Guards die.** In test 3 of the [test script](docs/TESTES-NO-JOGO.md), with RemoveSlowMotion and DeadEnemy merged into one package, the female warriors EVE fights after the credits of the ending in which she joins with Adam still died in slow motion when killed with the sword while standing, even though the package gives that death the same show without slow motion that it gives the other enemies. The cause is still unknown; the test will be repeated when the save reaches that fight again.
+- **Slow motion when VIP Guards die.** In test 3 of the [test script](docs/TESTES_NO_JOGO.md), with RemoveSlowMotion and DeadEnemy merged into one package, the female warriors EVE fights after the credits of the ending in which she joins with Adam still died in slow motion when killed with the sword while standing, even though the package gives that death the same show without slow motion that it gives the other enemies. The cause is still unknown; the test will be repeated when the save reaches that fight again.
 
 ## Requirements
 
@@ -89,7 +89,7 @@ dotnet run --project src/SbModKit.Cli -- <command>
 dotnet run --project src/SbModKit.App
 ```
 
-Screens for mods, downloads, files in common, merging, packages and profiles, with the same confirmation before installing. See [docs/F8-INTERFACE.md](docs/F8-INTERFACE.md).
+Screens for mods, downloads, files in common, merging, packages and profiles, with the same confirmation before installing. See [docs/tasks/F8_INTERFACE.md](docs/tasks/F8_INTERFACE.md).
 
 ## Documentation
 
@@ -97,21 +97,24 @@ All of these are in Portuguese.
 
 | Document | Subject |
 |---|---|
-| [PLANO.md](docs/PLANO.md) | The plan: goal, background, architecture and phases |
+| [SPEC.md](docs/specs/SPEC.md) | What it should do and why, with the acceptance scenarios and the test behind each one |
+| [PLANO.md](docs/tasks/PLANO.md) | The plan: goal, background, architecture and phases |
+| [RUBRIC.md](docs/RUBRIC.md) | The acceptance criteria for a change, as yes-or-no questions |
 | [DECISOES.md](docs/DECISOES.md) | What was decided during implementation and what changed from the plan |
-| [F0-FERRAMENTAS.md](docs/F0-FERRAMENTAS.md) | Tools, round-trip and the priority test |
-| [F1-INVENTARIO.md](docs/F1-INVENTARIO.md) | Inventory and overlap matrix |
-| [F2-DIFF.md](docs/F2-DIFF.md) | Value-by-value diff |
-| [F3-EXPLICACAO.md](docs/F3-EXPLICACAO.md) | Groups and explanations |
-| [F4-EDICAO.md](docs/F4-EDICAO.md) | Editing a mod |
-| [F5-MERGE.md](docs/F5-MERGE.md) | Merging and conflicts |
-| [F6-SHOWS.md](docs/F6-SHOWS.md) | Skill shows |
-| [F7-ATUALIZACAO.md](docs/F7-ATUALIZACAO.md) | What to do when the game is updated |
-| [F8-INTERFACE.md](docs/F8-INTERFACE.md) | The interface |
-| [F9-DOWNLOADS.md](docs/F9-DOWNLOADS.md) | The downloaded archives: what is inside them, and how to install from them |
-| [F9-PERFIS.md](docs/F9-PERFIS.md) | Mod profiles: how to use them and the rules for switching |
-| [F9-LIGAR.md](docs/F9-LIGAR.md) | Turning mods on and off: how to do it, the warnings and the rules |
-| [TESTES-NO-JOGO.md](docs/TESTES-NO-JOGO.md) | What can only be checked with the game running |
+| [FALHAS.md](docs/FALHAS.md) | What was tried and failed, and why |
+| [F0_FERRAMENTAS.md](docs/tasks/F0_FERRAMENTAS.md) | Tools, round-trip and the priority test |
+| [F1_INVENTARIO.md](docs/tasks/F1_INVENTARIO.md) | Inventory and overlap matrix |
+| [F2_DIFF.md](docs/tasks/F2_DIFF.md) | Value-by-value diff |
+| [F3_EXPLICACAO.md](docs/tasks/F3_EXPLICACAO.md) | Groups and explanations |
+| [F4_EDICAO.md](docs/tasks/F4_EDICAO.md) | Editing a mod |
+| [F5_MERGE.md](docs/tasks/F5_MERGE.md) | Merging and conflicts |
+| [F6_SHOWS.md](docs/tasks/F6_SHOWS.md) | Skill shows |
+| [F7_ATUALIZACAO.md](docs/tasks/F7_ATUALIZACAO.md) | What to do when the game is updated |
+| [F8_INTERFACE.md](docs/tasks/F8_INTERFACE.md) | The interface |
+| [F9_DOWNLOADS.md](docs/tasks/F9_DOWNLOADS.md) | The downloaded archives: what is inside them, and how to install from them |
+| [F9_PERFIS.md](docs/tasks/F9_PERFIS.md) | Mod profiles: how to use them and the rules for switching |
+| [F9_LIGAR.md](docs/tasks/F9_LIGAR.md) | Turning mods on and off: how to do it, the warnings and the rules |
+| [TESTES_NO_JOGO.md](docs/TESTES_NO_JOGO.md) | What can only be checked with the game running |
 
 ## Structure
 

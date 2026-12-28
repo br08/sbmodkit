@@ -87,7 +87,7 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
     private static Precedence PrecedenceOf(IReadOnlyList<ModPackage> mods, IReadOnlyList<SharedAsset> assets) =>
         LoadOrder.Of(mods, [.. assets.Select(a => a.GamePath)]);
 
-    /// <summary>Diz qual deles vale hoje quando a regra medida no jogo responde (docs/F0-FERRAMENTAS.md).</summary>
+    /// <summary>Diz qual deles vale hoje quando a regra medida no jogo responde (docs/tasks/F0_FERRAMENTAS.md).</summary>
     private static string Judge(IReadOnlyList<SharedAsset> assets, IReadOnlyList<ModPackage> mods, Precedence precedence)
     {
         var winner = precedence.Winner;

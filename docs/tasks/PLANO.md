@@ -186,7 +186,7 @@ Como funciona:
 Regras de serialização para não corromper:
 - **JSON embutido só é reserializado se aquela string mudou**; nos demais casos a string original é mantida byte a byte. Ao reserializar, manter o estilo original (separadores, espaços, ordem das chaves).
 - **FNames novos** (linhas ou aliases novos) entram no NameMap antes de salvar.
-- **Lista que fecha antes da hora** (`[a],[b]` ou `[a], b]`): o jogo descarta a célula inteira (teste 6 do [roteiro](TESTES-NO-JOGO.md)). As partes viram uma lista só antes da comparação, e a célula é comparada e mesclada por elemento, como qualquer outra. O usuário vê cada uma antes de gerar o pacote e pode pedir que elas vão como estão no mod.
+- **Lista que fecha antes da hora** (`[a],[b]` ou `[a], b]`): o jogo descarta a célula inteira (teste 6 do [roteiro](../TESTES_NO_JOGO.md)). As partes viram uma lista só antes da comparação, e a célula é comparada e mesclada por elemento, como qualquer outra. O usuário vê cada uma antes de gerar o pacote e pode pedir que elas vão como estão no mod.
 
 **Conflitos falsos causados por tabela velha.** Se o mod A foi feito numa versão antiga do jogo, o diff dele "muda" campos que só estão desatualizados. Se o mod B muda um desses campos, aparece um conflito que não é real. Tratamento:
 - a mudança de A recebe a marca de suspeita (§5);
@@ -318,20 +318,42 @@ Cada fase só termina quando os critérios de aceite passam.
 - Escolher Avalonia ou WPF aqui, com o domínio já estável.
 
 ### F9 — Extras (backlog)
-- Inspecionar zips/rars/7z de `D:\Modding\Stellar Blade\Downloads` **antes** de instalar. **Feito** ([F9-DOWNLOADS.md](F9-DOWNLOADS.md)).
+- Inspecionar zips/rars/7z de `D:\Modding\Stellar Blade\Downloads` **antes** de instalar. **Feito** ([F9_DOWNLOADS.md](F9_DOWNLOADS.md)).
   - **Aceite**: listar tudo o que há na pasta, sem instalar nem alterar nada, com um motivo claro para cada arquivo que não puder ser lido.
-- Instalar os mods a partir da pasta dos downloads, a pedido do usuário. **Feito** ([F9-DOWNLOADS.md](F9-DOWNLOADS.md#instalar)), conferido pelo usuário em 2026-12-26.
+- Instalar os mods a partir da pasta dos downloads, a pedido do usuário. **Feito** ([F9_DOWNLOADS.md](F9_DOWNLOADS.md#instalar)), conferido pelo usuário em 2026-12-26.
   - **Aceite**: o que vai para o jogo é igual, byte a byte, ao que está no download; nada é sobrescrito; desfazer deixa a pasta do jogo como era antes.
-- Perfis de mods (conjuntos ativáveis). **Feito** ([F9-PERFIS.md](F9-PERFIS.md)), conferido no jogo pelo teste 10.
+- Perfis de mods (conjuntos ativáveis). **Feito** ([F9_PERFIS.md](F9_PERFIS.md)), conferido no jogo pelo teste 10.
   - **Aceite**: salvar o conjunto atual, trocar para outro perfil e voltar, com `~mods` idêntica ao que era, byte a byte.
-- Ligar e desligar mods pela tela **Mods**. **Feito** ([F9-LIGAR.md](F9-LIGAR.md)), conferido no jogo pelo teste 12.
+- Ligar e desligar mods pela tela **Mods**. **Feito** ([F9_LIGAR.md](F9_LIGAR.md)), conferido no jogo pelo teste 12.
   - **Aceite**: desligar e religar um mod pela tela deixa `~mods` igual ao que era, byte a byte, sempre com plano e confirmação.
-- Descrições por LLM (§6, item 5). **Descartado** por decisão do usuário, em 2026-12-25: o objetivo é juntar mods, e isto seria trabalho demais para um extra desnecessário. Nada foi programado; o desenho fica em [F9-DESCRICOES.md](F9-DESCRICOES.md), só como registro.
-- Leitura de configs Lua do UE4SS para o inventário. **Feito** ([F9-UE4SS.md](F9-UE4SS.md)): as configurações e as teclas de cada mod, lidas sem executar nenhum script, a comparação com o download quando só a configuração muda e as teclas em comum.
+- Descrições por LLM (§6, item 5). **Descartado** por decisão do usuário, em 2026-12-25: o objetivo é juntar mods, e isto seria trabalho demais para um extra desnecessário. Nada foi programado; o desenho fica em [F9_DESCRICOES.md](F9_DESCRICOES.md), só como registro.
+- Leitura de configs Lua do UE4SS para o inventário. **Feito** ([F9_UE4SS.md](F9_UE4SS.md)): as configurações e as teclas de cada mod, lidas sem executar nenhum script, a comparação com o download quando só a configuração muda e as teclas em comum.
   - **Aceite**: os 6 mods com configuração, instalados ou baixados, mostram cada configuração com nome, valor e comentário do autor; o CharacterLightControl instalado aparece como o do download com 3 configurações diferentes; e as 3 teclas que os downloads disputariam com mods ligados são apontadas.
-- Editar e juntar os mods de traje que eram recusados por citar arquivos de outro mod. **Feito** ([F9-TRAJES.md](F9-TRAJES.md)), conferido no jogo pelo teste 13: a extração põe ao lado do mod os vizinhos que têm o que ele cita e descobre o nome da física que ninguém tem; a conferência relê com os mesmos vizinhos e não acusa diferença só na grafia de uma pasta; o programa avisa de que mods o pacote precisa ligados. Dos 97 mods em pak instalados, só 5 continuam recusados, com o motivo. Copiar o chunk Zen cru, sem conversão, como estava antes neste plano, foi descartado: o `pack-raw` do retoc não refaz o cabeçalho do container.
+- Editar e juntar os mods de traje que eram recusados por citar arquivos de outro mod. **Feito** ([F9_TRAJES.md](F9_TRAJES.md)), conferido no jogo pelo teste 13: a extração põe ao lado do mod os vizinhos que têm o que ele cita e descobre o nome da física que ninguém tem; a conferência relê com os mesmos vizinhos e não acusa diferença só na grafia de uma pasta; o programa avisa de que mods o pacote precisa ligados. Dos 97 mods em pak instalados, só 5 continuam recusados, com o motivo. Copiar o chunk Zen cru, sem conversão, como estava antes neste plano, foi descartado: o `pack-raw` do retoc não refaz o cabeçalho do container.
   - **Aceite**: os mods aceitos podem ser editados e juntados, com cada arquivo inteiro no pacote, e no jogo um traje editado aparece como pedido.
-- Medir no jogo o que o teste 1 não cobriu, para o programa dizer qual mod vale também nesses casos: caracteres especiais e acentos, pasta cujo nome é o começo do de outra, número antes do `_P`, pak sem `_P` ou sem container, `LogicMods` contra `~mods` e arquivos do `.pak` fora do container. **Feito** pelo teste 11 ([F0-FERRAMENTAS.md](F0-FERRAMENTAS.md)).
+- Medir no jogo o que o teste 1 não cobriu, para o programa dizer qual mod vale também nesses casos: caracteres especiais e acentos, pasta cujo nome é o começo do de outra, número antes do `_P`, pak sem `_P` ou sem container, `LogicMods` contra `~mods` e arquivos do `.pak` fora do container. **Feito** pelo teste 11 ([F0_FERRAMENTAS.md](F0_FERRAMENTAS.md)).
+
+### Pendências
+
+O que falta conferir, e só dá para fazer com o jogo:
+
+- **VIP Guard**, do teste 3 do [roteiro](../TESTES_NO_JOGO.md): ainda morrem em câmera lenta, sem causa conhecida. Espera o save chegar de novo à luta do final.
+- **Componentes Mk2**, do teste 15: só existem no Novo Jogo+.
+- **`sbmod rebase`** numa atualização de verdade. Até hoje, ela foi só simulada ([F7_ATUALIZACAO.md](F7_ATUALIZACAO.md)).
+
+### Fase nova
+
+Modelo para a próxima fase, que entra antes das pendências. Marque cada passo quando a verificação dele passar.
+
+```markdown
+### F10 — Nome da fase
+- Spec: os cenários de docs/specs/SPEC.md que a fase atende
+- Limites: só o que vale nesta fase e não está no AGENTS.md
+- [ ] 1. Cenários e testes. Verificação: os testes rodam e falham por falta da implementação
+- [ ] 2. Implementação. Verificação: camada 1 da RUBRIC.md
+- [ ] 3. Revisão e jogo. Verificação: camadas 2 e 3
+- Medida: quantas tentativas, quanto tempo e o que o revisor reprovou
+```
 
 ---
 
@@ -367,7 +389,7 @@ Cada fase só termina quando os critérios de aceite passam.
 
 ## 12. Decisões em aberto
 
-Nenhuma. As quatro que estavam aqui foram decididas durante a implementação. Os números são os das decisões em [DECISOES.md](DECISOES.md), onde está o motivo de cada uma:
+Nenhuma. As quatro que estavam aqui foram decididas durante a implementação. Os números são os das decisões em [DECISOES.md](../DECISOES.md), onde está o motivo de cada uma:
 
 1. **Stack**: C# com UAssetAPI, em .NET 10 em vez do .NET 8 (#1).
 2. **Interface**: Avalonia, que roda no Windows e no Linux/Steam Deck (#5).
@@ -376,19 +398,6 @@ Nenhuma. As quatro que estavam aqui foram decididas durante a implementação. O
 
 ---
 
-## 13. Instruções para o agente/IA no VSCode
+## 13. Regras para agentes
 
-Cole como `AGENTS.md` ou `.github/copilot-instructions.md`:
-
-```text
-- Siga PLANO.md. Trabalhe fase a fase; não avance sem os critérios de aceite da fase atual.
-- Merge é por VALOR (caminho Asset/Export/RowName/FieldPath), nunca por arquivo. Arquivo ou linha em comum não é conflito. Siga a tabela da §5.1.
-- Todo merge/edição termina com a invariante anti-corrupção da §5.1; se falhar, não grave nem instale nada.
-- Nunca escreva, mova ou apague nada em D:\Games\Stellar Blade sem confirmação explícita do usuário no chat, salvo nas pastas de .claude/pastas-seguras.txt: essas ele já autorizou. Nelas, faça sem perguntar o que a tarefa exige, sem apagar mods (§4.2 do plano), e diga o que mudou. A lista é dele: só cresce quando ele autoriza a pergunta do hook ou a edita.
-- Nunca parseie bytes de .uasset/.uexp/.ucas manualmente; use UAssetAPI, retoc ou repak.
-- Toda escrita de asset: adicionar FNames novos ao NameMap, salvar, verificar que o arquivo existe, recarregar, rodar `retoc verify` no pak final.
-- Round-trip sem mudanças deve ser byte a byte idêntico (teste obrigatório).
-- Não serialize EffectTable inteira para JSON; trabalhe por linha sobre o modelo de objetos.
-- Ferramentas em tools/ com versões fixadas em tools/versions.json; não atualize sem pedir.
-- Arquivos extraídos do jogo nunca vão para o git.
-```
+Estão no [AGENTS.md](../../AGENTS.md), na raiz do repositório.

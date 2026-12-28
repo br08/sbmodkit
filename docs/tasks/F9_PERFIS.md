@@ -9,7 +9,7 @@ Um perfil guarda que mods de `~mods` estão ligados e onde fica cada um, para tr
 Na janela, tela **Perfis**:
 
 1. Dê um nome ao conjunto que está ligado e use **Guardar o conjunto de agora**.
-2. Monte outro conjunto, ligando e desligando mods na tela **Mods** ([F9-LIGAR.md](F9-LIGAR.md)) ou à mão, e guarde-o com outro nome. Se mexer à mão, para o programa ler a pasta de novo, use o botão de recarregar.
+2. Monte outro conjunto, ligando e desligando mods na tela **Mods** ([F9_LIGAR.md](F9_LIGAR.md)) ou à mão, e guarde-o com outro nome. Se mexer à mão, para o programa ler a pasta de novo, use o botão de recarregar.
 3. Daí em diante, **Trocar…** leva de um para o outro. A janela mostra o que entra e o que sai, e só troca depois de você confirmar, com o jogo fechado. Se ele estiver aberto, a janela avisa e nada muda.
 
 Se faltam no jogo mods do perfil, **Trocar…** pergunta antes se é para procurá-los na pasta de downloads, a mesma da tela **Downloads**:
@@ -48,7 +48,7 @@ Cada perfil é um JSON em `%APPDATA%\SbModKit\perfis`, também para o `sbmod` no
 ## O que a troca faz
 
 1. O que está ligado e não é do perfil vai para `~mods_disabled`, com `.disabled` no nome.
-2. Cada mod do perfil é achado pelo conteúdo, onde quer que esteja, e volta para o lugar exato que tinha. A exceção é o que já está na [pasta com o nome dele](F9-DOWNLOADS.md#a-pasta-de-cada-mod): essa pasta vale no lugar da guardada, e um perfil antigo não traz de volta os nomes de antes.
+2. Cada mod do perfil é achado pelo conteúdo, onde quer que esteja, e volta para o lugar exato que tinha. A exceção é o que já está na [pasta com o nome dele](F9_DOWNLOADS.md#a-pasta-de-cada-mod): essa pasta vale no lugar da guardada, e um perfil antigo não traz de volta os nomes de antes.
 3. Os mods que faltavam e foram achados nos downloads, se você mandou procurar, são copiados para o lugar que o perfil guardou. O arquivo baixado só é lido. Se as pastas ganharam o nome dos mods depois que o perfil foi guardado, eles vão para a pasta com o nome deles, pelo mesmo motivo do passo 2.
 4. Saem as pastas que ficaram vazias, em `~mods` e em `~mods_disabled`. As que já estavam vazias quando o perfil foi guardado ficam.
 
@@ -86,4 +86,4 @@ Ao desfazer uma troca que trouxe mods dos downloads, as cópias saem do jogo, co
 - **O comando**, noutra cópia da instalação real: 117 mods saem, a troca é desfeita, refeita, e o perfil de antes volta. Nas duas voltas, o conteúdo, o nome e a data de cada arquivo são os de antes; só a data das pastas muda, porque algo foi movido nelas.
 - **A tela**, sem janela, com o mouse e o teclado e o instalador de verdade num jogo falso: guardar, trocar e voltar deixa `~mods` igual; uma troca que falha no meio devolve tudo e diz por quê na própria janela; Esc não mexe em nada.
 - **O que vem dos downloads**, com zips feitos pelo `retoc` e a leitura de verdade: um mod igual com outro nome, outra versão, duas versões que servem, um que não está lá e um zip estragado. A troca falha e é interrompida em cada um dos passos, a volta também, e as pastas ficam sempre como eram. Só o plano, sem trocar, também foi feito com a instalação e os downloads de verdade: de 42 mods que faltavam num perfil antigo, 40 foram achados, 6 deles em outra versão.
-- **No jogo**, com a instalação de verdade, no Windows: o conjunto do perfil é o que vale, e a volta deixa `~mods` com os mesmos arquivos ([teste 10 do roteiro](TESTES-NO-JOGO.md)).
+- **No jogo**, com a instalação de verdade, no Windows: o conjunto do perfil é o que vale, e a volta deixa `~mods` com os mesmos arquivos ([teste 10 do roteiro](../TESTES_NO_JOGO.md)).

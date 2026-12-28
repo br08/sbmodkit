@@ -60,7 +60,7 @@ public sealed class JsonText
 
     /// <summary>
     /// Conserta uma lista que fecha antes da hora: <c>[a],[b]</c> e <c>[a], b]</c> viram <c>[a, b]</c>. O jogo descarta
-    /// uma célula assim inteira (docs/TESTES-NO-JOGO.md, teste 6). Só vale para listas de objetos, as únicas que as
+    /// uma célula assim inteira (docs/TESTES_NO_JOGO.md, teste 6). Só vale para listas de objetos, as únicas que as
     /// tabelas usam; as de outra coisa podiam ser uma lista de listas sem os colchetes de fora.
     /// </summary>
     /// <returns>As partes numa lista só, no estilo da primeira; nulo se o texto não tem exatamente esse defeito.</returns>

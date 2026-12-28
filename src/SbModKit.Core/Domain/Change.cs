@@ -93,7 +93,7 @@ public enum AssetDiffKind
 
 /// <summary>
 /// Uma célula em que o autor do mod fechou a lista antes da hora. O jogo descarta uma célula assim inteira
-/// (docs/TESTES-NO-JOGO.md, teste 6); no diff, as partes dela já são uma lista só.
+/// (docs/TESTES_NO_JOGO.md, teste 6); no diff, as partes dela já são uma lista só.
 /// </summary>
 /// <param name="Path">A célula.</param>
 /// <param name="Original">Como ela está no mod.</param>

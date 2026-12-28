@@ -45,7 +45,7 @@ Dos 3 069 shows do jogo, 180 são usados por outros arquivos, às vezes por obje
 
 Muitas tabelas citam shows e outros assets pelo caminho: a `CharacterDeadTable` diz que show toca em cada tipo de morte, a `SkillResultTable` diz que show toca em quem leva o golpe. Um mod pode apontar uma dessas células para algo que não existe. O programa confere cada citação que um mod põe numa tabela:
 
-- [`knowledge/assets.yaml`](../knowledge/assets.yaml) diz que colunas citam assets e a partir de que pasta. São 185 colunas de 47 tabelas (88 de shows, 97 de outros assets), levantadas dos dados do jogo: em cada uma, quase todos os valores são pacotes que existem. Um teste confere que as colunas existem nas tabelas do jogo.
+- [`knowledge/assets.yaml`](../../knowledge/assets.yaml) diz que colunas citam assets e a partir de que pasta. São 185 colunas de 47 tabelas (88 de shows, 97 de outros assets), levantadas dos dados do jogo: em cada uma, quase todos os valores são pacotes que existem. Um teste confere que as colunas existem nas tabelas do jogo.
 - A citação vale se o pacote existe no jogo ou no próprio mod. Se ele só existe em outro mod instalado, é dependência: o diff ganha um aviso dizendo de que mod, e a mudança não fica suspeita.
 - Se não existe em lugar nenhum, a mudança fica suspeita (`MissingAsset`) e vai para um grupo próprio, como "CharacterDeadTable: shows que não existem". Quando o jogo também cita algo que não existe no mesmo lugar, o detalhe diz isso.
 
@@ -62,7 +62,7 @@ Nos 123 mods ligados desta instalação, só o DeadEnemy cita shows que não exi
 
 As outras 865 mudanças do DeadEnemy apontam para shows que existem. No merge, ignorar as suspeitas do DeadEnemy tira as 291 e mantém as 865.
 
-O jogo aceita a falta de um show de morte: no teste 7 do [roteiro](TESTES-NO-JOGO.md), os inimigos morreram normalmente, sem travar o jogo. Ele deve usar o show padrão do inimigo, da coluna `DefaultDeadShowArray`. Mesmo assim, é melhor ignorar as 291: com elas o jogo não toca o show certo, e em 132 ele nem tinha câmera lenta para tirar. Das outras 159, 158 são mortes por fogo ou laser do cenário, com uma câmera lenta de até 0,3 s.
+O jogo aceita a falta de um show de morte: no teste 7 do [roteiro](../TESTES_NO_JOGO.md), os inimigos morreram normalmente, sem travar o jogo. Ele deve usar o show padrão do inimigo, da coluna `DefaultDeadShowArray`. Mesmo assim, é melhor ignorar as 291: com elas o jogo não toca o show certo, e em 132 ele nem tinha câmera lenta para tirar. Das outras 159, 158 são mortes por fogo ou laser do cenário, com uma câmera lenta de até 0,3 s.
 
 ## Estado
 
@@ -71,4 +71,4 @@ O plano marca esta fase como experimental. O que foi verificado sem o jogo:
 - Refazer o show de um mod real a partir do original dá o mesmo arquivo, byte a byte.
 - Um pacote com 60 shows e uma tabela, vindos de 8 mods, passa na conferência final. Dos 60 shows, 57 saem idênticos byte a byte aos dos mods. Nos outros 3, do Retributions, o mod grava por extenso o `False` de uma chave que o jogo já deixa desligada, e o jogo só o marca como zero; o pacote segue o jogo, e o valor é o mesmo.
 
-No jogo, o teste 4 do [roteiro](TESTES-NO-JOGO.md) conferiu esse pacote golpe a golpe: nenhum golpe teve câmera lenta, e nenhum perdeu animação, som ou efeito.
+No jogo, o teste 4 do [roteiro](../TESTES_NO_JOGO.md) conferiu esse pacote golpe a golpe: nenhum golpe teve câmera lenta, e nenhum perdeu animação, som ou efeito.

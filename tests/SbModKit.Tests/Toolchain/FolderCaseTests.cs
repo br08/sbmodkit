@@ -9,7 +9,7 @@ namespace SbModKit.Tests.Toolchain;
 
 /// <summary>
 /// Um mod que cita um pacote do jogo com outra grafia na pasta, como <c>materials</c> no lugar de <c>Materials</c>, e traz
-/// esse pacote: copiado sem ele, o import passa a ter o nome do jogo, e a cópia continua inteira (docs/F9-TRAJES.md, item 3).
+/// esse pacote: copiado sem ele, o import passa a ter o nome do jogo, e a cópia continua inteira (docs/tasks/F9_TRAJES.md, item 3).
 /// </summary>
 [Collection(GameCollection.Name)]
 [Trait("Categoria", "Integração")]

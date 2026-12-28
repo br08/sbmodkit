@@ -6,7 +6,7 @@ namespace SbModKit.Tests.Workspace;
 
 /// <summary>
 /// De que mods um pacote gerado precisa ligados, como o original precisava, e o que o programa diz ao gerar e ao instalar
-/// (docs/F9-TRAJES.md, item 4).
+/// (docs/tasks/F9_TRAJES.md, item 4).
 /// </summary>
 public sealed class PackageNeedsTests
 {

@@ -28,7 +28,7 @@ sbmod profile undo                           desfaz a última mudança
 
 ## O que acontece com os arquivos
 
-É uma troca de perfil ([F9-PERFIS.md](F9-PERFIS.md)) sem perfil: os mesmos movimentos, o mesmo registro e o mesmo **Desfazer**. Nenhum arquivo é apagado, copiado nem compactado.
+É uma troca de perfil ([F9_PERFIS.md](F9_PERFIS.md)) sem perfil: os mesmos movimentos, o mesmo registro e o mesmo **Desfazer**. Nenhum arquivo é apagado, copiado nem compactado.
 
 - **Desligar:** o mod vai para `~mods_disabled`, na mesma subpasta, com `.disabled` no nome. Um pacote do SBModKit vai com o `manifest.json` dele.
 - **Ligar:** ele volta para o lugar que tinha em `~mods`.
@@ -58,7 +58,7 @@ Não é o mesmo que **Desfazer…**, na tela **Pacotes**, que volta ao que havia
 | Ligar um pacote, ou um mod de que ele foi feito | Que as mudanças não se somam com os dois ligados. |
 | Desligar um pacote | Que mods, desligados, só valem por meio dele. |
 
-Os avisos não impedem nada. No [teste 12](TESTES-NO-JOGO.md), um traje sem a pele de que depende apareceu com a pele cinza, e voltou ao normal com o mod ligado de novo.
+Os avisos não impedem nada. No [teste 12](../TESTES_NO_JOGO.md), um traje sem a pele de que depende apareceu com a pele cinza, e voltou ao normal com o mod ligado de novo.
 
 Os arquivos que um mod usa vêm da lista do `retoc` (`list --store`) e ficam no cache. A primeira vez que um aviso precisa deles leva uns 3 s com 124 mods. O que fica de fora:
 
@@ -88,4 +88,4 @@ Os arquivos que um mod usa vêm da lista do `retoc` (`list --store`) e ficam no 
 - **O comando**, numa cópia completa dos mods: oito mudanças e dois desfazer, com `~mods` igual nas quatro conferências, pelo conteúdo, pelo nome e pela data de cada arquivo.
 - **Desfazer uma junção**, pela janela e com o instalador de verdade num jogo falso: os originais voltam, inclusive um que é ele próprio uma junção, e desfazer a mudança religa o pacote. Também com um original que falta, com nenhum e com o lugar ocupado. Na instalação real, só o plano do `sbmod unmerge` foi conferido, em três pacotes, sem confirmar.
 - **O aviso dos 58 trajes** foi conferido por outro caminho, com a saída crua do `retoc`.
-- **No jogo**, com a instalação de verdade, no Windows: os dois mods desligados na tela deixaram de valer, e religados voltaram a valer, com `~mods` como no perfil guardado antes ([teste 12 do roteiro](TESTES-NO-JOGO.md)).
+- **No jogo**, com a instalação de verdade, no Windows: os dois mods desligados na tela deixaram de valer, e religados voltaram a valer, com `~mods` como no perfil guardado antes ([teste 12 do roteiro](../TESTES_NO_JOGO.md)).

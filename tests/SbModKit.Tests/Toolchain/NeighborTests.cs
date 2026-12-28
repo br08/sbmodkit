@@ -11,7 +11,7 @@ namespace SbModKit.Tests.Toolchain;
 
 /// <summary>
 /// Um mod que importa um pacote de outro mod, como um traje que usa a pele de outro: com o outro mod ao lado na extração,
-/// o import tem nome e o asset sai inteiro (docs/F9-TRAJES.md). Os dois mods são feitos aqui, com arquivos pequenos do jogo
+/// o import tem nome e o asset sai inteiro (docs/tasks/F9_TRAJES.md). Os dois mods são feitos aqui, com arquivos pequenos do jogo
 /// em caminhos novos; não dependem de nenhum mod instalado.
 /// </summary>
 [Collection(GameCollection.Name)]
@@ -81,6 +81,7 @@ public sealed class NeighborTests(GameFixture game) : IDisposable
         // Sem eles, a releitura perde o nome do import, e a conferência recusa o pacote.
         var refused = await Assert.ThrowsAsync<PackageCheckException>(() => builder.BuildAsync(copy, _work.Combine("sem"), Cancellation));
         Assert.Contains("não ficou inteira", refused.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(_work.Combine("sem")));
 
         var files = await builder.BuildAsync(copy with { Neighbors = [mods.Neighbor] }, _work.Combine("com"), Cancellation);
 

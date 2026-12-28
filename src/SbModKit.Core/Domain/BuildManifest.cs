@@ -62,7 +62,7 @@ public sealed record ManifestAsset(string GamePath, AssetOrigin Origin, IReadOnl
 
 /// <summary>
 /// Um mod instalado de que o pacote precisa ligado, como o original precisava: um traje, por exemplo, usa a pele que está em
-/// outro mod (docs/F9-TRAJES.md).
+/// outro mod (docs/tasks/F9_TRAJES.md).
 /// </summary>
 /// <param name="Mod">O ID do mod quando o pacote foi gerado.</param>
 /// <param name="Packages">Os pacotes dele que o pacote usa e não traz. Outro mod que os traga também serve.</param>
