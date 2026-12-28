@@ -26,7 +26,7 @@ public static class MissingText
     public static string Question(int count, string? folder)
     {
         var isIt = count == 1 ? "Ele não está" : "Eles não estão";
-        return $"{isIt} em ~mods nem em ~mods_disabled. Quer procurar na pasta de downloads" + (folder is null ? "?" : $", {folder}?");
+        return $"{isIt} em ~mods nem em ~mods_disabled. Quer que procure na pasta de downloads" + (folder is null ? "?" : $", {folder}?");
     }
 
     /// <summary>

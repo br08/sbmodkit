@@ -274,7 +274,7 @@ public sealed class ProfilesScreenTests : IDisposable
         Assert.Null(_shell.SwitchDialog);
         Assert.False(_shell.IsFree);
         Assert.Contains("Faltam 3 mods do perfil Antigo", Texts());
-        Assert.Contains($"Eles não estão em ~mods nem em ~mods_disabled. Quer procurar na pasta de downloads, {_kit.DownloadsFolder}?", Texts());
+        Assert.Contains($"Eles não estão em ~mods nem em ~mods_disabled. Quer que procure na pasta de downloads, {_kit.DownloadsFolder}?", Texts());
         Assert.Equal(["Azul_P", "Dano_P", "Traje_P"], _shell.MissingDialog!.Mods);
         Screen.Save("27-procurar-nos-downloads");
         await ClickAsync("Procurar nos downloads");
@@ -351,7 +351,7 @@ public sealed class ProfilesScreenTests : IDisposable
         var before = DiskMods.Snapshot(_kit.Game.Paks);
 
         await ClickAsync("Trocar…");
-        Assert.Contains("Ele não está em ~mods nem em ~mods_disabled. Quer procurar na pasta de downloads?", Texts());
+        Assert.Contains("Ele não está em ~mods nem em ~mods_disabled. Quer que procure na pasta de downloads?", Texts());
         await ClickAsync("Escolher a pasta e procurar…");
         Assert.NotNull(_shell.MissingDialog);
         Assert.Null(_shell.SwitchDialog);
