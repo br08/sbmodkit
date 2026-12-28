@@ -13,7 +13,7 @@ Quem fez a mudança roda, a cada tentativa.
 | 1.1 | A solução compila sem erros nem avisos | `dotnet build` (aviso conta como erro) |
 | 1.2 | Os testes que não usam o jogo passam todos | `dotnet test --no-build --filter "Categoria!=Integração"` |
 | 1.3 | Só mudaram os arquivos previstos, e nenhum é do jogo, de um mod ou binário de `tools/` | `git status --short` e `git diff --stat main` |
-| 1.4 | Se `.claude/hooks/` ou a skill `suite` mudou, os testes de lá passam | `python3 .claude/hooks/game_folder_test.py` ou `python3 .claude/skills/suite/suite_test.py` |
+| 1.4 | Se `.claude/hooks/` ou a skill `suite` ou `release` mudou, os testes de lá passam | `python3 .claude/hooks/game_folder_test.py`, `python3 .claude/skills/suite/suite_test.py` ou `python3 .claude/skills/release/release_test.py` |
 
 O 1.2 inclui o `DocumentationTests`, que confere os links, os nomes dos documentos e os testes citados na spec. Numa mudança só de documentação, basta ele: `dotnet test --filter "FullyQualifiedName~DocumentationTests"`.
 
