@@ -42,6 +42,7 @@ Se algum falhar, mostre a mensagem e pare aqui, antes de mexer nos mods: com o c
 2. `sbmod scan --json > $T/antes.json`
 3. `sbmod profile use Testes` mostra o plano e o código, sem trocar (a saída 2 é esperada). Diga ao usuário quantos saem e quantos entram, e que depois haverá a volta para o perfil anterior. Sem as pastas na lista, mostre os mods que saem e os que entram e espere a confirmação. Os mods que "não estão mais em ~mods" são esperados: nenhum teste os usa.
 4. Repita com `--confirm <código>`. Se o código for recusado, os mods mudaram depois do plano: recomece a ida do passo 1.
+5. `sbmod scan --json > $T/ida.json`, para a volta saber se alguém mexeu nos mods durante os testes.
 
 ## Com o jogo
 
@@ -67,8 +68,15 @@ python3 .claude/skills/suite/conferir.py testes $T/*.trx
 Faça a volta mesmo que a suíte tenha falhado ou sido interrompida.
 
 1. Veja de novo se o jogo está fechado. Com ele aberto, o `sbmod` recusa a troca mesmo com o código certo: peça ao usuário para fechar e espere.
-2. `sbmod profile use "<perfil anterior>"`, com o plano e o `--confirm`, como na ida. O plano deve ser o inverso do da ida; se não for, alguém mexeu nos mods durante os testes: mostre a diferença e pergunte, mesmo com as pastas na lista. Não use `profile undo`: se o usuário ligou ou desligou um mod nesse meio-tempo, é essa mudança que ele desfaria.
-3. Confira que tudo voltou:
+2. Veja se alguém mexeu nos mods durante os testes. Se algo mudou, mostre o que foi e pergunte, mesmo com as pastas na lista:
+
+```bash
+sbmod scan --json > $T/volta.json
+python3 .claude/skills/suite/conferir.py mods $T/ida.json $T/volta.json
+```
+
+3. `sbmod profile use "<perfil anterior>"`, com o plano e o `--confirm`, como na ida. O aviso de que o conjunto de agora não está guardado é esperado. Não use `profile undo`: se o usuário ligou ou desligou um mod nesse meio-tempo, é essa mudança que ele desfaria.
+4. Confira que tudo voltou:
 
 ```bash
 sbmod scan --json > $T/depois.json
