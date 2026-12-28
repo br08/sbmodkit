@@ -41,6 +41,12 @@ public partial class DocumentationTests(GameFixture fixture)
         AssertNone([.. Files().Select(NameOf).Where(f => f.EndsWith(".md", StringComparison.Ordinal) && !DocumentName().IsMatch(f))
             .Select(f => $"{f}: o nome deve ser em CAIXA_ALTA, com underscore entre as palavras")]);
 
+    /// <summary>Quem lê o README quer usar o programa. Para quem mexe no código, o índice dos documentos é o AGENTS.md.</summary>
+    [Fact]
+    public void O_README_nao_cita_documentos_internos() =>
+        AssertNone([.. InternalDocument().Matches(File.ReadAllText(Files().Single(f => NameOf(f) == "README.md")))
+            .Select(m => $"README.md: {m.Value} é documento interno")]);
+
     /// <summary>Se o teste cobre mesmo o cenário, só quem lê os dois sabe; aqui se confere que ele existe.</summary>
     [Fact]
     public void Todo_cenario_da_spec_cita_um_teste_que_existe()
@@ -105,6 +111,9 @@ public partial class DocumentationTests(GameFixture fixture)
 
     [GeneratedRegex(@"(^|/)[A-Z0-9]+(_[A-Z0-9]+)*\.md$")]
     private static partial Regex DocumentName();
+
+    [GeneratedRegex(@"\bdocs/[\w./-]*|\b\w+\.md\b")]
+    private static partial Regex InternalDocument();
 
     [GeneratedRegex(@"^\*\*Cenário: (?<name>[^*\n]+)\*\*(?<body>.*?)(?=^\*\*Cenário: |^#|\z)", RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex Scenario();
