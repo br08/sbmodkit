@@ -11,7 +11,7 @@
       </Grid>
       <TextBlock Classes="muted wrap" Text="Um perfil guarda quais mods de ~mods estão ligados e onde fica cada um, para voltar ao mesmo conjunto depois. Os de LogicMods, do UE4SS e do CPS não entram." />
     </StackPanel>
-    <ScrollViewer Classes="page">
+    <ScrollViewer>
       <StackPanel Spacing="10">
         <ItemsControl ItemsSource="{Binding Problems}">
           <ItemsControl.ItemTemplate>

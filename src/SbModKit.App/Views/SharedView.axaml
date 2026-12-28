@@ -12,7 +12,7 @@
       </Grid>
       <TextBlock Classes="muted wrap" Text="{Binding Summary}" />
     </StackPanel>
-    <ScrollViewer Classes="page">
+    <ScrollViewer>
       <ItemsControl ItemsSource="{Binding Groups}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:SharedGroup">

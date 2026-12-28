@@ -13,7 +13,7 @@
       </Grid>
       <TextBlock Classes="muted wrap" Text="{Binding FolderText}" />
     </StackPanel>
-    <ScrollViewer x:Name="Scroller" Classes="page">
+    <ScrollViewer x:Name="Scroller">
       <StackPanel Spacing="10">
         <TextBlock Classes="wrap" IsVisible="{Binding IsEmpty}" Text="Nada por aqui ainda. Desligue partes de um mod na tela Mods, junte mods na tela Juntar mods ou instale um mod pela tela Downloads." />
         <ItemsControl ItemsSource="{Binding Packages}">
