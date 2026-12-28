@@ -226,7 +226,8 @@ src/
   SbModKit.Knowledge/   catálogo de tabelas, tags, grafo de referências, agrupamento
   SbModKit.Edit/        aplicar Resolutions num asset, NameMap, gerar pak de saída
   SbModKit.Merge/       merge 3-way (vanilla, modA, modB…), detecção de conflitos
-  SbModKit.Install/     mover para ~mods_disabled, instalar saída, rollback
+  SbModKit.Install/     mover para ~mods_disabled, instalar saída, perfis, rollback
+  SbModKit.Workspace/   junta as partes; é o que a linha de comando e a interface usam
   SbModKit.Cli/         comandos (ver §8)
   SbModKit.App/         interface (fase 8)
 tests/

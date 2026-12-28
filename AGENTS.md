@@ -10,7 +10,7 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 - Toda escrita de asset: adicionar FNames novos ao NameMap, salvar, verificar que o arquivo existe, recarregar, rodar `retoc verify` no pak final.
 - Round-trip sem mudanças deve ser byte a byte idêntico (teste obrigatório).
 - Depois de cada mudança no código, rode `dotnet build` e `dotnet test --no-build --filter "Categoria!=Integração"`.
-- Se o comportamento mudou, atualize na mesma tarefa o documento da parte, em `docs/tasks/`, e, se ele diverge do plano, o [docs/DECISOES.md](docs/DECISOES.md). O README.md é em inglês; o resto, em português.
+- Se o comportamento mudou, atualize na mesma tarefa o documento da parte, em `docs/tasks/`, e, se ele diverge do plano, o [docs/DECISOES.md](docs/DECISOES.md). O README.md é em inglês e só para quem usa o programa: sem documentos internos, nem problemas do jogo ou de outros mods. O resto é em português.
 - Nome de documento `.md` em CAIXA_ALTA, com underscore entre as palavras. O `DocumentationTests` confere.
 - Rascunhos e scripts de uso único ficam em `scratch/`, fora do git.
 
