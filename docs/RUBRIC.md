@@ -1,0 +1,63 @@
+# Critérios de aceite
+
+Uma mudança está pronta quando todo item que se aplica a ela tem a resposta **sim**. "Quase" e "deve passar" contam como "não". Item que não se aplica leva o motivo.
+
+As camadas vão da mais barata à mais cara, e uma só começa quando a anterior passou inteira. O [AGENTS.md](../AGENTS.md#peso-do-processo) diz de quais cada mudança precisa.
+
+## Camada 1: comandos
+
+Quem fez a mudança roda, a cada tentativa.
+
+| # | Item | Como conferir |
+|---|---|---|
+| 1.1 | A solução compila sem erros nem avisos | `dotnet build` (aviso conta como erro) |
+| 1.2 | Os testes que não usam o jogo passam todos | `dotnet test --no-build --filter "Categoria!=Integração"` |
+| 1.3 | Só mudaram os arquivos previstos, e nenhum é do jogo, de um mod ou binário de `tools/` | `git status --short` e `git diff --stat main` |
+| 1.4 | Se `.claude/hooks/` mudou, os testes dos hooks passam | `python3 .claude/hooks/game_folder_test.py` |
+
+O 1.2 inclui o `DocumentationTests`, que confere os links, os nomes dos documentos e os testes citados na spec. Numa mudança só de documentação, basta ele: `dotnet test --filter "FullyQualifiedName~DocumentationTests"`.
+
+## Camada 2: revisor
+
+Quem responde é o agente [`revisor`](../.claude/agents/REVISOR.md), que não escreveu o código nem viu a conversa. Cada resposta cita o arquivo e a linha que a comprovam. Sem prova, a resposta é "não".
+
+**Toda mudança**
+
+- 2.1 Cada cenário novo ou mudado da [spec](specs/SPEC.md) é coberto de fato pelo teste que ele cita.
+- 2.2 Não há nada que a spec ou o pedido não mencionem.
+- 2.3 Cada teste novo falharia sem a mudança.
+- 2.4 Nenhum teste foi pulado, apagado ou afrouxado, e nenhum aviso foi silenciado.
+- 2.5 O documento da parte descreve o comportamento novo, e o que diverge do plano está no [DECISOES.md](DECISOES.md).
+- 2.6 Cada mensagem ao usuário diz o que aconteceu e o que fazer, sem citar "o programa" na terceira pessoa.
+
+**Se lê, edita ou junta assets**
+
+- 2.7 Toda leitura e escrita passa por UAssetAPI, retoc ou repak.
+- 2.8 Os nomes novos entram no NameMap, e o arquivo salvo é relido.
+- 2.9 O pacote só é gravado depois da invariante da [§5.1](tasks/PLANO.md#51-merge-por-valor-regra-central-do-projeto).
+- 2.10 Os conflitos seguem a tabela da §5.1: arquivo ou linha em comum não é conflito.
+- 2.11 Os arquivos do mod original não são alterados.
+
+**Se grava na pasta do jogo**
+
+- 2.12 Nada é gravado antes do plano e da confirmação, nem com o jogo aberto.
+- 2.13 Um teste faz, desfaz e compara a pasta byte a byte com a de antes.
+- 2.14 Um teste falha ou para no meio, e tudo volta ao lugar.
+- 2.15 `~mods_disabled` só recebe mods desativados.
+- 2.16 O usuário é avisado antes de perder um arquivo de que não há outra cópia.
+
+**Se muda uma tela**
+
+- 2.17 Um teste sem janela aciona o que mudou e confere o que aparece.
+
+## Camada 3: com o jogo
+
+Uma vez, antes do merge na `main`. A suíte completa troca os mods ligados do usuário e leva minutos, e por isso não roda a cada tentativa.
+
+| # | Item | Como conferir |
+|---|---|---|
+| 3.1 | A suíte completa passa, sem nenhum teste pulado, e os mods do usuário voltaram ao que eram | skill `suite` |
+| 3.2 | O que só aparece no jogo tem um roteiro em [TESTES_NO_JOGO.md](TESTES_NO_JOGO.md) | skill `roteiro-de-teste` |
+| 3.3 | O usuário fez o teste, e o resultado está anotado | o próprio roteiro |
+
+Um "não" só no 3.3 não impede o merge ([decisão 4](DECISOES.md)). O teste que falta entra nas [pendências](tasks/PLANO.md#pendências).

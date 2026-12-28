@@ -1,0 +1,244 @@
+# O que construir e por quê
+
+O que o SBModKit deve fazer, do ponto de vista de quem usa. O como está no [PLANO.md](../tasks/PLANO.md) e nos documentos das partes. Se os dois se contradisserem, pare e pergunte ao usuário.
+
+## Problema
+
+Um mod de tabela do Stellar Blade não traz só o que muda: traz a tabela inteira, copiada da versão do jogo em que foi feito. Daí vêm três problemas:
+
+1. **Dois mods da mesma tabela se anulam.** O jogo usa a tabela de um e ignora a do outro, sem avisar.
+2. **Um mod antigo desfaz atualizações do jogo.** O que mudou depois dele volta a ser como era.
+3. **Não dá para saber o que um mod faz**, nem ficar só com uma parte dele.
+
+O caso que deu origem ao projeto é o `Eve-All-in-One-Mod_P`: ele muda o dano das execuções e também troca o traje da EVE quando o escudo zera. O usuário queria o dano sem a troca de traje.
+
+## Objetivo
+
+Quem joga no PC consegue fazer os mods que já tem funcionarem juntos, saber o que cada um muda e voltar atrás quando quiser. O uso é pessoal: não é uma ferramenta para distribuir pacotes.
+
+## Fora do escopo
+
+- Juntar malhas, texturas, materiais e sons por dentro. Quando dois mods trocam o mesmo, o usuário escolhe um.
+- Editar, juntar, ligar ou desligar LogicMods, scripts do UE4SS e plugins do CPS. Eles aparecem no inventário e podem ser instalados de um download ou apagados.
+- Instalar as DLLs carregadoras, que mudam como o jogo inteiro abre.
+- Descrições escritas por um LLM, descartadas pelo usuário em 2026-12-25.
+
+## Critérios de aceite
+
+Cada cenário cita o teste que o confere. Quando há também um teste com o jogo aberto, o número é o do [roteiro](../TESTES_NO_JOGO.md).
+
+### Juntar mods
+
+Detalhes em [F5_MERGE.md](../tasks/F5_MERGE.md), [F6_SHOWS.md](../tasks/F6_SHOWS.md) e [F9_TRAJES.md](../tasks/F9_TRAJES.md).
+
+**Cenário: dois mods da mesma tabela**
+
+- Dado dois mods que mudam entradas diferentes da mesma tabela
+- Quando o usuário os junta
+- Então o pacote tem as mudanças dos dois, sem nenhum conflito
+- Teste: `MergeTests.Dois_mods_da_CharacterDeadTable_se_juntam_sem_nenhum_conflito`; no jogo, 3 e 14
+
+**Cenário: dois mods mudam o mesmo valor**
+
+- Dado dois mods que dão valores diferentes à mesma entrada
+- Quando o usuário os junta
+- Então só essa entrada é um conflito, e ele escolhe o valor de um dos mods, o do jogo ou outro; o resto se junta sozinho
+- Teste: `ChangeMergerTests.Valores_diferentes_na_mesma_entrada_sao_conflito_so_nela`
+
+**Cenário: golpes e tabela no mesmo pacote**
+
+- Dado dois mods que mudam a câmera lenta de golpes diferentes e um terceiro que muda uma tabela
+- Quando o usuário os junta
+- Então as mudanças dos três vão para um pacote só, sem nenhum conflito
+- Teste: `ShowModTests.Merge_de_shows_e_tabela_num_pacote_so`; no jogo, 4
+
+**Cenário: traje que usa arquivos de outro mod**
+
+- Dado um mod de traje que usa arquivos de outro mod
+- Quando o usuário o edita ou junta
+- Então o traje vai inteiro para o pacote, e o usuário vê de que mods ele precisa ligados
+- Teste: `NeighborTests.Com_o_vizinho_ao_lado_o_import_tem_nome_e_o_asset_sai_inteiro` e `PackageNeedsTests.Precisa_de_quem_traz_o_que_o_pacote_usa_e_nao_traz`; no jogo, 13
+
+**Cenário: o pacote não saiu como pedido**
+
+- Dado um pacote pronto que, ao ser relido, difere do que foi aceito
+- Quando ele é conferido
+- Então nada é gravado, e o usuário vê onde está a diferença
+- Teste: `NeighborTests.O_pacote_novo_e_relido_com_os_mesmos_vizinhos` e `ChangeCheckTests.Mudanca_que_ninguem_pediu_e_apontada`
+
+### Editar um mod
+
+Detalhes em [F4_EDICAO.md](../tasks/F4_EDICAO.md).
+
+**Cenário: ficar só com uma parte do mod**
+
+- Dado o `Eve-All-in-One-Mod_P`
+- Quando o usuário desliga a troca de traje
+- Então o pacote novo tem o dano das execuções, sem a troca de traje nem nada que a cite, e o mod original continua como estava
+- Teste: `EditTests.All_in_One_sem_a_troca_de_traje_e_com_o_dano_de_execucao`; no jogo, 2
+
+### Entender um mod
+
+Detalhes em [F2_DIFF.md](../tasks/F2_DIFF.md), [F3_EXPLICACAO.md](../tasks/F3_EXPLICACAO.md), [F6_SHOWS.md](../tasks/F6_SHOWS.md) e [F9_UE4SS.md](../tasks/F9_UE4SS.md).
+
+**Cenário: só o que o mod muda**
+
+- Dado um mod que traz uma tabela inteira
+- Quando o usuário o compara com o jogo
+- Então aparecem só as linhas e os valores que ele muda
+- Teste: `ModDifferTests.Uncapped_lista_apenas_as_linhas_alteradas`
+
+**Cenário: uma mudança espalhada por várias linhas**
+
+- Dado um mod que troca o traje da EVE com várias linhas ligadas entre si
+- Quando o usuário vê o que ele muda
+- Então elas formam um grupo só, com título, explicado desde o escudo zerado até o nome do traje
+- Teste: `GroupingTests.Troca_de_traje_do_All_in_One_e_um_grupo_so_com_a_cadeia_explicada`
+
+**Cenário: câmera lenta dos golpes**
+
+- Dado um mod que tira a câmera lenta de alguns golpes
+- Quando o usuário o compara com o jogo
+- Então cada câmera lenta que ele muda aparece num grupo próprio
+- Teste: `ShowModTests.Diff_dos_mods_Smooth_Combat_mostra_as_chaves_de_camera_lenta`
+
+**Cenário: configuração de um script**
+
+- Dado um script do UE4SS com configurações e teclas
+- Quando o usuário o abre na lista de mods
+- Então ele vê cada configuração com o valor, as teclas e que outro script ligado usa a mesma tecla
+- Teste: `GameScannerTests.Mods_do_ue4ss_saem_com_a_configuracao_e_as_teclas` e `ScreenTests.Script_com_configuracao_e_tecla_em_comum`
+
+### Saber que mod vale
+
+Detalhes em [F1_INVENTARIO.md](../tasks/F1_INVENTARIO.md) e [F0_FERRAMENTAS.md](../tasks/F0_FERRAMENTAS.md).
+
+**Cenário: vários mods com o mesmo arquivo**
+
+- Dado vários mods ligados que trazem o mesmo arquivo
+- Quando o usuário vê a lista
+- Então ela aponta o mesmo que o jogo usa
+- Teste: `LoadOrderTests.Da_o_mesmo_vencedor_do_teste_1_no_jogo`; no jogo, 1 e 11
+
+**Cenário: mod sem efeito**
+
+- Dado um mod que perde para outros em todos os arquivos que traz
+- Quando o usuário vê a lista
+- Então ela diz que ele não tem efeito e que mods valem no lugar dele
+- Teste: `LoadOrderTests.Conta_os_arquivos_em_que_vale_outro_mod`
+
+### Atualizações do jogo
+
+Detalhes em [F7_ATUALIZACAO.md](../tasks/F7_ATUALIZACAO.md). Os dois cenários dependem da cópia das tabelas da versão antiga, guardada na máquina do usuário. Sem ela, só as linhas que faltam no mod são reconhecidas.
+
+**Cenário: mod feito para uma versão antiga**
+
+- Dado um mod com valores de uma versão antiga do jogo
+- Quando ele é comparado com a versão atual
+- Então o que só desfaz a atualização é marcado como suspeito, com a data da versão antiga
+- Teste: `StaleMarkerTests.Com_o_snapshot_antigo_o_que_so_desfaz_a_atualizacao_e_marcado`
+
+**Cenário: pacote gerado antes de uma atualização**
+
+- Dado um pacote gerado antes de o jogo ser atualizado
+- Quando o usuário o refaz
+- Então ele mantém o que os mods mudam e não desfaz a atualização
+- Teste: `RebaseTests.Merge_feito_na_versao_antiga_e_refeito_sem_desfazer_a_atualizacao`
+
+### Mexer na pasta do jogo e voltar atrás
+
+Detalhes em [F5_MERGE.md](../tasks/F5_MERGE.md), [F8_INTERFACE.md](../tasks/F8_INTERFACE.md), [F9_DOWNLOADS.md](../tasks/F9_DOWNLOADS.md), [F9_PERFIS.md](../tasks/F9_PERFIS.md) e [F9_LIGAR.md](../tasks/F9_LIGAR.md).
+
+**Cenário: sem confirmação**
+
+- Dado o plano do que vai mudar, na janela ou na linha de comando
+- Quando o usuário não o confirma
+- Então nada muda
+- Teste: `InstallScreenTests.Agora_nao_fecha_sem_tocar_em_nada` e `ConfirmationTests.Sem_terminal_e_sem_codigo_nada_e_confirmado`
+
+**Cenário: jogo aberto**
+
+- Dado o jogo aberto
+- Quando o usuário confirma uma mudança
+- Então nada muda, e um aviso pede para fechar o jogo e confirmar de novo
+- Teste: `InstallScreenTests.Com_o_jogo_aberto_avisa_e_nao_instala_nem_desfaz` e `ConfirmationTests.Com_o_jogo_aberto_pergunta_de_novo_e_olha_outra_vez`
+
+**Cenário: desfazer uma instalação**
+
+- Dado um pacote ou um download instalado
+- Quando o usuário desfaz a instalação
+- Então a pasta do jogo volta a ser o que era, arquivo por arquivo
+- Teste: `InstallerTests.Instalar_tira_a_pasta_que_o_mod_deixou_vazia_e_desfazer_a_devolve` e `DownloadInstallTests.Instalar_e_desfazer_deixa_o_jogo_como_era`
+
+**Cenário: falha ou queda no meio**
+
+- Dado uma mudança que falha ou é interrompida no meio
+- Quando ela é desfeita, na hora em caso de falha e pelo usuário em caso de queda
+- Então tudo volta ao lugar
+- Teste: `DownloadInstallTests.Uma_falha_no_meio_devolve_tudo_ao_lugar` e `SwitchTests.Em_qualquer_instalacao_a_volta_a_falha_e_a_interrupcao_deixam_tudo_como_era`
+
+**Cenário: a única cópia**
+
+- Dado uma versão de um pacote que só existe na pasta do jogo
+- Quando o usuário vai substituí-la ou desfazer a instalação dela
+- Então ele é avisado antes de confirmar e pode guardar uma cópia
+- Teste: `InstallerTests.Reinstalar_avisa_quando_a_versao_anterior_e_a_unica_e_desfazer_diz_que_ela_nao_volta`, `InstallerTests.Reinstalar_pode_mandar_a_versao_anterior_para_uma_pasta_e_desfazer_a_traz_de_volta` e `InstallScreenTests.Desfazer_avisa_quando_a_versao_instalada_nao_existe_em_outro_lugar_e_pode_guardar_uma_copia`
+
+**Cenário: trocar de conjunto de mods**
+
+- Dado um perfil com os mods ligados agora
+- Quando o usuário troca para outro perfil e volta
+- Então a pasta dos mods fica idêntica à de antes, byte a byte
+- Teste: `SwitchTests.Salvar_trocar_e_voltar_deixa_mods_identica_byte_a_byte`; no jogo, 10
+
+**Cenário: perfil com mods que faltam**
+
+- Dado um perfil com um mod que não está mais no jogo, mas está nos downloads
+- Quando o usuário troca para esse perfil e aceita que ele seja procurado
+- Então o mod entra no lugar que o perfil guardou, e desfazer a troca o tira do jogo sem tocar no arquivo baixado
+- Teste: `ProfilesScreenTests.Faltando_mods_a_janela_pergunta_se_procura_nos_downloads_e_troca_com_os_achados` e `SwitchDownloadTests.O_mod_achado_entra_no_lugar_que_o_perfil_guardou_e_desfazer_o_tira_do_jogo`
+
+**Cenário: desligar e ligar um mod**
+
+- Dado um mod ligado em `~mods`
+- Quando o usuário o desliga e liga de novo
+- Então a pasta dos mods fica idêntica à de antes, byte a byte
+- Teste: `ToggleTests.Desligar_e_religar_deixa_mods_identica_byte_a_byte`; no jogo, 12
+
+**Cenário: desfazer uma junção**
+
+- Dado um pacote ligado, feito de mods que estão desligados
+- Quando o usuário desfaz a junção
+- Então o pacote é desligado, e os mods voltam a valer, cada um no lugar em que estava
+- Teste: `UnmergeTests.Os_mods_originais_voltam_e_o_pacote_fica_desligado`
+
+**Cenário: apagar um mod**
+
+- Dado um mod de que não há outra cópia
+- Quando o usuário manda apagá-lo
+- Então só dá para confirmar depois de guardar uma cópia ou de aceitar a perda, e só saem os arquivos desse mod
+- Teste: `DeleteScreenTests.Sem_outra_copia_so_apaga_depois_de_aceitar_a_perda`, `DeleteScreenTests.Guardar_uma_copia_antes_de_apagar` e `DeleteTests.Planejar_nao_toca_em_nada_e_apagar_tira_so_o_mod_e_a_pasta_dele`
+
+### Olhar os downloads
+
+Detalhes em [F9_DOWNLOADS.md](../tasks/F9_DOWNLOADS.md).
+
+**Cenário: ver antes de instalar**
+
+- Dado uma pasta com mods em zip, 7z e rar
+- Quando o usuário abre a lista de downloads
+- Então ele vê os mods de cada arquivo, e nada é instalado nem alterado
+- Teste: `DownloadScannerTests.Le_os_mods_de_cada_formato_sem_mexer_na_pasta`; no jogo, 9
+
+**Cenário: download estragado**
+
+- Dado um arquivo incompleto no meio de outros bons
+- Quando o usuário abre a lista de downloads
+- Então o arquivo aparece com o motivo, e os outros são lidos normalmente
+- Teste: `DownloadScannerTests.O_que_nao_da_para_ler_diz_o_motivo_e_nao_atrapalha_os_outros`
+
+## Feature nova
+
+Nenhuma especificada. Uma ideia começa em `scratch/`. Quando o usuário decide construí-la, ela ganha aqui, antes do código, o problema que resolve, o que fica de fora e os cenários. Os passos vão para o plano, no modelo de [fase nova](../tasks/PLANO.md#fase-nova).
+
+Escreva cada cenário junto com o teste dele, que no começo falha. O `DocumentationTests` reprova um cenário que não cita um teste existente.

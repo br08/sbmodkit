@@ -333,6 +333,28 @@ Cada fase só termina quando os critérios de aceite passam.
   - **Aceite**: os mods aceitos podem ser editados e juntados, com cada arquivo inteiro no pacote, e no jogo um traje editado aparece como pedido.
 - Medir no jogo o que o teste 1 não cobriu, para o programa dizer qual mod vale também nesses casos: caracteres especiais e acentos, pasta cujo nome é o começo do de outra, número antes do `_P`, pak sem `_P` ou sem container, `LogicMods` contra `~mods` e arquivos do `.pak` fora do container. **Feito** pelo teste 11 ([F0_FERRAMENTAS.md](F0_FERRAMENTAS.md)).
 
+### Pendências
+
+O que falta conferir, e só dá para fazer com o jogo:
+
+- **VIP Guard**, do teste 3 do [roteiro](../TESTES_NO_JOGO.md): ainda morrem em câmera lenta, sem causa conhecida. Espera o save chegar de novo à luta do final.
+- **Componentes Mk2**, do teste 15: só existem no Novo Jogo+.
+- **`sbmod rebase`** numa atualização de verdade. Até hoje, ela foi só simulada ([F7_ATUALIZACAO.md](F7_ATUALIZACAO.md)).
+
+### Fase nova
+
+Modelo para a próxima fase, que entra antes das pendências. Marque cada passo quando a verificação dele passar.
+
+```markdown
+### F10 — Nome da fase
+- Spec: os cenários de docs/specs/SPEC.md que a fase atende
+- Limites: só o que vale nesta fase e não está no AGENTS.md
+- [ ] 1. Cenários e testes. Verificação: os testes rodam e falham por falta da implementação
+- [ ] 2. Implementação. Verificação: camada 1 da RUBRIC.md
+- [ ] 3. Revisão e jogo. Verificação: camadas 2 e 3
+- Medida: quantas tentativas, quanto tempo e o que o revisor reprovou
+```
+
 ---
 
 ## 10. Fixtures de teste (todas já existem na sua máquina)
@@ -376,19 +398,6 @@ Nenhuma. As quatro que estavam aqui foram decididas durante a implementação. O
 
 ---
 
-## 13. Instruções para o agente/IA no VSCode
+## 13. Regras para agentes
 
-Cole como `AGENTS.md` ou `.github/copilot-instructions.md`:
-
-```text
-- Siga PLANO.md. Trabalhe fase a fase; não avance sem os critérios de aceite da fase atual.
-- Merge é por VALOR (caminho Asset/Export/RowName/FieldPath), nunca por arquivo. Arquivo ou linha em comum não é conflito. Siga a tabela da §5.1.
-- Todo merge/edição termina com a invariante anti-corrupção da §5.1; se falhar, não grave nem instale nada.
-- Nunca escreva, mova ou apague nada em D:\Games\Stellar Blade sem confirmação explícita do usuário no chat, salvo nas pastas de .claude/pastas-seguras.txt: essas ele já autorizou. Nelas, faça sem perguntar o que a tarefa exige, sem apagar mods (§4.2 do plano), e diga o que mudou. A lista é dele: só cresce quando ele autoriza a pergunta do hook ou a edita.
-- Nunca parseie bytes de .uasset/.uexp/.ucas manualmente; use UAssetAPI, retoc ou repak.
-- Toda escrita de asset: adicionar FNames novos ao NameMap, salvar, verificar que o arquivo existe, recarregar, rodar `retoc verify` no pak final.
-- Round-trip sem mudanças deve ser byte a byte idêntico (teste obrigatório).
-- Não serialize EffectTable inteira para JSON; trabalhe por linha sobre o modelo de objetos.
-- Ferramentas em tools/ com versões fixadas em tools/versions.json; não atualize sem pedir.
-- Arquivos extraídos do jogo nunca vão para o git.
-```
+Estão no [AGENTS.md](../../AGENTS.md), na raiz do repositório.

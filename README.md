@@ -97,8 +97,11 @@ All of these are in Portuguese.
 
 | Document | Subject |
 |---|---|
+| [SPEC.md](docs/specs/SPEC.md) | What it should do and why, with the acceptance scenarios and the test behind each one |
 | [PLANO.md](docs/tasks/PLANO.md) | The plan: goal, background, architecture and phases |
+| [RUBRIC.md](docs/RUBRIC.md) | The acceptance criteria for a change, as yes-or-no questions |
 | [DECISOES.md](docs/DECISOES.md) | What was decided during implementation and what changed from the plan |
+| [FALHAS.md](docs/FALHAS.md) | What was tried and failed, and why |
 | [F0_FERRAMENTAS.md](docs/tasks/F0_FERRAMENTAS.md) | Tools, round-trip and the priority test |
 | [F1_INVENTARIO.md](docs/tasks/F1_INVENTARIO.md) | Inventory and overlap matrix |
 | [F2_DIFF.md](docs/tasks/F2_DIFF.md) | Value-by-value diff |
