@@ -40,7 +40,7 @@ Rode no máximo duas consultas por vez: cada uma leva uns 5 s e usa perto de 750
 5. **O save tem o que o teste usa**: habilidade, equipamento, traje e ponto da história. O usuário ainda não chegou ao Novo Jogo+ (em 25/12/2026): nada de Componentes Mk2 nem de inimigos que só existem nele.
 6. **O efeito citado existe** na `EffectTable`: `linhas EffectTable <alias>`. Um alias que não existe não faz nada, com ou sem o mod.
 7. **Uma comparação** em que a diferença tem de aparecer, como o mesmo golpe sem o pacote. "Nada aconteceu" só vale ao lado de um caso em que algo deveria acontecer.
-8. **Os passos no programa**, na janela ou no `sbmod`: simule antes, sem `--confirm`, com os mods de agora, e escreva o que deve aparecer. Se algo depende de uma condição, diga o mod e o grupo exatos. O teste 8 mandava ver se um quadro aparecia "quando cabe", e ele não aparecia com nenhum mod do usuário.
+8. **Os passos no programa**, na janela ou no `sbmod`: simule antes, sem `--confirm`, com os mods de agora, e escreva o que deve aparecer, no idioma que o usuário usa (`sbmod language` diz qual). Se algo depende de uma condição, diga o mod e o grupo exatos. O teste 8 mandava ver se um quadro aparecia "quando cabe", e ele não aparecia com nenhum mod do usuário.
 
 Se uma dessas conferências falhar, mude o teste em vez de escrever o passo assim mesmo.
 
