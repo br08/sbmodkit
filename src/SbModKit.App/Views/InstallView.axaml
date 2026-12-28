@@ -33,7 +33,7 @@
         </Grid>
       </StackPanel>
       <ScrollViewer MaxHeight="460">
-        <StackPanel Spacing="10" Margin="0,0,12,0">
+        <StackPanel Spacing="10">
           <ItemsControl ItemsSource="{Binding Notes}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">

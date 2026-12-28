@@ -130,7 +130,15 @@
     <Setter Property="MinHeight" Value="34" />
     <Setter Property="Padding" Value="6,0" />
   </Style>
-  <Style Selector="ScrollViewer.page > StackPanel">
-    <Setter Property="Margin" Value="0,0,16,0" />
+  <!--
+    As barras de rolagem ficam sempre na espessura cheia. No tema, são um risco de 2 pontos até o mouse parar em cima delas.
+    ListBox e TextBox passam o próprio valor à rolagem de dentro deles, e por isso também estão aqui.
+  -->
+  <Style Selector="ScrollViewer, ListBox, TextBox">
+    <Setter Property="ScrollViewer.AllowAutoHide" Value="False" />
+  </Style>
+  <!-- A folga é da barra, e não do conteúdo: sem barra, o conteúdo vai até a borda. -->
+  <Style Selector="ScrollViewer /template/ ScrollBar#PART_VerticalScrollBar">
+    <Setter Property="Margin" Value="4,0,0,0" />
   </Style>
 </Styles>

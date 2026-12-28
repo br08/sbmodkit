@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
@@ -175,6 +177,43 @@ public class ScreenTests
         screen.AssertNoBindingErrors();
     }
 
+    /// <summary>As barras eram um risco de 2 pontos até o mouse parar em cima, difícil de acertar com o clique.</summary>
+    [AvaloniaFact]
+    public async Task As_barras_de_rolagem_ja_aparecem_na_espessura_cheia()
+    {
+        var kit = new FakeKit();
+        var aio = Samples.Mod(Aio, Samples.Effects, Samples.Skills);
+        kit.Mods.AddRange([aio, .. Enumerable.Range(0, 40).Select(i => Samples.Costume($"Traje{i:000}_P"))]);
+        kit.Diffs[aio.Id] = Samples.Diff(aio, [.. Enumerable.Range(0, 20).Select(i => Samples.Group($"Mudança {i}", Execution))]);
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var mods = (ModsViewModel)shell.Page!;
+        mods.Selected = mods.Items.Single(i => i.Mod.Id == Aio);
+        screen.Pump();
+        screen.Save("1e-mods-barras-de-rolagem");
+
+        var bars = screen.All<ScrollBar>().ToList();
+        Assert.Equal(2, bars.Count);
+        foreach (var bar in bars)
+        {
+            var scroller = bar.FindAncestorOfType<ScrollViewer>()!;
+            Assert.True(bar.IsExpanded);
+            Assert.True(bar.Bounds.Width >= 16, $"A barra tem {bar.Bounds.Width} de largura.");
+            Assert.True(bar.Bounds.X >= scroller.Presenter!.Bounds.Right, "A barra está por cima do conteúdo.");
+
+            // Sem passar o mouse antes: o clique na beirada esquerda já pega a barra, e arrastar rola a lista.
+            Assert.Equal(0, scroller.Offset.Y);
+            var edge = bar.GetVisualDescendants().OfType<Thumb>().Single().TranslatePoint(new Point(2, 8), screen.Window)!.Value;
+            screen.Window.MouseDown(edge, MouseButton.Left);
+            screen.Window.MouseMove(edge + new Point(0, 60));
+            screen.Window.MouseUp(edge + new Point(0, 60), MouseButton.Left);
+            screen.Pump();
+            Assert.True(scroller.Offset.Y > 0, "Arrastar a barra pela beirada não rolou nada.");
+        }
+        screen.AssertNoBindingErrors();
+    }
+
     [AvaloniaFact]
     public async Task Instalar_compactando_os_mods_que_saem()
     {
@@ -281,7 +320,7 @@ public class ScreenTests
         // A lista de pacotes ficou rolada até o fim.
         screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
         var packages = Assert.IsType<PackagesViewModel>(shell.Page);
-        var list = screen.Find<ScrollViewer>(s => s.DataContext == packages && s.Classes.Contains("page"));
+        var list = screen.Find<ScrollViewer>(s => s.Name == "Scroller");
         list.ScrollToEnd();
         screen.Pump();
         Assert.True(list.Offset.Y > 0);

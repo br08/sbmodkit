@@ -10,7 +10,7 @@
       <Button Classes="accent" Command="{Binding ChangeFolderCommand}">Escolher a pasta…</Button>
     </StackPanel>
 
-    <Grid ColumnDefinitions="360,*" IsVisible="{Binding !NeedsFolder}">
+    <Grid ColumnDefinitions="380,*" IsVisible="{Binding !NeedsFolder}">
       <DockPanel Margin="20,20,8,12">
         <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,10">
           <Grid ColumnDefinitions="*,Auto,Auto">
@@ -58,7 +58,7 @@
                 <TextBlock Classes="wrap" Text="{Binding State}" IsVisible="{Binding State, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
 
-              <ScrollViewer Classes="page">
+              <ScrollViewer>
                 <StackPanel Spacing="10">
                   <Border Classes="warning" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Problem}" /></Border>
                   <TextBlock Classes="wrap" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
