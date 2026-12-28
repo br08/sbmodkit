@@ -141,6 +141,17 @@ public sealed record ModPackage
         }
     }
 
+    /// <summary>Vem com o UE4SS e faz parte dele, como o BPModLoaderMod, que carrega os mods de LogicMods.</summary>
+    [JsonIgnore]
+    public bool IsPartOfLoader { get; init; }
+
+    /// <summary>
+    /// Pode ser apagado pelo programa: está na instalação, ligado, desligado ou incompleto. As DLLs ficam de fora, porque são
+    /// elas que carregam o UE4SS e o CPS, assim como os scripts que vêm com o UE4SS.
+    /// </summary>
+    [JsonIgnore]
+    public bool CanDelete => EnabledSource != NotInstalled && Files.Count > 0 && Kind != ModKind.DllProxy && !IsPartOfLoader;
+
     public string? Utoc => Files.FirstOrDefault(f => f.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase));
 
     public string? Pak => Files.FirstOrDefault(f => f.EndsWith(".pak", StringComparison.OrdinalIgnoreCase));

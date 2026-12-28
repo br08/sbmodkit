@@ -47,7 +47,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public partial string? StartError { get; set; }
 
     /// <summary>Nada cobre as telas: dá para usá-las.</summary>
-    public bool IsFree => !IsBusy && Dialog is null && SwitchDialog is null && StartError is null;
+    public bool IsFree => !IsBusy && Dialog is null && SwitchDialog is null && DeleteDialog is null && StartError is null;
 
     [ObservableProperty]
     public partial string GameText { get; set; } = "";
@@ -165,6 +165,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         Dialog?.Notice = notice;
         SwitchDialog?.Notice = notice;
+        DeleteDialog?.Notice = notice;
     }
 
     [ObservableProperty]
@@ -178,6 +179,11 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial SwitchViewModel? SwitchDialog { get; set; }
+
+    /// <summary>A confirmação de apagar um mod. Nunca está aberta junto com as outras.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFree))]
+    public partial DeleteViewModel? DeleteDialog { get; set; }
 
     public IReadOnlyList<ModPackage> LooseMods => _looseMods;
 
@@ -565,8 +571,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             0 when plan.PackageFiles.Count > 0 => $"{text} O pacote também foi apagado de {plan.PackageFolder}.",
             0 => text,
-            1 => $"{text} Não consegui apagar {result.UndeletedFiles[0]}, que mudou depois do plano ou está em uso. O jogo não o lê; apague-o à mão, se quiser.",
-            var n => $"{text} Não consegui apagar {n} arquivos, que mudaram depois do plano ou estão em uso: {string.Join(", ", result.UndeletedFiles)}. O jogo não os lê; apague-os à mão, se quiser.",
+            _ => $"{text} {Undeleted(result.UndeletedFiles, "que mudou depois do plano ou está em uso", "que mudaram depois do plano ou estão em uso")}",
         };
     }
 
@@ -618,6 +623,41 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         Confirm(preview, "Desfazendo a junção…", $"{UnmergeText.Done(preview, _kit.Names)}. Para voltar atrás, use Desfazer na tela Perfis.");
     });
 
+    public Task DeleteModAsync(ModPackage mod) => AskToDeleteAsync(mod, backupFolder: null);
+
+    /// <param name="backupFolder">Onde guardar uma cópia antes; nula para não guardar. Se ela não serve, a janela que já estava aberta diz por quê.</param>
+    private Task AskToDeleteAsync(ModPackage mod, string? backupFolder) => RunAsync("Vendo o que muda…", async cancellation =>
+    {
+        var preview = await _kit!.PlanDeleteAsync(mod, backupFolder, cancellation);
+        Notice = null;
+        DeleteDialog = new DeleteViewModel(preview, new GameLayout(_kit.GameFolder), ConfirmAsync, ChooseBackupAsync, () => AskToDeleteAsync(mod, backupFolder: null), () => DeleteDialog = null);
+
+        async Task ChooseBackupAsync()
+        {
+            Notice = null;
+            if (await _platform.PickFolderAsync("Escolha onde guardar a cópia do mod") is { } folder) await AskToDeleteAsync(mod, folder);
+            else Tell("Nenhuma pasta foi escolhida: por enquanto, nenhuma cópia vai ser guardada.");
+        }
+
+        async Task ConfirmAsync()
+        {
+            IReadOnlyList<string> left = [];
+            if (!await WriteGameAsync("Apagando o mod…", async () => left = await _kit!.DeleteAsync(preview.Plan), ShowFolderAsItIsAsync)) return;
+            await FinishAsync(Deleted(preview.Plan, left));
+        }
+    });
+
+    private static string Deleted(DeletePlan plan, IReadOnlyList<string> left)
+    {
+        var text = $"O {plan.Label} foi apagado." + (plan.BackupDirectory is { } backup ? $" A cópia ficou em {backup}." : "");
+        return left.Count == 0 ? text : $"{text} {Undeleted(left, "que está em uso", "que estão em uso")}";
+    }
+
+    /// <summary>O que dizer dos arquivos que o sistema não deixou apagar.</summary>
+    private static string Undeleted(IReadOnlyList<string> files, string whyOne, string whyMany) => files.Count == 1
+        ? $"Não consegui apagar {files[0]}, {whyOne}. O jogo não o lê; apague-o à mão, se quiser."
+        : $"Não consegui apagar {files.Count} arquivos, {whyMany}: {string.Join(", ", files)}. O jogo não os lê; apague-os à mão, se quiser.";
+
     public Task UndoSwitchAsync() => RunAsync("Vendo o que há para desfazer…", async cancellation =>
     {
         var preview = await _kit!.PlanSwitchBackAsync(cancellation);
@@ -650,15 +690,6 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             await FinishAsync(done);
         }
 
-        // A janela continua aberta com o motivo. Atrás dela, a lista já mostra como a pasta ficou: se nem a volta deu certo,
-        // é lá que a troca pode ser desfeita.
-        async Task ShowFolderAsItIsAsync()
-        {
-            Refresh();
-            await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
-            if (Page is not null) await Page.ShowAsync();
-        }
-
         async Task<bool> SaveAsync(string name)
         {
             if (!await RunAsync("Guardando o perfil…", async cancellation => name = (await _kit!.SaveProfileAsync(name, replace: false, cancellation)).Name)) return false;
@@ -670,12 +701,24 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         }
     }
 
+    /// <summary>
+    /// Depois de uma mudança que falhou, a janela continua aberta com o motivo. Atrás dela, a lista já mostra como a pasta
+    /// ficou: se nem a volta de uma troca deu certo, é lá que ela pode ser desfeita.
+    /// </summary>
+    private async Task ShowFolderAsItIsAsync()
+    {
+        Refresh();
+        await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
+        if (Page is not null) await Page.ShowAsync();
+    }
+
     /// <summary>A pasta de mods mudou: fecha a janela de confirmação e lê tudo de novo.</summary>
     /// <param name="next">A tela que mostra o resultado; nula para continuar na de agora.</param>
     private async Task FinishAsync(string text, PageViewModel? next = null)
     {
         Dialog = null;
         SwitchDialog = null;
+        DeleteDialog = null;
         Refresh();
         await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
         // Só depois da leitura: a tela seguinte já aparece com o que mudou.

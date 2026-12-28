@@ -137,6 +137,19 @@ public sealed class GameScannerTests : IDisposable
         Assert.All(mods.Values, m => Assert.Equal(ModKind.Ue4ssLua, m.Kind));
     }
 
+    /// <summary>Sem o BPModLoaderMod, nenhum mod de LogicMods é carregado: apagá-lo não é apagar um mod.</summary>
+    [Fact]
+    public async Task O_que_vem_com_o_ue4ss_nao_pode_ser_apagado()
+    {
+        Write(_game.Ue4ssMods, "BPModLoaderMod/Scripts/main.lua", "Keybinds/Scripts/main.lua", "Luz/Scripts/main.lua");
+        File.WriteAllText(Path.Combine(_game.Ue4ssMods, "mods.txt"), "BPModLoaderMod : 1\nKeybinds : 1\nLuz : 1");
+
+        var mods = (await ScanAsync()).Mods;
+
+        Assert.Equal(["Luz"], mods.Where(m => m.CanDelete).Select(m => m.Name));
+        Assert.Equal(["BPModLoaderMod", "Keybinds"], mods.Where(m => m.IsPartOfLoader).Select(m => m.Name).Order());
+    }
+
     [Fact]
     public async Task Mods_do_ue4ss_saem_com_a_configuracao_e_as_teclas()
     {

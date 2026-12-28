@@ -328,6 +328,10 @@ internal class FakeKit : IModKit
 
     public virtual Task<SwitchPreview> PlanUnmergeAsync(ModPackage package, CancellationToken cancellation) => throw new NotSupportedException();
 
+    public virtual Task<DeletePreview> PlanDeleteAsync(ModPackage mod, string? backupFolder, CancellationToken cancellation) => throw new NotSupportedException();
+
+    public virtual Task<IReadOnlyList<string>> DeleteAsync(DeletePlan confirmed) => throw new NotSupportedException();
+
     public virtual Task<SwitchPreview> PlanSwitchBackAsync(CancellationToken cancellation) => throw new NotSupportedException();
 
     public virtual Task SwitchAsync(SwitchPreview confirmed) => throw new NotSupportedException();

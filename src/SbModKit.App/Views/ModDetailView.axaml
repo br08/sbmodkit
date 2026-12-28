@@ -26,6 +26,7 @@
         <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Left" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="Clique duas vezes para renomear" />
         <WrapPanel Name="Actions" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
           <Button Command="{Binding ShowFolderCommand}" IsVisible="{Binding Item.HasFolder}">Abrir a pasta</Button>
+          <Button Command="{Binding DeleteCommand}" IsVisible="{Binding Item.CanDelete}" ToolTip.Tip="Tirar os arquivos deste mod do jogo de vez, depois de confirmar">Apagar…</Button>
           <Button Command="{Binding TurnOffForGoodCommand}" IsVisible="{Binding Item.IsStillLoaded}" ToolTip.Tip="O jogo ainda carrega este mod, mesmo em ~mods_disabled">Desligar de vez…</Button>
           <ToggleSwitch Name="Power" IsChecked="{Binding IsOn}" IsVisible="{Binding Item.CanToggle}" OnContent="Ligado" OffContent="Desligado" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="Mod ligado" ToolTip.Tip="Ligar ou desligar este mod no jogo, sem apagar nada" />
         </WrapPanel>

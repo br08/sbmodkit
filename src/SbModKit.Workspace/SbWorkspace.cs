@@ -77,7 +77,9 @@ public sealed class SbWorkspace
         References = new ReferenceGraph(build, Vanilla, Loader, new CallerFinder(knowledge.References), new CallerStore(database), notify);
         Installer = new Installer(game, hasher, WorkspaceOptions.RecordsFolder);
         var advisor = new ToggleAdvisor(game, Vanilla.GetIndexAsync, OpenAsync, imports.OfAsync);
-        Profiles = new ModProfiles(game, Installer, new ProfileStore(WorkspaceOptions.ProfilesFolder), async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods, advisor, (file, name) => Rename(file, name), FindElsewhere, ReadGivenNames);
+        var profiles = new ProfileStore(WorkspaceOptions.ProfilesFolder);
+        Profiles = new ModProfiles(game, Installer, profiles, async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods, advisor, (file, name) => Rename(file, name), FindElsewhere, ReadGivenNames);
+        Deleter = new ModDeleter(Installer, profiles, async cancellation => (await ScanAsync(refresh: true, cancellation)).Mods, advisor, FindCopyAsync);
         _downloads = new DownloadInstaller(
             game, Installer, hasher, advisor, Path.Combine(cacheDirectory, "instalando"),
             async (file, token) => await (await DownloadScannerAsync(token)).InspectAsync(file, token), token => ScanAsync(refresh: true, token), notify);
@@ -154,6 +156,9 @@ public sealed class SbWorkspace
 
     /// <summary>Os conjuntos de mods que o usuário guardou, a troca de um para outro, e ligar e desligar mods avulsos.</summary>
     public ModProfiles Profiles { get; }
+
+    /// <summary>Apagar um mod do jogo.</summary>
+    public ModDeleter Deleter { get; }
 
     private string TempRoot => Path.Combine(CacheDirectory, "tmp");
 
@@ -437,6 +442,36 @@ public sealed class SbWorkspace
         var file = new FileInfo(Path.Combine(folder, archive.FileName));
         if (!file.Exists) return [];
         return (await (await DownloadScannerAsync(cancellation)).InspectAsync(file, cancellation)).Mods;
+    }
+
+    /// <summary>
+    /// Onde, fora do jogo, há uma cópia igual de um mod instalado: a pasta do pacote, na pasta de saída, ou o arquivo baixado
+    /// de onde ele veio. Nulo se nenhuma das duas o tem com o mesmo conteúdo.
+    /// </summary>
+    private async Task<string?> FindCopyAsync(ModPackage mod, CancellationToken cancellation)
+    {
+        if (mod.GeneratedAs is not null)
+        {
+            foreach (var package in FindPackages().Where(p => !p.IsInstalled && p.Manifest.Package.Equals(mod.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (await IsCopyAsync(package.Directory)) return package.Directory;
+            }
+        }
+        if (mod.Archive is not { } archive || DownloadsDirectory is not { } folder) return null;
+        var file = new FileInfo(Path.Combine(folder, archive.FileName));
+        if (!file.Exists) return null;
+        var download = await (await DownloadScannerAsync(cancellation)).InspectAsync(file, cancellation);
+        return download.Mods.Any(m => m.Fingerprint == mod.Fingerprint) ? file.FullName : null;
+
+        async Task<bool> IsCopyAsync(string directory)
+        {
+            foreach (var installed in mod.Files)
+            {
+                var ready = Path.Combine(directory, GameLayout.ActiveName(Path.GetFileName(installed)));
+                if (!File.Exists(ready) || await Hasher.Sha256Async(ready, cancellation) != await Hasher.Sha256Async(installed, cancellation)) return false;
+            }
+            return true;
+        }
     }
 
     /// <summary>O mod de mesmo conteúdo dentro de um arquivo compactado; nulo se ele não está lá ou se o arquivo não pode ser lido.</summary>

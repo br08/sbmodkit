@@ -169,7 +169,7 @@ public sealed class ModProfiles(
     }
 
     /// <summary>O mod como está agora. A tela pode tê-lo lido antes; se ele não está mais lá, o plano diz isso.</summary>
-    private static ModPackage Now(ModPackage mod, IReadOnlyList<ModPackage> mods) => mods.FirstOrDefault(m => m.Files.Intersect(mod.Files, StringComparer.OrdinalIgnoreCase).Any()) ?? mod;
+    internal static ModPackage Now(ModPackage mod, IReadOnlyList<ModPackage> mods) => mods.FirstOrDefault(m => m.Files.Intersect(mod.Files, StringComparer.OrdinalIgnoreCase).Any()) ?? mod;
 
     private async Task<IReadOnlyList<string>> AdviseAsync(SwitchPlan plan, IReadOnlyList<ModPackage> mods, CancellationToken cancellation) =>
         advisor is null || plan.Steps.Count == 0 ? [] : await advisor.FindNotesAsync(plan, mods, cancellation);
