@@ -81,6 +81,7 @@ public sealed class NeighborTests(GameFixture game) : IDisposable
         // Sem eles, a releitura perde o nome do import, e a conferência recusa o pacote.
         var refused = await Assert.ThrowsAsync<PackageCheckException>(() => builder.BuildAsync(copy, _work.Combine("sem"), Cancellation));
         Assert.Contains("não ficou inteira", refused.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(_work.Combine("sem")));
 
         var files = await builder.BuildAsync(copy with { Neighbors = [mods.Neighbor] }, _work.Combine("com"), Cancellation);
 

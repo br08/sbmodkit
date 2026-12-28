@@ -21,6 +21,7 @@ public class EditTests(GameFixture fixture)
     public async Task All_in_One_sem_a_troca_de_traje_e_com_o_dano_de_execucao()
     {
         var mod = await fixture.RequireModAsync(AllInOne);
+        var original = DiskMods.Snapshot(mod.Folder);
         var workspace = await fixture.OpenWorkspaceAsync();
 
         var plan = await workspace.PlanEditAsync(mod, new EditRequest { Off = ["Troca de traje quando o escudo quebra"] }, Cancellation);
@@ -42,6 +43,8 @@ public class EditTests(GameFixture fixture)
         var gone = suit.Where(c => c.Kind == ChangeKind.Added && c.Path.Field.IsEmpty).Select(c => new RowId("EffectTable", c.Path.Row!)).ToHashSet();
         Assert.Equal(9, gone.Count);
         Assert.DoesNotContain(changes.SelectMany(c => workspace.Knowledge.References.In(GamePath.ShortName(c.Path.Asset), c.Path.Field, c.Value)).SelectMany(r => r.Targets), gone.Contains);
+        // Editar gera um pacote novo; o mod de que ele veio continua como estava.
+        Assert.Equal(original, DiskMods.Snapshot(mod.Folder));
     }
 
     [Fact]
