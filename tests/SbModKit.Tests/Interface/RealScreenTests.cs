@@ -40,7 +40,7 @@ public class RealScreenTests(GameFixture fixture)
         Assert.Null(detail.Error);
         Assert.True(detail.Groups.Count > 5);
         // O grupo do traje quebrado: desligá-lo é o pedido que motivou a F4.
-        var suit = detail.Groups.First(g => g.Explanation.Any(l => l.Text.Contains("BrokenNanoSuit", StringComparison.Ordinal)) || g.Title.Contains("Traje", StringComparison.OrdinalIgnoreCase));
+        var suit = detail.Groups.First(g => g.Title.Contains("Traje", StringComparison.OrdinalIgnoreCase));
         suit.IsOn = false;
         suit.IsOpen = true;
         screen.Pump();

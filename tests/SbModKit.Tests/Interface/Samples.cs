@@ -97,7 +97,7 @@ internal static class Samples
         Title = title,
         Changes = changes,
         Tags = ["Combate"],
-        Explanation = [new ExplanationLine(0, $"{title}: o que o mod muda."), new ExplanationLine(1, "E o que isso causa no jogo.")],
+        Explanation = [new OutlineNode { Key = "o golpe causa no alvo", Value = "SkillDamage_Eve", Children = [new OutlineNode { Key = "intensidade", Before = "100", Value = "150" }] }],
     };
 
     public static GroupedDiff Diff(ModPackage mod, params ChangeGroup[] groups) => new(

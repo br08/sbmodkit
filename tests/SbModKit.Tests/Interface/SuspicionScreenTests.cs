@@ -67,7 +67,7 @@ public class SuspicionScreenTests
             Samples.Group("Mortes sem câmera lenta", Good),
             Samples.Group("CharacterDeadTable: shows que não existem", Doubled) with
             {
-                Explanation = [new ExplanationLine(0, "1 mudança aponta para shows que não existem no jogo nem no mod, em M_DollHead (Kokeshi)"), new ExplanationLine(0, "Shows que faltam: Dead/Dead_Monster_AnimalRankNoTimeScaleNoTimeScale")],
+                Explanation = [new OutlineNode { Key = "1 mudança aponta para shows que não existem, em", Value = "M_DollHead", Note = "Kokeshi" }, new OutlineNode { Key = "shows que faltam", Value = "Dead/Dead_Monster_AnimalRankNoTimeScaleNoTimeScale" }],
             });
         var shell = new ShellViewModel(new FakePlatform(_ => kit));
         using var screen = new Screen(shell);

@@ -4,28 +4,28 @@ using SbModKit.Core.Values;
 
 namespace SbModKit.Knowledge.Grouping;
 
-/// <summary>Descreve em frases o que um grupo de mudanças faz, seguindo quem aciona quem (§6).</summary>
+/// <summary>Descreve em árvore o que um grupo de mudanças faz, seguindo quem aciona quem (§6).</summary>
 internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers> callers, GameNames? names)
 {
-    private const int MaxNames = 6;
+    /// <summary>Com mais valores diferentes que isto, a mesma troca de texto é contada uma vez só.</summary>
     private const int MaxValues = 3;
 
     /// <summary>De várias linhas parecidas, quantas são explicadas uma a uma; das demais, só o nome.</summary>
     private const int MaxAlike = 2;
 
-    /// <summary>A partir daqui, colunas que voltam ao padrão viram uma frase só.</summary>
+    /// <summary>A partir daqui, colunas que voltam ao padrão viram um item só.</summary>
     private const int ManyDefaults = 5;
 
     private readonly ILookup<RowId, RowCallers> _callers = callers.ToLookup(c => new RowId(c.Table, c.Row));
 
-    public IReadOnlyList<ExplanationLine> Explain(IReadOnlyList<Change> changes)
+    public IReadOnlyList<OutlineNode> Explain(IReadOnlyList<Change> changes)
     {
         if (changes.All(c => c.Path.Export is null)) return Files(changes);
+        if (changes.All(c => c.Suspicion is not null)) return Suspects(changes);
         var rows = changes
             .GroupBy(c => new RowId(c.Path.Scope, c.Path.Container ?? ""))
             .Select(g => new Row(g.Key, [.. g], Links(g.Key.Table, g)))
             .ToList();
-        if (changes.All(c => c.Suspicion is not null)) return Suspects(rows);
         var inside = rows.ToDictionary(r => r.Id);
         return rows.Any(r => Next(r, inside).Any()) ? Chain(rows, inside) : Summary(rows);
     }
@@ -60,7 +60,7 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
     private static IEnumerable<RowId> Next(Row row, Dictionary<RowId, Row> inside) =>
         row.Links.Where(l => !l.Removed && l.Reference.IsTrigger).Select(l => Target(l, inside)).OfType<RowId>().Where(t => !t.Equals(row.Id)).Distinct();
 
-    private List<ExplanationLine> Chain(List<Row> rows, Dictionary<RowId, Row> inside)
+    private List<OutlineNode> Chain(List<Row> rows, Dictionary<RowId, Row> inside)
     {
         // Uma linha que o próprio jogo aciona é o começo de uma história, mesmo que outra do grupo também a acione.
         var starts = rows.Where(r => Trigger(r.Id) is not null).Select(r => r.Id).ToHashSet();
@@ -71,30 +71,35 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
             .ThenByDescending(r => Reachable(r, inside, starts, []).Count)
             .Concat(rows);
 
-        var lines = new List<ExplanationLine>();
+        var nodes = new List<OutlineNode>();
         var seen = new HashSet<RowId>(starts);
-        var alike = new Dictionary<string, List<RowId>>();
+        var alike = new Dictionary<string, List<Row>>();
         foreach (var root in roots)
         {
             var trigger = Trigger(root.Id);
             if (trigger is null ? !seen.Add(root.Id) : !starts.Remove(root.Id)) continue;
-            var lead = trigger is null ? "" : Label(trigger.SourceTable, trigger.Column) + " ";
+            var lead = trigger is null ? null : Label(trigger.SourceTable, trigger.Column);
             if (!alike.TryGetValue(lead + Shape(root), out var same)) alike[lead + Shape(root)] = same = [];
-            same.Add(root.Id);
+            same.Add(root);
             if (same.Count > MaxAlike)
             {
                 Reachable(root, inside, starts, seen);
                 continue;
             }
-            var origin = trigger is null ? "" : $" [no jogo: {trigger.SourceTable}/{trigger.Examples[0]}{(trigger.Count > 1 ? $" e mais {trigger.Count - 1}" : "")}]";
-            Append(lines, 0, lead, origin, root, inside, seen);
+            var node = Follow(root, inside, seen);
+            if (trigger is not null)
+            {
+                var origin = new OutlineNode { Key = "no jogo, em", Value = $"{trigger.SourceTable}/{trigger.Examples[0]}", Note = trigger.Count > 1 ? $"e mais {trigger.Count - 1}" : null };
+                node = node with { Key = lead, Children = [origin, .. node.Children] };
+            }
+            nodes.Add(node);
         }
-        foreach (var rest in alike.Values.Where(a => a.Count > MaxAlike).Select(a => a.Skip(MaxAlike).ToList()))
-        {
-            lines.Add(new ExplanationLine(0, $"e mais {Count(rest.Count, "linha parecida", "linhas parecidas")}: {List([.. rest.Select(Name)])}"));
-        }
-        return lines;
+        nodes.AddRange(alike.Values.Where(a => a.Count > MaxAlike).Select(a => Rest([.. a.Skip(MaxAlike)])));
+        return nodes;
     }
+
+    /// <summary>As linhas parecidas com as que já foram explicadas, só pelo nome.</summary>
+    private OutlineNode Rest(IReadOnlyList<Row> rows) => new() { Value = $"mais {Count(rows.Count, "parecida", "parecidas")}", Children = [.. rows.Select(r => Name(r.Id))] };
 
     /// <summary>O que a linha tem de particular, sem os nomes e números que variam entre linhas irmãs.</summary>
     private static string Shape(Row row) => row.Content is { } content && row.IsNew
@@ -112,210 +117,233 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
         return seen;
     }
 
-    private void Append(List<ExplanationLine> lines, int depth, string lead, string origin, Row row, Dictionary<RowId, Row> inside, HashSet<RowId> seen)
+    /// <summary>Uma linha do mod: o que ela faz ou o que mudou nela, e o que ela aciona, até o fim da cadeia.</summary>
+    private OutlineNode Follow(Row row, Dictionary<RowId, Row> inside, HashSet<RowId> seen)
     {
-        var what = row.IsNew ? Describe(row.Id.Table, row.Content!) : Edits(row);
-        lines.Add(new ExplanationLine(depth, $"{lead}{Name(row.Id)}{(row.IsNew ? " (nova)" : "")}{origin}{(what.Length > 0 ? ": " + what : "")}"));
+        var children = row.IsNew ? Describe(row.Id.Table, row.Content!) : Fields([.. row.Changes.Where(c => !IsCitation(row.Id.Table, c)).Select(EditOf)]);
 
         // Quem é acionado direto daqui é explicado aqui, e não dentro de um irmão que também o aciona.
         var claimed = Next(row, inside).Where(seen.Add).ToHashSet();
-        foreach (var column in row.Links.Where(l => !l.Reference.IsCheck && !(row.IsNew && IsActionArgument(l))).GroupBy(l => (l.Reference.Column, l.Removed)))
+        foreach (var column in row.Links.Where(l => !l.Reference.IsCheck && !(row.IsNew && IsActionArgument(l))).GroupBy(l => l.Reference.Column))
         {
-            var label = (column.Key.Removed ? "não mais: " : "") + Label(row.Id.Table, column.Key.Column);
-            var plain = new List<string>();
+            var targets = new List<OutlineNode>();
+            var plain = new List<OutlineNode>();
             var followed = new List<Row>();
-            foreach (var link in column.DistinctBy(l => l.Reference.Name, StringComparer.OrdinalIgnoreCase))
+            foreach (var link in column.OrderByDescending(l => l.Removed).DistinctBy(l => (l.Removed, l.Reference.Name.ToUpperInvariant())))
             {
-                if (!link.Removed && Target(link, inside) is { } target && claimed.Remove(target)) followed.Add(inside[target]);
-                else plain.Add(Name(link.Reference));
+                if (link.Removed) targets.Add(Name(link.Reference) with { Mark = ChangeKind.Removed });
+                else if (Target(link, inside) is { } target && claimed.Remove(target)) followed.Add(inside[target]);
+                // Numa linha que já existia, a citação é que é nova.
+                else plain.Add(Name(link.Reference) with { Mark = row.IsNew ? null : ChangeKind.Added });
             }
             foreach (var alike in followed.GroupBy(Shape))
             {
                 var rest = alike.Count() > MaxAlike + 1 ? alike.Skip(MaxAlike).ToList() : [];
-                foreach (var next in alike.Take(alike.Count() - rest.Count)) Append(lines, depth + 1, label + " ", "", next, inside, seen);
+                targets.AddRange(alike.Take(alike.Count() - rest.Count).Select(next => Follow(next, inside, seen)));
                 if (rest.Count == 0) continue;
                 foreach (var next in rest.SelectMany(r => Next(r, inside))) Reachable(inside[next], inside, [], seen);
-                lines.Add(new ExplanationLine(depth + 1, $"{label} mais {rest.Count} linhas parecidas: {List([.. rest.Select(r => Name(r.Id))])}"));
+                targets.Add(Rest(rest));
             }
-            if (plain.Count > 0) lines.Add(new ExplanationLine(depth + 1, $"{label} {List(plain)}"));
+            children.Add(OutlineNode.Nest(Label(row.Id.Table, column.Key), [.. targets, .. plain]));
         }
+        return Name(row.Id) with { Mark = row.IsNew ? ChangeKind.Added : null, Children = children };
     }
 
     /// <summary>O argumento já aparece na descrição da ação.</summary>
     private static bool IsActionArgument(Link link) => link.Reference.Column.StartsWith("ActionValue", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>O que mudou numa linha do jogo, fora as citações, que aparecem como ligações.</summary>
-    private string Edits(Row row)
-    {
-        var edits = row.Changes
-            .Where(c => !IsBlank(c.Vanilla) || !IsBlank(c.Value))
-            .Where(c => !new[] { c.Vanilla, c.Value }.SelectMany(v => knowledge.References.In(row.Id.Table, c.Path.Field, v)).Any(r => !r.IsCheck))
-            .Select(c => $"{Label(row.Id.Table, c.Path.Field.FieldNames)}: {Short(c.Vanilla)} → {Short(c.Value)}")
-            .ToList();
-        return string.Join("; ", edits.Take(MaxValues)) + (edits.Count > MaxValues ? $"; e mais {edits.Count - MaxValues}" : "");
-    }
+    /// <summary>A mudança é só de citações, que aparecem como ligações, ou troca um vazio por outro.</summary>
+    private bool IsCitation(string table, Change change) =>
+        (IsBlank(change.Vanilla) && IsBlank(change.Value))
+        || new[] { change.Vanilla, change.Value }.SelectMany(v => knowledge.References.In(table, change.Path.Field, v)).Any(r => !r.IsCheck);
 
-    private List<ExplanationLine> Summary(List<Row> rows)
+    private List<OutlineNode> Summary(List<Row> rows)
     {
-        var lines = new List<ExplanationLine>();
-        foreach (var added in rows.Where(r => r.IsNew))
+        var nodes = rows.Where(r => r.IsNew).Select(r => Name(r.Id) with { Mark = ChangeKind.Added, Children = Describe(r.Id.Table, r.Content!) }).ToList();
+        var edits = rows.Where(r => !r.IsNew).SelectMany(r => r.Changes).Select(EditOf).ToList();
+        if (edits.Count == 0) return nodes;
+        if (SameTextEdit(edits) is { } sameEdit)
         {
-            var what = Describe(added.Id.Table, added.Content!);
-            lines.Add(new ExplanationLine(0, $"{Name(added.Id)} (nova){(what.Length > 0 ? ": " + what : "")}"));
+            nodes.Add(sameEdit);
+            return nodes;
         }
+        // Poucas linhas com muitas colunas se leem melhor linha a linha; muitas linhas com as mesmas colunas, coluna a coluna.
+        var places = edits.GroupBy(e => e.Place).ToList();
+        var columns = edits.Select(e => (ColumnOf(e.Change).ToUpperInvariant(), SubjectOf(e.Change)?.ToUpperInvariant())).Distinct().Count();
+        nodes.AddRange(places.Count <= columns ? places.Select(p => p.Key.ToNode() with { Children = Fields([.. p]) }) : Fields(edits, saysWhere: true));
+        return nodes;
+    }
 
-        var edited = rows.Where(r => !r.IsNew).ToList();
-        var edits = new List<(RowId Row, Change Change)>();
-        foreach (var row in edited)
+    /// <summary>Onde está um valor: a linha da tabela ou, nos demais assets, o arquivo.</summary>
+    private readonly record struct Place(string Name, string? Note)
+    {
+        public OutlineNode ToNode() => new() { Value = Name, Note = Note };
+    }
+
+    private sealed record Edit(Place Place, Change Change);
+
+    /// <summary>Um golpe tem várias chaves do mesmo tipo, numeradas; o que interessa a quem lê é o golpe, que é o arquivo.</summary>
+    private Edit EditOf(Change change) => new(change.Path.Row is { } row ? new Place(row, names?.OfRow(change.Path.Scope, row)) : new Place(GamePath.ShortName(change.Path.Asset), null), change);
+
+    private static string ColumnOf(Change change) => change.Path.Field.FieldNames;
+
+    /// <summary>Os valores que mudaram, por coluna e, dentro dela, por elemento de array.</summary>
+    /// <param name="saysWhere">As mudanças são de várias linhas, e cada valor diz em quais.</param>
+    private List<OutlineNode> Fields(IReadOnlyList<Edit> edits, bool saysWhere = false)
+    {
+        var nodes = new List<OutlineNode>();
+        var defaults = edits.Where(e => e.Change.Value is DefaultNode).ToList();
+        if (!saysWhere && defaults.Count >= ManyDefaults)
         {
-            var defaults = row.Changes.Count(c => c.Value is DefaultNode);
-            if (defaults >= ManyDefaults) lines.Add(new ExplanationLine(0, $"{Name(row.Id)} perde o conteúdo de {defaults} colunas, que voltam ao valor padrão"));
-            edits.AddRange(row.Changes.Where(c => defaults < ManyDefaults || c.Value is not DefaultNode).Select(c => (row.Id, c)));
+            nodes.Add(new OutlineNode { Value = $"{defaults.Count} colunas voltam ao valor padrão", Children = [.. defaults.Select(e => new OutlineNode { Value = e.Change.Path.Field.ToString() })] });
+            edits = [.. edits.Except(defaults)];
         }
-
-        var named = new HashSet<RowId>();
-        if (SameTextEdit(edits) is { } sameEdit) lines.AddRange(sameEdit);
-        else lines.AddRange(Columns(edits, edited.Count, named));
-
-        var unnamed = edited.Where(r => !named.Contains(r.Id)).ToList();
-        if (unnamed.Count > 0) lines.Add(new ExplanationLine(0, Where(edited)));
-        return lines;
-    }
-
-    private string Where(List<Row> rows)
-    {
-        // Um golpe tem várias chaves do mesmo tipo, numeradas; o que interessa a quem lê é o golpe.
-        if (rows[0].Changes[0].Path.Row is null) rows = [.. rows.DistinctBy(r => r.Changes[0].Path.Asset, StringComparer.OrdinalIgnoreCase)];
-        return rows[0].Changes[0].Path.Row is null
-            ? (rows.Count == 1 ? "No arquivo " : "Nos arquivos ") + List([.. rows.Select(r => GamePath.ShortName(r.Changes[0].Path.Asset))])
-            : (rows.Count == 1 ? "Na linha " : "Nas linhas ") + List([.. rows.Select(r => Name(r.Id))]);
-    }
-
-    /// <summary>A mesma troca de texto em muitos lugares, contada uma vez só.</summary>
-    private List<ExplanationLine>? SameTextEdit(List<(RowId Row, Change Change)> edits)
-    {
-        if (edits.Select(e => Transition(e.Change)).Distinct().Count() <= MaxValues) return null;
-        if (edits.Select(e => TextEdit.Of(e.Change)).Distinct().ToList() is not [{ } edit]) return null;
-        var columns = edits.Select(e => e.Change.Path.Field.FieldNames).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var labels = edits.Select(e => Label(e.Row.Table, e.Change.Path.Field.FieldNames)).Distinct().ToList();
-        return
-        [
-            new ExplanationLine(0, $"{string.Join(", ", labels.Take(MaxValues))}: {edit.Describe(Count(edits.Count, "texto", "textos"))}, como em {Transition(edits[0].Change)}"),
-            new ExplanationLine(0, (columns.Count == 1 ? "Na coluna " : "Nas colunas ") + List(columns)),
-        ];
-    }
-
-    /// <summary>Uma linha por coluna e elemento de array, com os valores mais comuns.</summary>
-    /// <param name="rowCount">Quantas linhas da tabela o grupo mexe.</param>
-    /// <param name="named">Recebe as linhas que já foram citadas pelo nome.</param>
-    private List<ExplanationLine> Columns(List<(RowId Row, Change Change)> edits, int rowCount, HashSet<RowId> named)
-    {
-        var isTable = edits.TrueForAll(e => e.Change.Path.Row is not null);
-        var columns = edits.GroupBy(e => (e.Row.Table, Column: e.Change.Path.Field.FieldNames, Subject: SubjectOf(e.Change)?.ToLowerInvariant())).ToList();
-        var repeated = columns.Select(c => (c.Key.Table, c.Key.Column)).Distinct().CountBy(c => Label(c.Table, c.Column)).Where(l => l.Value > 1).Select(l => l.Key).ToHashSet();
-        var lines = new List<ExplanationLine>();
+        var columns = edits.GroupBy(e => (Table: e.Change.Path.Scope, Column: ColumnOf(e.Change))).ToList();
+        var repeated = columns.CountBy(c => Label(c.Key.Table, c.Key.Column)).Where(l => l.Value > 1).Select(l => l.Key).ToHashSet();
         foreach (var column in columns)
         {
             var label = Label(column.Key.Table, column.Key.Column);
             if (repeated.Contains(label)) label += $" [{column.Key.Column}]";
-            if (SubjectOf(column.First().Change) is { } subject) label += $" ({subject})";
-            var transitions = column.GroupBy(e => Transition(e.Change)).OrderByDescending(g => g.Count()).ToList();
-            var texts = transitions.Take(MaxValues).Select(t => t.Key + Where([.. t.Select(e => e.Row).Distinct()])).ToList();
-            if (transitions.Count > MaxValues) texts.Add($"e mais {Count(transitions.Count - MaxValues, "valor", "valores")}");
-            lines.Add(new ExplanationLine(0, $"{label}: {string.Join("; ", texts)}"));
+            var subjects = column.GroupBy(e => SubjectOf(e.Change), StringComparer.OrdinalIgnoreCase).ToList();
+            nodes.Add(OutlineNode.Nest(label, [.. subjects.SelectMany(s => s.Key is null ? Values([.. s], saysWhere) : [OutlineNode.Nest(s.Key, Values([.. s], saysWhere))])]));
         }
-        return lines;
-
-        // Só vale dizer onde se o valor não é o mesmo em todas as linhas do grupo.
-        string Where(List<RowId> rows)
-        {
-            if (rows.Count == rowCount) return "";
-            if (rows.Count > 1) return $" em {rows.Count} {(isTable ? "linhas" : "lugares")}";
-            named.Add(rows[0]);
-            return $" em {Name(rows[0])}";
-        }
+        return nodes;
     }
+
+    /// <summary>As trocas de um campo, da mais comum para a menos.</summary>
+    private List<OutlineNode> Values(IReadOnlyList<Edit> edits, bool saysWhere)
+    {
+        var transitions = edits.GroupBy(e => Transition(e.Change)).OrderByDescending(g => g.Count()).ToList();
+        return [.. transitions.Select(t =>
+        {
+            var places = t.Select(e => e.Place).Distinct().ToList();
+            if (!saysWhere) return t.Key;
+            if (places.Count > 1) return t.Key with { Value = t.Key.Value ?? (transitions.Count == 1 ? null : t.Key.Mark == ChangeKind.Added ? "passa a ter" : "deixa de ter"), Note = Where(t.First().Change, places.Count), Children = [.. places.Select(p => p.ToNode())] };
+            return transitions.Count == 1 ? t.Key with { Note = $"em {places[0].Name}" } : t.Key with { Key = places[0].Name, Note = places[0].Note };
+        })];
+    }
+
+    private static string Where(Change change, int count) => change.Path.Row is null ? Count(count, "arquivo", "arquivos") : Count(count, "linha", "linhas");
 
     private static string? SubjectOf(Change change) =>
         change.Path.Field.Segments.LastOrDefault(s => s.Kind is SegmentKind.Element or SegmentKind.Item)?.Key;
 
-    private static string Transition(Change change)
+    /// <summary>A mudança sem dizer de quem é. Duas iguais dão nós iguais.</summary>
+    private OutlineNode Transition(Change change)
     {
-        // O sujeito já diz quem é o elemento; repetir a chave dele só alonga a frase.
-        var key = change.Path.Field.Segments.LastOrDefault() is { Kind: SegmentKind.Element } element ? element.Name : null;
+        // Quem contém este nó já diz qual é o elemento; repetir a chave dele só alonga a linha.
+        var last = change.Path.Field.Segments.LastOrDefault();
         return change.Kind switch
         {
-            ChangeKind.Added when change.Value is StructNode added => WithoutKey(added, key) is { Length: > 0 } rest ? "passa a ter, com " + rest : "passa a ter",
-            ChangeKind.Added => "passa a ter",
-            ChangeKind.Removed => "deixa de ter",
-            _ => $"{Short(change.Vanilla)} → {Short(change.Value)}",
+            ChangeKind.Added => new OutlineNode
+            {
+                Mark = ChangeKind.Added,
+                Value = change.Value switch
+                {
+                    StructNode added => WithoutKey(added, last is { Kind: SegmentKind.Element } ? last.Name : null),
+                    _ when last is { Kind: SegmentKind.Item } => null,
+                    _ => Text(change.Value),
+                },
+            },
+            ChangeKind.Removed => new OutlineNode { Mark = ChangeKind.Removed },
+            _ => new OutlineNode { Before = Text(change.Vanilla), Value = Text(change.Value) },
         };
     }
 
-    private static string WithoutKey(StructNode node, string? key) =>
-        string.Join(", ", node.Members.Where(m => !string.Equals(m.Name, key, StringComparison.OrdinalIgnoreCase)).Select(m => $"{m.Name} {Short(m.Value)}"));
+    private string? WithoutKey(StructNode node, string? key) =>
+        string.Join(", ", node.Members.Where(m => !string.Equals(m.Name, key, StringComparison.OrdinalIgnoreCase)).Select(m => $"{m.Name} {Text(m.Value)}")) is { Length: > 0 } text ? text : null;
 
-    private static List<ExplanationLine> Files(IReadOnlyList<Change> changes) =>
-    [
-        .. changes.GroupBy(c => c.Kind).Select(g => new ExplanationLine(
-            0,
-            (g.Key == ChangeKind.Added ? "Arquivos que o jogo não tem: " : "Substitui ") + List([.. g.Select(c => GamePath.ShortName(c.Path.Asset))]))),
-    ];
-
-    private List<ExplanationLine> Suspects(List<Row> rows)
+    /// <summary>A mesma troca de texto em muitos lugares, contada uma vez só.</summary>
+    private OutlineNode? SameTextEdit(List<Edit> edits)
     {
-        var lines = new List<ExplanationLine>();
-        foreach (var reason in rows.SelectMany(r => r.Changes.Select(c => (Row: r.Id, Change: c))).GroupBy(c => c.Change.Suspicion!.Reason).OrderBy(g => g.Key))
+        if (edits.Select(e => Transition(e.Change)).Distinct().Count() <= MaxValues) return null;
+        if (edits.Select(e => TextEdit.Of(e.Change)).Distinct().ToList() is not [{ } edit]) return null;
+        var labels = edits.Select(e => Label(e.Change.Path.Scope, ColumnOf(e.Change))).Distinct().ToList();
+        var columns = edits.Select(e => ColumnOf(e.Change)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var places = edits.Select(e => e.Place).Distinct().ToList();
+        return new OutlineNode
         {
-            var where = reason.Select(c => c.Row).Distinct().ToList();
-            var names = List([.. where.Select(Name)]);
-            var shows = reason.All(c => c.Change.Suspicion!.IsMissingShow);
-            lines.Add(new ExplanationLine(0, reason.Key switch
-            {
-                SuspicionReason.MissingRow => $"O jogo atual tem {(where.Count == 1 ? "esta linha" : "estas linhas")} e o mod não: {names}",
-                SuspicionReason.OldVersion => $"{Count(reason.Count(), "valor voltaria", "valores voltariam")} ao que o jogo tinha antes, em {names}",
-                SuspicionReason.MissingAsset => $"{Count(reason.Count(), "mudança aponta", "mudanças apontam")} para {(shows ? "shows" : "arquivos")} que não existem no jogo nem no mod, em {names}",
-                _ => $"{Count(where.Count, "linha foge", "linhas fogem")} do que o mod muda no resto da tabela: {names}",
-            }));
+            Key = string.Join(", ", labels.Take(MaxValues)),
+            Value = edit.Describe(Count(edits.Count, "texto", "textos")),
+            Children =
+            [
+                Transition(edits[0].Change) with { Key = "exemplo" },
+                OutlineNode.Nest(columns.Count == 1 ? "coluna" : $"{columns.Count} colunas", [.. columns.Select(c => new OutlineNode { Value = c })]),
+                OutlineNode.Nest(places.Count == 1 ? "em" : Where(edits[0].Change, places.Count), [.. places.Select(p => p.ToNode())]),
+            ],
+        };
+    }
+
+    private static List<OutlineNode> Files(IReadOnlyList<Change> changes) =>
+        [.. changes.GroupBy(c => c.Kind).Select(g => OutlineNode.Nest(
+            g.Key == ChangeKind.Added ? "arquivos que o jogo não tem" : "substitui",
+            [.. g.Select(c => new OutlineNode { Value = GamePath.ShortName(c.Path.Asset) })]))];
+
+    private List<OutlineNode> Suspects(IReadOnlyList<Change> changes)
+    {
+        var nodes = new List<OutlineNode>();
+        foreach (var reason in changes.GroupBy(c => c.Suspicion!.Reason).OrderBy(g => g.Key))
+        {
+            var where = reason.Select(c => EditOf(c).Place).Distinct().ToList();
+            var shows = reason.All(c => c.Suspicion!.IsMissingShow);
+            nodes.Add(OutlineNode.Nest(
+                reason.Key switch
+                {
+                    SuspicionReason.MissingRow => where.Count == 1 ? "linha que o jogo atual tem e o mod não" : $"{where.Count} linhas que o jogo atual tem e o mod não",
+                    SuspicionReason.OldVersion => $"{Count(reason.Count(), "valor voltaria", "valores voltariam")} ao que o jogo tinha antes, em",
+                    SuspicionReason.MissingAsset => $"{Count(reason.Count(), "mudança aponta", "mudanças apontam")} para {(shows ? "shows" : "arquivos")} que não existem, em",
+                    _ => $"{Count(where.Count, "linha foge", "linhas fogem")} do que o mod muda no resto da tabela",
+                },
+                [.. where.Select(p => p.ToNode())]));
             // Cada citação quebrada aponta para um arquivo diferente; o resto tem um motivo só.
-            lines.Add(new ExplanationLine(0, reason.Key == SuspicionReason.MissingAsset
-                ? $"{(shows ? "Shows" : "Arquivos")} que faltam: {List([.. reason.Select(c => AssetReferenceFinder.Display(c.Change.Suspicion!.Target ?? "")).Distinct(StringComparer.OrdinalIgnoreCase)])}"
-                : reason.First().Change.Suspicion!.Detail));
+            nodes.Add(reason.Key == SuspicionReason.MissingAsset
+                ? OutlineNode.Nest($"{(shows ? "shows" : "arquivos")} que faltam", [.. reason.Select(c => AssetReferenceFinder.Display(c.Suspicion!.Target ?? "")).Distinct(StringComparer.OrdinalIgnoreCase).Select(t => new OutlineNode { Value = t })])
+                : new OutlineNode { Key = "motivo", Value = reason.First().Suspicion!.Detail });
         }
-        lines.Add(new ExplanationLine(0, "Desligar o grupo devolve o conteúdo do jogo."));
-        return lines;
+        return nodes;
     }
 
     /// <summary>O que uma linha nova faz.</summary>
-    private string Describe(string table, StructNode row)
+    private List<OutlineNode> Describe(string table, StructNode row)
     {
-        if (!table.Equals("EffectTable", StringComparison.OrdinalIgnoreCase)) return row.ToDisplay(100);
-        var parts = new List<string>();
+        if (!table.Equals("EffectTable", StringComparison.OrdinalIgnoreCase))
+        {
+            return [.. row.Members
+                .Where(m => !StructNode.IsUninteresting(m.Value) && !knowledge.References.In(table, ValuePath.Of(PathSegment.Field(m.Name)), m.Value).Any(r => !r.IsCheck))
+                .Select(m => OutlineNode.Of(Label(table, m.Name), m.Value))];
+        }
+        var parts = new List<OutlineNode>();
         for (var i = 1; i <= 5; i++)
         {
             if (Text(row, $"Action{i}") is not { } action) continue;
-            var argument = Text(row, $"ActionValue{i}") is { } value ? WithName("EffectTable", $"ActionValue{i}", value) : "";
-            parts.Add(knowledge.Catalog.Value(action) is { } text ? text.Replace("{0}", argument, StringComparison.Ordinal).TrimEnd() : $"{action} {argument}".TrimEnd());
+            var column = $"ActionValue{i}";
+            var argument = Text(row, column) is { } value ? Named(table, column, value) : null;
+            parts.Add(knowledge.Catalog.Value(action) switch
+            {
+                null => (argument ?? new OutlineNode()) with { Key = action },
+                var text when text.EndsWith(" {0}", StringComparison.Ordinal) => (argument ?? new OutlineNode()) with { Key = text[..^4] },
+                var text => new OutlineNode { Value = text.Replace("{0}", argument?.Value, StringComparison.Ordinal).TrimEnd() },
+            });
         }
         if (Text(row, "StatType") is { } stat)
         {
-            parts.Add($"{Value(stat)}: {row["CalculationValue"]?.ToDisplay(20)}{(row["CalculationMultipleValue"]?.ToDisplay(20) is { } multiple and not ("1" or "0") ? " × " + multiple : "")}");
+            var multiple = row["CalculationMultipleValue"]?.ToDisplay(20) is { } times and not ("1" or "0") ? " × " + times : "";
+            parts.Add(new OutlineNode { Key = Known(stat), Value = row["CalculationValue"]?.ToDisplay(20) + multiple });
         }
         for (var i = 1; i <= 10; i++)
         {
-            if (Text(row, $"ActorState{i}") is { } state) parts.Add(Value(state));
+            if (Text(row, $"ActorState{i}") is { } state) parts.Add(new OutlineNode { Value = Known(state) });
         }
-        if (Text(row, "ActiveShowPath") is { } show) parts.Add("toca " + show);
+        if (Text(row, "ActiveShowPath") is { } show) parts.Add(new OutlineNode { Key = "toca", Value = show });
         if (Text(row, "ConditionActive_ActorStat1") is { } condition)
         {
-            parts.Add($"só com {Value(condition)} {Value(Text(row, "ConditionActive_ActorStatCheck1") ?? "")} {row["ConditionActive_ActorStatCheckValue1"]?.ToDisplay(20)}");
+            parts.Add(new OutlineNode { Key = "só com", Value = $"{Known(condition)} {Known(Text(row, "ConditionActive_ActorStatCheck1") ?? "")} {row["ConditionActive_ActorStatCheckValue1"]?.ToDisplay(20)}" });
         }
-        if (parts.Count == 0) return "";
-        if (row["LifeTime"] is { } life && !StructNode.IsUninteresting(life))
+        if (parts.Count > 0 && row["LifeTime"] is { } life && !StructNode.IsUninteresting(life))
         {
-            parts.Add(life.ToDisplay(20) is var seconds && seconds.StartsWith('-') ? "até ser encerrado" : $"por {seconds} s");
+            parts.Add(new OutlineNode { Key = "dura", Value = life.ToDisplay(20) is var seconds && seconds.StartsWith('-') ? "até ser encerrado" : seconds + " s" });
         }
-        return string.Join("; ", parts);
+        return parts;
     }
 
     private static string? Text(StructNode row, string column) =>
@@ -324,23 +352,27 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
     private static bool IsBlank(ValueNode? value) =>
         value is null || StructNode.IsUninteresting(value) || (value is ScalarNode { Text: var text } && string.IsNullOrWhiteSpace(text));
 
-    private string Value(string value) =>
-        knowledge.Catalog.Value(value) ?? names?.OfValue(value) ?? value[(value.IndexOf('_') + 1)..];
+    /// <summary>Um valor de enum sem o nome do enum, ou como o jogo ou o catálogo o chamam.</summary>
+    private string Known(string value) =>
+        knowledge.Catalog.Value(value) ?? names?.OfValue(value) ?? (value.EndsWith("_None", StringComparison.Ordinal) ? "nenhum" : value[(value.IndexOf('_') + 1)..]);
+
+    private string Text(ValueNode? value) => value switch
+    {
+        null => "nada",
+        // O texto de uma ação espera o argumento dela, que está em outra coluna.
+        ScalarNode { Type: ScalarType.Enum, Text: { Length: > 0 } text } => Known(text) is var known && known.Contains("{0}", StringComparison.Ordinal) ? text[(text.IndexOf('_') + 1)..] : known,
+        _ => OutlineNode.TextOf(value),
+    };
 
     private string Label(string table, string column) => knowledge.Catalog.Column(table, column) ?? column;
 
-    private string Name(RowId row) => names?.OfRow(row.Table, row.Row) is { } name ? $"{row.Row} ({name})" : row.Row;
+    private OutlineNode Name(RowId row) => new() { Value = row.Row, Note = names?.OfRow(row.Table, row.Row) };
 
-    private string Name(RowReference reference) =>
-        reference.Tables.Select(t => names?.OfRow(t, reference.Name)).FirstOrDefault(n => n is not null) is { } name ? $"{reference.Name} ({name})" : reference.Name;
+    private OutlineNode Name(RowReference reference) =>
+        new() { Value = reference.Name, Note = reference.Tables.Select(t => names?.OfRow(t, reference.Name)).FirstOrDefault(n => n is not null) };
 
-    private string WithName(string table, string column, string value) =>
-        knowledge.References.In(table, ValuePath.Of(PathSegment.Field(column)), new ScalarNode(ScalarType.Str, value)).Select(Name).FirstOrDefault() ?? value;
-
-    private static string Short(ValueNode? value) => value?.ToDisplay(60) ?? "nada";
-
-    private static string List(IReadOnlyList<string> texts) =>
-        string.Join(", ", texts.Take(MaxNames)) + (texts.Count > MaxNames ? $" e mais {texts.Count - MaxNames}" : "");
+    private OutlineNode Named(string table, string column, string value) =>
+        knowledge.References.In(table, ValuePath.Of(PathSegment.Field(column)), new ScalarNode(ScalarType.Str, value)).Select(Name).FirstOrDefault() ?? new OutlineNode { Value = value };
 
     private static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
 }

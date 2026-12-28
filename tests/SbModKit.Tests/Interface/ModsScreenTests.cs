@@ -154,7 +154,7 @@ public class ModsScreenTests
         var (shell, mods, kit) = await OpenAsync();
         var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
         detail.Groups[1].IsOn = false;
-        detail.Groups[0].IsOpen = true;
+        detail.Groups[0].ShowsChanges = true;
         var change = Assert.Single(detail.Groups[0].Changes);
         Assert.True(change.ShowEditButton);
         change.EditCommand.Execute(null);
@@ -252,7 +252,7 @@ public class ModsScreenTests
     {
         var (_, mods, _) = await OpenAsync();
         var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
-        detail.Groups[0].IsOpen = true;
+        detail.Groups[0].ShowsChanges = true;
         var change = detail.Groups[0].Changes[0];
         change.EditCommand.Execute(null);
         change.Text = "1";
@@ -270,7 +270,7 @@ public class ModsScreenTests
     {
         var (_, mods, _) = await OpenAsync();
         var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
-        detail.Groups[1].IsOpen = true;
+        detail.Groups[1].ShowsChanges = true;
 
         Assert.False(detail.Groups[1].Changes[0].CanEdit);
         Assert.False(detail.Groups[1].Changes[0].ShowEditButton);
@@ -284,7 +284,7 @@ public class ModsScreenTests
         var detail = await SelectAsync(mods, "CombatOverhaul_P");
         var group = detail.Groups[0];
 
-        group.IsOpen = true;
+        group.ShowsChanges = true;
         Assert.Equal(50, group.Changes.Count);
         Assert.Equal("Mostrar mais 50 de 70", group.MoreText);
         group.ShowMoreCommand.Execute(null);

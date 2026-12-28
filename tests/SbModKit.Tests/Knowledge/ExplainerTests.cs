@@ -25,11 +25,15 @@ public class ExplainerTests
 
         Assert.Equal(
             [
-                "começa com Quebra [no jogo: CharacterTable/Player e mais 1]: Tempo: 4 → 0",
-                "  não mais: dispara Recupera",
-                "  dispara Traje (nova): veste BS_102 (Traje de Pele)",
-                "Volta (nova)",
-                "  encerra Traje",
+                "começa com: Quebra",
+                "  no jogo, em: CharacterTable/Player (e mais 1)",
+                "  Tempo: 4 → 0",
+                "  dispara:",
+                "    - Recupera",
+                "    + Traje",
+                "      veste: BS_102 (Traje de Pele)",
+                "+ Volta",
+                "  encerra: Traje",
             ],
             lines);
     }
@@ -39,7 +43,7 @@ public class ExplainerTests
     {
         var lines = Explain(Table(), Table(("A", Row(("Dispara", Names("B")))), ("B", Row(("Dispara", Names("A"))))));
 
-        Assert.Equal(["A (nova)", "  dispara B (nova)", "    dispara A"], lines);
+        Assert.Equal(["+ A", "  + dispara: B", "    dispara: A"], lines);
     }
 
     [Fact]
@@ -53,11 +57,12 @@ public class ExplainerTests
         Assert.Equal(
             [
                 "Raiz",
-                "  dispara Traje_1 (nova)",
-                "    dispara Fim (nova)",
-                "  dispara Traje_2 (nova)",
-                "    dispara Fim",
-                "  dispara mais 7 linhas parecidas: Traje_3, Traje_4, Traje_5, Traje_6, Traje_7, Traje_8 e mais 1",
+                "  dispara:",
+                "    + Traje_1",
+                "      + dispara: Fim",
+                "    + Traje_2",
+                "      dispara: Fim",
+                "    mais 7 parecidas: Traje_3, Traje_4, Traje_5, Traje_6, Traje_7, Traje_8 e mais 1",
             ],
             lines);
     }
@@ -71,11 +76,22 @@ public class ExplainerTests
 
         Assert.Equal(
             [
-                "Valor: 1 → 5 em 2 linhas; 1 → 7 em Dano_Execucao_3",
-                "Tempo: 2 → 3",
-                "Nas linhas Dano_Execucao_1, Dano_Execucao_2, Dano_Execucao_3",
+                "Valor:",
+                "  1 → 5 (2 linhas): Dano_Execucao_1, Dano_Execucao_2",
+                "  Dano_Execucao_3: 1 → 7",
+                "Tempo: 2 → 3 (3 linhas): Dano_Execucao_1, Dano_Execucao_2, Dano_Execucao_3",
             ],
             lines);
+    }
+
+    [Fact]
+    public void Poucas_linhas_com_muitas_colunas_sao_mostradas_linha_a_linha()
+    {
+        var lines = Explain(
+            Table(("Dano_Execucao_1", Row(("Valor", 1), ("Tempo", 2))), ("Dano_Execucao_2", Row(("Valor", 1), ("Tempo", 2)))),
+            Table(("Dano_Execucao_1", Row(("Valor", 5), ("Tempo", 3))), ("Dano_Execucao_2", Row(("Valor", 7), ("Tempo", 2)))));
+
+        Assert.Equal(["Dano_Execucao_1", "  Valor: 1 → 5", "  Tempo: 2 → 3", "Dano_Execucao_2", "  Valor: 1 → 7"], lines);
     }
 
     [Fact]
@@ -86,26 +102,32 @@ public class ExplainerTests
             Table([.. names.Select(n => ($"Morte{n}", Row(("Som1", $"Morte/{n}"))))]),
             Table([.. names.Select(n => ($"Morte{n}", Row(("Som1", $"Morte/{n}Normal"))))]));
 
-        Assert.Equal("som: acrescenta \"Normal\" a 4 textos, como em \"Morte/Parado\" → \"Morte/ParadoNormal\"", lines[0]);
-        Assert.Equal(3, lines.Count);
+        Assert.Equal(
+            [
+                "som: acrescenta \"Normal\" a 4 textos",
+                "  exemplo: Morte/Parado → Morte/ParadoNormal",
+                "  coluna: Som1",
+                "  4 linhas: MorteParado, MorteAndando, MorteCorrendo, MorteCaindo",
+            ],
+            lines);
     }
 
     [Fact]
-    public void Linha_esvaziada_e_dita_numa_frase()
+    public void Linha_esvaziada_conta_as_colunas()
     {
         string[] columns = ["A", "B", "C", "D", "E"];
         var lines = Explain(
             Table(("K", Row([.. columns.Select(c => (c, (object?)1)), ("Valor", 1)]))),
             Table(("K", Row([.. columns.Select(c => (c, (object?)null)), ("Valor", 2)]))));
 
-        Assert.Equal(["K perde o conteúdo de 5 colunas, que voltam ao valor padrão", "Valor: 1 → 2", "Na linha K"], lines);
+        Assert.Equal(["K", "  5 colunas voltam ao valor padrão: A, B, C, D, E", "  Valor: 1 → 2"], lines);
     }
 
     [Fact]
     public void Arquivo_inteiro_diz_o_que_substitui()
     {
         var diff = new ModDiff { ModId = "Mod", Fingerprint = "f", BuildId = "b", Assets = [AssetDiffer.Whole("/Game/Art/Malha", "SkeletalMesh", AssetDiffKind.Replaced), AssetDiffer.Whole("/Game/Mods/Nova", "Texture2D", AssetDiffKind.New)] };
-        Assert.Equal(["Substitui Malha", "Arquivos que o jogo não tem: Nova"], Text(Assert.Single(new ChangeGrouper(Conhecimento.Base).Group(diff, []))));
+        Assert.Equal(["substitui: Malha", "arquivos que o jogo não tem: Nova"], Text(Assert.Single(new ChangeGrouper(Conhecimento.Base).Group(diff, []))));
     }
 
     private static List<string> Explain(AssetTree vanilla, AssetTree mod, params RowCallers[] callers)
@@ -115,5 +137,5 @@ public class ExplainerTests
         return Text(Assert.Single(new ChangeGrouper(Conhecimento.Base).Group(diff, callers, names)));
     }
 
-    private static List<string> Text(ChangeGroup group) => [.. group.Explanation.Select(l => new string(' ', 2 * l.Depth) + l.Text)];
+    private static List<string> Text(ChangeGroup group) => [.. OutlineNode.Lines(group.Explanation).Select(l => new string(' ', 2 * l.Depth) + l.Text)];
 }

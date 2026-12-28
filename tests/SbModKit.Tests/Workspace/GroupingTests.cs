@@ -23,8 +23,12 @@ public class GroupingTests(GameFixture fixture)
         Assert.Contains("Traje", suit.Tags);
         Assert.Equal(9, suit.Changes.Count(c => c.Kind == ChangeKind.Added && c.Path.Field.IsEmpty));
         // Do escudo zerado até vestir o traje de pele.
-        Assert.StartsWith("quando o próprio escudo chega a zero, dispara BlockShieldRegenWhenShieldZero_PC [no jogo: CharacterTable/Player", suit.Explanation[0].Text);
-        Assert.Contains(suit.Explanation, l => l is { Depth: 1, Text: "em seguida, dispara P_Eve_BrokenNanoSuit (nova): equipa BS_102 (Traje de Pele)" });
+        var start = suit.Explanation[0];
+        Assert.Equal(("quando o próprio escudo chega a zero, dispara", "BlockShieldRegenWhenShieldZero_PC"), (start.Key, start.Value));
+        Assert.StartsWith("CharacterTable/Player", Assert.Single(start.Children, n => n.Key == "no jogo, em").Value);
+        var next = Assert.Single(start.Children, n => n.Key == "em seguida, dispara");
+        var naked = Assert.Single(next.Children, n => n is { Value: "P_Eve_BrokenNanoSuit", Mark: ChangeKind.Added });
+        Assert.Contains(naked.Children, n => n is { Key: "equipa", Value: "BS_102", Note: "Traje de Pele" });
 
         // O dano das execuções é outra coisa, e pode ser ligado ou desligado à parte.
         var executions = Assert.Single(groups, g => g.Title == "Dano das execuções");

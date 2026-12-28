@@ -95,10 +95,11 @@ internal static class DiffCommand
             var group = result.Groups[i];
             AnsiConsole.WriteLine();
             PrintTitle(i + 1, group);
-            foreach (var line in group.Explanation.Take(limit)) PrintWrapped(line);
-            if (group.Explanation.Count > limit)
+            var lines = OutlineNode.Lines(group.Explanation).ToList();
+            foreach (var (depth, text) in lines.Take(limit)) PrintWrapped(depth, text);
+            if (lines.Count > limit)
             {
-                AnsiConsole.MarkupLineInterpolated($"      [grey]… e mais {group.Explanation.Count - limit} linhas (use --group {i + 1} para ver tudo)[/]");
+                AnsiConsole.MarkupLineInterpolated($"      [grey]… e mais {lines.Count - limit} linhas (use --group {i + 1} para ver tudo)[/]");
             }
         }
     }
@@ -106,7 +107,7 @@ internal static class DiffCommand
     private static void PrintGroup(GroupedDiff result, ChangeGroup group, int limit)
     {
         PrintTitle(result.Groups.IndexOf(group) + 1, group);
-        foreach (var line in group.Explanation) PrintWrapped(line);
+        foreach (var (depth, text) in OutlineNode.Lines(group.Explanation)) PrintWrapped(depth, text);
         foreach (var asset in group.Changes.GroupBy(c => c.Path.Asset, StringComparer.OrdinalIgnoreCase))
         {
             AnsiConsole.WriteLine();
@@ -120,11 +121,11 @@ internal static class DiffCommand
         var tags = group.Tags.Count > 0 ? $"  [blue]{Markup.Escape(string.Join(", ", group.Tags))}[/]" : "";
         AnsiConsole.MarkupLine($"[bold green]{number}[/] [bold]{Markup.Escape(group.Title)}[/]{tags}");
         var kind = group.Changes.All(c => c.Path.Export is null) ? AssetDiffKind.Replaced : AssetDiffKind.Values;
-        AnsiConsole.MarkupLineInterpolated($"  [grey]{Summary(group.Changes, kind)}[/]");
+        AnsiConsole.MarkupLineInterpolated($"  [grey]{Summary(group.Changes, kind)}{(group.IsSuspect ? "; desligar o grupo devolve o conteúdo do jogo" : "")}[/]");
     }
 
-    private static void PrintWrapped(ExplanationLine line) =>
-        AnsiConsole.Write(new Padder(new Text(line.Text), new Padding(4 + (2 * line.Depth), 0, 0, 0)));
+    private static void PrintWrapped(int depth, string text) =>
+        AnsiConsole.Write(new Padder(new Text(text), new Padding(4 + (2 * depth), 0, 0, 0)));
 
     private static string Summary(IReadOnlyCollection<Change> changes, AssetDiffKind kind)
     {

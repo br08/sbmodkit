@@ -15,13 +15,26 @@ Exemplo, abreviado:
 ```text
 1 Troca de traje quando o escudo quebra  Traje, Combate
   9 linhas novas, 18 valores mudados em 5 linhas
-    quando o próprio escudo chega a zero, dispara BlockShieldRegenWhenShieldZero_PC [no jogo: CharacterTable/Player e mais 1]
-      não mais: em seguida, dispara ShieldRecover_PC
-      em seguida, dispara BreakFX (nova): toca Common/Result_ChangeCloth_FX; por 1.5 s
-      em seguida, dispara P_Eve_BrokenNanoSuit (nova): equipa BS_102 (Traje de Pele)
+    quando o próprio escudo chega a zero, dispara: BlockShieldRegenWhenShieldZero_PC
+      no jogo, em: CharacterTable/Player (e mais 1)
+      duração em segundos: 4 → 0
+      em seguida, dispara:
+        - ShieldRecover_PC
+        + BreakFX
+          toca: Common/Result_ChangeCloth_FX
+          dura: 1.5 s
+        + P_Eve_BrokenNanoSuit
+          equipa: BS_102 (Traje de Pele)
 ```
 
 A primeira linha da cadeia é algo que o próprio jogo aciona, mesmo que esteja numa tabela em que o mod não mexe. O que vem recuado é consequência dela.
+
+A explicação é uma árvore (`OutlineNode`), e não um texto: cada nó tem uma chave, o valor antes e depois e o que está dentro dele. A CLI a escreve como acima, a janela a mostra com nós que abrem e fecham, e o `--json` a traz inteira. `+` é o que o mod acrescenta, e `-` o que ele tira.
+
+Quando não há uma cadeia, os valores aparecem de um destes dois jeitos:
+
+- **Poucas linhas com muitas colunas:** linha a linha, com as colunas de cada uma.
+- **Muitas linhas com as mesmas colunas:** coluna a coluna. Cada troca diz em quantas linhas acontece, como `False → True (218 linhas)`, e dentro dela estão os nomes.
 
 ## Como as mudanças são agrupadas
 
@@ -53,5 +66,5 @@ O programa levanta as citações entre todas as tabelas do jogo e guarda o resul
 
 ## Limites
 
-- O que um efeito faz só é descrito para a `EffectTable`. Nas outras tabelas, uma linha nova aparece com os valores crus.
+- O que um efeito faz só é descrito para a `EffectTable`. Nas outras tabelas, uma linha nova aparece com os campos preenchidos, sem interpretação.
 - A explicação diz o que está nas tabelas, e não o que o jogo faz com elas. Uma mecânica escrita em Blueprint ou no executável não aparece.
