@@ -45,22 +45,59 @@ public static class ChangeText
     };
 
     /// <summary>
+    /// A mudança em árvore, sem cortar nada: o campo, com o valor antes e depois, ou tudo o que uma linha nova traz.
+    /// O endereço da linha fica com quem mostra.
+    /// </summary>
+    public static OutlineNode Outline(Change change)
+    {
+        // Num conjunto, a chave do elemento é o próprio valor, que já aparece ao lado.
+        var field = change.Path.Field.Segments is [.., { Kind: SegmentKind.Item }] segments ? ValuePath.Of([.. segments.Take(segments.Count - 1)]) : change.Path.Field;
+        var key = field.IsEmpty ? null : field.ToString();
+        if (change.Path.Export is null) return new OutlineNode { Value = Values(change) };
+        if (change.Kind != ChangeKind.Modified)
+        {
+            var node = OutlineNode.Of(key, (change.Kind == ChangeKind.Added ? change.Value : change.Vanilla)!) with { Mark = change.Kind };
+            var what = change.Path.Row is null ? "objeto" : "linha";
+            return key is not null ? node : node with { Value = change.Kind == ChangeKind.Added ? $"{what} que o jogo não tem" : $"{what} do jogo que o mod não tem" };
+        }
+        if (ListChanges(change) is { } items) return new OutlineNode { Key = key, Children = items };
+        var (before, after) = (OutlineNode.Of(null, change.Vanilla!), OutlineNode.Of(null, change.Value!));
+        return before.Children.Count + after.Children.Count == 0
+            ? new OutlineNode { Key = key, Before = before.Value ?? "vazio", Value = after.Value ?? "vazio" }
+            : new OutlineNode { Key = key, Children = [before with { Key = "antes" }, after with { Key = "depois" }] };
+    }
+
+    /// <summary>
     /// Numa lista comparada inteira, mostra só os elementos que mudaram: por posição se o tamanho é o
     /// mesmo, senão os que entraram e saíram.
     /// </summary>
     private static string? ListDelta(Change change)
     {
-        if (change.Path.Field.Segments is [.., { Kind: SegmentKind.Order }]) return null;
-        if (Items(change.Vanilla) is not { Count: > 1 } before || Items(change.Value) is not { Count: > 1 } after) return null;
-        if (before.Count == after.Count)
-        {
-            var changed = Enumerable.Range(0, before.Count).Where(i => !before[i].SameValue(after[i])).ToList();
-            return string.Join("; ", changed.Select(i => $"[{i}] {before[i].ToDisplay(50)} → {after[i].ToDisplay(50)}"));
-        }
+        if (ListsOf(change) is not var (before, after)) return null;
+        if (before.Count == after.Count) return string.Join("; ", Changed(before, after).Select(i => $"[{i}] {before[i].ToDisplay(50)} → {after[i].ToDisplay(50)}"));
         var removed = Except(before, after).Select(n => "− " + n.ToDisplay(50));
         var added = Except(after, before).Select(n => "+ " + n.ToDisplay(50));
         return string.Join("; ", removed.Concat(added));
     }
+
+    /// <summary>O mesmo que <see cref="ListDelta"/>, em árvore.</summary>
+    private static List<OutlineNode>? ListChanges(Change change)
+    {
+        if (ListsOf(change) is not var (before, after)) return null;
+        if (before.Count == after.Count) return [.. Changed(before, after).Select(i => new OutlineNode { Key = $"[{i}]", Before = OutlineNode.TextOf(before[i]), Value = OutlineNode.TextOf(after[i]) })];
+        return
+        [
+            .. Except(before, after).Select(n => OutlineNode.Item(n) with { Mark = ChangeKind.Removed }),
+            .. Except(after, before).Select(n => OutlineNode.Item(n) with { Mark = ChangeKind.Added }),
+        ];
+    }
+
+    /// <summary>As duas listas, se a mudança é de uma lista comparada inteira; a ordem dos elementos não é uma delas.</summary>
+    private static (IReadOnlyList<ValueNode> Before, IReadOnlyList<ValueNode> After)? ListsOf(Change change) =>
+        change.Path.Field.Segments is not [.., { Kind: SegmentKind.Order }] && Items(change.Vanilla) is { Count: > 1 } before && Items(change.Value) is { Count: > 1 } after ? (before, after) : null;
+
+    private static IEnumerable<int> Changed(IReadOnlyList<ValueNode> before, IReadOnlyList<ValueNode> after) =>
+        Enumerable.Range(0, before.Count).Where(i => !before[i].SameValue(after[i]));
 
     private static IReadOnlyList<ValueNode>? Items(ValueNode? node) => node switch
     {

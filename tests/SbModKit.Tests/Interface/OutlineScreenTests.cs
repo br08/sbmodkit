@@ -1,0 +1,86 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.XUnit;
+using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
+using SbModKit.Core.Domain;
+
+namespace SbModKit.Tests.Interface;
+
+/// <summary>O que um grupo faz, em árvore, dentro de cartões que começam recolhidos.</summary>
+public class OutlineScreenTests
+{
+    private static OutlineNode Node(string key, params OutlineNode[] children) => new() { Key = key, Children = children };
+
+    private static OutlineNode[] Names(int count) => [.. Enumerable.Range(1, count).Select(i => new OutlineNode { Value = $"Linha_{i}" })];
+
+    private static List<string> Texts(OutlineViewModel outline) => [.. outline.Rows.Select(r => new string(' ', r.Depth) + (r.Node.Key ?? r.Node.Value))];
+
+    [Fact]
+    public void Arvore_pequena_abre_sozinha_e_a_grande_so_ate_onde_cabe()
+    {
+        Assert.Equal(["a", " b", "  Linha_1", "  Linha_2", " c"], Texts(new OutlineViewModel([Node("a", Node("b", Names(2)), Node("c"))])));
+
+        // O nível em que há 200 nomes fica todo fechado, inclusive o irmão pequeno.
+        var large = new OutlineViewModel([Node("a", Node("b", Names(200)), Node("c", Names(1)))]);
+        Assert.Equal(["a", " b", " c"], Texts(large));
+        Assert.Equal(["", "200 itens", "1 item"], large.Rows.Select(r => r.Note));
+    }
+
+    [Fact]
+    public void Fechar_um_no_tira_tudo_o_que_esta_dentro_dele()
+    {
+        var outline = new OutlineViewModel([Node("a", Node("b", Names(2))), Node("z")]);
+
+        outline.Rows[0].IsOpen = false;
+        Assert.Equal(["a", "z"], Texts(outline));
+
+        outline.Rows[0].IsOpen = true;
+        Assert.Equal(["a", " b", "z"], Texts(outline));
+    }
+
+    [AvaloniaFact]
+    public async Task Cartao_comeca_recolhido_e_abre_no_clique_primeiro_a_arvore_e_depois_as_mudancas()
+    {
+        const string Row = "P_Eve_Execution";
+        Change[] changes = [Samples.Set(Samples.Skills, Row, "Damage", 100, 150), Samples.Set(Samples.Skills, Row, "Time", 1, 2), Samples.AddRow(Samples.Skills, "Nova")];
+        var kit = new FakeKit();
+        var mod = Samples.Mod("AiO_P", Samples.Skills);
+        kit.Mods.Add(mod);
+        kit.Diffs[mod.Id] = Samples.Diff(mod, Samples.Group("Dano das execuções", changes), Samples.Group("Outro", Samples.Set(Samples.Skills, "P_Eve_Dodge", "Time", 1, 2)));
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var mods = (ModsViewModel)shell.Page!;
+        mods.Selected = mods.Items.Single();
+        await Task.Yield();
+        screen.Pump();
+        var group = mods.Detail!.Groups[0];
+        Assert.All(mods.Detail.Groups, g => Assert.False(g.IsOpen));
+        Assert.Empty(screen.All<OutlineView>());
+
+        screen.Click(screen.Find<ToggleButton>(t => t is not ToggleSwitch && AutomationProperties.GetName(t) == "Dano das execuções"));
+        Assert.True(group.IsOpen);
+        Assert.True(group.IsOn);
+        var outline = Assert.Single(screen.All<OutlineView>());
+        Assert.Equal(2, group.Explanation.Rows.Count);
+
+        // A seta e o texto da linha fazem o mesmo, uma vez só por clique.
+        screen.Click(screen.Find<ToggleButton>(t => t.DataContext is OutlineRow));
+        Assert.Single(group.Explanation.Rows);
+        screen.Click(screen.Find<SelectableTextBlock>(t => t.DataContext is OutlineRow));
+        Assert.Equal(2, group.Explanation.Rows.Count);
+
+        screen.Click(screen.Find<ToggleButton>(t => t.DataContext is GroupViewModel && t.IsEffectivelyVisible && !t.IsChecked!.Value && t is not ToggleSwitch && AutomationProperties.GetName(t) is null));
+        Assert.True(group.ShowsChanges);
+        // A linha só aparece na primeira mudança dela.
+        Assert.Equal(["SkillResultTable / P_Eve_Execution", null, "SkillResultTable / Nova"], group.Changes.Select(c => c.Place));
+        var added = Assert.Single(group.Changes[2].Outline.Rows);
+        Assert.False(added.IsOpen);
+        added.IsOpen = true;
+        Assert.Equal("Valor", group.Changes[2].Outline.Rows[1].Node.Key);
+        screen.Save("mods-arvore");
+        screen.AssertNoBindingErrors();
+    }
+}

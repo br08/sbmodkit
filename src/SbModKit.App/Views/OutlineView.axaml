@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             x:Class="SbModKit.App.Views.OutlineView"
+             x:DataType="vm:OutlineViewModel">
+  <ItemsControl ItemsSource="{Binding Rows}">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="vm:OutlineRow">
+        <Grid ColumnDefinitions="20,*" Margin="{Binding Margin}" Background="Transparent" Tapped="OnRowTapped" ToolTip.Tip="{Binding MarkTip}">
+          <ToggleButton Classes="chevron" IsChecked="{Binding IsOpen}" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Node}"><PathIcon Data="{StaticResource ChevronIcon}" /></ToggleButton>
+          <!-- Numa linha só: um espaço entre os trechos apareceria no texto. -->
+          <SelectableTextBlock Grid.Column="1" TextWrapping="Wrap" FontSize="13" LineHeight="21"><Run Text="{Binding Added}" Foreground="{DynamicResource AddedTextBrush}" FontWeight="Bold" /><Run Text="{Binding Removed}" Foreground="{DynamicResource ErrorTextBrush}" FontWeight="Bold" /><Run Text="{Binding Key}" Foreground="{DynamicResource TagTextBrush}" /><Run Text="{Binding Before}" Foreground="{DynamicResource MutedBrush}" /><Run Text="{Binding Value}" FontWeight="SemiBold" /><Run Text="{Binding Note}" Foreground="{DynamicResource MutedBrush}" /></SelectableTextBlock>
+        </Grid>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

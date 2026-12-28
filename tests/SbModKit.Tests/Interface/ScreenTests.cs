@@ -44,7 +44,7 @@ public class ScreenTests
             aio,
             Samples.Group("Dano das execuções", Execution),
             Samples.Group("Estamina tirada pelo parry perfeito", Parry),
-            Samples.Group("Traje quebrado quando o escudo zera", Suit) with { Tags = ["Traje"], Explanation = [new ExplanationLine(0, "Cria o efeito BlockShieldRegenWhenShieldZero_PC."), new ExplanationLine(1, "Que troca o traje da Eve por P_Eve_BrokenNanoSuit (Traje de Pele).")] },
+            Samples.Group("Traje quebrado quando o escudo zera", Suit) with { Tags = ["Traje"], Explanation = [new OutlineNode { Value = "BlockShieldRegenWhenShieldZero_PC", Mark = ChangeKind.Added, Children = [new OutlineNode { Key = "equipa", Value = "BS_102", Note = "Traje de Pele" }] }] },
             Samples.Group("Personagem usa o efeito novo", UsesSuit));
         kit.Dependents = (accepted, rejected) => rejected.Contains(Suit) && accepted.Contains(UsesSuit) ? [new Dependent(UsesSuit, "cita BlockShieldRegenWhenShieldZero_PC, que deixaria de existir")] : [];
         kit.Shared = new ConflictReport(
@@ -96,6 +96,7 @@ public class ScreenTests
         Assert.False(detail.Groups[2].IsOn);
         Assert.True(detail.HasDependents);
         detail.Groups[0].IsOpen = true;
+        detail.Groups[0].ShowsChanges = true;
         screen.Pump();
         screen.Click(screen.Button("Trocar valor"));
         Assert.True(detail.Groups[0].Changes[0].IsEditing);

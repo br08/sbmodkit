@@ -19,6 +19,7 @@
           <SolidColorBrush x:Key="WarnTextBrush" Color="#6E4A00" />
           <SolidColorBrush x:Key="ErrorBrush" Color="#FBE3E1" />
           <SolidColorBrush x:Key="ErrorTextBrush" Color="#8C1D18" />
+          <SolidColorBrush x:Key="AddedTextBrush" Color="#1B6E3C" />
           <SolidColorBrush x:Key="InfoBrush" Color="#DDEFF2" />
           <SolidColorBrush x:Key="InfoTextBrush" Color="#0A4753" />
           <SolidColorBrush x:Key="ScrimBrush" Color="#99101619" />
@@ -36,6 +37,7 @@
           <SolidColorBrush x:Key="WarnTextBrush" Color="#F3CF85" />
           <SolidColorBrush x:Key="ErrorBrush" Color="#40201E" />
           <SolidColorBrush x:Key="ErrorTextBrush" Color="#FFB4AB" />
+          <SolidColorBrush x:Key="AddedTextBrush" Color="#8FDBA8" />
           <SolidColorBrush x:Key="InfoBrush" Color="#17343A" />
           <SolidColorBrush x:Key="InfoTextBrush" Color="#A9E2EA" />
           <SolidColorBrush x:Key="ScrimBrush" Color="#B3000000" />
@@ -49,6 +51,7 @@
       <StreamGeometry x:Key="PackagesIcon">M3,7 L12,2.5 L21,7 V17 L12,21.5 L3,17 Z M5,9.6 V15.8 L11,18.8 V12.6 Z M19,9.6 L13,12.6 V18.8 L19,15.8 Z</StreamGeometry>
       <StreamGeometry x:Key="ProfilesIcon">M3,5 H15 V2 L21,6.5 L15,11 V8 H3 Z M21,16 H9 V13 L3,17.5 L9,22 V19 H21 Z</StreamGeometry>
       <StreamGeometry x:Key="ReloadIcon">M12,4 A8,8 0 1 0 20,12 H17.6 A5.6,5.6 0 1 1 12,6.4 V10 L18,5.2 L12,0.5 Z</StreamGeometry>
+      <StreamGeometry x:Key="ChevronIcon">M8,4 L16,12 L8,20 L6.2,18.2 L12.4,12 L6.2,5.8 Z</StreamGeometry>
       <StreamGeometry x:Key="CloseIcon">M5,6.4 L6.4,5 L12,10.6 L17.6,5 L19,6.4 L13.4,12 L19,17.6 L17.6,19 L12,13.4 L6.4,19 L5,17.6 L10.6,12 Z</StreamGeometry>
     </ResourceDictionary>
   </Application.Resources>

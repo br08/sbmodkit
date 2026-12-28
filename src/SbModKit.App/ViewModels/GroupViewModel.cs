@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SbModKit.Core.Domain;
@@ -9,15 +8,15 @@ using SbModKit.Knowledge.Grouping;
 
 namespace SbModKit.App.ViewModels;
 
-/// <summary>Uma linha da explicação, recuada conforme o que decorre de quê.</summary>
-public sealed record ExplanationItem(string Text, Thickness Margin);
-
 /// <summary>Um grupo de mudanças que se liga ou desliga junto.</summary>
 /// <param name="switched">Avisa que o grupo foi ligado ou desligado.</param>
 /// <param name="edited">Avisa que um valor foi trocado.</param>
 public sealed partial class GroupViewModel(int number, ChangeGroup group, Action switched, Action edited) : ObservableObject
 {
     private const int Page = 50;
+
+    /// <summary>A linha da última mudança mostrada: as seguintes da mesma linha não a repetem.</summary>
+    private string? _lastPlace;
 
     public int Number { get; } = number;
 
@@ -39,7 +38,8 @@ public sealed partial class GroupViewModel(int number, ChangeGroup group, Action
 
     public string CountText => Counted.Of(Group.Changes.Count, "mudança", "mudanças");
 
-    public IReadOnlyList<ExplanationItem> Explanation { get; } = [.. group.Explanation.Select(l => new ExplanationItem(l.Text, new Thickness(l.Depth * 18, 0, 0, 0)))];
+    /// <summary>O que o grupo faz.</summary>
+    public OutlineViewModel Explanation { get; } = new(group.Explanation);
 
     /// <summary>As que já foram mostradas. Só são criadas quando o usuário abre a lista: um mod pode ter milhares.</summary>
     public ObservableCollection<ChangeViewModel> Changes { get; } = [];
@@ -51,11 +51,15 @@ public sealed partial class GroupViewModel(int number, ChangeGroup group, Action
     /// <summary>Um grupo desligado fica mais apagado.</summary>
     public double Opacity => IsOn ? 1 : 0.6;
 
+    /// <summary>O cartão começa recolhido, só com o título: a lista de grupos cabe na tela.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OpenText))]
     public partial bool IsOpen { get; set; }
 
-    public string OpenText => $"{CountText} {(IsOpen ? "▴" : "▾")}";
+    /// <summary>Dentro do cartão aberto, a lista das mudanças, uma a uma.</summary>
+    [ObservableProperty]
+    public partial bool ShowsChanges { get; set; }
+
+    public string ChangesHeader => Group.Changes.Count == 1 ? "Ver a mudança na tabela" : $"Ver as {Group.Changes.Count} mudanças, uma a uma";
 
     /// <summary>Quantas das mudanças ainda não foram mostradas.</summary>
     [ObservableProperty]
@@ -73,7 +77,7 @@ public sealed partial class GroupViewModel(int number, ChangeGroup group, Action
 
     partial void OnIsOnChanged(bool value) => switched();
 
-    partial void OnIsOpenChanged(bool value)
+    partial void OnShowsChangesChanged(bool value)
     {
         if (value && Changes.Count == 0) ShowMore();
     }
@@ -81,30 +85,29 @@ public sealed partial class GroupViewModel(int number, ChangeGroup group, Action
     [RelayCommand]
     private void ShowMore()
     {
-        foreach (var change in Group.Changes.Skip(Changes.Count).Take(Page).ToList()) Changes.Add(new ChangeViewModel(change, edited));
+        foreach (var change in Group.Changes.Skip(Changes.Count).Take(Page).ToList())
+        {
+            var place = ChangeText.Address(change.Path.WithField(ValuePath.Empty));
+            Changes.Add(new ChangeViewModel(change, place == _lastPlace ? null : place, edited));
+            _lastPlace = place;
+        }
         Hidden = Group.Changes.Count - Changes.Count;
     }
 }
 
 /// <summary>Uma mudança na lista de um grupo, com o valor editável quando é simples.</summary>
+/// <param name="place">A tabela e a linha; nulo se são as mesmas da mudança de cima.</param>
 /// <param name="edited">Avisa que o valor foi trocado.</param>
-public sealed partial class ChangeViewModel(Change change, Action edited) : ObservableObject
+public sealed partial class ChangeViewModel(Change change, string? place, Action edited) : ObservableObject
 {
     private readonly string _original = (change.Value as ScalarNode)?.Text ?? "";
 
     public Change Change { get; } = change;
 
-    public string Address { get; } = ChangeText.Address(change.Path);
+    public string? Place { get; } = place;
 
-    public string Kind { get; } = change switch
-    {
-        { Path.Export: null } => "Arquivo",
-        { Kind: ChangeKind.Added } => "Novo",
-        { Kind: ChangeKind.Removed } => "Tira",
-        _ => "Muda",
-    };
-
-    public string Values { get; } = ChangeText.Values(change, 240);
+    /// <summary>O campo com o valor antes e depois; numa linha nova, tudo o que ela traz.</summary>
+    public OutlineViewModel Outline { get; } = new([ChangeText.Outline(change)], room: 1);
 
     public string? Suspicion => Change.Suspicion?.Detail;
 

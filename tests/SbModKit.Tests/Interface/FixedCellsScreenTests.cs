@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
 using SbModKit.Core.Domain;
 using SbModKit.Merge;
 using SbModKit.Workspace;
@@ -153,7 +154,11 @@ public class FixedCellsScreenTests
         mods.Selected = mods.Items.Single(i => i.Mod.Id == Med);
         await Task.Yield();
         screen.Pump();
-        Assert.Contains(screen.All<SelectableTextBlock>(), t => t.Text == Strong.Cell.Text);
+        // Começa recolhido; aberto, mostra cada célula em árvore.
+        Assert.Empty(screen.All<OutlineView>());
+        screen.Find<Expander>(e => e.Header is "Ver cada célula").IsExpanded = true;
+        screen.Pump();
+        Assert.Contains(screen.All<Control>(), c => c.DataContext is OutlineRow { Node: { Key: "Alias", Value: "P_Eve_SkillTree_JustParry_StaminaDamage" } });
         screen.Save("9-celulas-consertadas");
 
         screen.Click(screen.Find<ToggleSwitch>(t => AutomationProperties.GetName(t) == "Consertar as células malformadas"));
@@ -164,6 +169,8 @@ public class FixedCellsScreenTests
         var merge = shell.Pages.OfType<MergeViewModel>().Single();
         shell.Page = merge;
         await merge.StartAsync(kit.Mods);
+        screen.Pump();
+        screen.Find<Expander>(e => e.Header is "Ver cada célula").IsExpanded = true;
         screen.Pump();
         Assert.Contains(screen.All<SelectableTextBlock>(), t => t.Text?.StartsWith("Modified Execution Damage_P: ", StringComparison.Ordinal) == true);
         screen.Save("9c-celulas-no-merge");
