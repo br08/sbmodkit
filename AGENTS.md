@@ -1,6 +1,6 @@
 # Regras para agentes (e para quem contribui)
 
-O plano completo está em [docs/PLANO.md](docs/PLANO.md). Estas regras valem sempre:
+O plano completo está em [docs/tasks/PLANO.md](docs/tasks/PLANO.md). Estas regras valem sempre:
 
 - Siga PLANO.md. Trabalhe fase a fase; não avance sem os critérios de aceite da fase atual.
 - Merge é por VALOR (caminho Asset/Export/RowName/FieldPath), nunca por arquivo. Arquivo ou linha em comum não é conflito. Siga a tabela da §5.1.

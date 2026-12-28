@@ -467,7 +467,7 @@ Se o caso 01 der o contrário, os outros não valem. Se o `resultado.txt` não e
 | 20 e 21     | um asset fora de container perde para o de container e, sozinho, nem é lido                                   |
 | 22          | nos arquivos soltos no `.pak`, vale o último                                                                  |
 
-A regra completa está em [F0-FERRAMENTAS.md](F0-FERRAMENTAS.md).
+A regra completa está em [F0_FERRAMENTAS.md](tasks/F0_FERRAMENTAS.md).
 
 ## 12. Ligar e desligar mods pela tela (F9)
 

@@ -8,7 +8,7 @@ Até aqui, de cada mod do UE4SS, o inventário dizia o nome, se está ligado e q
 - O CharacterLightControl instalado deixa de aparecer como "instalado com outro conteúdo" e passa a aparecer como o mesmo mod do download, com 3 configurações diferentes: `Enabled`, `Temperature` e `AnglePitch`.
 - As teclas de cada mod aparecem. Nos downloads, são apontadas as 3 que disputariam com mods ligados (veja [O que se ganha](#o-que-se-ganha)). Entre os mods instalados e ligados, não há nenhuma.
 
-As contagens mudaram desde o desenho, porque cada campo de uma tabela com nomes virou uma configuração (#109 em [DECISOES.md](DECISOES.md)): o Keybinds tem 12 configurações para 6 teclas, e o `MENU` do UltraViolenceBlood tem 3.
+As contagens mudaram desde o desenho, porque cada campo de uma tabela com nomes virou uma configuração (#109 em [DECISOES.md](../DECISOES.md)): o Keybinds tem 12 configurações para 6 teclas, e o `MENU` do UltraViolenceBlood tem 3.
 
 ## O que se ganha
 

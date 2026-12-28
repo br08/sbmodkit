@@ -1,5 +1,5 @@
 """Pede a confirmação do usuário antes de uma chamada que gravaria na pasta do jogo (AGENTS.md) ou que
-apagaria ou moveria as versões do jogo guardadas em cache/dev/builds (docs/F7-ATUALIZACAO.md).
+apagaria ou moveria as versões do jogo guardadas em cache/dev/builds (docs/tasks/F7_ATUALIZACAO.md).
 
 Lê a chamada em JSON na entrada. No PreToolUse, responde "ask" nesses casos; ler continua livre. Se o usuário
 autoriza, a chamada roda, e o PostToolUse (ou o PostToolUseFailure, se ela falha) grava a pasta em
@@ -65,7 +65,7 @@ HEREDOC_MARK = re.compile(r"^@@heredoc(\d+)$")
 SUBSTITUTION_MARK = re.compile(r"\$__substitution(\d+)__")
 RULE = "Só com a confirmação do usuário (AGENTS.md)."
 BUILDS_RULE = ("em cache/dev/builds ficam as versões do jogo, e a antiga não pode ser extraída de novo depois de uma atualização; "
-               "o rebase precisa dela (docs/F7-ATUALIZACAO.md).")
+               "o rebase precisa dela (docs/tasks/F7_ATUALIZACAO.md).")
 
 LIST_HEADER = """\
 # Pastas do jogo em que o Claude grava sem perguntar, nem no chat (AGENTS.md): cada uma e tudo o que há dentro dela.

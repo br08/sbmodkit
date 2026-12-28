@@ -4,7 +4,7 @@ using SbModKit.Toolchain;
 namespace SbModKit.Workspace;
 
 /// <summary>
-/// O que dizer dos mods de que um pacote precisa ligados, como o original precisava (docs/F9-TRAJES.md, item 4). Uma troca
+/// O que dizer dos mods de que um pacote precisa ligados, como o original precisava (docs/tasks/F9_TRAJES.md, item 4). Uma troca
 /// de perfil que desliga um deles já é avisada pelo <see cref="ToggleAdvisor"/>, que olha os pacotes que cada mod usa.
 /// </summary>
 public static class PackageNeeds

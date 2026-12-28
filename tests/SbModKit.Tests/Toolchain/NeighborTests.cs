@@ -11,7 +11,7 @@ namespace SbModKit.Tests.Toolchain;
 
 /// <summary>
 /// Um mod que importa um pacote de outro mod, como um traje que usa a pele de outro: com o outro mod ao lado na extração,
-/// o import tem nome e o asset sai inteiro (docs/F9-TRAJES.md). Os dois mods são feitos aqui, com arquivos pequenos do jogo
+/// o import tem nome e o asset sai inteiro (docs/tasks/F9_TRAJES.md). Os dois mods são feitos aqui, com arquivos pequenos do jogo
 /// em caminhos novos; não dependem de nenhum mod instalado.
 /// </summary>
 [Collection(GameCollection.Name)]

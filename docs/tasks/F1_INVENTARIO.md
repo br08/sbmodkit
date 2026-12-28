@@ -27,7 +27,7 @@ A primeira varredura de 122 mods em container leva cerca de 15 s, porque também
 - **O caminho dentro do container é só um rótulo.** Muitos mods foram empacotados com o nome do projeto do autor (`SkinExperiment/Content/…`) e mesmo assim substituem `/Game/…`. O jogo usa o ID do pacote, e o programa também.
 - **O `.pak` de um trio nem sempre é um stub.** Alguns mods repetem os mesmos assets em formato legacy dentro do `.pak`. O programa lê o `.pak` quando ele passa de 1 KB e descarta as repetições.
 - **Um trio quebrado derruba a pasta inteira.** Se falta o `.ucas` de um mod, o `retoc` recusa todos os containers da pasta. Nesse caso os outros mods são lidos um a um.
-- **Arquivos compactados nas pastas de mods não entram no inventário.** O jogo não lê o que está dentro, e é comum desativar um mod compactando-o. Por isso eles não geram aviso nem aparecem como mods. Para ver um deles, abra o zip, 7z ou rar na interface (**Abrir arquivo…**) ou passe o caminho dele ao `sbmod diff`. Os da pasta de downloads têm um comando próprio ([F9](F9-DOWNLOADS.md)).
+- **Arquivos compactados nas pastas de mods não entram no inventário.** O jogo não lê o que está dentro, e é comum desativar um mod compactando-o. Por isso eles não geram aviso nem aparecem como mods. Para ver um deles, abra o zip, 7z ou rar na interface (**Abrir arquivo…**) ou passe o caminho dele ao `sbmod diff`. Os da pasta de downloads têm um comando próprio ([F9](F9_DOWNLOADS.md)).
 - **`.disabled` no nome desliga o mod em qualquer pasta.** Um mod em `~mods` ou `LogicMods` com `.disabled` no nome dos arquivos aparece desligado ("com .disabled no nome"). Se ao lado dele houver o mesmo mod ligado, são dois mods: o ligado e a cópia desativada.
 
 ## Avisos que a varredura dá

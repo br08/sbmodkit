@@ -5,7 +5,7 @@ namespace SbModKit.Workspace;
 
 /// <summary>
 /// Os vizinhos de um mod: os mods que têm pacotes que ele importa e o jogo não tem, como o que traz a pele que um traje usa.
-/// Ao extrair o mod, eles ficam ao lado dele para que esses imports tenham nome (docs/F9-TRAJES.md). Primeiro contam os
+/// Ao extrair o mod, eles ficam ao lado dele para que esses imports tenham nome (docs/tasks/F9_TRAJES.md). Primeiro contam os
 /// mods instalados, ligados antes dos desligados; e, se ainda faltar algum pacote, os outros mods do arquivo baixado de onde
 /// o mod veio.
 /// </summary>

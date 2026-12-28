@@ -24,7 +24,7 @@ public sealed record ModLosses(int Lost, IReadOnlyList<ModPackage> Winners, int 
 
 /// <summary>
 /// Qual mod vale quando vários trazem o mesmo arquivo, como os testes 1 e 11 do roteiro mostraram no jogo
-/// (docs/F0-FERRAMENTAS.md):
+/// (docs/tasks/F0_FERRAMENTAS.md):
 /// <list type="number">
 /// <item>um pak com número antes do <c>_P</c> passa na frente dos outros, e o maior número vale;</item>
 /// <item>depois vêm os que terminam em <c>_P</c>, e por último os sem esse final;</item>

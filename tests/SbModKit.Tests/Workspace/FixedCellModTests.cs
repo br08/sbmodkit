@@ -21,7 +21,7 @@ public class FixedCellModTests(GameFixture fixture)
     private const string Strong = "P_Eve_Sword_JustEvade_StrongAttackCombo1_1_Hit1";
     private const string Burst = "P_Eve_Sword_Burst_MassiveAttack2_1_Hit5";
 
-    /// <summary>As células como foram digitadas para o teste 6 no jogo, que mostrou que assim elas valem (docs/TESTES-NO-JOGO.md).</summary>
+    /// <summary>As células como foram digitadas para o teste 6 no jogo, que mostrou que assim elas valem (docs/TESTES_NO_JOGO.md).</summary>
     private static readonly string[] TestedInGame =
     [
         """SkillResultTable/P_Eve_Sword_JustEvade_LightAttackCombo1_1_Hit1/ResultTargetCommonEffect=[{"Alias":"SkillDamage_Eve"}, {"Alias":"P_Eve_SkillTree_JustParry_StaminaDamage", "CalculationValue":-10}]""",

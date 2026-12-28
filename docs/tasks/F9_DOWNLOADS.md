@@ -88,7 +88,7 @@ sbmod install Traje.zip --disable TrajeAntigo_P     desliga outro mod na mesma i
 sbmod rollback Traje                                desfaz
 ```
 
-Com mais de um mod no arquivo e nenhuma escolha, o comando os lista e não faz nada. A confirmação é a mesma dos pacotes ([F5](F5-MERGE.md#instalar-e-desfazer)): você digita `sim`, ou repete o comando com `--confirm` e o código do plano.
+Com mais de um mod no arquivo e nenhuma escolha, o comando os lista e não faz nada. A confirmação é a mesma dos pacotes ([F5](F5_MERGE.md#instalar-e-desfazer)): você digita `sim`, ou repete o comando com `--confirm` e o código do plano.
 
 **Para onde vai cada um.** Os mods em pak vão para `~mods/<nome do mod>`, e os Blueprints para `LogicMods/<nome do mod>`, com o [nome que o mod tem no programa](#a-pasta-de-cada-mod). Se lá já há um arquivo com o mesmo nome, a pasta nova se chama `<nome do mod> (2)`. Um script do UE4SS vai para uma pasta com o nome dele em `ue4ss/Mods`, e um plugin, para `CPS/Plugins`. Os arquivos são copiados como estão, com o mesmo nome e o mesmo conteúdo.
 
@@ -123,7 +123,7 @@ Se falta a pasta do UE4SS ou a do CPS, a instalação do script ou do plugin é 
 |---|---|
 | instalado | há na instalação um mod com o mesmo conteúdo, ainda que com outro nome ou em outra pasta |
 | instalado, mas desligado | o mesmo, mas ele está em `~mods_disabled`, com `.disabled` no nome ou desligado no UE4SS |
-| instalado, com outra configuração | há um script do UE4SS com este nome e os mesmos arquivos, fora os de configuração; o programa diz quais valores mudam ([F9-UE4SS.md](F9-UE4SS.md)) |
+| instalado, com outra configuração | há um script do UE4SS com este nome e os mesmos arquivos, fora os de configuração; o programa diz quais valores mudam ([F9_UE4SS.md](F9_UE4SS.md)) |
 | instalado com outro conteúdo | há um mod com este nome, mas não é este: é outra versão, ou é esta com algum arquivo mudado |
 | não instalado | nenhum dos dois |
 
@@ -131,7 +131,7 @@ O conteúdo é comparado pela mesma impressão digital do inventário. Num trio,
 
 **Teclas em comum com um mod ligado** querem dizer que, com os dois instalados, a mesma tecla faz as duas coisas. Valem só para os scripts do UE4SS, e o de mesmo nome também não conta.
 
-**Arquivos em comum com um mod ligado** querem dizer que, com os dois instalados, só a versão de um deles aparece no jogo em cada arquivo ([F0](F0-FERRAMENTAS.md)). O mod de mesmo nome não conta, porque instalar a outra versão o substitui. O programa também aponta os mods do próprio download que trazem os mesmos arquivos. É o caso das variantes, como as sete cores de um cabelo, em que se instala uma só, e dos complementos, que trocam partes do mod principal.
+**Arquivos em comum com um mod ligado** querem dizer que, com os dois instalados, só a versão de um deles aparece no jogo em cada arquivo ([F0](F0_FERRAMENTAS.md)). O mod de mesmo nome não conta, porque instalar a outra versão o substitui. O programa também aponta os mods do próprio download que trazem os mesmos arquivos. É o caso das variantes, como as sete cores de um cabelo, em que se instala uma só, e dos complementos, que trocam partes do mod principal.
 
 ## Abrir um mod de dentro do arquivo
 
@@ -181,7 +181,7 @@ Na pasta de hoje, com 94 zips, 26 7z e 12 rars:
 - a lista feita com o `.ucas` oco foi comparada com a do `.ucas` inteiro em 96 mods, e saiu igual em todos;
 - os 132 arquivos foram extraídos por completo, 10,6 GB, com cada arquivo conferido, e nenhum foi recusado por engano;
 - a linha de comando rodou no Windows e no Linux, e os mods, a situação de cada um e os assets saíram iguais. No Windows, com o cache vazio, levou 31 s, já contando a indexação do jogo;
-- a tela foi conferida no Windows, no teste 9 do [roteiro](TESTES-NO-JOGO.md).
+- a tela foi conferida no Windows, no teste 9 do [roteiro](../TESTES_NO_JOGO.md).
 
 **Nomes do Nexus:** em 2026-12-27, com 143 downloads, 140 receberam o nome da página, 10 deles pelo MD5. Dos 119 mods instalados, 102 receberam o nome; os outros são pacotes gerados pelo programa, um plugin próprio, partes do UE4SS e mods que o Nexus não conhece ou cujo download não está na pasta. O resto do inventário saiu igual ao de antes. Sem conexão, a lista abre com os nomes já guardados, depois de esperar no máximo alguns segundos.
 
