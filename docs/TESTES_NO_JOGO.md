@@ -4,6 +4,8 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Antes de começar:** faça uma cópia do seu save. Nada aqui altera saves de propósito, mas vale a precaução.
 
+**Idioma:** os botões e recados citados aqui estão em português. Para vê-los assim, escolha **Português (Brasil)** no pé do menu lateral da janela, ou rode `sbmod language pt-BR`.
+
 **Nomes dos pacotes:** os dos testes 3, 4 e 7 começam com `ZZ_`, porque foram gerados antes do resultado do teste 1. Hoje o pacote de um merge começa com `00_`, já que vale o mod que vem primeiro em ordem alfabética. Nestes testes, o nome não muda nada: depois da instalação, nenhum mod ligado traz os mesmos arquivos que eles.
 
 **Para desfazer:** os testes 2 a 4, o 6 e o 7 usam `sbmod install`; desfaça cada um com o `sbmod rollback` que ele mostra no fim. O teste 13 desfaz no próprio roteiro, e o 14 termina de volta no perfil `Custom Mods`. O teste 5 desfaz pela própria interface. O teste 10 termina trocando de volta para o seu perfil. O teste 11 tem a própria limpeza, no fim dele. Nos testes 1, 8 e 10, feche o jogo e apague de `~mods` só as pastas que eles mandaram copiar; todas começam com `SBModKit`.
@@ -12,7 +14,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 Este teste também confirma que o jogo carrega os paks gerados pelo SBModKit.
 
-1. Gere os paks: `sbmod lab prioridade`. Eles saem em `out/testes-no-jogo/prioridade/`.
+1. Gere os paks: `sbmod lab priority`. Eles saem em `out/testes-no-jogo/prioridade/`.
 2. Copie as quatro pastas (`SBModKit_A`, `SBModKit_K1`, `SBModKit_K2`, `SBModKit_Z`) para `D:\Games\Stellar Blade\SB\Content\Paks\~mods\`.
 3. Abra o jogo, carregue um save e leia a dica na tela de carregamento. Use uma viagem rápida para ver a tela de novo.
 
@@ -156,7 +158,7 @@ A interface foi testada sem janela, no Linux. Este teste confere a janela de ver
 
    O quadro **Isso também desfaz** não deve aparecer neste mod. Ele fica no alto da lista, em amarelo, e só surge quando desligar um grupo obriga a tirar mudanças de outro grupo que dependem dele. O programa já põe no mesmo grupo as mudanças que dependem umas das outras, e nenhum dos mods instalados hoje tem esse caso. O passo seguinte usa um mod feito para mostrar o quadro.
 
-4. Gere o mod de teste do quadro: `sbmod lab dependencia`. Ele sai em `out/testes-no-jogo/dependencia/`. Copie a pasta `SBModKit_Dependencia` para uma pasta do Windows **fora da pasta do jogo**, como fez com o programa, e abra o `SBModKit_Dependencia_P.utoc` com **Abrir arquivo…**. Não instale este mod: ele tira de uma tabela do jogo a última linha de uma cadeia de tutoriais de teste, `Test_Final`, e faz a penúltima, `Test_Middle`, parar de citá-la.
+4. Gere o mod de teste do quadro: `sbmod lab dependency`. Ele sai em `out/testes-no-jogo/dependencia/`. Copie a pasta `SBModKit_Dependencia` para uma pasta do Windows **fora da pasta do jogo**, como fez com o programa, e abra o `SBModKit_Dependencia_P.utoc` com **Abrir arquivo…**. Não instale este mod: ele tira de uma tabela do jogo a última linha de uma cadeia de tutoriais de teste, `Test_Final`, e faz a penúltima, `Test_Middle`, parar de citá-la.
 
    O mod tem dois grupos: `Test_Middle` e `UITutorialTable: provável tabela velha`. Desligue `Test_Middle`. No alto da lista aparece o quadro **Isso também desfaz**, com `UITutorialTable / Test_Final: tira UITutorialTable/Test_Final, que volta a ser citada`, e o cartão do outro grupo diz `1 de 1 sai junto com o que foi desligado`. Desligado, `Test_Middle` volta a citar `Test_Final`, e por isso a linha não pode ficar de fora. Religue `Test_Middle`, e o quadro some.
 
@@ -338,7 +340,7 @@ Os mods do Smooth Combat trazem cada arquivo duas vezes: uma no container (`.uca
 
 O pak do teste traz a tabela de dicas da tela de carregamento duas vezes, uma em cada lugar, e cada cópia troca todas as dicas por uma só, diferente. Nenhum mod instalado mexe nessa tabela, e nada da jogabilidade muda. Não faça este teste junto com o 1: os dois mexem nas dicas, e só um deles apareceria.
 
-1. Gere o pak: `sbmod lab copias`. Ele sai em `out/testes-no-jogo/copias/`.
+1. Gere o pak: `sbmod lab copies`. Ele sai em `out/testes-no-jogo/copias/`.
 2. Copie a pasta `SBModKit_Copias` para `D:\Games\Stellar Blade\SB\Content\Paks\~mods\`.
 3. Abra o jogo, carregue um save e leia a dica na tela de carregamento. Use uma viagem rápida para ver a tela de novo.
 
@@ -424,7 +426,7 @@ O teste 1 mostrou que vale o mod que vem primeiro em ordem alfabética, mas só 
 
 Cada caso tem dois paks que trazem o mesmo arquivo, com um número diferente em cada um. Os arquivos são novos e nada no jogo os usa. Um script do UE4SS, que você já tem instalado, os carrega e anota qual pak venceu. Não é preciso carregar um save.
 
-1. Gere os arquivos: `sbmod lab ordem`. Eles saem em `out/testes-no-jogo/ordem`.
+1. Gere os arquivos: `sbmod lab order`. Eles saem em `out/testes-no-jogo/ordem`.
 2. Com o jogo fechado, copie a pasta `SB` que está lá para `D:\Games\Stellar Blade`, juntando com a que já existe. O Windows não deve pedir para substituir nada; se pedir, cancele. Entram três pastas novas:
    - `SB\Content\Paks\~mods\SBModKit_Ordem`
    - `SB\Content\Paks\LogicMods\SBModKit_Ordem`

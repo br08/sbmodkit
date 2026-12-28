@@ -22,6 +22,8 @@ O script confere as ferramentas com os hashes de [versions.json](../../tools/ver
 
 Ao abrir, o programa procura o jogo como a linha de comando: pela variável `SBMODKIT_GAME`, pelo `settings.json` e, por último, nos lugares de costume. Se não achar, pede a pasta e guarda a escolha no `settings.json`.
 
+A janela abre em inglês. No pé do menu lateral, ao lado do globo, dá para passar ao português ou a outro idioma; a troca vale na hora e não perde o que estava aberto. Aqui os rótulos estão em português. Detalhes em [F10_IDIOMAS.md](F10_IDIOMAS.md).
+
 A primeira abertura numa versão nova do jogo demora alguns minutos: o programa indexa os pacotes do jogo e monta o mapa de citações entre as tabelas. A janela mostra cada etapa.
 
 ## As telas

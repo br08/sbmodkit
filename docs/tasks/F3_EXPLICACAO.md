@@ -40,14 +40,14 @@ Quando não há uma cadeia, os valores aparecem de um destes dois jeitos:
 
 1. **Dependência.** Se uma linha mudada cita outra linha mudada, as duas ficam juntas. Só verificar se um efeito está ativo não conta, a menos que a linha citada seja nova: nesse caso, desligar uma quebraria a outra.
 2. **Mesmo elemento.** O mesmo item de array mexido em várias linhas, como `[Alias=BurstGauge]` em 17 golpes, forma o próprio grupo.
-3. **Nome conhecido.** Mudanças reconhecidas por `knowledge/groups.yaml` ficam juntas e ganham um título em português.
+3. **Nome conhecido.** Mudanças reconhecidas por `knowledge/groups.yaml` ficam juntas e ganham um título próprio.
 4. **Semelhança.** O resto é juntado pela mesma troca de texto, pelas mesmas colunas com os mesmos valores ou pela família do nome (`Gear_AttackSpeed_1`, `Gear_AttackSpeed_2`…).
 
 Linhas que o jogo tem e o mod não tem vão para um grupo separado, no fim: quase sempre são tabela velha.
 
 ## De onde vêm os textos
 
-Nada aqui veio de documentação do jogo. O que aparece na explicação foi deduzido dos nomes e dos valores das tabelas, e pode estar errado. Tudo fica em arquivos que dá para corrigir sem mexer no código:
+Nada aqui veio de documentação do jogo. O que aparece na explicação foi deduzido dos nomes e dos valores das tabelas, e pode estar errado. Tudo fica em arquivos que dá para corrigir sem mexer no código. Os textos deles são em inglês, e a tradução está em `translations/` ([F10_IDIOMAS.md](F10_IDIOMAS.md)):
 
 | Arquivo | O que diz |
 |---|---|
@@ -56,9 +56,9 @@ Nada aqui veio de documentação do jogo. O que aparece na explicação foi dedu
 | `knowledge/groups.yaml` | títulos para mudanças que já apareceram em mods reais |
 | `knowledge/tags.yaml` | padrões de nome que viram etiquetas: Traje, Combate, SlowMo… |
 
-Os nomes entre parênteses, como "Traje de Pele", são os que o jogo mostra em português. O programa os lê da instalação do usuário e os guarda no cache local. Se não conseguir, a explicação sai só com os nomes internos.
+Os nomes entre parênteses, como "Traje de Pele", são os que o jogo mostra no idioma escolhido. O programa os lê da instalação do usuário e os guarda no cache local. Se não conseguir, a explicação sai só com os nomes internos.
 
-Quando um grupo aparecer com um título ruim, basta acrescentar uma entrada em `groups.yaml`.
+Quando um grupo aparecer com um título ruim, basta acrescentar uma entrada em `groups.yaml`, em inglês, e a tradução dela.
 
 ## Quem cita quem
 
