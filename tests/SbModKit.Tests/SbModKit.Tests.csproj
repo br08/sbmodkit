@@ -22,6 +22,7 @@
     <ProjectReference Include="../../src/SbModKit.Workspace/SbModKit.Workspace.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Using Include="SbModKit.Core.Localization" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

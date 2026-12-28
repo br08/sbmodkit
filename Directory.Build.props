@@ -15,4 +15,9 @@
   <ItemGroup Condition="!$(MSBuildProjectName.EndsWith('.Tests'))">
     <InternalsVisibleTo Include="SbModKit.Tests" />
   </ItemGroup>
+  <!-- Tr("…") e Plural(…), para os textos que o usuário lê, sem using em cada arquivo -->
+  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('SbModKit.')) And !$(MSBuildProjectName.EndsWith('.Tests'))">
+    <Using Include="SbModKit.Core.Localization" />
+    <Using Include="SbModKit.Core.Localization.Texts" Static="true" />
+  </ItemGroup>
 </Project>

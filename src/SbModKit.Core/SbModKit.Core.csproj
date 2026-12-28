@@ -1,2 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- As traduções ficam em arquivos editáveis, copiados para junto do programa -->
+  <ItemGroup>
+    <None Include="../../translations/*.json" Link="translations/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
