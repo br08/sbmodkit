@@ -322,7 +322,7 @@ internal class FakeKit : IModKit
 
     public virtual Task DeleteProfileAsync(string name, CancellationToken cancellation) => throw new NotSupportedException();
 
-    public virtual Task<SwitchPreview> PlanSwitchAsync(string profile, CancellationToken cancellation) => throw new NotSupportedException();
+    public virtual Task<SwitchPreview> PlanSwitchAsync(string profile, bool searchDownloads, CancellationToken cancellation) => throw new NotSupportedException();
 
     public virtual Task<SwitchPreview> PlanToggleAsync(ModPackage mod, bool isOn, CancellationToken cancellation) => throw new NotSupportedException();
 

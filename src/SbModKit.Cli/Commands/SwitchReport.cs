@@ -19,6 +19,11 @@ internal static class SwitchReport
                 AnsiConsole.MarkupLineInterpolated($"  {kind.Key,-6} [bold]{group.Key.Mod}[/]: {(from == to ? $"{from}, com outro nome" : $"{from} → {to}")}");
             }
         }
+        foreach (var (mod, folder, archive) in plan.Copies.Select(c => (c.Mod, Path.GetDirectoryName(c.File)!, c.Archive)).Distinct())
+        {
+            var place = Path.GetRelativePath(paks, folder);
+            AnsiConsole.MarkupLineInterpolated($"  {(plan.IsUndo ? "sai" : "entra"),-6} [bold]{mod}[/]: {(plan.IsUndo ? $"apagado de {place}, e continua em {Path.GetFileName(archive)}" : $"{Path.GetFileName(archive)} → {place}")}");
+        }
         if (plan.EmptyFolders.Count > 0) AnsiConsole.MarkupLineInterpolated($"  {"tira",-6} {(plan.EmptyFolders.Count == 1 ? "a pasta que fica vazia" : $"as {plan.EmptyFolders.Count} pastas que ficam vazias")}: {string.Join(", ", plan.EmptyFolders.Select(f => Path.GetRelativePath(paks, f)))}");
     }
 }

@@ -44,6 +44,9 @@ public sealed record SwitchRecord
 
     public required IReadOnlyList<SwitchedMod> Mods { get; init; }
 
+    /// <summary>Os mods que ela copiou de arquivos baixados, porque faltavam. Ao desfazer, eles saem do jogo.</summary>
+    public IReadOnlyList<SwitchedDownload> Downloads { get; init; } = [];
+
     /// <summary>As pastas que não existiam antes dela; ao desfazer, saem as que ficarem vazias.</summary>
     public IReadOnlyList<string> CreatedFolders { get; init; } = [];
 
@@ -70,5 +73,10 @@ public sealed record SwitchRecord
     }
 
     /// <summary>Como em <see cref="InstallRecord"/>: os caminhos guardados são os do Windows.</summary>
-    private SwitchRecord WithPaths(Func<string, string> translate) => this with { Steps = [.. Steps.Select(s => s.WithPaths(translate))], CreatedFolders = [.. CreatedFolders.Select(translate)] };
+    private SwitchRecord WithPaths(Func<string, string> translate) => this with
+    {
+        Steps = [.. Steps.Select(s => s.WithPaths(translate))],
+        CreatedFolders = [.. CreatedFolders.Select(translate)],
+        Downloads = [.. Downloads.Select(d => d with { Archive = translate(d.Archive) })],
+    };
 }

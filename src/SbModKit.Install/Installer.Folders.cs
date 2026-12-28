@@ -120,6 +120,20 @@ public sealed partial class Installer
         return mod with { Files = [.. mod.Files.Select(f => now[..(now.LastIndexOf('/') + 1)] + f[(f.LastIndexOf('/') + 1)..])] };
     }
 
+    /// <summary>O lugar de um mod do perfil que ainda vai ser copiado para o jogo: o guardado, com o nome do mod na primeira pasta.</summary>
+    /// <param name="steps">O que a troca faz antes da cópia.</param>
+    private ProfileMod InNewFolder(ProfileMod mod, string title, List<InstallStep> steps, HashSet<string> present)
+    {
+        if (ModFolder.Is(mod.Files[0], title)) return mod;
+        var left = steps.Select(s => s.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var taken = present.Where(f => !left.Contains(f)).Concat(steps.Select(s => s.Target)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        for (var n = 1; ; n++)
+        {
+            List<Spot> files = [.. mod.Files.Select(f => new Spot(game.Mods, f).In(ModFolder.Numbered(ModFolder.NameFor(title), n)))];
+            if (!files.Any(f => taken.Contains(f.FullPath))) return mod with { Files = [.. files.Select(f => f.Path)] };
+        }
+    }
+
     /// <summary>
     /// Os caminhos de um registro de instalação como estão agora. As trocas feitas depois dela, inclusive as que mudaram o
     /// nome de uma pasta, levaram os arquivos para outro lugar, e é de lá que eles saem ou voltam ao desfazê-la.

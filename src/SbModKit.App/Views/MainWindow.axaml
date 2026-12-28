@@ -95,6 +95,10 @@
       <v:SwitchView DataContext="{Binding SwitchDialog}" />
     </Panel>
 
+    <Panel Background="{DynamicResource ScrimBrush}" IsVisible="{Binding MissingDialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+      <v:MissingView DataContext="{Binding MissingDialog}" />
+    </Panel>
+
     <Panel Background="{DynamicResource ScrimBrush}" IsVisible="{Binding DeleteDialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
       <v:DeleteView DataContext="{Binding DeleteDialog}" />
     </Panel>

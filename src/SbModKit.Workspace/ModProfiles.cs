@@ -44,7 +44,11 @@ public sealed record MissingMod(string Mod, IReadOnlyList<string> Archives);
 /// <summary>Uma troca de perfil, mods que o usuário liga ou desliga, ou o desfazer de uma dessas mudanças, antes da confirmação.</summary>
 public sealed record SwitchPreview(SwitchPlan Plan)
 {
+    /// <summary>Os mods do perfil que faltam no jogo. Depois de procurar nos downloads, só os que não foram achados.</summary>
     public IReadOnlyList<MissingMod> Missing { get; init; } = [];
+
+    /// <summary>O que se achou nos downloads; nulo se o usuário não mandou procurar, ou se não faltava nada.</summary>
+    public MissingSearch? Search { get; init; }
 
     /// <summary>O conjunto de agora está guardado em algum perfil: dá para voltar a ele quando quiser.</summary>
     public bool IsSaved { get; init; } = true;
@@ -71,9 +75,12 @@ public sealed record SwitchPreview(SwitchPlan Plan)
 /// <param name="setName">Guarda o nome dado a um mod, pelo do arquivo, ou o tira, se é nulo. Só é usado ao mudar a pasta junto.</param>
 /// <param name="findElsewhere">Onde mais há uma cópia de um mod que não está na instalação, numa frase inteira; nulo se não se sabe.</param>
 /// <param name="given">Os nomes que o usuário deu, que valem também para um pacote que não está mais na instalação.</param>
+/// <param name="search">Procura nos downloads os mods que faltam num perfil e extrai os achados.</param>
+/// <param name="forget">Apaga do cache o que foi extraído para um plano que já foi executado.</param>
 public sealed class ModProfiles(
     GameLayout game, Installer installer, ProfileStore store, Func<bool, CancellationToken, Task<IReadOnlyList<ModPackage>>> scan, ToggleAdvisor? advisor = null, Action<string, string?>? setName = null,
-    Func<PackageInput, string?>? findElsewhere = null, Func<GivenNames>? given = null)
+    Func<PackageInput, string?>? findElsewhere = null, Func<GivenNames>? given = null,
+    Func<IReadOnlyList<ProfileMod>, CancellationToken, Task<MissingSearch>>? search = null, Action<SwitchPlan>? forget = null)
 {
     /// <param name="refresh">Lê de novo a pasta do jogo.</param>
     public async Task<ProfileOverview> ViewAsync(bool refresh = false, CancellationToken cancellation = default)
@@ -127,13 +134,21 @@ public sealed class ModProfiles(
     public string Delete(string name) => store.Delete(name);
 
     /// <summary>O que trocar para o perfil faria. Não toca em nada.</summary>
-    public async Task<SwitchPreview> PlanAsync(string name, CancellationToken cancellation = default)
+    /// <param name="searchDownloads">Procura na pasta de downloads os mods do perfil que faltam no jogo e põe os achados na troca.</param>
+    public async Task<SwitchPreview> PlanAsync(string name, CancellationToken cancellation = default, bool searchDownloads = false)
     {
         var profile = store.Get(name);
         var mods = await scan(true, cancellation);
         var plan = installer.PlanSwitch(profile, mods);
+        MissingSearch? found = null;
+        if (searchDownloads && search is not null && plan.Missing.Count > 0)
+        {
+            found = await search([.. profile.Mods.Where(m => m.IsOn && plan.Missing.Contains(m.Id))], cancellation);
+            plan = installer.PlanSwitch(profile, mods, found.Found);
+        }
         return new SwitchPreview(plan)
         {
+            Search = found,
             Missing = [.. plan.Missing.Select(m => new MissingMod(m, [.. Rebaser.ZippedCopies(game, ModReference.NameOf(m))]))],
             IsSaved = plan.IsCurrent || store.All().Any(p => StateOf(p, mods).IsCurrent),
         };
@@ -219,6 +234,7 @@ public sealed class ModProfiles(
         {
             if (preview.Record is { } record) installer.SwitchBack(record, confirmation);
             else installer.Switch(preview.Plan, confirmation);
+            if (preview.Search is not null) forget?.Invoke(preview.Plan);
         }
         catch (InstallException) when (rename is not null)
         {
@@ -245,7 +261,7 @@ public sealed class ModProfiles(
         if (installer.LastSwitch() is not var (path, record)) return null;
         try
         {
-            installer.PlanSwitchBack(path);
+            installer.PlanSwitchBack(path, readsArchives: false);
             return new LastSwitch(path, record, Problem: null);
         }
         catch (InstallException e)

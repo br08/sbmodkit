@@ -78,7 +78,8 @@ public sealed class SbWorkspace
         Installer = new Installer(game, hasher, WorkspaceOptions.RecordsFolder);
         var advisor = new ToggleAdvisor(game, Vanilla.GetIndexAsync, OpenAsync, imports.OfAsync);
         var profiles = new ProfileStore(WorkspaceOptions.ProfilesFolder);
-        Profiles = new ModProfiles(game, Installer, profiles, async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods, advisor, (file, name) => Rename(file, name), FindElsewhere, ReadGivenNames);
+        Profiles = new ModProfiles(game, Installer, profiles, async (refresh, cancellation) => (await ScanAsync(refresh, cancellation)).Mods, advisor, (file, name) => Rename(file, name), FindElsewhere, ReadGivenNames,
+            async (missing, cancellation) => await _downloads!.FindMissingAsync(missing, await ScanDownloadsAsync(cancellation: cancellation), cancellation), plan => _downloads!.DeleteExtracted(plan.Steps));
         Deleter = new ModDeleter(Installer, profiles, async cancellation => (await ScanAsync(refresh: true, cancellation)).Mods, advisor, FindCopyAsync);
         _downloads = new DownloadInstaller(
             game, Installer, hasher, advisor, Path.Combine(cacheDirectory, "instalando"),

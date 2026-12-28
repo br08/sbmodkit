@@ -16,9 +16,14 @@ public sealed class ProfilesScreenTests : IDisposable
 {
     private readonly DiskKit _kit = new();
     private readonly ShellViewModel _shell;
+    private readonly FakePlatform _platform;
     private Screen? _screen;
 
-    public ProfilesScreenTests() => _shell = new ShellViewModel(new FakePlatform(_ => _kit));
+    public ProfilesScreenTests()
+    {
+        _platform = new FakePlatform(_ => _kit);
+        _shell = new ShellViewModel(_platform);
+    }
 
     private Screen Screen => _screen!;
 
@@ -208,6 +213,8 @@ public sealed class ProfilesScreenTests : IDisposable
         Assert.Contains("1 mod foi atualizado desde que ele foi guardado: Traje_P.", Texts());
         Screen.Save("25-perfil-com-diferencas");
         await ClickAsync("Trocar…");
+        Assert.Contains("Faltam 2 mods do perfil Antigo", Texts());
+        await ClickAsync("Trocar sem eles");
         Assert.Contains($"Azul_P só aparece compactado, em {Path.Combine("~mods", "Cabelo", "Azul_P.zip")}. A troca não extrai arquivos: se quiser o mod, extraia-o antes.", Texts());
         Assert.Contains("Dano_P não está mais em ~mods nem em ~mods_disabled. A troca é feita sem ele.", Texts());
         Assert.Contains("1 mod foi atualizado depois que o perfil foi guardado, e vale a versão de agora: Traje_P.", Texts());
@@ -236,6 +243,7 @@ public sealed class ProfilesScreenTests : IDisposable
         Add("Outro_P", "o");
         await Page.ReloadCommand.ExecuteAsync(null);
         await ClickAsync("Trocar…");
+        await ClickAsync("Trocar sem eles");
         var zip = Path.Combine("~mods", "Trajes", "T");
         Assert.Equal(
             [
@@ -243,6 +251,123 @@ public sealed class ProfilesScreenTests : IDisposable
                 "2 mods não estão mais em ~mods nem em ~mods_disabled, e a troca é feita sem eles: T2_P, T3_P.",
             ],
             _shell.SwitchDialog!.Notes);
+    }
+
+    /// <summary>A pergunta, a procura e a troca com o que foi achado, até desfazer.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Faltando_mods_a_janela_pergunta_se_procura_nos_downloads_e_troca_com_os_achados()
+    {
+        Add("Cabelo/Azul_P", "a");
+        Add("Traje_P", "b");
+        Add("Dano_P", "c");
+        await OpenAsync();
+        await SaveAsync("Antigo");
+        foreach (var file in Directory.GetFiles(_kit.Game.Mods, "*", SearchOption.AllDirectories)) File.Delete(file);
+        Directory.Delete(Path.Combine(_kit.Game.Mods, "Cabelo"));
+        Add("Outro_P", "d");
+        _kit.AddDownload("Cabelos.zip", 1, [("Cores/Azul_P", "a"), ("Cores/Rosa_P", "r")]);
+        _kit.AddDownload("Traje-2.zip", 2, [("Traje_P", "b2")]);
+        await Page.ReloadCommand.ExecuteAsync(null);
+        var before = DiskMods.Snapshot(_kit.Game.Paks);
+
+        await ClickAsync("Trocar…");
+        Assert.Null(_shell.SwitchDialog);
+        Assert.False(_shell.IsFree);
+        Assert.Contains("Faltam 3 mods do perfil Antigo", Texts());
+        Assert.Contains($"Eles não estão em ~mods nem em ~mods_disabled. Quer que o programa os procure na pasta de downloads, {_kit.DownloadsFolder}?", Texts());
+        Assert.Equal(["Azul_P", "Dano_P", "Traje_P"], _shell.MissingDialog!.Mods);
+        Screen.Save("27-procurar-nos-downloads");
+        await ClickAsync("Procurar nos downloads");
+
+        Assert.Null(_shell.MissingDialog);
+        Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
+        Assert.Contains("2 mods que faltavam vêm dos downloads", Texts());
+        Assert.Contains("Azul_P, de Cabelos.zip\nTraje_P, de Traje-2.zip", Texts());
+        Assert.Equal(
+            [
+                "A versão do Traje_P que o perfil guardou não está nos downloads. Entra a de Traje-2.zip, que tem o mesmo nome e outro conteúdo.",
+                "Dano_P não está mais em ~mods nem em ~mods_disabled, e também não nos downloads. A troca é feita sem ele.",
+            ],
+            _shell.SwitchDialog!.Notes);
+        Assert.Contains($"Cabelos.zip  →  {Path.Combine("~mods", "Cabelo", "Azul_P.pak")}", _shell.SwitchDialog.FilesText);
+        Screen.Save("28-trocar-com-os-achados");
+        await ClickAsync("Trocar");
+
+        Assert.Equal([("Cabelo/Azul_P", "a"), ("Traje_P", "b2")], DiskMods.Scan(_kit.Game).Where(m => m.Enabled).Select(m => (m.Id, m.Fingerprint)));
+        Assert.True(Page.Profiles[0].IsInUse);
+
+        await ClickAsync("Desfazer…");
+        Assert.Contains("2 mods saem do jogo e continuam nos downloads", Texts());
+        Assert.Contains("O que a troca copiou dos downloads sai do jogo e continua no arquivo baixado. Nenhum outro arquivo é apagado: cada mod volta para onde estava antes da mudança.", Texts());
+        Screen.Save("29-desfazer-com-os-achados");
+        await ClickAsync("Desfazer");
+        Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Quem trocou sem o mod e o baixou depois não tem mais o que trocar, mas ainda pode procurá-lo.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task No_perfil_em_uso_da_para_procurar_depois_o_que_ficou_faltando()
+    {
+        Add("Fica_P", "f");
+        Add("Azul_P", "a");
+        await OpenAsync();
+        await SaveAsync("Um");
+        foreach (var file in Directory.GetFiles(_kit.Game.Mods, "Azul_P.*")) File.Delete(file);
+        _kit.AddDownload("Outra coisa.zip", 1, [("Rosa_P", "r")]);
+        await Page.ReloadCommand.ExecuteAsync(null);
+        Assert.False(Page.Profiles[0].CanUse);
+
+        await ClickAsync("Procurar o que falta…");
+        // Sem ele, não há o que trocar.
+        Assert.False(_shell.MissingDialog!.CanGoOn);
+        await ClickAsync("Procurar nos downloads");
+        Assert.True(_shell.IsFree);
+        Assert.Equal($"Não achei o que falta do perfil Um em {_kit.DownloadsFolder}, e nada mudou.", _shell.Notice?.Text);
+
+        _kit.AddDownload("Azul.zip", 2, [("Azul_P", "a")]);
+        await ClickAsync("Procurar o que falta…");
+        await ClickAsync("Procurar nos downloads");
+        await ClickAsync("Trocar");
+        Assert.True(DiskMods.Scan(_kit.Game).Single(m => m.Name == "Azul_P").Enabled);
+        Assert.Contains("2 mods ligados agora, como no perfil Um.", Texts());
+        Assert.False(Page.Profiles[0].CanSearch);
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Sem saber onde ficam os downloads, a pergunta pede a pasta; desistir de escolher, ou Esc, não muda nada.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Sem_a_pasta_de_downloads_a_janela_a_pede_antes_de_procurar()
+    {
+        Add("Azul_P", "a");
+        await OpenAsync();
+        await SaveAsync("Um");
+        foreach (var file in Directory.GetFiles(_kit.Game.Mods)) File.Delete(file);
+        Add("Outro_P", "o");
+        _kit.AddDownload("Azul.zip", 1, [("Azul_P", "a")]);
+        var folder = _kit.DownloadsFolder;
+        _kit.DownloadsFolder = null;
+        await Page.ReloadCommand.ExecuteAsync(null);
+        var before = DiskMods.Snapshot(_kit.Game.Paks);
+
+        await ClickAsync("Trocar…");
+        Assert.Contains("Ele não está em ~mods nem em ~mods_disabled. Quer que o programa o procure na pasta de downloads?", Texts());
+        await ClickAsync("Escolher a pasta e procurar…");
+        Assert.NotNull(_shell.MissingDialog);
+        Assert.Null(_shell.SwitchDialog);
+
+        _platform.PickedFolder = folder;
+        await ClickAsync("Escolher a pasta e procurar…");
+        Assert.Equal([folder!], _platform.SavedDownloads);
+        Assert.Contains("1 mod que faltava vem dos downloads", Texts());
+        await ClickAsync("Agora não");
+
+        await ClickAsync("Trocar…");
+        Screen.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        Screen.Pump();
+        Assert.Null(_shell.MissingDialog);
+        Assert.True(_shell.IsFree);
+        Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
     }
 
     [AvaloniaFact(Timeout = 60000)]

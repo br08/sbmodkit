@@ -48,7 +48,7 @@ public sealed record InspectedMod(ModPackage Mod, InstallState State, ModPackage
     private bool IsPak => Mod.IsMergeable || Mod.Kind == ModKind.LogicMod;
 
     /// <summary>O trio inteiro, ou só o <c>.pak</c> de um mod antigo.</summary>
-    private bool IsWhole => Has(".pak") && Has(".utoc") == Has(".ucas");
+    public bool IsWhole => Has(".pak") && Has(".utoc") == Has(".ucas");
 
     private bool Has(string extension) => Mod.Files.Any(f => GameLayout.ActiveName(f).EndsWith(extension, StringComparison.OrdinalIgnoreCase));
 

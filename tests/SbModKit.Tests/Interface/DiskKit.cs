@@ -29,7 +29,8 @@ internal sealed class DiskKit : FakeKit, IDisposable
         var advisor = new ToggleAdvisor(Game, _ => Task.FromResult<IPackageIndex>(new PackageIndex([])), (m, _) => Task.FromResult(m), (m, _) => Task.FromResult<IReadOnlySet<ulong>>(Uses.GetValueOrDefault(m.Fingerprint) ?? []));
         var store = new ProfileStore(_root.Combine("perfis"));
         _deleter = new ModDeleter(_installer, store, async token => (await ScanAsync(true, token)).Mods, advisor, (m, _) => Task.FromResult(Copies.GetValueOrDefault(m.Fingerprint)));
-        _profiles = new ModProfiles(Game, _installer, store, (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>(Scan()), advisor, SetName, given: () => new GivenNames(Given));
+        _profiles = new ModProfiles(Game, _installer, store, (_, _) => Task.FromResult<IReadOnlyList<ModPackage>>(Scan()), advisor, SetName, given: () => new GivenNames(Given),
+            search: async (missing, token) => await _downloads!.FindMissingAsync(missing, await FindDownloadsAsync(false, token), token), forget: plan => _downloads!.DeleteExtracted(plan.Steps));
         _downloads = new DownloadInstaller(
             Game, _installer, FileHasher.Instance, advisor, _root.Combine("cache"), (file, _) => Task.FromResult(Downloads.Single(d => d.File == file.FullName)), token => ScanAsync(true, token));
     }
@@ -191,7 +192,7 @@ internal sealed class DiskKit : FakeKit, IDisposable
 
     public override Task DeleteProfileAsync(string name, CancellationToken cancellation) => Task.FromResult(_profiles.Delete(name));
 
-    public override Task<SwitchPreview> PlanSwitchAsync(string profile, CancellationToken cancellation) => _profiles.PlanAsync(profile, cancellation);
+    public override Task<SwitchPreview> PlanSwitchAsync(string profile, bool searchDownloads, CancellationToken cancellation) => _profiles.PlanAsync(profile, cancellation, searchDownloads);
 
     public override Task<SwitchPreview> PlanToggleAsync(ModPackage mod, bool isOn, CancellationToken cancellation) => _profiles.PlanToggleAsync([new ModToggle(mod, isOn)], cancellation);
 
