@@ -26,6 +26,13 @@ public interface IShell
     /// <returns>Nulo se ele desistiu ou se o arquivo não é um mod.</returns>
     Task<ModPackage?> OpenModAsync();
 
+    /// <summary>Tira de <see cref="LooseMods"/> um mod aberto de um arquivo. O arquivo dele continua onde está.</summary>
+    Task CloseModAsync(ModPackage mod);
+
+    /// <summary>Tira de <see cref="LooseMods"/> os que já estão no jogo com o mesmo conteúdo: na lista, vale o instalado.</summary>
+    /// <param name="mods">Todos os mods da instalação.</param>
+    void ForgetInstalled(IReadOnlyList<ModPackage> mods);
+
     /// <summary>Abre a tela de mods neste mod, com o que ele muda. Um de um download entra em <see cref="LooseMods"/>.</summary>
     Task ShowModAsync(ModPackage mod);
 

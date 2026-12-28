@@ -58,6 +58,7 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
     protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os mods instalados…", async cancellation =>
     {
         var inventory = await Kit.ScanAsync(refresh, cancellation);
+        Shell.ForgetInstalled(inventory.Mods);
         var overlaps = inventory.Overlaps();
         var shared = overlaps.SelectMany(o => o.ProvidedBy).CountBy(m => m.Id).ToDictionary();
         var losses = LoadOrder.LossesOf(overlaps);
@@ -146,7 +147,9 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
         Query = "";
         Filter = 0;
         await ShowAsync();
-        var item = _all.FirstOrDefault(i => ModItem.KeyOf(i.Mod) == ModItem.KeyOf(mod));
+        // Um aberto de um arquivo que já está no jogo com o mesmo conteúdo dá lugar ao instalado.
+        var item = _all.FirstOrDefault(i => ModItem.KeyOf(i.Mod) == ModItem.KeyOf(mod))
+            ?? _all.Where(i => i.Mod.Fingerprint == mod.Fingerprint).OrderByDescending(i => i.Mod.Enabled).FirstOrDefault();
         if (item is not null) Tab = TabOf(item);
         Selected = item;
     }

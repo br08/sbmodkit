@@ -35,6 +35,9 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// <summary>Se ele está no jogo, para uma lista que mistura os ligados, os desligados e os abertos de um arquivo.</summary>
     public string State => IsTurnedOff ? "desligado" : IsOff ? "não instalado" : "ligado";
 
+    /// <summary>Não está no jogo: o usuário o abriu de um arquivo, só para ver, editar ou juntar.</summary>
+    public bool IsLoose => Mod.EnabledSource == ModPackage.NotInstalled;
+
     /// <summary>
     /// Há uma pasta com os arquivos dele. Um aberto de um arquivo baixado só tem o próprio arquivo e a cópia que o programa
     /// extrai para o cache, que não é para o usuário mexer.
@@ -84,7 +87,7 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
         Kind,
         Mod.Assets.Count > 0 ? Counted.Of(Mod.Assets.Count, "arquivo", "arquivos") : null,
         Mod.Archive?.PublishedAt is { } date ? $"de {date:dd/MM/yyyy}" : null,
-        IsOff ? $"desligado ({Mod.EnabledSource})" : null,
+        IsTurnedOff ? $"desligado ({Mod.EnabledSource})" : IsOff ? "não instalado, só aberto para ver" : null,
     }.OfType<string>());
 
     /// <summary>O que o mod é, pelo que ele traz: "Tabelas", "Script (UE4SS)".</summary>

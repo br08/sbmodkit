@@ -191,13 +191,17 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
 
     protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os mods instalados…", async cancellation =>
     {
-        var chosen = _all.Where(c => c.IsChosen).Select(c => ModItem.KeyOf(c.Item.Mod)).ToHashSet();
+        var before = _all.Where(c => c.IsChosen).Select(c => c.Item.Mod).ToList();
+        var chosen = before.Select(ModItem.KeyOf).ToHashSet();
         var inventory = await Kit.ScanAsync(refresh, cancellation);
+        Shell.ForgetInstalled(inventory.Mods);
         _all =
         [
             .. Shell.LooseMods.Concat(inventory.Mods.Where(m => m.IsMergeable && m.Assets.Count > 0).OrderBy(m => m.Title, StringComparer.OrdinalIgnoreCase).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase))
                 .Select(m => new CandidateViewModel(new ModItem(m).Among(inventory.Mods, Kit.Names), Count) { IsChosen = chosen.Contains(ModItem.KeyOf(m)) }),
         ];
+        // Um aberto de um arquivo que foi instalado continua escolhido, agora como o instalado.
+        foreach (var mod in before.Where(m => m.EnabledSource == ModPackage.NotInstalled)) Choose(mod);
         Filter();
         // Uma instalação põe o pacote na pasta de saída, e ela pode ter sido trocada por outra.
         CheckClash();
@@ -222,9 +226,13 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     {
         if (await Shell.OpenModAsync() is not { } mod) return;
         await ShowAsync();
-        foreach (var candidate in _all.Where(c => ReferenceEquals(c.Item.Mod, mod))) candidate.IsChosen = true;
+        Choose(mod);
         Filter();
     }
+
+    /// <summary>Escolhe um mod aberto de um arquivo ou, se ele já está no jogo com o mesmo conteúdo, o instalado.</summary>
+    private void Choose(ModPackage mod) =>
+        _all.Where(c => c.Item.Mod.Fingerprint == mod.Fingerprint).OrderByDescending(c => ModItem.KeyOf(c.Item.Mod) == ModItem.KeyOf(mod)).ThenByDescending(c => c.Item.Mod.Enabled).FirstOrDefault()?.IsChosen = true;
 
     private bool CanCompare => Chosen >= 2;
 

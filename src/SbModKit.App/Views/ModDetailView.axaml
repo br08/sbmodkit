@@ -28,6 +28,7 @@
           <Button Command="{Binding ShowFolderCommand}" IsVisible="{Binding Item.HasFolder}">Abrir a pasta</Button>
           <Button Command="{Binding TurnOffForGoodCommand}" IsVisible="{Binding Item.IsStillLoaded}" ToolTip.Tip="O jogo ainda carrega este mod, mesmo em ~mods_disabled">Desligar de vez…</Button>
           <ToggleSwitch Name="Power" IsChecked="{Binding IsOn}" IsVisible="{Binding Item.CanToggle}" OnContent="Ligado" OffContent="Desligado" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="Mod ligado" ToolTip.Tip="Ligar ou desligar este mod no jogo, sem apagar nada" />
+          <Button Command="{Binding CloseCommand}" IsVisible="{Binding Item.IsLoose}" ToolTip.Tip="Este mod não está no jogo: ele só foi aberto para ver. O arquivo dele continua onde está.">Tirar da lista</Button>
         </WrapPanel>
       </Grid>
       <SelectableTextBlock Text="{Binding Item.FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

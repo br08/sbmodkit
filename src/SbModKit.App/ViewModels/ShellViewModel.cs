@@ -329,8 +329,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         await RunAsync("Abrindo o arquivo…", async cancellation =>
         {
             mod = await _kit!.OpenAsync(path, cancellation);
-            // Escolher um arquivo que já está instalado só mostra o mod que está lá.
-            if (!mod.Enabled) AddLoose(mod);
+            // Escolher um arquivo que já está instalado, ligado ou não, só mostra o mod que está lá.
+            if (mod.EnabledSource == ModPackage.NotInstalled) AddLoose(mod);
         });
         return mod;
     }
@@ -339,7 +339,26 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         _looseMods.RemoveAll(m => m.Id == mod.Id);
         _looseMods.Insert(0, mod);
-        // Só estas duas telas os mostram; as outras continuam como estão.
+        LooseModsChanged();
+    }
+
+    public async Task CloseModAsync(ModPackage mod)
+    {
+        if (_looseMods.RemoveAll(m => ModItem.KeyOf(m) == ModItem.KeyOf(mod)) == 0) return;
+        LooseModsChanged();
+        if (Page is not null) await Page.ShowAsync();
+    }
+
+    public void ForgetInstalled(IReadOnlyList<ModPackage> mods)
+    {
+        // De um mod com .disabled no nome, que o programa nunca leu, não se sabe o que há nele: o aberto ainda faz falta.
+        var known = mods.Where(m => m.Assets.Count > 0).Select(m => m.Fingerprint).ToHashSet();
+        _looseMods.RemoveAll(m => known.Contains(m.Fingerprint));
+    }
+
+    /// <summary>Só estas duas telas os mostram; as outras continuam como estão.</summary>
+    private void LooseModsChanged()
+    {
         PageOf<ModsViewModel>().Invalidate();
         PageOf<MergeViewModel>().Invalidate();
     }
