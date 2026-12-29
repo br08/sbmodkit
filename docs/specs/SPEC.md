@@ -486,3 +486,10 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando a tela abre
 - Então a lista tem uma parte para cada caso, nessa ordem, com o primeiro conjunto já aberto. Lida de novo, ela continua no mesmo
 - Teste: `SharedScreenTests.A_lista_junta_os_conjuntos_da_mesma_pagina`
+
+**Cenário: os filtros dos downloads**
+
+- Dado downloads em situações diferentes
+- Quando o usuário abre **Downloads** numa janela larga
+- Então cada filtro aparece ao lado da lista, com quantos downloads ele deixa, e um clique o escolhe. Numa janela estreita, eles ficam numa lista que abre
+- Teste: `DownloadsScreenTests.Cada_filtro_diz_quantos_downloads_deixa`

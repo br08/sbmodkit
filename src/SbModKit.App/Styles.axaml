@@ -101,6 +101,12 @@
     <Setter Property="BorderBrush" Value="{DynamicResource ControlLineBrush}" />
   </Style>
 
+  <!-- Um cartão marcado, numa lista em que se marca mais de um. A caixa dele também mostra isso. -->
+  <Style Selector="Border.card.chosen">
+    <Setter Property="Background" Value="{DynamicResource MarkedCardBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HaloBrush}" />
+  </Style>
+
   <Style Selector="Border.tag">
     <Setter Property="BorderBrush" Value="{DynamicResource TagLineBrush}" />
     <Setter Property="BorderThickness" Value="1" />
@@ -377,6 +383,18 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
+  <!-- No lugar da caixa de marcar, o que já está feito. -->
+  <Style Selector="Path.check">
+    <Setter Property="Data" Value="M0,5 L4.5,9.5 L13,0" />
+    <Setter Property="Stroke" Value="{DynamicResource MutedBrush}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="4,0,0,0" />
+  </Style>
+
   <!-- O que está escolhido numa lista que não é de verdade, como os grupos de um mod: azul, com uma seta do lado de fora. -->
   <Style Selector="Path.marker">
     <Setter Property="Data" Value="M0,0 L8,4.5 L0,9 Z" />
@@ -576,6 +594,27 @@
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Margin" Value="0,0,10,0" />
+  </Style>
+  <!-- Os filtros de uma lista, um embaixo do outro, com quantos itens cada um deixa. O escolhido é branco, com a barrinha à esquerda. -->
+  <Style Selector="TabStrip.filters">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate><StackPanel Spacing="4" /></ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TabStrip.filters > TabStripItem">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="Padding" Value="12,4,4,5" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="TabStrip.filters > TabStripItem /template/ Border#PART_SelectedPipe">
+    <Setter Property="Width" Value="2" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Margin" Value="-12,0,0,0" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <!--
     As barras de rolagem ficam sempre na espessura cheia. No tema, são um risco de 2 pontos até o mouse parar em cima delas.

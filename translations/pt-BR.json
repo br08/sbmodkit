@@ -405,7 +405,6 @@
     "Choose the folder…": "Escolher a pasta…",
     "Change the folder…": "Mudar a pasta…",
     "Look at the files in another folder": "Olhar os arquivos de outra pasta",
-    "Read the folder again": "Olhar a pasta de novo",
     "Search by file or mod name": "Buscar pelo nome do arquivo ou do mod",
     "files in common": "arquivos em comum",
     "keys in common": "teclas em comum",
@@ -1808,6 +1807,8 @@
     "Other sets": "Outros conjuntos",
     "{0} sets": { "one": "{0} conjunto", "other": "{0} conjuntos" },
     "and {0} more mods": { "one": "e mais {0} mod", "other": "e mais {0} mods" },
-    "starts to win for {0} files": { "one": "passa a valer no arquivo", "other": "passa a valer nos {0} arquivos" }
+    "starts to win for {0} files": { "one": "passa a valer no arquivo", "other": "passa a valer nos {0} arquivos" },
+    "What's in it": "O que há nele",
+    "Which downloads the list shows": "Que downloads a lista mostra"
   }
 }

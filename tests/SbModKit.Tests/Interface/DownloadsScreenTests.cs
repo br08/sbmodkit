@@ -86,6 +86,39 @@ public class DownloadsScreenTests
         screen.AssertNoBindingErrors();
     }
 
+    /// <summary>Numa janela larga, os filtros ficam à vista, com quantos downloads cada um deixa. Numa estreita, numa lista que abre.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Cada_filtro_diz_quantos_downloads_deixa()
+    {
+        var kit = Kit();
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        await screen.WaitAsync();
+
+        Assert.Empty(screen.All<ComboBox>(c => c.DataContext == downloads));
+        Assert.Equal(["6", "1", "3", "0", "2", "2"], downloads.Filters.Select(f => f.Count));
+        for (var i = downloads.Filters.Count - 1; i >= 0; i--)
+        {
+            var filter = downloads.Filters[i];
+            screen.Click(screen.Find<TabStripItem>(t => t.DataContext == filter));
+            Assert.Equal((i, filter.Count), (downloads.Filter, $"{downloads.Items.Count}"));
+            screen.Find<TextBlock>(t => t.DataContext == filter && t.Text == filter.Count);
+        }
+
+        (screen.Window.Width, screen.Window.Height) = (960, 600);
+        screen.Pump();
+        Assert.Empty(screen.All<TabStripItem>(t => t.DataContext is DownloadFilter));
+        screen.Find<ComboBox>(c => c.DataContext == downloads).SelectedIndex = 4;
+        screen.Pump();
+        Assert.Equal((4, 2), (downloads.Filter, downloads.Items.Count));
+        downloads.Selected = downloads.Items[0];
+        screen.Save("10n-downloads-estreita");
+        screen.AssertNoBindingErrors();
+    }
+
     [AvaloniaFact]
     public async Task Script_com_outra_configuracao_e_teclas_em_comum()
     {
