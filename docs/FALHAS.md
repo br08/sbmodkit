@@ -11,6 +11,13 @@ Leia antes de escolher uma abordagem. O que está aqui já foi tentado, ou presu
 - Não repetir: conferir o recurso em vez do que o controle usa de fato, e afirmar "todas" sem procurar as exceções
 - Próxima ideia: um teste que abre a janela e lê a letra de cada controle, medir o contorno que faltava e clareá-lo, visitar a tela que faltava e levar as cores para o `Palette.axaml`
 
+### F11, etapa 1, tentativa 2: FALHOU
+- Mudança: uma pasta por letra, o contorno dos blocos, as cores no `Palette.axaml` e os testes da letra, das cores e da árvore (`bf32401`, `b01ef29`)
+- Resultado: a camada 1 passou, com 1174 testes, e o revisor reprovou de novo os itens 2.1, 2.5 e 2.17, por pontos menores
+- Causa: o teste só trata como número o trecho que o código já marca como número, e por isso aceitou "-6" na Rajdhani, nas opções de um conflito. Dois lugares ficam fora da medida do contraste: Downloads sem pasta, e o nome aberto sobre o halo dele. O halo não tem teste. Os documentos dizem que todo aviso tem ícone, e nenhum tem, e resumem demais o laranja e o halo
+- Não repetir: usar no teste a mesma marca que o código põe, em vez de olhar o que está escrito; e corrigir só o que o revisor citou, sem conferir contra a folha de peças (`12-pecas.png`) o resto do que o documento promete
+- Próxima ideia: o triângulo nos avisos e a Saira nos valores dos conflitos, como na folha de peças; um teste que compara os pontos em volta de cada controle com e sem o halo; e reler frase por frase o que a F8 e a F11 dizem da aparência
+
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
 ```markdown
