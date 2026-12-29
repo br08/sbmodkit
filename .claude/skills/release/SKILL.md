@@ -41,13 +41,13 @@ Em inglês, em `$N`, para quem joga e baixa o programa. O modelo é o release an
 
 ```bash
 gh release view "v$A" --json body --jq .body
-command git log --no-merges --format='%h %s' "v$A..main" -- src knowledge scripts tools external Directory.Packages.props
+command git log --no-merges --format='%h %s' "v$A..main" -- src knowledge translations scripts tools external Directory.Packages.props
 command git diff "v$A" main -- tools/versions.json
 ```
 
 - **Seções:** `New`, `Changed`, `Fixed` e `Installing`, sem as que ficarem vazias. O que passar a ir para a internet tem seção própria.
 - **Fica de fora** o que o usuário do programa não percebe, os documentos internos, os problemas do jogo ou de outros mods e o defeito que nasceu e foi corrigido depois da versão anterior.
-- **Rótulo de tela** vai em português, com a tradução ao lado. Confira em `src/SbModKit.App` se ele ainda é esse.
+- **Rótulo de tela** vai em inglês, como a janela mostra a quem nunca escolheu o idioma. Confira em `src/SbModKit.App` se ele ainda é esse.
 - **`Installing`** diz o nome do zip novo, os quatro arquivos que vêm do StellarTool e o que quem atualiza mantém. Se o `versions.json` mudou, os da versão anterior não servem mais: diga isso.
 
 ## 3. Ensaio e OK

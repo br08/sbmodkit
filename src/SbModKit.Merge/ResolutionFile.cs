@@ -25,7 +25,7 @@ public sealed record ResolutionFile
     };
 
     public string Help { get; init; } =
-        $"Em \"choice\", escreva o nome de um dos mods de \"options\", ou \"{VanillaChoice}\" para manter o que está no jogo. Para outro valor, escreva-o em \"value\".";
+        Tr("In \"choice\", write the name of one of the mods in \"options\", or \"vanilla\" to keep what's in the game. For another value, write it in \"value\".");
 
     public IReadOnlyList<ResolutionEntry> Conflicts { get; init; } = [];
 
@@ -56,14 +56,14 @@ public sealed record ResolutionFile
     /// <exception cref="EditException">O arquivo não existe ou não é um JSON válido.</exception>
     public static ResolutionFile Load(string path)
     {
-        if (!File.Exists(path)) throw new EditException($"Não encontrei {path}.");
+        if (!File.Exists(path)) throw new EditException(Tr($"Couldn't find {path}."));
         try
         {
-            return JsonSerializer.Deserialize<ResolutionFile>(File.ReadAllText(path), Options) ?? throw new EditException($"{path} está vazio.");
+            return JsonSerializer.Deserialize<ResolutionFile>(File.ReadAllText(path), Options) ?? throw new EditException(Tr($"{path} is empty."));
         }
         catch (JsonException e)
         {
-            throw new EditException($"{path} não é um arquivo de decisões válido: {e.Message}");
+            throw new EditException(Tr($"{path} isn't a valid decisions file: {e.Message}"));
         }
     }
 
@@ -80,7 +80,7 @@ public sealed record ResolutionFile
                 ? Choice.Typed(entry.Value)
                 : entry.Choice!.Trim().Equals(VanillaChoice, StringComparison.OrdinalIgnoreCase)
                     ? Choice.Vanilla
-                    : Choice.Of(ModReference.Match(entry.Choice, conflict.Sides.SelectMany(s => s.Mods)) ?? throw new EditException($"{conflict.Path}: \"{entry.Choice}\" não aponta para um dos mods deste conflito ({string.Join(", ", conflict.Sides.SelectMany(s => s.Mods))}).")));
+                    : Choice.Of(ModReference.Match(entry.Choice, conflict.Sides.SelectMany(s => s.Mods)) ?? throw new EditException(Tr($"{conflict.Path}: \"{entry.Choice}\" doesn't point to one of the mods in this conflict ({string.Join(", ", conflict.Sides.SelectMany(s => s.Mods))})."))));
         }
         return choices;
     }

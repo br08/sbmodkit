@@ -36,7 +36,7 @@ public sealed record PackageContent
 
 /// <summary>O pacote gerado não corresponde ao que foi pedido. Nada é gravado na pasta de saída (§5.1).</summary>
 public sealed class PackageCheckException(string package, IReadOnlyList<string> problems)
-    : Exception($"O pacote {package} não saiu como pedido e foi descartado:\n  - " + string.Join("\n  - ", problems.Take(MaxShown)) + (problems.Count > MaxShown ? $"\n  … e mais {problems.Count - MaxShown}" : ""))
+    : Exception(string.Join("\n  ", [Tr($"The package {package} didn't come out as requested and was discarded:"), .. problems.Take(MaxShown).Select(p => $"- {p}"), .. problems.Skip(MaxShown).Take(1).Select(_ => Tr($"… and {problems.Count - MaxShown} more"))]))
 {
     private const int MaxShown = 15;
 
@@ -61,7 +61,7 @@ public sealed class PackageBuilder(AssetLoader loader, VanillaPaks vanilla, ZenP
         // Um mod pode ter só arquivos soltos; aí ele é um .pak comum, sem container.
         if (content.Edited.Count == 0 && content.Copies.Count == 0)
         {
-            if (content.LooseFiles.Count == 0) throw new EditException("Não sobrou nada para empacotar.");
+            if (content.LooseFiles.Count == 0) throw new EditException(Tr("There was nothing left to package."));
             var pak = Path.Combine(outputDirectory, content.Name + ".pak");
             await PackLooseAsync(content, loose, pak, cancellation);
             return [pak];
@@ -105,7 +105,7 @@ public sealed class PackageBuilder(AssetLoader loader, VanillaPaks vanilla, ZenP
     private async Task<List<string>> CheckAsync(PackageContent content, StagedPackage staged, CancellationToken cancellation)
     {
         var expected = content.Edited.Keys.Concat(content.Copies.Select(c => c.GamePath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var problems = staged.Reread.Assets.Where(a => !expected.Contains(a.GamePath)).Select(a => $"{a.GamePath}: está no pacote sem ninguém pedir").ToList();
+        var problems = staged.Reread.Assets.Where(a => !expected.Contains(a.GamePath)).Select(a => Tr($"{a.GamePath}: it's in the package without anyone asking")).ToList();
         foreach (var (gamePath, changes) in content.Edited)
         {
             var original = AssetTreeReader.Read(loader.Load(await VanillaFileAsync(gamePath, cancellation)));
@@ -117,8 +117,8 @@ public sealed class PackageBuilder(AssetLoader loader, VanillaPaks vanilla, ZenP
             var packed = (await retoc.ListAsync(staged.Utoc, includeImports: true, cancellation)).Where(c => c.IsPackage).ToDictionary(c => c.GamePath!, StringComparer.OrdinalIgnoreCase);
             foreach (var copy in content.Copies)
             {
-                if (AssetCopy.FindLoss(copy.File, staged.Reread.Find(copy.GamePath)!.UassetPath) is { } loss) problems.Add($"{copy.GamePath}: a cópia não ficou inteira: {loss}");
-                else if (copy.ImportedPackages is { } imports && !imports.ToHashSet().SetEquals(packed[copy.GamePath].ImportedPackages)) problems.Add($"{copy.GamePath}: a cópia não usa os mesmos arquivos que o original");
+                if (AssetCopy.FindLoss(copy.File, staged.Reread.Find(copy.GamePath)!.UassetPath) is { } loss) problems.Add(Tr($"{copy.GamePath}: the copy isn't whole: {loss}"));
+                else if (copy.ImportedPackages is { } imports && !imports.ToHashSet().SetEquals(packed[copy.GamePath].ImportedPackages)) problems.Add(Tr($"{copy.GamePath}: the copy doesn't use the same files as the original"));
             }
         }
         return problems;
@@ -128,11 +128,11 @@ public sealed class PackageBuilder(AssetLoader loader, VanillaPaks vanilla, ZenP
     {
         await repak.PackAsync(directory, pak, cancellation: cancellation);
         var missing = content.LooseFiles.Select(f => f.Path).Except(await repak.ListAsync(pak, cancellation), StringComparer.OrdinalIgnoreCase).ToList();
-        if (missing.Count > 0) throw new PackageCheckException(content.Name, [.. missing.Select(f => $"{f}: não entrou no .pak")]);
+        if (missing.Count > 0) throw new PackageCheckException(content.Name, [.. missing.Select(f => Tr($"{f}: it didn't get into the .pak"))]);
     }
 
     private async Task<string> VanillaFileAsync(string gamePath, CancellationToken cancellation) =>
-        await vanilla.GetAsync(gamePath, cancellation) ?? throw new EditException($"O jogo não tem {gamePath}.");
+        await vanilla.GetAsync(gamePath, cancellation) ?? throw new EditException(Tr($"The game doesn't have {gamePath}."));
 
     private static string TargetOf(string root, string gamePath) => Path.Combine(root, GamePath.ToFilePath(gamePath).Replace('/', Path.DirectorySeparatorChar));
 

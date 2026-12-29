@@ -99,8 +99,9 @@ public sealed record OutlineNode
             }
             if (node.Children.All(c => c.IsName))
             {
+                var names = string.Join(", ", node.Children.Take(maxNames));
                 var rest = node.Children.Count - maxNames;
-                yield return (depth, $"{node}: {string.Join(", ", node.Children.Take(maxNames))}{(rest > 0 ? $" e mais {rest}" : "")}");
+                yield return (depth, $"{node}: {(rest > 0 ? Tr($"{names} and {rest} more") : names)}");
                 continue;
             }
             yield return (depth, node.Value is null && node.Note is null ? $"{node}:" : node.ToString());

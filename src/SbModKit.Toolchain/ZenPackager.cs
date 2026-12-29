@@ -17,7 +17,7 @@ public sealed class ZenPackager(Retoc retoc, ModExtractor extractor, string work
     {
         if (!packageName.EndsWith("_P", StringComparison.Ordinal))
         {
-            throw new ArgumentException($"O nome \"{packageName}\" precisa terminar em _P: sem isso o jogo não dá prioridade ao pacote.", nameof(packageName));
+            throw new ArgumentException(Tr($"The name \"{packageName}\" needs to end in _P: without it, the game doesn't give the package priority."), nameof(packageName));
         }
         Directory.CreateDirectory(workDirectory);
         var staging = new TempDirectory(workDirectory, "pacote");
@@ -27,7 +27,7 @@ public sealed class ZenPackager(Retoc retoc, ModExtractor extractor, string work
             await retoc.ToZenAsync(legacyRoot, utoc, cancellation);
             if (!await retoc.VerifyAsync(utoc, cancellation))
             {
-                throw new ToolchainException($"O retoc verify reprovou {packageName}; o pacote foi descartado.");
+                throw new ToolchainException(Tr($"retoc verify rejected {packageName}, so the package was discarded."));
             }
 
             // Reabre o pacote que acabou de sair: é o conteúdo dele que precisa estar certo, não o
@@ -35,7 +35,7 @@ public sealed class ZenPackager(Retoc retoc, ModExtractor extractor, string work
             var reread = await extractor.ExtractAsync(utoc, staging.Combine("relido"), neighbors: neighbors, cancellation: cancellation);
             if (reread.Errors.Count > 0)
             {
-                throw new ToolchainException($"O pacote {packageName} não pôde ser relido:\n  - " + string.Join("\n  - ", reread.Errors));
+                throw new ToolchainException(Tr($"The package {packageName} couldn't be read back:") + "\n  - " + string.Join("\n  - ", reread.Errors));
             }
             var expected = Directory.EnumerateFiles(legacyRoot, "*.uasset", SearchOption.AllDirectories)
                 .Select(f => GamePath.FromFilePath(Path.GetRelativePath(legacyRoot, f)))
@@ -43,7 +43,7 @@ public sealed class ZenPackager(Retoc retoc, ModExtractor extractor, string work
             var missing = expected.Except(reread.Assets.Select(a => a.GamePath), StringComparer.OrdinalIgnoreCase).ToList();
             if (missing.Count > 0)
             {
-                throw new ToolchainException($"O pacote {packageName} saiu sem {missing.Count} asset(s), por exemplo {missing[0]}.");
+                throw new ToolchainException(Tr($"The package {packageName} came out without {missing.Count} asset(s), for example {missing[0]}."));
             }
             return new StagedPackage(packageName, staging, utoc, reread);
         }

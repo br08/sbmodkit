@@ -4,7 +4,7 @@ Inspects, edits and merges Stellar Blade (PC) mods.
 
 Two mods that ship the same table don't work together: the game uses the table from one and ignores the other's. SBModKit compares each mod with the game, value by value, and builds a new package with what each of them changes. A file in common is not a conflict; a conflict is when two mods set the **same value** differently, and then you are the one who decides.
 
-The interface and its messages are in Portuguese. Where this README names something on screen, it gives the Portuguese label with a translation.
+SBModKit speaks English and Brazilian Portuguese, and you can [switch at any time](#language).
 
 ## What it does
 
@@ -64,10 +64,18 @@ SBModKit runs on Windows. It needs four files from StellarTool 0.6.10, which are
 |---|---|
 | **Mods** | Seeing the installed mods and what each one changes. Leaving out groups of changes, or setting other values, and building a package from the result. Turning a mod on or off, renaming it, deleting it or undoing a merge. |
 | **Downloads** | Seeing what is inside your downloaded archives and installing mods from them. |
-| **Arquivos em comum** ("Files in common") | Seeing which mods ship the same files, which one wins and what merging them would do. |
-| **Juntar mods** ("Merge mods") | Choosing the mods, deciding the conflicts and building the package. |
-| **Pacotes** ("Packages") | Seeing the packages you built and the downloads you installed, undoing an installation, and rebuilding a package after a game update. |
-| **Perfis** ("Profiles") | Saving the set of mods that is on, switching to another one and undoing the last change. |
+| **Common Files** | Seeing which mods ship the same files, which one wins and what merging them would do. |
+| **Merge Mods** | Choosing the mods, deciding the conflicts and building the package. |
+| **Packages** | Seeing the packages you built and the downloads you installed, undoing an installation, and rebuilding a package after a game update. |
+| **Profiles** | Saving the set of mods that is on, switching to another one and undoing the last change. |
+
+## Language
+
+SBModKit starts in English. To switch to Brazilian Portuguese, use the list next to the globe, at the bottom of the sidebar. The window changes at once and keeps what you have open. On the command line, `sbmod language pt-BR` does the same. Both use the same choice, and `SBMODKIT_LANGUAGE` overrides it.
+
+The names of items, enemies and skills are the game's own, in the language you choose.
+
+**To add a language,** copy `translations/pt-BR.json` to a file named after the code of the new one, such as `es.json`, and translate the text on the right of each line. Set `gameTexts` to the language's folder in the game, such as `es`, `de` or `ja`. The language is on the list the next time SBModKit starts, and whatever you haven't translated yet appears in English.
 
 ## Command line
 
@@ -93,11 +101,12 @@ dotnet run --project src/SbModKit.Cli -- <command>
 | `profile` | Lists the profiles and what switching to each would do. `save`, `use`, `rename` and `delete` take a profile's name. `undo` reverts the last switch, `toggle`, `unmerge`, `folders` or folder-changing `rename`. |
 | `rename <mod> "<name>"` | Gives a mod or package the name you choose, and its folder too. `--reset` goes back to the Nexus or file name. |
 | `folders` | Gives the folder of each mod the name of the mod. |
+| `language [code]` | Lists the languages, or switches to one, for the window too. |
 | `vanilla build` | Extracts the game's tables to the cache. |
 | `lab` | Builds the paks used in development to test how the game loads mods. |
 
 - A mod is given by its name, part of it or a path. `diff`, `conflicts`, `edit`, `merge` and `install` also take a mod inside an archive, such as `Cores.zip/Azul_P`.
-- Commands that change the game folder show the plan and wait for you to type `sim` ("yes"). Without a terminal, as in a script, they print a code instead; run the same command again with `--confirm <code>`.
+- Commands that change the game folder show the plan and wait for you to type `yes`. Without a terminal, as in a script, they print a code instead; run the same command again with `--confirm <code>`.
 - `edit`, `merge` and `rebase` save the package to `./out`, or to the folder chosen in the window, and don't install it.
 - Settings, profiles and installation records are the same ones the window uses, also from WSL.
 - `sbmod <command> --help` shows the options. The game folder is detected automatically; `--game`, `SBMODKIT_GAME` or `settings.json` can set it.

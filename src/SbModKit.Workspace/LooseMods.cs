@@ -20,7 +20,7 @@ internal sealed class LooseMods(GameScanner scanner, DownloadScanner downloads, 
         if (SplitPath(path) is var (archive, wanted)) return await OpenArchivedAsync(archive, wanted, cancellation);
         if (Path.GetExtension(path).ToLowerInvariant() is not (".utoc" or ".ucas" or ".pak"))
         {
-            throw new WorkspaceException($"Não sei abrir \"{path}\". Informe um zip, 7z ou rar, um dos arquivos do mod (.utoc, .ucas, .pak) ou a pasta dele.");
+            throw new WorkspaceException(Tr($"\"{path}\" can't be opened. Give a zip, 7z or rar file, one of the mod's files (.utoc, .ucas, .pak), or its folder."));
         }
         var name = Path.GetFileNameWithoutExtension(path);
         return Single(path, [.. (await ScanAsync(Path.GetDirectoryName(path)!, cancellation)).Where(m => m.Id.Equals(name, StringComparison.OrdinalIgnoreCase))]);
@@ -73,24 +73,24 @@ internal sealed class LooseMods(GameScanner scanner, DownloadScanner downloads, 
     private static ModPackage Single(string path, IReadOnlyList<ModPackage> found) => found.Count switch
     {
         1 => found[0],
-        0 => throw new WorkspaceException($"Não achei nenhum mod em \"{path}\"."),
-        _ => throw new WorkspaceException($"Há mais de um mod em \"{path}\". Informe o .utoc do que você quer:\n" + Names(found)),
+        0 => throw new WorkspaceException(Tr($"Couldn't find any mod in \"{path}\".")),
+        _ => throw new WorkspaceException(Tr($"There's more than one mod in \"{path}\". Give the .utoc of the one you want:\n") + Names(found)),
     };
 
     private static ModPackage Choose(Download download, string? wanted)
     {
-        if (download.Problem is { } problem) throw new WorkspaceException($"Não consegui ler \"{download.File}\": {problem}");
+        if (download.Problem is { } problem) throw new WorkspaceException(Tr($"Couldn't read \"{download.File}\": {problem}"));
         var mods = download.Mods.Where(IsPak).ToList();
         if (mods.Count == 0)
         {
-            throw new WorkspaceException($"Não achei nenhum mod em pak em \"{download.File}\": " + (download.Note ?? $"só há {string.Join(", ", download.Mods.Select(m => m.Name))}, e não dá para comparar o que esses mods fazem."));
+            throw new WorkspaceException(Tr($"Couldn't find any pak mod in \"{download.File}\": ") + (download.Note ?? Tr($"there's only {string.Join(", ", download.Mods.Select(m => m.Name))}, and what those mods do can't be compared.")));
         }
         var found = wanted is null ? mods : Inventory.Find(mods, wanted);
         return found.Count switch
         {
             1 => found[0],
-            0 => throw new WorkspaceException($"Não há nenhum mod \"{wanted}\" em \"{download.File}\". Os que há são:\n" + Names(mods)),
-            _ => throw new WorkspaceException($"Há mais de um mod em \"{download.File}\". Na janela, escolha um na tela Downloads. Na linha de comando, ponha o nome dele no fim do caminho, como em \"{Path.GetFileName(download.File)}/{found[0].Name}\":\n" + Names(found)),
+            0 => throw new WorkspaceException(Tr($"There's no mod \"{wanted}\" in \"{download.File}\". These are the ones in it:\n") + Names(mods)),
+            _ => throw new WorkspaceException(Tr($"There's more than one mod in \"{download.File}\". In the window, choose one on the Downloads screen. On the command line, put its name at the end of the path, as in \"{Path.GetFileName(download.File)}/{found[0].Name}\":\n") + Names(found)),
         };
     }
 

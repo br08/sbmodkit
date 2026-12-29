@@ -9,27 +9,27 @@ internal static class RenameCommand
 {
     public static Command Create()
     {
-        var mod = new Argument<string>("mod") { Description = "Nome do arquivo de um mod instalado ou de um pacote gerado, o ID ou um trecho sem ambiguidade." };
-        var name = new Argument<string?>("nome") { Description = "O nome novo. Com espaços, entre aspas.", Arity = ArgumentArity.ZeroOrOne };
-        var reset = new Option<bool>("--reset") { Description = "Volta ao nome da página do Nexus ou, sem ela, ao do arquivo." };
-        var command = new Command("rename", "Escolhe o nome com que um mod, ou um pacote gerado, aparece no programa, que é também o da pasta dele em ~mods. Os arquivos continuam com o mesmo nome. Se a pasta muda, mostra o plano e pede confirmação.") { mod, name, reset, Confirmation.Option };
+        var mod = new Argument<string>("mod") { Description = Tr("File name of an installed mod or of a package you built, its ID, or a part that matches only one of them.") };
+        var name = new Argument<string?>(Tr("name")) { Description = Tr("The new name. If it has spaces, put it in quotes."), Arity = ArgumentArity.ZeroOrOne };
+        var reset = new Option<bool>("--reset") { Description = Tr("Goes back to the name on the Nexus page or, without one, to the file name.") };
+        var command = new Command("rename", Tr("Chooses the name that a mod, or a package you built, is shown with, which is also the name of its folder in ~mods. The files keep the same name. If the folder changes, shows the plan and asks for confirmation.")) { mod, name, reset, Confirmation.Option };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var given = GivenNameStore.Clean(parse.GetValue(name));
-            if ((given is null) != parse.GetValue(reset)) throw new WorkspaceException("Diga o nome novo, ou use --reset para voltar ao nome de antes.");
+            if ((given is null) != parse.GetValue(reset)) throw new WorkspaceException(Tr("Say the new name, or use --reset to go back to the previous one."));
             var file = await workspace.FindFileToRenameAsync(parse.GetRequiredValue(mod), cancellation);
             if (await workspace.PlanRenameAsync(file, given, cancellation) is { } preview)
             {
-                AnsiConsole.MarkupLineInterpolated($"Mudar o nome do {file} para [bold]{preview.NewName}[/]:");
+                Say.Line($"Rename {file} to [bold]{preview.NewName}[/]:");
                 if (!await FoldersCommand.ConfirmAsync(preview, workspace.Game, parse, cancellation)) return CliContext.NeedsDecision;
                 workspace.Profiles.Execute(preview, preview.Plan.Code);
-                AnsiConsole.MarkupLineInterpolated($"[green]Feito.[/] {file} agora aparece como [bold]{preview.NewName}[/], e a pasta dele tem esse nome. Para desfazer:");
+                Say.Line($"[green]Done.[/] {file} is now shown as [bold]{preview.NewName}[/], and its folder has that name. To undo it:");
                 CliContext.WriteUnwrapped("  sbmod profile undo");
                 return CliContext.Ok;
             }
             var shown = workspace.Rename(file, given);
-            if (given is null) AnsiConsole.MarkupLineInterpolated($"{file} voltou a aparecer como [bold]{shown}[/].");
-            else AnsiConsole.MarkupLineInterpolated($"{file} agora aparece como [bold]{shown}[/]. Os arquivos dele continuam com o mesmo nome.");
+            if (given is null) Say.Line($"{file} is shown as [bold]{shown}[/] again.");
+            else Say.Line($"{file} is now shown as [bold]{shown}[/]. Its files keep the same name.");
             return CliContext.Ok;
         });
         return command;

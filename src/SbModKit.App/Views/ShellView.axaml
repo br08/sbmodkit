@@ -1,0 +1,124 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
+             x:Class="SbModKit.App.Views.ShellView"
+             x:DataType="vm:ShellViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:ModsViewModel"><v:ModsView /></DataTemplate>
+    <DataTemplate DataType="vm:DownloadsViewModel"><v:DownloadsView /></DataTemplate>
+    <DataTemplate DataType="vm:SharedViewModel"><v:SharedView /></DataTemplate>
+    <DataTemplate DataType="vm:MergeViewModel"><v:MergeView /></DataTemplate>
+    <DataTemplate DataType="vm:PackagesViewModel"><v:PackagesView /></DataTemplate>
+    <DataTemplate DataType="vm:ProfilesViewModel"><v:ProfilesView /></DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Panel>
+    <!-- Com algo por cima, o teclado também não alcança o que está atrás. -->
+    <Grid ColumnDefinitions="220,*" IsEnabled="{Binding IsFree}">
+      <Border Background="{DynamicResource SideBrush}" Padding="12,20">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Classes="title" Text="SBModKit" Margin="12,0,0,20" />
+          <TextBlock DockPanel.Dock="Bottom" Classes="muted small wrap" Text="{Binding GameText}" Margin="12,0" />
+          <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="12,12,0,12">
+            <PathIcon Data="{StaticResource LanguageIcon}" Width="16" Height="16" Margin="0,0,12,0" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name}" HorizontalAlignment="Stretch" FontSize="13" Padding="10,5,0,7" ToolTip.Tip="{l:Tr 'The language of this window and of sbmod'}" AutomationProperties.Name="{l:Tr 'Language'}" />
+          </Grid>
+          <ListBox Classes="nav" ItemsSource="{Binding Pages}" SelectedItem="{Binding Page}">
+            <ListBox.DataTemplates>
+              <DataTemplate DataType="vm:ModsViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="12"><PathIcon Data="{StaticResource ModsIcon}" Width="16" Height="16" /><TextBlock Text="{Binding Title}" /></StackPanel>
+              </DataTemplate>
+              <DataTemplate DataType="vm:DownloadsViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="12"><PathIcon Data="{StaticResource DownloadsIcon}" Width="16" Height="16" /><TextBlock Text="{Binding Title}" /></StackPanel>
+              </DataTemplate>
+              <DataTemplate DataType="vm:SharedViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="12"><PathIcon Data="{StaticResource SharedIcon}" Width="16" Height="16" /><TextBlock Text="{Binding Title}" /></StackPanel>
+              </DataTemplate>
+              <DataTemplate DataType="vm:MergeViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="12"><PathIcon Data="{StaticResource MergeIcon}" Width="16" Height="16" /><TextBlock Text="{Binding Title}" /></StackPanel>
+              </DataTemplate>
+              <DataTemplate DataType="vm:PackagesViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="12"><PathIcon Data="{StaticResource PackagesIcon}" Width="16" Height="16" /><TextBlock Text="{Binding Title}" /></StackPanel>
+              </DataTemplate>
+              <DataTemplate DataType="vm:ProfilesViewModel">
+                <StackPanel Orientation="Horizontal" Spacing="12"><PathIcon Data="{StaticResource ProfilesIcon}" Width="16" Height="16" /><TextBlock Text="{Binding Title}" /></StackPanel>
+              </DataTemplate>
+            </ListBox.DataTemplates>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <DockPanel Grid.Column="1">
+        <ContentControl DockPanel.Dock="Top" Content="{Binding Notice}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="vm:Notice">
+              <Border Classes="notice" Classes.error="{Binding IsError}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <SelectableTextBlock Text="{Binding Text}" />
+                  <Button Grid.Column="1" Classes="icon" Command="{Binding $parent[v:ShellView].((vm:ShellViewModel)DataContext).CloseNoticeCommand}" AutomationProperties.Name="{l:Tr 'Close the message'}"><PathIcon Data="{StaticResource CloseIcon}" /></Button>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+        <!-- Todas as telas ficam vivas, para a rolagem e o que está aberto continuarem como estavam. -->
+        <ItemsControl Classes="pages" ItemsSource="{Binding Pages}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><Panel /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.Styles>
+            <!-- Só os itens desta lista: as listas de dentro das telas também têm ContentPresenter. -->
+            <Style Selector="ItemsControl.pages > ContentPresenter" x:DataType="vm:PageViewModel">
+              <Setter Property="IsVisible" Value="{Binding IsCurrent}" />
+            </Style>
+          </ItemsControl.Styles>
+        </ItemsControl>
+      </DockPanel>
+    </Grid>
+
+    <Panel Background="{DynamicResource WindowBrush}" IsVisible="{Binding StartError, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border Classes="card" Padding="28" MaxWidth="560" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="title" Text="{l:Tr 'Couldn\'t open the game'}" />
+          <SelectableTextBlock Text="{Binding StartError}" TextWrapping="Wrap" />
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <Button Content="{l:Tr 'Choose the game folder…'}" Classes="accent" Command="{Binding ChooseGameCommand}" />
+            <PathIcon Grid.Column="1" Data="{StaticResource LanguageIcon}" Width="16" Height="16" Margin="0,0,10,0" />
+            <ComboBox Grid.Column="2" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name}" ToolTip.Tip="{l:Tr 'The language of this window and of sbmod'}" AutomationProperties.Name="{l:Tr 'Language'}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Panel>
+
+    <Panel Background="{DynamicResource ScrimBrush}" IsVisible="{Binding Dialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+      <v:InstallView DataContext="{Binding Dialog}" />
+    </Panel>
+
+    <Panel Background="{DynamicResource ScrimBrush}" IsVisible="{Binding SwitchDialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+      <v:SwitchView DataContext="{Binding SwitchDialog}" />
+    </Panel>
+
+    <Panel Background="{DynamicResource ScrimBrush}" IsVisible="{Binding MissingDialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+      <v:MissingView DataContext="{Binding MissingDialog}" />
+    </Panel>
+
+    <Panel Background="{DynamicResource ScrimBrush}" IsVisible="{Binding DeleteDialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+      <v:DeleteView DataContext="{Binding DeleteDialog}" />
+    </Panel>
+
+    <Panel Background="{DynamicResource ScrimBrush}" IsVisible="{Binding IsBusy}">
+      <Border Classes="card" Padding="24" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="wrap" Text="{Binding BusyText}" />
+            <TextBlock Classes="muted small wrap" Text="{Binding BusyDetail}" IsVisible="{Binding BusyDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+          <ProgressBar IsIndeterminate="{Binding IsBusy}" />
+          <Button Content="{l:Tr 'Cancel'}" Command="{Binding CancelRunningCommand}" IsVisible="{Binding CanCancel}" HorizontalAlignment="Right" />
+        </StackPanel>
+      </Border>
+    </Panel>
+  </Panel>
+</UserControl>

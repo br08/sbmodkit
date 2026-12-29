@@ -21,14 +21,14 @@ public sealed partial class RenameViewModel(IShell shell, string file, string cu
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     public partial string NewName { get; set; } = "";
 
-    public string Hint => $"Se o mod está em ~mods, a pasta dele também passa a ter esse nome. O arquivo continua {file}.";
+    public string Hint => Tr($"If the mod is in ~mods, its folder also gets this name. The file is still {file}.");
 
     /// <summary>Há um nome dado antes, e dá para voltar ao que o mod teria sem ele.</summary>
     public bool CanRestore => given is not null;
 
-    public string RestoreText => page is null ? "Usar o nome do arquivo" : "Usar o nome do Nexus";
+    public string RestoreText => page is null ? Tr("Use the file name") : Tr("Use the name on Nexus");
 
-    public string RestoreTip => $"Voltar a chamá-lo de {page ?? file}";
+    public string RestoreTip => Tr($"Call it {page ?? file} again");
 
     private bool CanSave => !string.IsNullOrWhiteSpace(NewName);
 

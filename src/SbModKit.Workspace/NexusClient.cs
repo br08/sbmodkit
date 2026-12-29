@@ -82,17 +82,17 @@ public sealed partial class NexusClient : INexusClient, IDisposable
         try
         {
             using var response = await _http.PostAsJsonAsync((Uri?)null, new { query, variables }, cancellation);
-            if (!response.IsSuccessStatusCode) throw new NexusException($"ele respondeu com o erro {(int)response.StatusCode}");
+            if (!response.IsSuccessStatusCode) throw new NexusException(Tr($"it answered with the error {(int)response.StatusCode}"));
             using var answer = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellation), cancellationToken: cancellation);
             return read(answer.RootElement.GetProperty("data"));
         }
         catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !cancellation.IsCancellationRequested))
         {
-            throw new NexusException("sem conexão, ou ele demorou a responder", e);
+            throw new NexusException(Tr("no connection, or it took too long to answer"), e);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            throw new NexusException("a resposta veio num formato desconhecido", e);
+            throw new NexusException(Tr("the answer came in an unknown format"), e);
         }
     }
 

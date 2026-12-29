@@ -17,31 +17,30 @@ public sealed class PriorityProbe(VanillaPaks vanilla, AssetLoader loader, ZenPa
 {
     public const string Table = LoadingTips.Table;
 
-    public static IReadOnlyList<PriorityCandidate> Candidates { get; } =
+    public static IReadOnlyList<PriorityCandidate> Candidates =>
     [
         new("SBModKit_A", "SBModKit_M1_P", "UI_Tip_009", "PEIXE",
             "Cada peixe tem um local e uma isca preferidos.",
             "Each fish has a preferred location and bait.",
-            "vence a primeira pasta em ordem alfabética"),
+            Tr("the first folder in alphabetical order wins")),
         new("SBModKit_Z", "SBModKit_M2_P", "UI_Tip_020", "TELEFONE",
             "Use o Telefone para viajar rapidamente para outros locais.",
             "Use the Phone to fast travel to other locations.",
-            "vence a última pasta em ordem alfabética"),
+            Tr("the last folder in alphabetical order wins")),
         new("SBModKit_K1", "SBModKit_A_P", "UI_Tip_021", "RABO DE CAVALO",
             "Você pode ajustar o comprimento do rabo de cavalo da EVE nas configurações de Jogabilidade.",
             "You can adjust EVE's ponytail length in the Gameplay settings.",
-            "vence o primeiro nome de arquivo em ordem alfabética"),
+            Tr("the first file name in alphabetical order wins")),
         new("SBModKit_K2", "SBModKit_Z_P", "UI_Tip_010", "MAPA",
             "Abra o Mapa para ver os pedidos disponíveis nas proximidades.",
             "Open your Map to see available Requests nearby.",
-            "vence o último nome de arquivo em ordem alfabética"),
+            Tr("the last file name in alphabetical order wins")),
     ];
 
     /// <summary>Gera os quatro paks em subpastas de <paramref name="outputDirectory"/>.</summary>
     public async Task<IReadOnlyList<string>> BuildAsync(string outputDirectory, CancellationToken cancellation = default)
     {
-        var source = await vanilla.GetAsync(Table, cancellation)
-            ?? throw new ToolchainException($"O vanilla não tem {Table}.");
+        var source = await vanilla.RequireAsync(Table, cancellation);
         var published = new List<string>();
         foreach (var candidate in Candidates)
         {
@@ -60,7 +59,7 @@ public sealed class PriorityProbe(VanillaPaks vanilla, AssetLoader loader, ZenPa
         var (rows, right) = LoadingTips.Count(loader, staged.Reread.Assets.Single().UassetPath, candidate.TipKey);
         if (rows != expectedRows || right != expectedRows)
         {
-            throw new ToolchainException($"{candidate.PackageName} saiu com {right} de {expectedRows} dicas trocadas; o pacote foi descartado.");
+            throw new ToolchainException(Tr($"{candidate.PackageName} came out with {right} of {expectedRows} tips replaced, so the package was discarded."));
         }
     }
 }

@@ -39,7 +39,7 @@ public static class ValueEditor
                 new PropertyPatcher(asset).PatchInside(copy, tree, isElement: false);
                 return AssetTreeReader.ReadProperty(copy);
             default:
-                throw new InvalidOperationException("O valor não veio de um asset, então não dá para editá-lo.");
+                throw new InvalidOperationException(Tr("The value didn't come from an asset, so it can't be edited."));
         }
     }
 }

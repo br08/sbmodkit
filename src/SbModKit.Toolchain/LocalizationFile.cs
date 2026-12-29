@@ -17,10 +17,10 @@ public static class LocalizationFile
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         try
         {
-            if (!reader.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)) throw new InvalidDataException("Não é um arquivo .locres.");
+            if (!reader.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)) throw new InvalidDataException(Tr("This isn't a .locres file."));
             var version = reader.ReadByte();
             // A versão 4 é deste jogo: igual à 3, com um inteiro a mais por texto.
-            if (version is < 1 or > 4) throw new InvalidDataException($"Versão {version} de .locres desconhecida.");
+            if (version is < 1 or > 4) throw new InvalidDataException(Tr($"Unknown .locres version: {version}."));
             var stringsOffset = reader.ReadInt64();
             var start = stream.Position;
             stream.Position = stringsOffset;
@@ -51,7 +51,7 @@ public static class LocalizationFile
         }
         catch (Exception e) when (e is EndOfStreamException or ArgumentException or IndexOutOfRangeException or OverflowException)
         {
-            throw new InvalidDataException("O arquivo .locres está truncado ou num formato diferente do esperado.", e);
+            throw new InvalidDataException(Tr("The .locres file is cut short, or in a different format than expected."), e);
         }
     }
 
@@ -61,12 +61,12 @@ public static class LocalizationFile
     /// <exception cref="InvalidDataException">O arquivo não tem esse texto, ou o tem mais de uma vez.</exception>
     public static byte[] ReplaceText(byte[] content, string text, string replacement)
     {
-        if (text.Length != replacement.Length || !Ascii.IsValid(text) || !Ascii.IsValid(replacement)) throw new ArgumentException($"\"{replacement}\" precisa ter o tamanho de \"{text}\", sem acentos.", nameof(replacement));
+        if (text.Length != replacement.Length || !Ascii.IsValid(text) || !Ascii.IsValid(replacement)) throw new ArgumentException(Tr($"\"{replacement}\" needs to have the same length as \"{text}\", without accents."), nameof(replacement));
         // O comprimento na frente e o zero no fim: só casa com o texto inteiro, e não com um pedaço de outro.
         byte[] Stored(string value) => [.. BitConverter.GetBytes(value.Length + 1), .. Encoding.ASCII.GetBytes(value), 0];
         var old = Stored(text);
         var at = content.AsSpan().IndexOf(old);
-        if (at < 0 || content.AsSpan(at + old.Length).IndexOf(old) >= 0) throw new InvalidDataException($"O arquivo de textos não tem \"{text}\" uma única vez.");
+        if (at < 0 || content.AsSpan(at + old.Length).IndexOf(old) >= 0) throw new InvalidDataException(Tr($"The game's text file doesn't have \"{text}\" exactly once."));
         var changed = content.ToArray();
         Stored(replacement).CopyTo(changed, at);
         return changed;

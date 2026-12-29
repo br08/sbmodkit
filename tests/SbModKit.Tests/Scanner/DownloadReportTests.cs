@@ -65,7 +65,7 @@ public class DownloadReportTests
         Assert.Equal((DownloadStatus.Partial, "1 de 3 instalado"), Judge(a, d, e));
         Assert.Equal((DownloadStatus.Partial, "2 de 4 instalados, 1 desligado, 1 instalado com outro conteúdo"), Judge(a, b, c, d));
         Assert.Equal((DownloadStatus.NoMods, ""), Judge());
-        Assert.Equal(DownloadStatus.Unreadable, Assert.Single(DownloadReport.Compare([Download() with { Problem = "está vazio" }], inventory)).Status);
+        Assert.Equal(DownloadStatus.Unreadable, Assert.Single(DownloadReport.Compare([Download() with { Problem = Message.Raw("está vazio") }], inventory)).Status);
 
         (DownloadStatus, string) Judge(params ModPackage[] mods)
         {

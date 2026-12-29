@@ -89,7 +89,7 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
             var node = Follow(root, inside, seen);
             if (trigger is not null)
             {
-                var origin = new OutlineNode { Key = "no jogo, em", Value = $"{trigger.SourceTable}/{trigger.Examples[0]}", Note = trigger.Count > 1 ? $"e mais {trigger.Count - 1}" : null };
+                var origin = new OutlineNode { Key = Tr("in the game, from"), Value = $"{trigger.SourceTable}/{trigger.Examples[0]}", Note = trigger.Count > 1 ? Tr($"and {trigger.Count - 1} more") : null };
                 node = node with { Key = lead, Children = [origin, .. node.Children] };
             }
             nodes.Add(node);
@@ -99,7 +99,7 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
     }
 
     /// <summary>As linhas parecidas com as que já foram explicadas, só pelo nome.</summary>
-    private OutlineNode Rest(IReadOnlyList<Row> rows) => new() { Value = $"mais {Count(rows.Count, "parecida", "parecidas")}", Children = [.. rows.Select(r => Name(r.Id))] };
+    private OutlineNode Rest(IReadOnlyList<Row> rows) => new() { Value = Plural(rows.Count, "{0} more like these", "{0} more like these"), Children = [.. rows.Select(r => Name(r.Id))] };
 
     /// <summary>O que a linha tem de particular, sem os nomes e números que variam entre linhas irmãs.</summary>
     private static string Shape(Row row) => row.Content is { } content && row.IsNew
@@ -195,7 +195,7 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
         var defaults = edits.Where(e => e.Change.Value is DefaultNode).ToList();
         if (!saysWhere && defaults.Count >= ManyDefaults)
         {
-            nodes.Add(new OutlineNode { Value = $"{defaults.Count} colunas voltam ao valor padrão", Children = [.. defaults.Select(e => new OutlineNode { Value = e.Change.Path.Field.ToString() })] });
+            nodes.Add(new OutlineNode { Value = Tr($"{defaults.Count} columns go back to the default value"), Children = [.. defaults.Select(e => new OutlineNode { Value = e.Change.Path.Field.ToString() })] });
             edits = [.. edits.Except(defaults)];
         }
         var columns = edits.GroupBy(e => (Table: e.Change.Path.Scope, Column: ColumnOf(e.Change))).ToList();
@@ -218,12 +218,12 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
         {
             var places = t.Select(e => e.Place).Distinct().ToList();
             if (!saysWhere) return t.Key;
-            if (places.Count > 1) return t.Key with { Value = t.Key.Value ?? (transitions.Count == 1 ? null : t.Key.Mark == ChangeKind.Added ? "passa a ter" : "deixa de ter"), Note = Where(t.First().Change, places.Count), Children = [.. places.Select(p => p.ToNode())] };
-            return transitions.Count == 1 ? t.Key with { Note = $"em {places[0].Name}" } : t.Key with { Key = places[0].Name, Note = places[0].Note };
+            if (places.Count > 1) return t.Key with { Value = t.Key.Value ?? (transitions.Count == 1 ? null : t.Key.Mark == ChangeKind.Added ? Tr("now has") : Tr("no longer has")), Note = Where(t.First().Change, places.Count), Children = [.. places.Select(p => p.ToNode())] };
+            return transitions.Count == 1 ? t.Key with { Note = Tr($"in {places[0].Name}") } : t.Key with { Key = places[0].Name, Note = places[0].Note };
         })];
     }
 
-    private static string Where(Change change, int count) => change.Path.Row is null ? Count(count, "arquivo", "arquivos") : Count(count, "linha", "linhas");
+    private static string Where(Change change, int count) => change.Path.Row is null ? Plural(count, "{0} file", "{0} files") : Plural(count, "{0} row", "{0} rows");
 
     private static string? SubjectOf(Change change) =>
         change.Path.Field.Segments.LastOrDefault(s => s.Kind is SegmentKind.Element or SegmentKind.Item)?.Key;
@@ -264,19 +264,19 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
         return new OutlineNode
         {
             Key = string.Join(", ", labels.Take(MaxValues)),
-            Value = edit.Describe(Count(edits.Count, "texto", "textos")),
+            Value = edit.Describe(edits.Count),
             Children =
             [
-                Transition(edits[0].Change) with { Key = "exemplo" },
-                OutlineNode.Nest(columns.Count == 1 ? "coluna" : $"{columns.Count} colunas", [.. columns.Select(c => new OutlineNode { Value = c })]),
-                OutlineNode.Nest(places.Count == 1 ? "em" : Where(edits[0].Change, places.Count), [.. places.Select(p => p.ToNode())]),
+                Transition(edits[0].Change) with { Key = Tr("example") },
+                OutlineNode.Nest(Plural(columns.Count, "column", "{0} columns"), [.. columns.Select(c => new OutlineNode { Value = c })]),
+                OutlineNode.Nest(places.Count == 1 ? Tr("in") : Where(edits[0].Change, places.Count), [.. places.Select(p => p.ToNode())]),
             ],
         };
     }
 
     private static List<OutlineNode> Files(IReadOnlyList<Change> changes) =>
         [.. changes.GroupBy(c => c.Kind).Select(g => OutlineNode.Nest(
-            g.Key == ChangeKind.Added ? "arquivos que o jogo não tem" : "substitui",
+            g.Key == ChangeKind.Added ? Tr("files that the game doesn't have") : Tr("replaces"),
             [.. g.Select(c => new OutlineNode { Value = GamePath.ShortName(c.Path.Asset) })]))];
 
     private List<OutlineNode> Suspects(IReadOnlyList<Change> changes)
@@ -289,16 +289,17 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
             nodes.Add(OutlineNode.Nest(
                 reason.Key switch
                 {
-                    SuspicionReason.MissingRow => where.Count == 1 ? "linha que o jogo atual tem e o mod não" : $"{where.Count} linhas que o jogo atual tem e o mod não",
-                    SuspicionReason.OldVersion => $"{Count(reason.Count(), "valor voltaria", "valores voltariam")} ao que o jogo tinha antes, em",
-                    SuspicionReason.MissingAsset => $"{Count(reason.Count(), "mudança aponta", "mudanças apontam")} para {(shows ? "shows" : "arquivos")} que não existem, em",
-                    _ => $"{Count(where.Count, "linha foge", "linhas fogem")} do que o mod muda no resto da tabela",
+                    SuspicionReason.MissingRow => Plural(where.Count, "row that the current game has and the mod doesn't", "{0} rows that the current game has and the mod doesn't"),
+                    SuspicionReason.OldVersion => Plural(reason.Count(), "{0} value would go back to what the game had before, in", "{0} values would go back to what the game had before, in"),
+                    SuspicionReason.MissingAsset when shows => Plural(reason.Count(), "{0} change points to shows that don't exist, in", "{0} changes point to shows that don't exist, in"),
+                    SuspicionReason.MissingAsset => Plural(reason.Count(), "{0} change points to files that don't exist, in", "{0} changes point to files that don't exist, in"),
+                    _ => Plural(where.Count, "{0} row strays from what the mod changes in the rest of the table", "{0} rows stray from what the mod changes in the rest of the table"),
                 },
                 [.. where.Select(p => p.ToNode())]));
             // Cada citação quebrada aponta para um arquivo diferente; o resto tem um motivo só.
             nodes.Add(reason.Key == SuspicionReason.MissingAsset
-                ? OutlineNode.Nest($"{(shows ? "shows" : "arquivos")} que faltam", [.. reason.Select(c => AssetReferenceFinder.Display(c.Suspicion!.Target ?? "")).Distinct(StringComparer.OrdinalIgnoreCase).Select(t => new OutlineNode { Value = t })])
-                : new OutlineNode { Key = "motivo", Value = reason.First().Suspicion!.Detail });
+                ? OutlineNode.Nest(shows ? Tr("missing shows") : Tr("missing files"), [.. reason.Select(c => AssetReferenceFinder.Display(c.Suspicion!.Target ?? "")).Distinct(StringComparer.OrdinalIgnoreCase).Select(t => new OutlineNode { Value = t })])
+                : new OutlineNode { Key = Tr("reason"), Value = reason.First().Suspicion!.Detail });
         }
         return nodes;
     }
@@ -334,14 +335,14 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
         {
             if (Text(row, $"ActorState{i}") is { } state) parts.Add(new OutlineNode { Value = Known(state) });
         }
-        if (Text(row, "ActiveShowPath") is { } show) parts.Add(new OutlineNode { Key = "toca", Value = show });
+        if (Text(row, "ActiveShowPath") is { } show) parts.Add(new OutlineNode { Key = Tr("plays"), Value = show });
         if (Text(row, "ConditionActive_ActorStat1") is { } condition)
         {
-            parts.Add(new OutlineNode { Key = "só com", Value = $"{Known(condition)} {Known(Text(row, "ConditionActive_ActorStatCheck1") ?? "")} {row["ConditionActive_ActorStatCheckValue1"]?.ToDisplay(20)}" });
+            parts.Add(new OutlineNode { Key = Tr("only with"), Value = $"{Known(condition)} {Known(Text(row, "ConditionActive_ActorStatCheck1") ?? "")} {row["ConditionActive_ActorStatCheckValue1"]?.ToDisplay(20)}" });
         }
         if (parts.Count > 0 && row["LifeTime"] is { } life && !StructNode.IsUninteresting(life))
         {
-            parts.Add(new OutlineNode { Key = "dura", Value = life.ToDisplay(20) is var seconds && seconds.StartsWith('-') ? "até ser encerrado" : seconds + " s" });
+            parts.Add(new OutlineNode { Key = Tr("lasts"), Value = life.ToDisplay(20) is var seconds && seconds.StartsWith('-') ? Tr("until it's ended") : seconds + " s" });
         }
         return parts;
     }
@@ -354,11 +355,11 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
 
     /// <summary>Um valor de enum sem o nome do enum, ou como o jogo ou o catálogo o chamam.</summary>
     private string Known(string value) =>
-        knowledge.Catalog.Value(value) ?? names?.OfValue(value) ?? (value.EndsWith("_None", StringComparison.Ordinal) ? "nenhum" : value[(value.IndexOf('_') + 1)..]);
+        knowledge.Catalog.Value(value) ?? names?.OfValue(value) ?? (value.EndsWith("_None", StringComparison.Ordinal) ? Tr("none") : value[(value.IndexOf('_') + 1)..]);
 
     private string Text(ValueNode? value) => value switch
     {
-        null => "nada",
+        null => Tr("nothing"),
         // O texto de uma ação espera o argumento dela, que está em outra coluna.
         ScalarNode { Type: ScalarType.Enum, Text: { Length: > 0 } text } => Known(text) is var known && known.Contains("{0}", StringComparison.Ordinal) ? text[(text.IndexOf('_') + 1)..] : known,
         _ => OutlineNode.TextOf(value),
@@ -373,6 +374,4 @@ internal sealed class Explainer(KnowledgeBase knowledge, IEnumerable<RowCallers>
 
     private OutlineNode Named(string table, string column, string value) =>
         knowledge.References.In(table, ValuePath.Of(PathSegment.Field(column)), new ScalarNode(ScalarType.Str, value)).Select(Name).FirstOrDefault() ?? new OutlineNode { Value = value };
-
-    private static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
 }

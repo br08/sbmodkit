@@ -31,14 +31,14 @@ public sealed class StaleMarker(GameBuild build, SnapshotStore snapshots, Vanill
                 known = true;
                 foreach (var change in asset.Changes.Where(c => history.TryGetValue(c.Path, out var old) && old.HasSameEffect(c)))
                 {
-                    marks.TryAdd(change, new Suspicion(SuspicionReason.OldVersion, $"É como o jogo era na versão de {snapshot.Build.CompiledAt:yyyy-MM-dd}. O mod provavelmente foi feito a partir dela."));
+                    marks.TryAdd(change, new Suspicion(SuspicionReason.OldVersion, Message.Of($"This is how the game was in the version from {snapshot.Build.CompiledAt:yyyy-MM-dd}. The mod was probably made from it.")));
                 }
             }
             if (!known && mod.Archive?.PublishedAt is { } published && published < build.CompiledAt)
             {
                 foreach (var change in ThemeFinder.FindOutliers(asset))
                 {
-                    marks.TryAdd(change, new Suspicion(SuspicionReason.OffTheme, $"O mod é de {published:yyyy-MM-dd}, antes desta versão do jogo ({build.CompiledAt:yyyy-MM-dd}), e esta linha foge do resto do que ele muda."));
+                    marks.TryAdd(change, new Suspicion(SuspicionReason.OffTheme, Message.Of($"The mod is from {published:yyyy-MM-dd}, before this version of the game ({build.CompiledAt:yyyy-MM-dd}), and this row strays from the rest of what it changes.")));
                 }
             }
             assets.Add(marks.Count == 0 ? asset : asset with { Changes = [.. asset.Changes.Select(c => marks.TryGetValue(c, out var mark) && (c.Suspicion is null || mark.Reason == SuspicionReason.OldVersion) ? c with { Suspicion = mark } : c)] });

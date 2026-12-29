@@ -22,23 +22,22 @@ public sealed class CopyProbe(VanillaPaks vanilla, AssetLoader loader, ZenPackag
 
     public const string PackageName = "SBModKit_Copias_P";
 
-    public static CopyCandidate Container { get; } = new(
+    public static CopyCandidate Container => new(
         ".ucas", "UI_Tip_011", "MODO DE FOTOGRAFIA",
         "Encontre suas melhores fotos e edite-as como você quiser no Modo de Fotografia.",
         "Find your best shots and edit them all you want in Photo Mode.",
-        "o jogo lê a cópia do .ucas, como o SBModKit supõe");
+        Tr("the game reads the copy in the .ucas, as SBModKit assumes"));
 
-    public static CopyCandidate Legacy { get; } = new(
+    public static CopyCandidate Legacy => new(
         ".pak", "UI_Tip_004", "CLYDE",
         "Se você perdeu itens no Elevador Orbital, fale com o Clyde.",
         "If you missed items in the Orbit Elevator, talk to Clyde.",
-        "o jogo lê a cópia legacy do .pak, e não a do .ucas");
+        Tr("the game reads the legacy copy in the .pak, not the one in the .ucas"));
 
     /// <summary>Gera o trio na subpasta <see cref="Folder"/> de <paramref name="outputDirectory"/>.</summary>
     public async Task<IReadOnlyList<string>> BuildAsync(string outputDirectory, CancellationToken cancellation = default)
     {
-        var source = await vanilla.GetAsync(LoadingTips.Table, cancellation)
-            ?? throw new ToolchainException($"O vanilla não tem {LoadingTips.Table}.");
+        var source = await vanilla.RequireAsync(LoadingTips.Table, cancellation);
         using var work = new TempDirectory(workDirectory, "sonda");
         var container = work.Combine("container");
         var legacy = work.Combine("legacy");
@@ -54,7 +53,7 @@ public sealed class CopyProbe(VanillaPaks vanilla, AssetLoader loader, ZenPackag
         var listed = await repak.ListAsync(staged.Pak, cancellation);
         if (files.Except(listed, StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } missing)
         {
-            throw new ToolchainException($"{missing} não entrou no .pak de {PackageName}; o pacote foi descartado.");
+            throw new ToolchainException(Tr($"{missing} didn't get into the .pak of {PackageName}, so the package was discarded."));
         }
         var reread = work.Combine("pak-relido");
         await repak.UnpackAsync(staged.Pak, reread, cancellation: cancellation);
@@ -68,7 +67,7 @@ public sealed class CopyProbe(VanillaPaks vanilla, AssetLoader loader, ZenPackag
         var (rows, right) = LoadingTips.Count(loader, uasset, candidate.TipKey);
         if (rows != expectedRows || right != expectedRows)
         {
-            throw new ToolchainException($"A cópia do {candidate.Place} saiu com {right} de {expectedRows} dicas trocadas; o pacote foi descartado.");
+            throw new ToolchainException(Tr($"The copy in the {candidate.Place} came out with {right} of {expectedRows} tips replaced, so the package was discarded."));
         }
     }
 }

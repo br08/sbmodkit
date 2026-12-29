@@ -14,7 +14,7 @@ public sealed record ScriptFileItem(string Header, IReadOnlyList<ScriptSettingIt
     public static IReadOnlyList<ScriptFileItem> Of(ScriptConfig? config) => config is null ? [] :
     [
         .. config.Settings.GroupBy(s => s.File).Select(g => new ScriptFileItem(
-            $"{g.Key} · {Counted.Of(g.Count(), "configuração", "configurações")}",
+            $"{g.Key} · {Plural(g.Count(), "{0} setting", "{0} settings")}",
             [.. g.Select(s => new ScriptSettingItem((s.Section is null ? "" : $"[{s.Section}] ") + s.Text, s.Comment))])),
     ];
 

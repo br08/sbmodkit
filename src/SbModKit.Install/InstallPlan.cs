@@ -143,8 +143,8 @@ public sealed record InstallPlan
 
     /// <summary>O que acontece com as pastas que ficam vazias, para a confirmação. Nulo se nenhuma sai.</summary>
     public string? FoldersPromise => EmptyFolders.Count == 0 ? null
-        : IsUndo ? "Saem também as pastas vazias que a instalação criou."
-        : "Saem também as pastas que ficam vazias em ~mods; desfazer a instalação as cria de novo.";
+        : IsUndo ? Tr("The empty folders that the installation created are removed too.")
+        : Tr("The folders left empty in ~mods are removed too. Undoing the installation creates them again.");
 
     /// <summary>
     /// Ao desfazer, o que é apagado e o que garante que nada mais se perde, para a confirmação. Nulo se o plano não
@@ -157,11 +157,16 @@ public sealed record InstallPlan
             if (!IsUndo) return null;
             if (Archive is not null) return DownloadRemoval;
             var package = PackageFiles.Count > 0
-                ? "O pacote é apagado de ~mods e, como você pediu, da pasta de saída."
-                : Removal("A cópia do pacote em ~mods é apagada", "e esta versão dele não existe em nenhum outro lugar");
+                ? Tr("The package is deleted from ~mods and, as you asked, from the output folder.")
+                : Steps.All(s => s.Kind != StepKind.Delete) ? null
+                : BackupDirectory is not null ? Tr($"The copy of the package in ~mods is deleted after being saved in {BackupDirectory}.")
+                : UniqueFiles.Count > 0 ? Tr("The copy of the package in ~mods is deleted, and this version of it doesn't exist anywhere else.")
+                : Tr("The copy of the package in ~mods is deleted, because the output folder has the same files.");
             var rest = Steps.Any(s => s.Kind == StepKind.Extract)
-                ? (package is null ? "Um zip só sai" : "Fora isso, um zip só sai") + " depois que tudo o que está nele volta para o lugar, conferido."
-                : package is null ? "Nenhum arquivo é apagado." : "Nenhum outro arquivo é apagado.";
+                ? package is null
+                    ? Tr("A zip is only removed after everything in it is back in place and checked.")
+                    : Tr("Other than that, a zip is only removed after everything in it is back in place and checked.")
+                : package is null ? Tr("No files are deleted.") : Tr("No other files are deleted.");
             return package is null ? rest : $"{package} {rest}";
         }
     }
@@ -171,15 +176,16 @@ public sealed record InstallPlan
     {
         get
         {
-            if (Steps.All(s => s.Kind != StepKind.Delete)) return "Nenhum arquivo é apagado.";
-            const string Removed = "O que a instalação copiou é apagado do jogo";
-            return (BackupDirectory, UniqueFiles.Count) switch
+            if (Steps.All(s => s.Kind != StepKind.Delete)) return Tr("No files are deleted.");
+            var removed = (BackupDirectory, UniqueFiles.Count) switch
             {
-                (not null, _) => $"{Removed} depois de guardado em {BackupDirectory}.",
-                (_, 0) => $"{Removed}, e o arquivo baixado continua em {Archive}.",
-                (_, 1) => $"{Removed}, e um dos arquivos não existe igual em nenhum outro lugar.",
-                (_, var count) => $"{Removed}, e {count} arquivos não existem iguais em nenhum outro lugar.",
-            } + " Nenhum outro arquivo é apagado.";
+                (not null, _) => Tr($"What the installation copied is deleted from the game after being saved in {BackupDirectory}."),
+                (_, 0) => Tr($"What the installation copied is deleted from the game, and the downloaded file stays in {Archive}."),
+                (_, var count) => Plural(count,
+                    "What the installation copied is deleted from the game, and one of the files doesn't have an identical copy anywhere else.",
+                    "What the installation copied is deleted from the game, and {0} files don't have an identical copy anywhere else."),
+            };
+            return $"{removed} {Tr("No other files are deleted.")}";
         }
     }
 
@@ -193,9 +199,12 @@ public sealed record InstallPlan
         {
             if (Archive is null || UniqueFiles.Count == 0) return null;
             const int shown = 3;
-            var names = string.Join(", ", UniqueFiles.Take(shown).Select(Path.GetFileName)) + (UniqueFiles.Count > shown ? $" e mais {UniqueFiles.Count - shown}" : "");
-            return (UniqueFiles.Count == 1 ? $"{names} não existe igual em nenhum outro lugar: mudou" : $"{UniqueFiles.Count} arquivos não existem iguais em nenhum outro lugar ({names}): mudaram")
-                + $" depois da instalação, ou {Path.GetFileName(Archive)} não está mais na pasta de downloads como era. Desfeita a instalação, {(UniqueFiles.Count == 1 ? "ele se perde" : "eles se perdem")}.";
+            var names = string.Join(", ", UniqueFiles.Take(shown).Select(Path.GetFileName));
+            if (UniqueFiles.Count > shown) names = Tr($"{names} and {UniqueFiles.Count - shown} more");
+            return Plural(UniqueFiles.Count,
+                "{1} doesn't have an identical copy anywhere else: it changed after the installation, or {2} is no longer in the downloads folder as it was. Once the installation is undone, it's lost.",
+                "{0} files don't have an identical copy anywhere else ({1}): they changed after the installation, or {2} is no longer in the downloads folder as it was. Once the installation is undone, they're lost.",
+                names, Path.GetFileName(Archive));
         }
     }
 
@@ -213,23 +222,26 @@ public sealed record InstallPlan
     /// anterior, ou se o plano desfaz uma instalação.
     /// </summary>
     public string? PreviousPromise => IsUndo ? null
-        : IsSameVersion && BackupDirectory is null ? "A versão instalada do pacote é trocada por outra com os mesmos arquivos de jogo."
-        : Removal("A versão anterior do pacote é apagada de ~mods", "e ela não existe em nenhum outro lugar");
+        : IsSameVersion && BackupDirectory is null ? Tr("The installed version of the package is replaced by another one with the same game files.")
+        : Steps.FirstOrDefault(s => s.Kind == StepKind.Delete) is not { } deleted ? null
+        : BackupDirectory is not null ? Tr($"The previous version of the package is deleted from ~mods after being saved in {BackupDirectory}.")
+        : UniqueFiles.Count > 0 ? Tr("The previous version of the package is deleted from ~mods, and it doesn't exist anywhere else.")
+        : Tr($"The previous version of the package is deleted from ~mods, and an identical copy stays in {Path.GetDirectoryName(deleted.Target)}.");
 
     /// <summary>
-    /// O que acontece com o que sai do pacote: guardado antes, sem outra cópia, ou com uma cópia igual em outro lugar.
-    /// Ao desfazer, essa cópia é a da pasta de saída, de onde a instalação copiou. Nulo se nada do pacote sai.
+    /// O começo da promessa de uma instalação: "Nada é apagado". Com pastas saindo, isso deixaria de ser verdade; nenhum arquivo
+    /// é, e as pastas estão vazias. Depois de <see cref="PreviousPromise"/>, "Fora ela, nada é apagado".
     /// </summary>
-    /// <param name="removed">O que sai, já com o verbo.</param>
-    /// <param name="alone">O que dizer quando não há outra cópia.</param>
-    private string? Removal(string removed, string alone)
+    public string NothingIsDeleted => (PreviousPromise, EmptyFolders.Count) switch
     {
-        var deleted = Steps.Where(s => s.Kind == StepKind.Delete).ToList();
-        if (deleted.Count == 0) return null;
-        if (BackupDirectory is not null) return $"{removed} depois de guardada em {BackupDirectory}.";
-        if (UniqueFiles.Count > 0) return $"{removed}, {alone}.";
-        return IsUndo ? $"{removed}, porque a pasta de saída guarda os mesmos arquivos." : $"{removed}, e fica uma cópia igual em {Path.GetDirectoryName(deleted[0].Target)}.";
-    }
+        (null, 0) => Tr("Nothing is deleted"),
+        (null, _) => Tr("No files are deleted"),
+        (_, 0) => Tr("Other than that, nothing is deleted"),
+        _ => Tr("Other than that, no files are deleted"),
+    };
+
+    /// <summary>O mesmo, quando os mods que saem viram um zip.</summary>
+    public string NothingIsLost => PreviousPromise is null ? Tr("Nothing is lost") : Tr("Other than that, nothing is lost");
 
     /// <summary>
     /// Código que confirma exatamente este plano. Se o método, qualquer arquivo ou destino mudar, o código muda, e

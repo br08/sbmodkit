@@ -8,14 +8,14 @@ namespace SbModKit.Workspace;
 public static class UnmergeText
 {
     /// <summary>O que acontece com os arquivos, dito antes de confirmar.</summary>
-    public const string Promise = "Nenhum arquivo é apagado: o pacote fica desligado, em ~mods_disabled, e os mods de que ele foi feito voltam para o lugar deles em ~mods.";
+    public static string Promise => Tr("No files are deleted: the package stays off, in ~mods_disabled, and the mods it was made from return to their place in ~mods.");
 
     /// <summary>"Desfazer a junção do Combate".</summary>
     /// <param name="package">O ID do pacote.</param>
-    public static string ToDo(string package, ModNames names) => $"Desfazer a junção do {names.Of(package)}";
+    public static string ToDo(string package, ModNames names) => Tr($"Undo the merge of {names.Of(package)}");
 
     /// <summary>"A junção do Combate foi desfeita. 2 mods foram ligados e o Combate foi desligado".</summary>
-    public static string Done(SwitchPreview preview, ModNames names) => $"A junção do {names.Of(preview.Unmerged!)} foi desfeita. {ToggleText.Done(preview.Plan.Mods, names)}";
+    public static string Done(SwitchPreview preview, ModNames names) => Tr($"The merge of {names.Of(preview.Unmerged!)} was undone. {ToggleText.Done(preview.Plan.Mods, names)}");
 
     /// <summary>O que dizer dos mods que não voltam, ou que voltam diferentes do que eram.</summary>
     /// <param name="elsewhere">Onde mais há uma cópia de um que não está na instalação, numa frase inteira; nulo se não se sabe.</param>
@@ -25,15 +25,19 @@ public static class UnmergeText
         foreach (var source in sources.Where(s => s.Mod is null))
         {
             var name = names.Of(source.Input.Mod);
-            if (elsewhere(source.Input) is { } where) yield return $"O {name} não está em ~mods nem em ~mods_disabled e não volta agora: sem o pacote, as mudanças dele deixam de valer. {where}";
+            if (elsewhere(source.Input) is { } where) yield return Tr($"{name} isn't in ~mods or ~mods_disabled and won't come back now: without the package, its changes no longer apply. {where}");
             else lost.Add(name);
         }
-        if (lost.Count == 1) yield return $"O {lost[0]} não está mais em ~mods nem em ~mods_disabled e não volta: sem o pacote, as mudanças dele deixam de valer.";
-        if (lost.Count > 1) yield return $"{lost.Count} mods não estão mais em ~mods nem em ~mods_disabled e não voltam: {ToggleText.List(lost, "e")}. Sem o pacote, as mudanças deles deixam de valer.";
-        foreach (var source in sources.Where(s => s is { Mod: not null, IsSame: false })) yield return $"O {source.Mod!.Label} foi atualizado ou trocado depois da junção. Vale o de agora.";
+        if (lost.Count > 0)
+        {
+            yield return Plural(
+                lost.Count, "{1} is no longer in ~mods or ~mods_disabled and won't come back: without the package, its changes no longer apply.",
+                "{0} mods are no longer in ~mods or ~mods_disabled and won't come back: {1}. Without the package, their changes no longer apply.", ListOf(lost));
+        }
+        foreach (var source in sources.Where(s => s is { Mod: not null, IsSame: false })) yield return Tr($"{source.Mod!.Label} was updated or replaced after the merge. The current one is used.");
     }
 
     /// <summary>Por que não há o que restaurar.</summary>
     internal static InstallException NothingToRestore(ModPackage package, IEnumerable<string> notes) => new(string.Join(' ',
-        [$"Nenhum dos mods de que o {package.Label} foi feito está em ~mods ou em ~mods_disabled, então não há o que restaurar. Para só tirar o pacote do jogo, desligue-o.", .. notes]));
+        [Tr($"None of the mods that {package.Label} was made from is in ~mods or ~mods_disabled, so there's nothing to restore. To just take the package out of the game, turn it off."), .. notes]));
 }

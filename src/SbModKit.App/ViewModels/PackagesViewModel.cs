@@ -60,19 +60,23 @@ public sealed partial class PackageItem : ObservableObject
     {
         get
         {
-            if (Manifest is { } manifest) return (manifest.Kind == PackageKind.Edit ? "Versão editada de " : "Junção de ") + string.Join(", ", _kit.Names.ListOf(manifest.Inputs.Select(i => i.Mod)));
+            if (Manifest is { } manifest)
+            {
+                var inputs = string.Join(", ", _kit.Names.ListOf(manifest.Inputs.Select(i => i.Mod)));
+                return manifest.Kind == PackageKind.Edit ? Tr($"Edited version of {inputs}") : Tr($"Merge of {inputs}");
+            }
             if (!IsDownload) return null;
             var mods = _kit.Names.ListOf(_installation!.Mods).ToList();
-            return mods.Count == 0 || mods is [var only] && only == Name ? "Mod baixado" : $"{(mods.Count == 1 ? "Mod baixado" : "Mods baixados")}: {string.Join(", ", mods)}";
+            return mods.Count == 0 || mods is [var only] && only == Name ? Tr("Downloaded mod") : Plural(mods.Count, "Downloaded mod: {1}", "Downloaded mods: {1}", string.Join(", ", mods));
         }
     }
 
     /// <summary>Quando foi feito e instalado, e o que a instalação tirou.</summary>
     public string Dates => string.Join(" · ", new[]
     {
-        Manifest is { } manifest ? $"feito em {manifest.CreatedAt.ToLocalTime():dd/MM/yyyy HH:mm}" : null,
-        _installation is not null ? _installation.Done + (IsInPlaceOfInputs ? Manifest!.Inputs.Count == 1 ? ", no lugar dele" : ", no lugar deles" : _installation.Left)
-            : _installed is not null ? "sem registro da instalação" : null,
+        Manifest is { } manifest ? Tr($"made on {manifest.CreatedAt.ToLocalTime():g}") : null,
+        _installation is not null ? IsInPlaceOfInputs ? Plural(Manifest!.Inputs.Count, "{1}, in its place", "{1}, in their place", _installation.Done) : _installation.WithLeft(_installation.Done)
+            : _installed is not null ? Tr("no record of the installation") : null,
     }.OfType<string>());
 
     /// <summary>A instalação tirou justamente os mods de que ele é feito, que o cartão já lista.</summary>
@@ -83,12 +87,12 @@ public sealed partial class PackageItem : ObservableObject
 
     public string State => this switch
     {
-        { _installation.IsInterrupted: true } => "Instalação interrompida",
-        { _installed: not null } => HasNews ? "Instalado, e há uma versão mais nova para instalar" : "Instalado",
-        _ when _found.Any(m => m.Enabled) => "Instalado",
-        _ when _found.Count > 0 => "Desligado",
-        { _installation: not null } => "Não está mais no jogo",
-        _ => "Não instalado",
+        { _installation.IsInterrupted: true } => Tr("Installation interrupted"),
+        { _installed: not null } => HasNews ? Tr("Installed, and there's a newer version to install") : Tr("Installed##package"),
+        _ when _found.Any(m => m.Enabled) => Tr("Installed##package"),
+        _ when _found.Count > 0 => Tr("Off##package"),
+        { _installation: not null } => Tr("No longer in the game"),
+        _ => Tr("Not installed##package"),
     };
 
     private bool HasNews => _ready is not null && !Outputs(_ready).SetEquals(_installed is null ? [] : Outputs(_installed)) && _ready == Latest;
@@ -96,7 +100,7 @@ public sealed partial class PackageItem : ObservableObject
     /// <summary>Foi feito para outra versão do jogo e precisa ser refeito.</summary>
     public bool IsOutdated => Latest is { IsCurrent: false };
 
-    public string? OutdatedText => IsOutdated ? $"Feito para a versão do jogo de {Manifest!.Game.CompiledAt:dd/MM/yyyy}. Refaça-o para a atual." : null;
+    public string? OutdatedText => IsOutdated ? Tr($"Made for the game version from {Manifest!.Game.CompiledAt:d}. Rebuild it for the current one.") : null;
 
     public bool CanInstall => HasNews && !IsOutdated;
 
@@ -124,8 +128,8 @@ public sealed partial class PackageItem : ObservableObject
     private async Task ShowModAsync()
     {
         ModPackage? mod = null;
-        if (!await _shell.RunAsync("Procurando o mod…", async cancellation => mod = await FindModAsync(cancellation))) return;
-        if (mod is null) _shell.Tell($"Não achei no jogo nenhum mod desta instalação de {Name}.");
+        if (!await _shell.RunAsync(Tr("Looking for the mod…"), async cancellation => mod = await FindModAsync(cancellation))) return;
+        if (mod is null) _shell.Tell(Tr($"Couldn't find any mod from this installation of {Name} in the game."));
         else await _shell.ShowModAsync(mod);
     }
 
@@ -150,21 +154,21 @@ public sealed partial class PackageItem : ObservableObject
 
     /// <summary>Uma edição é refeita direto; um merge passa pela revisão, porque pode ter conflitos novos.</summary>
     [RelayCommand]
-    private Task RebaseAsync() => _shell.RunAsync("Refazendo o pacote para a versão atual do jogo…", async cancellation =>
+    private Task RebaseAsync() => _shell.RunAsync(Tr("Rebuilding the package for the current version of the game…"), async cancellation =>
     {
         var plan = await _kit.PlanRebaseAsync(Latest!.Directory, cancellation);
         var notes = plan.Notes.ToList();
-        if (plan.Reverted.Count > 0) notes.Insert(0, $"{Counted.Of(plan.Reverted.Count, "mudança ficou de fora porque só desfaria", "mudanças ficaram de fora porque só desfariam")} a atualização do jogo.");
+        if (plan.Reverted.Count > 0) notes.Insert(0, Plural(plan.Reverted.Count, "{0} change was left out because it would only undo the game's update.", "{0} changes were left out because they would only undo the game's update."));
         if (plan.Merge is { } merge)
         {
             _shell.ReviewMerge(merge, plan.Choices, File);
-            _shell.Tell(string.Join(' ', ["Confira o merge refeito e gere o pacote.", .. notes]));
+            _shell.Tell(string.Join(' ', [Tr("Review the new merge, then build the package."), .. notes]));
             return;
         }
         // Refazer é gerar de novo este mesmo pacote, ainda que o mod dele tenha mudado de nome. Uma cópia que o usuário
         // guardou com o mesmo nome fica: sem o pedido dele, a geração recusa e diz por quê.
         var isBackup = _kit.FindPackageClash(File, PackageKind.Edit, [plan.Edit!.Mod.Id])?.SavedAt is not null;
-        if (plan.Edit.FixedCells.Count > 0) notes.Add($"{Counted.Of(plan.Edit.FixedCells.Count, "célula malformada do mod saiu consertada", "células malformadas do mod saíram consertadas")}.");
+        if (plan.Edit.FixedCells.Count > 0) notes.Add(Plural(plan.Edit.FixedCells.Count, "{0} malformed cell in the mod came out repaired.", "{0} malformed cells in the mod came out repaired."));
         await _shell.InstallAsync(await _kit.BuildEditAsync(plan.Edit!, File, replace: !isBackup, cancellation), notes);
     });
 }
@@ -188,21 +192,24 @@ public sealed partial class InstallationItem(IShell shell, IModKit kit, string p
     /// <summary>Os mods que ela pôs no jogo.</summary>
     internal IEnumerable<string> Mods => Copies.Select(s => s.Mod).Distinct();
 
-    internal string Done => $"{(IsInterrupted ? "a instalação começou" : "instalado")} em {record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}";
+    internal string Done => IsInterrupted ? Tr($"the installation started on {record.StartedAt.ToLocalTime():g}") : Tr($"installed on {record.StartedAt.ToLocalTime():g}");
 
-    /// <summary>O que ela tirou. Um mod com o mesmo arquivo de um dos que entraram é outra versão dele, e teria o mesmo nome.</summary>
-    internal string Left
+    /// <summary>
+    /// Junta ao texto o que ela tirou. Um mod com o mesmo arquivo de um dos que entraram é outra versão dele, e teria o mesmo
+    /// nome.
+    /// </summary>
+    internal string WithLeft(string text)
     {
-        get
-        {
-            var files = Mods.Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var others = record.Disabled.Where(id => !files.Contains(Path.GetFileName(id))).ToList();
-            return (others.Count < record.Disabled.Count ? ", no lugar de outra versão" : "") + (others.Count == 0 ? "" : $" · tirou {string.Join(", ", kit.Names.ListOf(others))}");
-        }
+        var files = Mods.Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var others = record.Disabled.Where(id => !files.Contains(Path.GetFileName(id))).ToList();
+        if (others.Count < record.Disabled.Count) text = Tr($"{text}, in place of another version");
+        return others.Count == 0 ? text : Tr($"{text} · took out {string.Join(", ", kit.Names.ListOf(others))}");
     }
 
     /// <summary>Quando ela não é a última do pacote.</summary>
-    public string Text => $"Antes, {Done}{(IsInterrupted ? " e foi interrompida" : "")}{Left}";
+    public string Text => WithLeft(IsInterrupted
+        ? Tr($"Before that, the installation started on {record.StartedAt.ToLocalTime():g} and was interrupted")
+        : Tr($"Before that, installed on {record.StartedAt.ToLocalTime():g}"));
 
     [RelayCommand]
     private Task UndoAsync() => shell.RollbackAsync(path);
@@ -222,11 +229,11 @@ public sealed partial class InstallationItem(IShell shell, IModKit kit, string p
 /// <summary>Os pacotes gerados e o que o programa instalou, numa lista só.</summary>
 public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
 {
-    public override string Title => "Pacotes";
+    public override string Title => Tr("Packages");
 
     public ObservableCollection<PackageItem> Packages { get; } = [];
 
-    public string FolderText => $"Os pacotes gerados ficam em {Kit.OutputFolder}. Nenhum vai para o jogo sem você ver o que muda e confirmar.";
+    public string FolderText => Tr($"The packages you build are in {Kit.OutputFolder}. None of them goes into the game until you see what changes and confirm.");
 
     [ObservableProperty]
     public partial bool IsEmpty { get; set; }
@@ -247,7 +254,7 @@ public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageV
     [RelayCommand]
     private Task ChangeFolderAsync() => Shell.ChangeOutputFolderAsync();
 
-    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os pacotes…", async cancellation =>
+    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync(Tr("Reading the packages…"), async cancellation =>
     {
         var packages = (await Kit.FindPackagesAsync(cancellation)).ToLookup(p => p.Manifest.Package, StringComparer.OrdinalIgnoreCase);
         // Numa instalação já desfeita não há mais nada a fazer. O registro dela continua guardado: é ele que diz onde há cópias.

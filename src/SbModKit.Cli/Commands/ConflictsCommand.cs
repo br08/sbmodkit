@@ -13,9 +13,9 @@ internal static class ConflictsCommand
 
     public static Command Create()
     {
-        var mods = new Argument<string[]>("mods") { Description = "Mods a comparar, de ~mods ou de LogicMods. Sem isto, todos os que estão ligados.", Arity = ArgumentArity.ZeroOrMore };
-        var all = new Option<bool>("--all") { Description = "Mostra todos os conflitos." };
-        var command = new Command("conflicts", "Mostra o que os mods disputam entre si e o que um merge juntaria sozinho.") { mods, all };
+        var mods = new Argument<string[]>("mods") { Description = Tr("Mods to compare, from ~mods or LogicMods. If none is given, all the active ones."), Arity = ArgumentArity.ZeroOrMore };
+        var all = new Option<bool>("--all") { Description = Tr("Shows all the conflicts.") };
+        var command = new Command("conflicts", Tr("Shows where the mods conflict with each other, and what a merge would combine by itself.")) { mods, all };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var chosen = new List<ModPackage>();
@@ -23,26 +23,29 @@ internal static class ConflictsCommand
             var report = await workspace.FindConflictsAsync(chosen.Count > 0 ? chosen : null, cancellation);
             if (report.Assets.Count == 0)
             {
-                AnsiConsole.MarkupLineInterpolated($"[green]Nenhum arquivo é trazido por mais de um dos {report.Mods.Count} mods comparados.[/]");
+                Say.Line($"[green]None of the files is in more than one of the {report.Mods.Count} mods compared.[/]");
                 return CliContext.Ok;
             }
-            AnsiConsole.MarkupLineInterpolated($"[bold]{MergeReport.Count(report.Assets.Count, "arquivo é trazido", "arquivos são trazidos")} por mais de um mod.[/] Sem merge, só um deles tem efeito em cada arquivo.");
+            Say.Plural(
+                report.Assets.Count, "[bold]{0} file is in more than one mod.[/] Without a merge, only one of them has an effect on it.",
+                "[bold]{0} files are in more than one mod.[/] Without a merge, only one of them has an effect on each file.");
             MergeReport.PrintSummary(report.Assets, report.Mods);
 
             var conflicts = report.Assets.SelectMany(a => a.Outcome.Conflicts).Where(c => c.Path.Export is not null).ToList();
             if (conflicts.Count > 0)
             {
                 AnsiConsole.WriteLine();
-                AnsiConsole.MarkupLine("[bold]Valores em disputa[/]");
+                Say.Line("[bold]Conflicting values[/]");
                 MergeReport.Print(conflicts, parse.GetValue(all) ? int.MaxValue : Limit);
             }
             AnsiConsole.WriteLine();
             var logicMods = report.Mods.Where(m => m.Kind == ModKind.LogicMod).Select(m => m.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (report.Assets.Any(a => a.Mods.Any(logicMods.Contains)))
             {
-                AnsiConsole.MarkupLine("Os mods de LogicMods são carregados pelo UE4SS e não entram em pacotes: só são comparados pelo conteúdo.");
+                Say.Line("The mods in LogicMods are loaded by UE4SS and don't go into packages: only their content is compared.");
             }
-            AnsiConsole.MarkupLineInterpolated($"Para juntar mods num pacote só: [bold]sbmod merge <mods…>[/] (o pacote sai como {PackageName.DefaultMerge}).");
+            var package = PackageName.DefaultMerge;
+            Say.Line($"To merge mods into a single package: [bold]sbmod merge <mods…>[/] (the package comes out as {package}).");
             return CliContext.Ok;
         });
         return command;

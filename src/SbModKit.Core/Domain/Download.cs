@@ -20,7 +20,7 @@ public sealed record ArchivedFile(string Path, long Size, DateTimeOffset? Date)
 /// <param name="Files">Caminhos dentro do arquivo.</param>
 /// <param name="Detail">O que há de incomum nele, como um trio incompleto.</param>
 /// <param name="Config">A configuração e as teclas de um mod do UE4SS; nula nos outros tipos, e num lido antes de o programa as ler.</param>
-public sealed record ArchivedMod(string Id, string Name, ModKind Kind, IReadOnlyList<string> Files, string Fingerprint, string? Detail, ScriptConfig? Config = null);
+public sealed record ArchivedMod(string Id, string Name, ModKind Kind, IReadOnlyList<string> Files, string Fingerprint, Message? Detail, ScriptConfig? Config = null);
 
 /// <summary>O que já se sabe de um arquivo compactado, para não abri-lo de novo.</summary>
 public sealed record ArchiveContent
@@ -31,7 +31,7 @@ public sealed record ArchiveContent
     public IReadOnlyList<ArchivedMod>? Mods { get; init; }
 
     /// <summary>Por que não deu para ler; nulo se deu.</summary>
-    public string? Problem { get; init; }
+    public Message? Problem { get; init; }
 }
 
 /// <summary>Guarda o conteúdo dos arquivos baixados enquanto o tamanho e a data deles não mudarem.</summary>
@@ -68,7 +68,7 @@ public sealed record Download
     public IReadOnlyList<ArchivedFile> Others { get; init; } = [];
 
     /// <summary>Por que não deu para ler; nulo se deu.</summary>
-    public string? Problem { get; init; }
+    public Message? Problem { get; init; }
 
     /// <summary>O que o arquivo é, quando não há nenhum mod nele.</summary>
     public string? Note { get; init; }

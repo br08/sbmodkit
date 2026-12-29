@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
              xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.InstallView"
@@ -20,14 +21,14 @@
         <CheckBox IsChecked="{Binding DeletesPackage}" IsVisible="{Binding CanDeletePackage}">
           <StackPanel Spacing="2">
             <TextBlock Classes="wrap" Text="{Binding DeletePackageText}" />
-            <TextBlock Classes="muted small wrap" Text="Ele não é preciso para desfazer. Apagado, ele some da tela Pacotes, e as escolhas com que foi feito se perdem." />
+            <TextBlock Classes="muted small wrap" Text="{l:Tr 'It isn\'t needed for undoing. Once deleted, it disappears from the Packages screen, and the choices it was made with are lost.'}" />
           </StackPanel>
         </CheckBox>
         <TextBlock Classes="wrap" Text="{Binding PendingText}" IsVisible="{Binding PendingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="warn small" VerticalAlignment="Center" Margin="0,0,16,0" Text="{Binding BackupChoiceText}" IsVisible="{Binding NeedsBackupChoice}" />
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-            <Button Command="{Binding CancelCommand}" IsCancel="True">Agora não</Button>
+            <Button Content="{l:Tr 'Not now'}" Command="{Binding CancelCommand}" IsCancel="True" />
             <Button Classes="accent" Command="{Binding ConfirmCommand}" Content="{Binding Action}" />
           </StackPanel>
         </Grid>
@@ -48,43 +49,43 @@
             <StackPanel Spacing="8">
               <TextBlock Classes="wrap" Text="{Binding BackupOffer}" />
               <StackPanel Orientation="Horizontal" Spacing="16">
-                <Button Command="{Binding ChooseBackupCommand}">Guardar uma cópia em…</Button>
+                <Button Content="{l:Tr 'Save a copy in…'}" Command="{Binding ChooseBackupCommand}" />
                 <CheckBox IsChecked="{Binding AcceptsLoss}"><TextBlock Text="{Binding LossText}" /></CheckBox>
               </StackPanel>
             </StackPanel>
           </Border>
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding OffersQuietly}">
             <TextBlock Classes="wrap" VerticalAlignment="Center" Text="{Binding BackupOffer}" />
-            <Button Grid.Column="1" Classes="quiet" Margin="12,0,0,0" Command="{Binding ChooseBackupCommand}">Guardar uma cópia em…</Button>
+            <Button Content="{l:Tr 'Save a copy in…'}" Grid.Column="1" Classes="quiet" Margin="12,0,0,0" Command="{Binding ChooseBackupCommand}" />
           </Grid>
           <Border Classes="notice" CornerRadius="6" Padding="12,8" IsVisible="{Binding HasBackup}">
             <Grid ColumnDefinitions="*,Auto">
               <SelectableTextBlock Text="{Binding BackupText}" />
-              <Button Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}">Não guardar</Button>
+              <Button Content="{l:Tr 'Don\'t save'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}" />
             </Grid>
           </Border>
           <StackPanel Spacing="6" IsVisible="{Binding ShowsMethods}">
-            <TextBlock Classes="wrap" Text="Como os mods que saem deixam de valer:" />
-            <RadioButton GroupName="metodo" IsChecked="{Binding IsMove}" AutomationProperties.Name="Mover para ~mods_disabled">
+            <TextBlock Classes="wrap" Text="{l:Tr 'How the mods are taken out:'}" />
+            <RadioButton GroupName="metodo" IsChecked="{Binding IsMove}" AutomationProperties.Name="{l:Tr 'Move to ~mods_disabled'}">
               <StackPanel Spacing="2">
-                <TextBlock Text="Mover para ~mods_disabled" />
-                <TextBlock Classes="muted small wrap" Text="Os arquivos ganham .disabled no nome e vão para outra pasta." />
+                <TextBlock Text="{l:Tr 'Move to ~mods_disabled'}" />
+                <TextBlock Classes="muted small wrap" Text="{l:Tr 'The files get .disabled in the name and go to another folder.'}" />
               </StackPanel>
             </RadioButton>
-            <RadioButton GroupName="metodo" IsChecked="{Binding IsRename}" AutomationProperties.Name="Renomear no lugar">
+            <RadioButton GroupName="metodo" IsChecked="{Binding IsRename}" AutomationProperties.Name="{l:Tr 'Rename in place'}">
               <StackPanel Spacing="2">
-                <TextBlock Text="Renomear no lugar" />
-                <TextBlock Classes="muted small wrap" Text="Os arquivos ficam onde estão, com .disabled no fim do nome." />
+                <TextBlock Text="{l:Tr 'Rename in place'}" />
+                <TextBlock Classes="muted small wrap" Text="{l:Tr 'The files stay where they are, with .disabled at the end of the name.'}" />
               </StackPanel>
             </RadioButton>
-            <RadioButton GroupName="metodo" IsChecked="{Binding IsZip}" AutomationProperties.Name="Compactar em zip">
+            <RadioButton GroupName="metodo" IsChecked="{Binding IsZip}" AutomationProperties.Name="{l:Tr 'Compress into a zip'}">
               <StackPanel Spacing="2">
-                <TextBlock Text="Compactar em zip" />
-                <TextBlock Classes="muted small wrap" Text="Cada mod vira um zip na pasta dele. Os originais só saem depois que o zip é relido e conferido." />
+                <TextBlock Text="{l:Tr 'Compress into a zip'}" />
+                <TextBlock Classes="muted small wrap" Text="{l:Tr 'Each mod becomes a zip in its folder. The originals are only removed once the zip is read back and checked.'}" />
               </StackPanel>
             </RadioButton>
           </StackPanel>
-          <TextBlock Classes="wrap" Text="O que muda na pasta do jogo:" />
+          <TextBlock Classes="wrap" Text="{l:Tr 'What changes in the game folder:'}" />
           <ItemsControl ItemsSource="{Binding Lines}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:InstallLine">

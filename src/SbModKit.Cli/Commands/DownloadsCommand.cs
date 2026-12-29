@@ -11,21 +11,21 @@ internal static class DownloadsCommand
 {
     private const int Limit = 6;
 
-    private static readonly (DownloadStatus Status, string Title)[] Sections =
+    private static (DownloadStatus Status, string Title)[] Sections =>
     [
-        (DownloadStatus.Installed, "Instalados"),
-        (DownloadStatus.Partial, "Instalados em parte, ou com outro conteúdo"),
-        (DownloadStatus.Absent, "Não instalados"),
-        (DownloadStatus.NoMods, "Sem nenhum mod"),
-        (DownloadStatus.Unreadable, "Que não deu para ler"),
+        (DownloadStatus.Installed, Tr("Installed")),
+        (DownloadStatus.Partial, Tr("Partly installed, or with other content")),
+        (DownloadStatus.Absent, Tr("Not installed")),
+        (DownloadStatus.NoMods, Tr("No mods")),
+        (DownloadStatus.Unreadable, Tr("Couldn't be read")),
     ];
 
     public static Command Create()
     {
-        var query = new Argument<string?>("arquivo") { Description = "O nome de um arquivo baixado, da página dele no Nexus ou de um mod que está dentro dele, ou um trecho: mostra cada mod do arquivo. Sem isto, lista todos.", Arity = ArgumentArity.ZeroOrOne };
-        var all = new Option<bool>("--all") { Description = "Mostra todos os assets e todas as configurações de cada mod." };
-        var json = new Option<bool>("--json") { Description = "Imprime tudo em JSON." };
-        var command = new Command("downloads", "O que há nos arquivos baixados (zip, 7z e rar), antes de instalar: os mods de cada um, se já estão instalados e com que mods disputariam arquivos ou teclas. Só lê.") { query, all, json };
+        var query = new Argument<string?>(Tr("file")) { Description = Tr("Name of a downloaded file, of its page on Nexus or of a mod inside it, or part of the name: shows each mod in the file. Without it, lists them all."), Arity = ArgumentArity.ZeroOrOne };
+        var all = new Option<bool>("--all") { Description = Tr("Shows all the assets and all the settings of each mod.") };
+        var json = new Option<bool>("--json") { Description = Tr("Prints everything in JSON.") };
+        var command = new Command("downloads", Tr("What's in the downloaded files (zip, 7z and rar), before installing: the mods in each one, whether they're already installed, and which mods they'd share files or keys with. Only reads.")) { query, all, json };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var report = await workspace.ScanDownloadsAsync(cancellation: cancellation);
@@ -58,9 +58,9 @@ internal static class DownloadsCommand
         {
             var found = report.Downloads.Where(d => match(d.Download)).ToList();
             if (found.Count == 1) return found[0];
-            if (found.Count > 1) throw new WorkspaceException($"\"{text}\" corresponde a mais de um arquivo:\n" + string.Join('\n', found.Select(d => "  " + Path.GetFileName(d.Download.File))));
+            if (found.Count > 1) throw new WorkspaceException(Tr($"\"{text}\" matches more than one file:\n") + string.Join('\n', found.Select(d => "  " + Path.GetFileName(d.Download.File))));
         }
-        throw new WorkspaceException($"Nenhum arquivo em {report.Folder}, nem mod dentro de um deles, corresponde a \"{text}\".");
+        throw new WorkspaceException(Tr($"No file in {report.Folder}, and no mod inside one of them, matches \"{text}\"."));
     }
 
     internal static object ToJson(DownloadReport report, IReadOnlyList<InspectedDownload> downloads) => new
@@ -102,7 +102,7 @@ internal static class DownloadsCommand
 
     private static void PrintAll(DownloadReport report)
     {
-        AnsiConsole.MarkupLineInterpolated($"[bold]{MergeReport.Count(report.Downloads.Count, "arquivo baixado", "arquivos baixados")}[/] em {report.Folder} ({DownloadText.SizeOf(report.Downloads.Sum(d => d.Download.Size))})");
+        Say.Plural(report.Downloads.Count, "[bold]{0} downloaded file[/] in {1} ({2})", "[bold]{0} downloaded files[/] in {1} ({2})", report.Folder, DownloadText.SizeOf(report.Downloads.Sum(d => d.Download.Size)));
         foreach (var (status, title) in Sections)
         {
             var found = report.Downloads.Where(d => d.Status == status).ToList();
@@ -114,10 +114,10 @@ internal static class DownloadsCommand
         if (report.Ignored.Count > 0)
         {
             AnsiConsole.WriteLine();
-            AnsiConsole.MarkupLineInterpolated($"[bold]Não olhei[/], porque não são zip, 7z nem rar: {string.Join(", ", report.Ignored)}");
+            Say.Line($"[bold]Not checked[/], because they aren't zip, 7z or rar: {string.Join(", ", report.Ignored)}");
         }
         AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine("Para ver um deles por dentro: [bold]sbmod downloads <nome do arquivo ou do mod>[/]");
+        Say.Line("To see inside one of them: [bold]sbmod downloads <name of the file or of the mod>[/]");
     }
 
     private static void PrintLine(InspectedDownload inspected)
@@ -129,8 +129,8 @@ internal static class DownloadsCommand
         if (inspected.Mods.Count > 0) notes.Add(DownloadText.ContentsOf(inspected));
         // Numa seção de "todos" ou "nenhum", a situação já está no título, a não ser que haja um desligado.
         if (inspected.Status == DownloadStatus.Partial || inspected.Mods.Any(m => m.State is InstallState.Disabled or InstallState.OtherSettings)) notes.Add(DownloadText.StateOf(inspected));
-        if (inspected.Rivals.Count > 0) notes.Add($"arquivos em comum com {DownloadText.NamesOf(inspected.Rivals)}");
-        if (inspected.SharedKeys.Count > 0) notes.Add($"teclas em comum com {DownloadText.NamesOf([.. inspected.SharedKeys.Select(s => new SharedFiles(s.Mod, 1)).DistinctBy(s => s.Mod.Id)])}");
+        if (inspected.Rivals.Count > 0) notes.Add(Tr($"files in common with {DownloadText.NamesOf(inspected.Rivals)}"));
+        if (inspected.SharedKeys.Count > 0) notes.Add(Tr($"keys in common with {DownloadText.NamesOf([.. inspected.SharedKeys.Select(s => new SharedFiles(s.Mod, 1)).DistinctBy(s => s.Mod.Id)])}"));
         AnsiConsole.MarkupLine($"  {Markup.Escape(download.Title)}{(notes.Count > 0 ? $" [grey]({Markup.Escape(string.Join("; ", notes))})[/]" : "")}{((download.Problem ?? download.Note) is { } reason ? $": {Markup.Escape(reason)}" : "")}");
     }
 
@@ -141,30 +141,29 @@ internal static class DownloadsCommand
         if (download.Archive.PageName is { } page) AnsiConsole.MarkupLineInterpolated($"{page}");
         CliContext.WriteUnwrapped(download.File);
         var facts = new List<string> { DownloadText.SizeOf(download.Size) };
-        if (download.Archive.PublishedAt is { } date) facts.Add($"publicado em {date:yyyy-MM-dd}");
-        if (download.Archive.NexusId is { } id) facts.Add($"mod {id} do Nexus");
+        if (download.Archive.PublishedAt is { } date) facts.Add(Tr($"published on {date:yyyy-MM-dd}"));
+        if (download.Archive.NexusId is { } id) facts.Add(Tr($"mod {id} on Nexus"));
         AnsiConsole.MarkupLineInterpolated($"[grey]{string.Join(", ", facts)}[/]");
-        if (download.Problem is { } problem) AnsiConsole.MarkupLineInterpolated($"[red]Não deu para ler:[/] {problem}");
-        if (download.Note is { } note) AnsiConsole.MarkupLineInterpolated($"Não traz nenhum mod: {note}");
+        if (download.Problem is { } problem) Say.Line($"[red]Couldn't be read:[/] {problem}");
+        if (download.Note is { } note) Say.Line($"It has no mods: {note}");
 
         foreach (var mod in inspected.Mods) PrintMod(mod, limit);
 
         if (download.Others.Count > 0)
         {
             AnsiConsole.WriteLine();
-            AnsiConsole.MarkupLine(inspected.Mods.Count == 0
-                ? $"[bold]{MergeReport.Count(download.Others.Count, "arquivo", "arquivos")}[/] dentro:"
-                : $"[bold]{MergeReport.Count(download.Others.Count, "outro arquivo", "outros arquivos")}[/] que não {(download.Others.Count == 1 ? "é" : "são")} parte de nenhum mod:");
+            if (inspected.Mods.Count == 0) Say.Plural(download.Others.Count, "[bold]{0} file[/] inside:", "[bold]{0} files[/] inside:");
+            else Say.Plural(download.Others.Count, "[bold]{0} other file[/] that isn't part of any mod:", "[bold]{0} other files[/] that aren't part of any mod:");
             foreach (var other in download.Others.Take(limit)) AnsiConsole.MarkupLineInterpolated($"  {other.Path} [grey]({DownloadText.SizeOf(other.Size)})[/]");
-            if (download.Others.Count > limit) AnsiConsole.MarkupLineInterpolated($"  [grey]… e mais {download.Others.Count - limit}[/]");
-            if (inspected.Mods.Count > 0 && download.Others.FirstOrDefault(o => o.IsArchive) is { } inner) AnsiConsole.MarkupLineInterpolated($"  [red]![/] {inner.Name} é outro arquivo compactado, e não olhei o que há dentro dele. Extraia-o para a pasta de downloads para ver.");
+            if (download.Others.Count > limit) Say.Line($"  [grey]… and {download.Others.Count - limit} more[/]");
+            if (inspected.Mods.Count > 0 && download.Others.FirstOrDefault(o => o.IsArchive) is { } inner) Say.Line($"  [red]![/] {inner.Name} is another compressed file, and what's inside it wasn't checked. Extract it to the downloads folder to see it.");
         }
 
         PrintHowToInstall(inspected);
         var paks = download.Mods.Where(m => m.IsMergeable || m.Kind == ModKind.LogicMod).ToList();
         if (paks.Find(m => m.IsMergeable) is not { } example) return;
         AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine(paks.Count == 1 ? "Para ver o que ele muda no jogo:" : "Para ver o que um deles muda no jogo, ponha o nome dele no fim do caminho:");
+        AnsiConsole.MarkupLine(Plural(paks.Count, "To see what it changes in the game:", "To see what one of them changes in the game, put its name at the end of the path:"));
         // Dois mods de pastas diferentes podem ter o mesmo nome; aí só o caminho os distingue.
         var name = paks.Count(m => m.Name.Equals(example.Name, StringComparison.OrdinalIgnoreCase)) == 1 ? example.Name : example.Id;
         CliContext.WriteUnwrapped($"  sbmod diff \"{download.File}{(paks.Count == 1 ? "" : $"/{name}")}\"");
@@ -175,7 +174,7 @@ internal static class DownloadsCommand
         var possible = inspected.Mods.Where(m => m.Obstacle is null).ToList();
         if (possible.Count == 0) return;
         AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine(inspected.Mods.Count == 1 ? "Para instalá-lo:" : possible.Count == 1 ? "Para instalar o que falta:" : "Para instalar um deles; com --all, todos os que faltam:");
+        AnsiConsole.MarkupLine(inspected.Mods.Count == 1 ? Tr("To install it:") : Plural(possible.Count, "To install what's missing:", "To install one of them; with --all, all the missing ones:"));
         // Dois mods de pastas diferentes podem ter o mesmo nome; aí só o caminho os distingue.
         var name = inspected.Mods.Count(m => m.Mod.Name.Equals(possible[0].Mod.Name, StringComparison.OrdinalIgnoreCase)) == 1 ? possible[0].Mod.Name : possible[0].Mod.Id;
         CliContext.WriteUnwrapped($"  sbmod install \"{inspected.Download.File}\"{(inspected.Mods.Count == 1 ? "" : $" --mod \"{name}\"")}");
@@ -186,24 +185,26 @@ internal static class DownloadsCommand
         var mod = inspected.Mod;
         var notes = new List<string> { DownloadText.KindOf(mod.Kind) };
         if (mod.Detail is { } detail) notes.Add(detail);
-        if (mod.Assets.Count > 0) notes.Add(MergeReport.Count(mod.Assets.Count, "asset", "assets"));
-        else if (mod.Files.Count > 1) notes.Add(MergeReport.Count(mod.Files.Count, "arquivo", "arquivos"));
-        if (inspected.Installed is { } installed && !installed.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase)) notes.Add($"na instalação, {installed.Id}");
+        if (mod.Assets.Count > 0) notes.Add(Plural(mod.Assets.Count, "{0} asset", "{0} assets"));
+        else if (mod.Files.Count > 1) notes.Add(Plural(mod.Files.Count, "{0} file", "{0} files"));
+        if (inspected.Installed is { } installed && !installed.Id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase)) notes.Add(Tr($"installed as {installed.Id}"));
         AnsiConsole.WriteLine();
         var color = inspected.State switch { InstallState.Installed => "green", InstallState.Absent => "grey", _ => "yellow" };
         AnsiConsole.MarkupLine($"{Markup.Escape(mod.Id)} [{color}]{DownloadText.StateOf(inspected.State)}[/] [grey]({Markup.Escape(string.Join("; ", notes))})[/]");
-        if (inspected is { State: not (InstallState.Installed or InstallState.OtherSettings), Obstacle: { } obstacle }) AnsiConsole.MarkupLineInterpolated($"  O {mod.Name} {obstacle}");
-        foreach (var asset in mod.Assets.OrderBy(a => a.GamePath, StringComparer.OrdinalIgnoreCase).Take(limit)) AnsiConsole.MarkupLineInterpolated($"  {asset.GamePath} [grey]{asset.AssetClass}{(asset.ClassIsGuess ? " (pelo nome)" : "")}[/]");
-        if (mod.Assets.Count > limit) AnsiConsole.MarkupLineInterpolated($"  [grey]… e mais {mod.Assets.Count - limit}[/]");
-        foreach (var rival in inspected.Rivals) AnsiConsole.MarkupLineInterpolated($"  [yellow]![/] {MergeReport.Count(rival.Count, "arquivo", "arquivos")} em comum com {rival.Mod.Id}, que está ligado");
+        if (inspected is { State: not (InstallState.Installed or InstallState.OtherSettings), Obstacle: { } obstacle }) AnsiConsole.MarkupLineInterpolated($"  {obstacle}");
+        foreach (var asset in mod.Assets.OrderBy(a => a.GamePath, StringComparer.OrdinalIgnoreCase).Take(limit)) AnsiConsole.MarkupLineInterpolated($"  {asset.GamePath} [grey]{AssetClassText.Of(asset.AssetClass, asset.ClassIsGuess)}[/]");
+        if (mod.Assets.Count > limit) Say.Line($"  [grey]… and {mod.Assets.Count - limit} more[/]");
+        foreach (var rival in inspected.Rivals) Say.Plural(rival.Count, "  [yellow]![/] {0} file in common with {1}, which is on", "  [yellow]![/] {0} files in common with {1}, which is on", rival.Mod.Id);
         if (inspected.State == InstallState.OtherSettings)
         {
-            AnsiConsole.MarkupLineInterpolated($"  O {inspected.Installed!.Id} instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}.");
+            Say.Line($"  The installed {inspected.Installed!.Id} has the same files; {ScriptText.ChangesOf(inspected.Changes)}.");
             foreach (var change in inspected.Changes) AnsiConsole.MarkupLineInterpolated($"    {change.Setting.File}: {change.Text}");
-            AnsiConsole.MarkupLine("  [grey]Não dá para instalar por cima: esses valores seriam trocados pelos do download.[/]");
+            Say.Line("  [grey]It can't be installed over it: these values would be replaced by the ones in the download.[/]");
         }
         if (mod.Config is { } config) ScanCommand.PrintConfig(config, "  ", limit);
-        foreach (var shared in inspected.SharedKeys) AnsiConsole.MarkupLineInterpolated($"  [yellow]![/] A tecla {ScriptText.SharedOf(shared)}");
-        if (inspected.Siblings.Count > 0) AnsiConsole.MarkupLineInterpolated($"  [grey]Neste download, {DownloadText.NamesOf(inspected.Siblings, samePage: true)} também {(inspected.Siblings.Count == 1 ? "traz" : "trazem")} arquivos dele.[/]");
+        foreach (var shared in inspected.SharedKeys) Say.Line($"  [yellow]![/] The key {ScriptText.SharedOf(shared)}");
+        if (inspected.Siblings.Count == 0) return;
+        Say.Plural(
+            inspected.Siblings.Count, "  [grey]In this download, {1} also has some of its files.[/]", "  [grey]In this download, {1} also have some of its files.[/]", DownloadText.NamesOf(inspected.Siblings, samePage: true));
     }
 }

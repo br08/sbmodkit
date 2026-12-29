@@ -7,7 +7,7 @@ namespace SbModKit.Scanner;
 /// <summary>Um mod achado num download só pelos nomes e pelas pastas, antes de alguém ler o conteúdo.</summary>
 /// <param name="Id">O caminho dele dentro do arquivo, sem extensão.</param>
 /// <param name="Folder">A pasta dele, com a barra no fim; vazia se ele está na raiz.</param>
-internal sealed record FoundMod(string Id, string Name, ModKind Kind, string Folder, IReadOnlyList<ArchivedFile> Files, string? Detail = null);
+internal sealed record FoundMod(string Id, string Name, ModKind Kind, string Folder, IReadOnlyList<ArchivedFile> Files, Message? Detail = null);
 
 /// <summary>
 /// Separa os arquivos de um download em mods, pelos mesmos sinais que valem na instalação: o trio em pak, o script do
@@ -66,18 +66,18 @@ internal static partial class ArchivedModFinder
     /// <summary>O que é um download em que não há nenhum mod, para completar "Não traz nenhum mod: …".</summary>
     public static string DescribeOther(IReadOnlyList<ArchivedFile> files)
     {
-        if (files.Count == 0) return "não há nenhum arquivo dentro.";
+        if (files.Count == 0) return Tr("it has no files inside.");
         // O programa principal costuma estar na raiz; os que ele usa, nas subpastas.
-        if (files.Where(f => IsExtension(f.Name, ".exe")).MinBy(f => f.Path.Count(c => c == '/')) is { } program) return $"é um programa ({program.Name}).";
-        if (files.FirstOrDefault(f => f.IsArchive) is { } inner) return $"só há outro arquivo compactado dentro ({inner.Name}). Extraia-o para a pasta de downloads para ver o que há nele.";
-        if (files.FirstOrDefault(f => EngineSettings.Contains(f.Name, StringComparer.OrdinalIgnoreCase)) is { } settings) return $"são configurações do jogo ({settings.Name}), que não dá para instalar por aqui.";
-        if (files.Any(f => GamePath.IsAssetFile(f.Name))) return "são assets soltos, que o jogo só lê dentro de um pak.";
+        if (files.Where(f => IsExtension(f.Name, ".exe")).MinBy(f => f.Path.Count(c => c == '/')) is { } program) return Tr($"it's a program ({program.Name}).");
+        if (files.FirstOrDefault(f => f.IsArchive) is { } inner) return Tr($"it only has another compressed file inside ({inner.Name}). Extract that one to the downloads folder to see what it has.");
+        if (files.FirstOrDefault(f => EngineSettings.Contains(f.Name, StringComparer.OrdinalIgnoreCase)) is { } settings) return Tr($"it's game settings ({settings.Name}), which can't be installed from here.");
+        if (files.Any(f => GamePath.IsAssetFile(f.Name))) return Tr("it's loose assets, which the game only reads inside a pak.");
         if (files.All(f => Download.IsDocument(f.Name)))
         {
-            return files.Count == 1 ? $"só há um arquivo de texto ou imagem ({files[0].Name})." : "só há textos e imagens.";
+            return files.Count == 1 ? Tr($"it only has a text or image file ({files[0].Name}).") : Tr("it only has text and image files.");
         }
         var types = files.GroupBy(f => Path.GetExtension(f.Name).ToLowerInvariant()).Where(g => g.Key.Length > 1).OrderByDescending(g => g.Count()).Take(3).Select(g => g.Key);
-        return $"não reconheci nenhum nos {files.Count} arquivos dele ({string.Join(", ", types)}).";
+        return Tr($"couldn't recognize any of its {files.Count} files ({string.Join(", ", types)}).");
     }
 
     /// <summary>

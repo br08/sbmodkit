@@ -10,17 +10,17 @@ internal static class UnmergeCommand
 {
     public static Command Create()
     {
-        var package = new Argument<string>("pacote") { Description = "Pacote feito pelo merge: o nome, um trecho dele ou o caminho do .pak." };
-        var command = new Command("unmerge", "Desfaz a junção de um pacote: ele é desligado, e os mods de que foi feito são ligados de volta. Mostra o plano e pede confirmação.") { package, Confirmation.Option };
+        var package = new Argument<string>(Tr("package")) { Description = Tr("Package made by a merge: its name, a part of it or the path of its .pak.") };
+        var command = new Command("unmerge", Tr("Undoes the merge of a package: it's turned off, and the mods it was made from are turned back on. Shows the plan and asks for confirmation.")) { package, Confirmation.Option };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var mod = await workspace.FindToToggleAsync(parse.GetRequiredValue(package), isOn: false, cancellation);
             if (mod.GeneratedAs == PackageKind.Merge)
             {
-                AnsiConsole.MarkupLineInterpolated($"[bold]{mod.Label}[/] junta:");
+                Say.Line($"[bold]{mod.Label}[/] merges:");
                 foreach (var source in PackageSource.Find(mod, (await workspace.ScanAsync(cancellation: cancellation)).Mods))
                 {
-                    AnsiConsole.MarkupLineInterpolated($"  {source.Mod?.Label ?? workspace.Names.Of(source.Input.Mod)} [grey]({(source.Mod is null ? "não está mais no jogo" : source.Mod.Enabled ? "ligado" : "desligado")})[/]");
+                    AnsiConsole.MarkupLineInterpolated($"  {source.Mod?.Label ?? workspace.Names.Of(source.Input.Mod)} [grey]({(source.Mod is null ? Tr("no longer in the game") : source.Mod.Enabled ? Tr("on") : Tr("off"))})[/]");
                 }
                 AnsiConsole.WriteLine();
             }
@@ -28,7 +28,7 @@ internal static class UnmergeCommand
             var plan = preview.Plan;
             if (plan.Steps.Count == 0)
             {
-                AnsiConsole.MarkupLine("Não há nada a mudar: a junção já está desfeita.");
+                Say.Line("There's nothing to change: the merge is already undone.");
                 return CliContext.Ok;
             }
             AnsiConsole.MarkupLineInterpolated($"[bold]{UnmergeText.ToDo(preview.Unmerged!, workspace.Names)}[/]:");
@@ -37,7 +37,7 @@ internal static class UnmergeCommand
             if (!await Confirmation.IsGivenAsync(parse, plan.Code, UnmergeText.Promise, cancellation)) return CliContext.NeedsDecision;
 
             workspace.Profiles.Execute(preview, plan.Code);
-            AnsiConsole.MarkupLineInterpolated($"[green]Feito.[/] {UnmergeText.Done(preview, workspace.Names)}. Para voltar atrás:");
+            Say.Line($"[green]Done.[/] {UnmergeText.Done(preview, workspace.Names)}. To go back:");
             CliContext.WriteUnwrapped("  sbmod profile undo");
             return CliContext.Ok;
         });

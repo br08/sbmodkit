@@ -19,9 +19,9 @@ public sealed partial class Installer
         EnsureNothingInterrupted();
         if (!mod.CanDelete || !mod.Files.All(f => IsDownloadPlace(f) || GameLayout.IsBelow(game.DisabledMods, f)))
         {
-            throw new InstallException($"Não dá para apagar o {mod.Label} por aqui: ele não está numa das pastas de mods, ou faz parte do UE4SS ou do CPS, de que outros mods dependem.");
+            throw new InstallException(Tr($"{mod.Label} can't be deleted here: it isn't in one of the mod folders, or it's part of UE4SS or CPS, which other mods depend on."));
         }
-        if (!mod.Files.All(File.Exists)) throw new InstallException($"O {mod.Label} não está mais onde estava. Leia os mods de novo.");
+        if (!mod.Files.All(File.Exists)) throw new InstallException(Tr($"{mod.Label} is no longer where it was. Read the mods again."));
 
         var backup = backupFolder is null ? null : BackupDirectory(backupFolder, ModFolder.NameFor(mod.Title));
         var files = FilesLeaving(mod, DisableMethod.Move);
@@ -54,15 +54,15 @@ public sealed partial class Installer
     /// <returns>Os arquivos que o sistema não deixou apagar. Eles ficam com um nome que o jogo não lê.</returns>
     public IReadOnlyList<string> Delete(DeletePlan plan, string confirmation)
     {
-        if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
+        if (confirmation != plan.Code) throw new InstallException(Tr("The confirmation doesn't match this plan. Check the plan and confirm again."));
         EnsureNothingInterrupted();
         if (RunAll(plan.Steps) is ({ } e, var stuck))
         {
-            if (stuck is not null) throw new InstallException($"Não consegui apagar o {plan.Label} ({e.Message}) nem devolver tudo ao lugar ({stuck.Message}). Os arquivos que faltam estão na mesma pasta, com {TempSuffix} no fim do nome.", e);
+            if (stuck is not null) throw new InstallException(Tr($"Couldn't delete {plan.Label} ({e.Message}) or put everything back ({stuck.Message}). The missing files are in the same folder, with {TempSuffix} at the end of the name."), e);
             // A cópia de um script tem subpastas; as de dentro saem primeiro.
             foreach (var folder in plan.Steps.Where(s => s.Kind == StepKind.Copy).Select(s => Path.GetDirectoryName(s.Target)!).Distinct().OrderByDescending(f => f.Length)) RemoveIfEmpty(folder);
             RemoveIfEmpty(plan.BackupDirectory);
-            throw new InstallException($"Não consegui apagar o {plan.Label}, e nada mudou: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
+            throw new InstallException(Tr($"Couldn't delete {plan.Label}, and nothing changed: {e.Message} If the game is open, close it and try again."), e);
         }
         var left = FinishDeletes(plan.Steps);
         RemoveEmptyFolders(plan.EmptyFolders);

@@ -17,7 +17,7 @@ Se bastarem os testes que não usam o jogo, não troque nada: compile e faça s�
 2. Compile com `dotnet build`. Se falhar, pare aqui, antes de mexer nos mods.
 3. Veja se o jogo está fechado: `tasklist.exe | grep -i SB-Win64-Shipping` não pode achar nada. Procure esse nome inteiro, porque `SB` sozinho também acha o `SbModKit.exe`. Se a janela do SBModKit estiver aberta, avise que ela mostra o conjunto antigo até ser recarregada.
 
-Nos comandos abaixo, `sbmod` é `dotnet src/SbModKit.Cli/bin/Debug/net10.0/sbmod.dll`, sempre com `</dev/null`, e `$T` é uma pasta vazia no scratchpad da sessão.
+Nos comandos abaixo, `sbmod` é `SBMODKIT_LANGUAGE=pt-BR dotnet src/SbModKit.Cli/bin/Debug/net10.0/sbmod.dll`, sempre com `</dev/null`, e `$T` é uma pasta vazia no scratchpad da sessão.
 
 O `rodar.py` divide os testes em processos simultâneos. O `conferir.py` soma as partes e vê se algum método de teste ficou de fora. Com tudo certo, os dois saem com 0. Rode-os em segundo plano e, enquanto isso, não compile nada: a memória do WSL é pouca.
 

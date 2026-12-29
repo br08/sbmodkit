@@ -2,6 +2,9 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>sbmod</AssemblyName>
+    <!-- Os títulos da ajuda e os erros de digitação são do System.CommandLine, que os traz em vários idiomas. O primeiro vazio são todos -->
+    <SatelliteResourceLanguages></SatelliteResourceLanguages>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../SbModKit.Workspace/SbModKit.Workspace.csproj" />

@@ -51,7 +51,7 @@ public sealed class DefaultNode : ValueNode
 
     public override bool SameValue(ValueNode? other) => other is DefaultNode;
 
-    protected override void AppendDisplay(StringBuilder sb, int budget) => sb.Append("(padrão da classe)");
+    protected override void AppendDisplay(StringBuilder sb, int budget) => sb.Append(Tr("(class default)"));
 }
 
 public enum ScalarType

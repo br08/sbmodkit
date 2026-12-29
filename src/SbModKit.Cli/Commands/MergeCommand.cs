@@ -10,21 +10,22 @@ internal static class MergeCommand
 {
     public static Command Create()
     {
-        var mods = new Argument<string[]>("mods") { Description = "Mods a juntar: nomes, ou caminhos de um zip, 7z, rar ou .utoc que não estão instalados. Se o arquivo traz mais de um mod, ponha o nome dele no fim: Cabelos.zip/Azul_P.", Arity = ArgumentArity.OneOrMore };
+        var mods = new Argument<string[]>("mods") { Description = Tr("Mods to merge: names, or paths of zip, 7z, rar or .utoc files that aren't installed. If the file has more than one mod, put its name at the end: Hair.zip/Blue_P."), Arity = ArgumentArity.OneOrMore };
+        var standard = PackageName.DefaultMerge;
         var name = new Option<string>("--out")
         {
-            Description = $"Nome do pacote. O padrão, {PackageName.DefaultMerge}, vem antes dos outros mods em ordem alfabética, e por isso o pacote vale nos arquivos que eles também trazem. O pacote aparece no programa com o nome dado; os arquivos levam também o final {PackageName.Suffix}, se faltar.",
-            HelpName = "nome",
-            DefaultValueFactory = _ => PackageName.DefaultMerge,
+            Description = Tr($"Name of the package. The default, {standard}, comes before the other mods in alphabetical order, so the game uses the package for the files that they also have. The package is shown with the given name; its files also get the ending {PackageName.Suffix}, if it's missing."),
+            HelpName = Tr("name"),
+            DefaultValueFactory = _ => standard,
         };
-        var resolutions = new Option<string?>("--resolutions") { Description = "Arquivo com as decisões dos conflitos. Um modelo é gerado quando falta decidir algo.", HelpName = "res.json" };
-        var prefer = new Option<string?>("--prefer") { Description = "Nos conflitos ainda sem decisão, vale este mod.", HelpName = "mod" };
-        var ignore = new Option<string[]>("--ignore-suspect") { Description = "Ignora as mudanças suspeitas deste mod: as que parecem ser só tabela velha e as que citam shows ou arquivos que não existem. Pode repetir.", HelpName = "mod" };
+        var resolutions = new Option<string?>("--resolutions") { Description = Tr("File with the decisions for the conflicts. A template is created when there's something left to decide."), HelpName = "res.json" };
+        var prefer = new Option<string?>("--prefer") { Description = Tr("This mod wins the conflicts that still have no decision."), HelpName = "mod" };
+        var ignore = new Option<string[]>("--ignore-suspect") { Description = Tr("Ignores the suspicious changes of this mod: the ones that seem to be just an old table and the ones that mention shows or files that don't exist. Can be repeated."), HelpName = "mod" };
         var keepBroken = FixReport.CreateOption();
-        var all = new Option<bool>("--all") { Description = "Mostra todos os conflitos." };
-        var dryRun = new Option<bool>("--dry-run") { Description = "Só mostra o que seria feito." };
-        var replace = new Option<bool>("--replace") { Description = "Grava por cima de um pacote com o mesmo nome feito de outros mods, ou de outro tipo, ou de uma cópia que você guardou ali. Sem isto, o comando recusa." };
-        var command = new Command("merge", "Junta vários mods num pacote só, valor a valor. Os mods originais não são tocados.") { mods, name, resolutions, prefer, ignore, keepBroken, all, dryRun, replace };
+        var all = new Option<bool>("--all") { Description = Tr("Shows all the conflicts.") };
+        var dryRun = new Option<bool>("--dry-run") { Description = Tr("Only shows what would be done.") };
+        var replace = new Option<bool>("--replace") { Description = Tr("Writes over a package with the same name made from other mods, or of another type, or over a copy that you saved there. Without it, the command refuses.") };
+        var command = new Command("merge", Tr("Merges several mods into a single package, value by value. The original mods aren't touched.")) { mods, name, resolutions, prefer, ignore, keepBroken, all, dryRun, replace };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var package = parse.GetRequiredValue(name);

@@ -76,7 +76,7 @@ O que não foi medido:
 
 O que o programa faz com isso:
 
-- A tela Arquivos em comum, a lista de mods, o `sbmod scan`, o `sbmod conflicts` e o aviso da instalação dizem qual mod vale em cada arquivo em comum. A lista de mods e o `sbmod scan` apontam os mods que hoje não têm efeito nenhum.
+- A tela Arquivos em Comum, a lista de mods, o `sbmod scan`, o `sbmod conflicts` e o aviso da instalação dizem qual mod vale em cada arquivo em comum. A lista de mods e o `sbmod scan` apontam os mods que hoje não têm efeito nenhum.
 - Nos casos da lista acima, o programa diz que não dá para saber e por quê.
 - O pacote de um merge se chama `00_Merged_P` por padrão. Com `ZZ_` no começo, ele perderia para qualquer outro mod ligado que trouxesse os mesmos arquivos.
 
@@ -84,6 +84,6 @@ O que o programa faz com isso:
 
 Alguns mods, como os do Smooth Combat, trazem cada arquivo duas vezes: no container (`.ucas`) e, em formato legacy, no `.pak`. No teste 8 do [roteiro](../TESTES_NO_JOGO.md), cada cópia da tabela de dicas da tela de carregamento trazia uma dica diferente, e apareceu a do container, a do Modo de Fotografia. É a cópia que o SBModKit lê; a do `.pak` ele ignora quando as duas existem. O trio também carregou com arquivos dentro do `.pak`, que nos paks do teste 1 ia vazio.
 
-O pak do teste, gerado por `sbmod lab copias`, tem o mesmo formato do pak do BetaBurst: versão V8B, montagem em `../../../`, sem compressão nem criptografia. No BetaBurst, em que as duas cópias do show da sequência de estocadas aprimorada são diferentes, vale então a do container.
+O pak do teste, gerado por `sbmod lab copies`, tem o mesmo formato do pak do BetaBurst: versão V8B, montagem em `../../../`, sem compressão nem criptografia. No BetaBurst, em que as duas cópias do show da sequência de estocadas aprimorada são diferentes, vale então a do container.
 
 Nenhum mod instalado traz um pacote só no `.pak`. O único arquivo que existe só no `.pak` é o `DefaultGame.ini` do Fast-Intro, que não é um pacote, então a pergunta não se aplica a ele.

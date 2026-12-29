@@ -42,7 +42,7 @@ public sealed class JsonText
 
     public static JsonText? TryParse(string? text) => TryParse(text, out _);
 
-    public static JsonText? TryParse(string? text, out string? error)
+    public static JsonText? TryParse(string? text, out Message? error)
     {
         error = null;
         if (!LooksLikeJson(text)) return null;
@@ -53,7 +53,7 @@ public sealed class JsonText
         }
         catch (JsonTextException e)
         {
-            error = e.Message;
+            error = e.Reason;
             return null;
         }
     }
@@ -103,7 +103,7 @@ public sealed class JsonText
             var leading = Trivia();
             var root = ParseValue();
             var trailing = Trivia();
-            if (_pos != text.Length) throw Error("há texto sobrando depois do fim do JSON");
+            if (_pos != text.Length) throw Error(Message.Of("there is text left after the end of the JSON"));
             return new JsonText(leading, root, trailing);
         }
 
@@ -131,7 +131,7 @@ public sealed class JsonText
             return new JsonText(leading, list, trailing);
         }
 
-        private JsonTextException Error(string message) => new($"{message} (posição {_pos})");
+        private JsonTextException Error(Message reason) => new(Message.Of($"{reason} (position {_pos})"));
 
         private string Trivia()
         {
@@ -140,7 +140,7 @@ public sealed class JsonText
             return text[start.._pos];
         }
 
-        private char Peek() => _pos < text.Length ? text[_pos] : throw Error("o JSON termina antes da hora");
+        private char Peek() => _pos < text.Length ? text[_pos] : throw Error(Message.Of("the JSON ends too soon"));
 
         private JsonValue ParseValue()
         {
@@ -152,7 +152,7 @@ public sealed class JsonText
                 '"' => ParseString(),
                 '-' or (>= '0' and <= '9') => ParseNumber(),
                 _ when char.IsAsciiLetter(c) => ParseLiteral(),
-                _ => throw Error($"caractere inesperado '{c}'"),
+                _ => throw Error(Message.Of($"unexpected character '{c}'")),
             };
         }
 
@@ -170,11 +170,11 @@ public sealed class JsonText
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             while (true)
             {
-                if (Peek() != '"') throw Error("esperava o nome de um campo entre aspas");
+                if (Peek() != '"') throw Error(Message.Of("expected a field name in quotes"));
                 var key = ParseString();
-                if (!seen.Add(key.Value)) throw Error($"o campo \"{key.Value}\" aparece duas vezes no mesmo objeto");
+                if (!seen.Add(key.Value)) throw Error(Message.Of($"the field \"{key.Value}\" appears twice in the same object"));
                 var beforeColon = Trivia();
-                if (Peek() != ':') throw Error("esperava ':'");
+                if (Peek() != ':') throw Error(Message.Of("expected ':'"));
                 _pos++;
                 var afterColon = Trivia();
                 var value = ParseValue();
@@ -183,7 +183,7 @@ public sealed class JsonText
                 var c = Peek();
                 _pos++;
                 if (c == '}') return result;
-                if (c != ',') throw Error("esperava ',' ou '}'");
+                if (c != ',') throw Error(Message.Of("expected ',' or '}'"));
                 before = Trivia();
             }
         }
@@ -209,7 +209,7 @@ public sealed class JsonText
                 var c = Peek();
                 _pos++;
                 if (c == ']') return result;
-                if (c != ',') throw Error("esperava ',' ou ']'");
+                if (c != ',') throw Error(Message.Of("expected ',' or ']'"));
                 before = Trivia();
             }
         }
@@ -242,12 +242,12 @@ public sealed class JsonText
                         if (_pos + 4 > text.Length
                             || !ushort.TryParse(text.AsSpan(_pos, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code))
                         {
-                            throw Error("escape \\u inválido");
+                            throw Error(Message.Of("invalid escape \\u"));
                         }
                         sb.Append((char)code);
                         _pos += 4;
                         break;
-                    default: throw Error($"escape inválido '\\{escape}'");
+                    default: throw Error(Message.Of($"invalid escape '\\{escape}'"));
                 }
             }
         }
@@ -256,17 +256,17 @@ public sealed class JsonText
         {
             var start = _pos;
             if (Peek() == '-') _pos++;
-            if (Digits() == 0) throw Error("número inválido");
+            if (Digits() == 0) throw Error(Message.Of("invalid number"));
             if (_pos < text.Length && text[_pos] == '.')
             {
                 _pos++;
-                if (Digits() == 0) throw Error("número inválido");
+                if (Digits() == 0) throw Error(Message.Of("invalid number"));
             }
             if (_pos < text.Length && text[_pos] is 'e' or 'E')
             {
                 _pos++;
                 if (_pos < text.Length && text[_pos] is '+' or '-') _pos++;
-                if (Digits() == 0) throw Error("número inválido");
+                if (Digits() == 0) throw Error(Message.Of("invalid number"));
             }
             var raw = text[start.._pos];
             return new JsonScalar(JsonScalarKind.Number, raw, raw);
@@ -288,12 +288,16 @@ public sealed class JsonText
             if (raw.Equals("false", StringComparison.OrdinalIgnoreCase)) return new JsonScalar(JsonScalarKind.Bool, raw, "false");
             if (raw.Equals("null", StringComparison.OrdinalIgnoreCase)) return new JsonScalar(JsonScalarKind.Null, raw, "null");
             _pos = start;
-            throw Error($"literal desconhecido \"{raw}\"");
+            throw Error(Message.Of($"unknown literal \"{raw}\""));
         }
     }
 }
 
-public sealed class JsonTextException(string message) : Exception(message);
+public sealed class JsonTextException(Message reason) : Exception(reason)
+{
+    /// <summary>O que há de errado, num texto que pode ir para o cache.</summary>
+    public Message Reason { get; } = reason;
+}
 
 /// <summary>Nó mutável da árvore sintática; guarda espaços e literais exatamente como estavam.</summary>
 public abstract class JsonValue

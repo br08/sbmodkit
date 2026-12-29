@@ -11,7 +11,7 @@ internal static class FixReport
 {
     public static Option<bool> CreateOption() => new("--keep-broken-json")
     {
-        Description = "Copia como estão no mod as células em que o autor fechou a lista antes da hora, em vez de consertá-las. O jogo descarta essas células inteiras.",
+        Description = Tr("Copies the cells in which the author closed the list too soon as they are in the mod, instead of repairing them. The game discards these whole cells."),
     };
 
     /// <param name="cells">Cada célula, com o ID do mod; sem ele quando só há um mod.</param>
@@ -19,12 +19,12 @@ internal static class FixReport
     {
         var all = cells.ToList();
         if (all.Count == 0) return;
-        AnsiConsole.MarkupLine("Células consertadas (o autor fechou a lista antes da hora, e o jogo descarta uma célula assim inteira):");
+        Say.Line("Repaired cells (the author closed the list too soon, and the game discards the whole cell):");
         foreach (var (mod, cell) in all)
         {
             AnsiConsole.MarkupLineInterpolated($"  [green]*[/] {(mod is null ? "" : $"{ModReference.NameOf(mod)}: ")}{ChangeText.Address(cell.Path)}");
             AnsiConsole.MarkupLineInterpolated($"      {cell.Text}");
         }
-        AnsiConsole.MarkupLine("  [grey]Para copiá-las como estão no mod: --keep-broken-json[/]");
+        Say.Line("  [grey]To copy them as they are in the mod: --keep-broken-json[/]");
     }
 }

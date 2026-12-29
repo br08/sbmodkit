@@ -27,7 +27,7 @@ public sealed class ReferenceGraph(GameBuild build, VanillaPaks vanilla, AssetLo
     public async Task EnsureAsync(CancellationToken cancellation = default)
     {
         if (await store.ContainsAsync(_key, cancellation)) return;
-        notify("Montando o mapa de citações entre as tabelas do jogo (só na primeira vez deste build)…");
+        notify(Tr("Mapping which game tables mention each other (only the first time with this build)…"));
         var index = await vanilla.GetIndexAsync(cancellation);
         var all = index.FindUnder(GamePath.TablesFolder);
         // Guarda todas, e não só as que citam outras: depois de uma atualização, é este o snapshot da versão antiga.

@@ -17,7 +17,7 @@ public static class BuildIdentifier
         var files = Directory.EnumerateFiles(game.Paks, "pakchunk*.utoc")
             .OrderBy(f => Path.GetFileName(f), StringComparer.Ordinal)
             .ToList();
-        if (files.Count == 0) throw new InvalidOperationException($"Não há pakchunk*.utoc em {game.Paks}.");
+        if (files.Count == 0) throw new InvalidOperationException(Tr($"There's no pakchunk*.utoc in {game.Paks}."));
         if (File.Exists(game.Executable)) files.Add(game.Executable);
 
         var text = new StringBuilder();

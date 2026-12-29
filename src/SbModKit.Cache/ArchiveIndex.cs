@@ -7,7 +7,7 @@ namespace SbModKit.Cache;
 public sealed class ArchiveIndex(CacheDatabase database) : IArchiveIndex
 {
     /// <summary>Muda quando o programa passa a ler os arquivos de outro jeito; o que foi guardado antes deixa de valer.</summary>
-    private const int Reader = 1;
+    private const int Reader = 2;
 
     public ArchiveContent? Find(FileInfo file)
     {

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
              xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.ModDetailView"
@@ -23,13 +24,13 @@
     <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12" Container.Name="header" Container.Sizing="Width">
       <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
         <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. -->
-        <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Left" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="Clique duas vezes para renomear" />
+        <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Left" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="{l:Tr 'Double-click to rename'}" />
         <WrapPanel Name="Actions" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
-          <Button Command="{Binding ShowFolderCommand}" IsVisible="{Binding Item.HasFolder}">Abrir a pasta</Button>
-          <Button Command="{Binding DeleteCommand}" IsVisible="{Binding Item.CanDelete}" ToolTip.Tip="Tirar os arquivos deste mod do jogo de vez, depois de confirmar">Apagar…</Button>
-          <Button Command="{Binding TurnOffForGoodCommand}" IsVisible="{Binding Item.IsStillLoaded}" ToolTip.Tip="O jogo ainda carrega este mod, mesmo em ~mods_disabled">Desligar de vez…</Button>
-          <ToggleSwitch Name="Power" IsChecked="{Binding IsOn}" IsVisible="{Binding Item.CanToggle}" OnContent="Ligado" OffContent="Desligado" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="Mod ligado" ToolTip.Tip="Ligar ou desligar este mod no jogo, sem apagar nada" />
-          <Button Command="{Binding CloseCommand}" IsVisible="{Binding Item.IsLoose}" ToolTip.Tip="Este mod não está no jogo: ele só foi aberto para ver. O arquivo dele continua onde está.">Tirar da lista</Button>
+          <Button Content="{l:Tr 'Open the folder'}" Command="{Binding ShowFolderCommand}" IsVisible="{Binding Item.HasFolder}" />
+          <Button Content="{l:Tr 'Delete…'}" Command="{Binding DeleteCommand}" IsVisible="{Binding Item.CanDelete}" ToolTip.Tip="{l:Tr 'Take this mod\'s files out of the game for good, after confirming'}" />
+          <Button Content="{l:Tr 'Turn off for good…'}" Command="{Binding TurnOffForGoodCommand}" IsVisible="{Binding Item.IsStillLoaded}" ToolTip.Tip="{l:Tr 'The game still loads this mod, even in ~mods_disabled'}" />
+          <ToggleSwitch Name="Power" IsChecked="{Binding IsOn}" IsVisible="{Binding Item.CanToggle}" OnContent="{l:Tr 'On##switch'}" OffContent="{l:Tr 'Off##switch'}" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="{l:Tr 'Mod on'}" ToolTip.Tip="{l:Tr 'Turn this mod on or off in the game, without deleting anything'}" />
+          <Button Content="{l:Tr 'Remove from the list'}" Command="{Binding CloseCommand}" IsVisible="{Binding Item.IsLoose}" ToolTip.Tip="{l:Tr 'This mod isn\'t in the game: it was only opened to view. Its file stays where it is.'}" />
         </WrapPanel>
       </Grid>
       <SelectableTextBlock Text="{Binding Item.FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -55,14 +56,14 @@
         <TextBlock Classes="wrap" Text="{Binding Summary}" />
         <StackPanel Spacing="4" IsVisible="{Binding HasClash}">
           <TextBlock Classes="warn wrap" Text="{Binding Clash}" />
-          <CheckBox IsChecked="{Binding Replaces}">Substituir o que está lá</CheckBox>
+          <CheckBox Content="{l:Tr 'Replace what\'s there'}" IsChecked="{Binding Replaces}" />
         </StackPanel>
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <TextBlock Classes="muted" Text="Nome do pacote" VerticalAlignment="Center" Margin="0,0,10,0" />
-          <TextBox Grid.Column="1" Text="{Binding PackageName}" ToolTip.Tip="O pacote aparece com este nome no programa e na pasta dele. Os arquivos levam também o final _P: sem ele, o jogo dá preferência aos outros mods." AutomationProperties.Name="Nome do pacote" />
+          <TextBlock Classes="muted" Text="{l:Tr 'Package name'}" VerticalAlignment="Center" Margin="0,0,10,0" />
+          <TextBox Grid.Column="1" Text="{Binding PackageName}" ToolTip.Tip="{l:Tr 'The package and its folder get this name. The files also end in _P: without it, the game prefers the other mods.'}" AutomationProperties.Name="{l:Tr 'Package name'}" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
-            <Button Command="{Binding UndoAllCommand}">Desfazer tudo</Button>
-            <Button Classes="accent" Command="{Binding GenerateCommand}">Gerar pacote</Button>
+            <Button Content="{l:Tr 'Undo everything'}" Command="{Binding UndoAllCommand}" />
+            <Button Content="{l:Tr 'Build package'}" Classes="accent" Command="{Binding GenerateCommand}" />
           </StackPanel>
         </Grid>
       </StackPanel>
@@ -98,7 +99,7 @@
                   <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,0" IsVisible="{Binding UndoText, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Classes="muted small wrap" Text="{Binding UndoText}" VerticalAlignment="Center" />
-                      <Button Grid.Column="1" Margin="12,0,0,0" Command="{Binding $parent[v:ModDetailView].((vm:ModDetailViewModel)DataContext).UndoMergeCommand}" IsVisible="{Binding CanUndo}">Desfazer a junção…</Button>
+                      <Button Content="{l:Tr 'Undo the merge…'}" Grid.Column="1" Margin="12,0,0,0" Command="{Binding $parent[v:ModDetailView].((vm:ModDetailViewModel)DataContext).UndoMergeCommand}" IsVisible="{Binding CanUndo}" />
                     </Grid>
                   </Border>
                 </StackPanel>
@@ -107,7 +108,7 @@
           </ContentControl.ContentTemplate>
         </ContentControl>
         <StackPanel Spacing="8" IsVisible="{Binding IsLoading}">
-          <TextBlock Classes="muted" Text="Comparando com o jogo…" />
+          <TextBlock Classes="muted" Text="{l:Tr 'Comparing with the game…'}" />
           <ProgressBar IsIndeterminate="{Binding IsLoading}" />
         </StackPanel>
         <Border Classes="warning" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -154,8 +155,8 @@
 
         <Border Classes="card" IsVisible="{Binding HasDependents}" Background="{DynamicResource WarnBrush}" BorderThickness="0">
           <StackPanel Spacing="4">
-            <TextBlock Classes="subtitle" Foreground="{DynamicResource WarnTextBrush}" Text="Isso também desfaz" />
-            <TextBlock Classes="warn small" Text="Estas mudanças continuam ligadas, mas não podem ficar sem o que você desligou. Elas não vão para o pacote." />
+            <TextBlock Classes="subtitle" Foreground="{DynamicResource WarnTextBrush}" Text="{l:Tr 'This also undoes'}" />
+            <TextBlock Classes="warn small" Text="{l:Tr 'These changes are still on, but can\'t stay without what you turned off. They don\'t go into the package.'}" />
             <ItemsControl ItemsSource="{Binding Dependents}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
@@ -178,9 +179,9 @@
               <Border Classes="card" Margin="0,0,0,8" Padding="16,10" Opacity="{Binding Opacity}">
                 <StackPanel>
                   <Grid ColumnDefinitions="Auto,*">
-                    <ToggleSwitch IsChecked="{Binding IsOn}" OnContent="Ligado" OffContent="Desligado" VerticalAlignment="Top" Margin="0,-6,16,0" AutomationProperties.Name="{Binding Title}" />
+                    <ToggleSwitch IsChecked="{Binding IsOn}" OnContent="{l:Tr 'On##switch'}" OffContent="{l:Tr 'Off##switch'}" VerticalAlignment="Top" Margin="0,-6,16,0" AutomationProperties.Name="{Binding Title}" />
                     <StackPanel Grid.Column="1" Spacing="4">
-                      <ToggleButton Classes="header" IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="Ver o que este grupo faz">
+                      <ToggleButton Classes="header" IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{l:Tr 'See what this group does'}">
                         <Grid ColumnDefinitions="*,Auto,Auto">
                           <WrapPanel ItemSpacing="10" LineSpacing="4">
                             <TextBlock Classes="subtitle" Text="{Binding Title}" />
@@ -223,11 +224,11 @@
                                   <v:OutlineView DataContext="{Binding Outline}" />
                                   <TextBlock Classes="warn small" Text="{Binding Suspicion}" IsVisible="{Binding Suspicion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="20,0,0,0" />
                                   <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsEditing}" Margin="20,2,0,4">
-                                    <TextBox Text="{Binding Text}" MinWidth="240" AutomationProperties.Name="Valor no pacote" />
-                                    <Button Classes="quiet" Command="{Binding ResetCommand}">Voltar ao valor do mod</Button>
+                                    <TextBox Text="{Binding Text}" MinWidth="240" AutomationProperties.Name="{l:Tr 'Value in the package'}" />
+                                    <Button Content="{l:Tr 'Back to the mod\'s value'}" Classes="quiet" Command="{Binding ResetCommand}" />
                                   </StackPanel>
                                 </StackPanel>
-                                <Button Grid.Column="1" Classes="quiet" Command="{Binding EditCommand}" IsVisible="{Binding ShowEditButton}" VerticalAlignment="Top" Margin="12,0,0,2" Padding="8,1">Trocar valor</Button>
+                                <Button Content="{l:Tr 'Change value'}" Grid.Column="1" Classes="quiet" Command="{Binding EditCommand}" IsVisible="{Binding ShowEditButton}" VerticalAlignment="Top" Margin="12,0,0,2" Padding="8,1" />
                               </Grid>
                             </StackPanel>
                           </DataTemplate>

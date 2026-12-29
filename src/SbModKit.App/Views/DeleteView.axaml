@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
              x:Class="SbModKit.App.Views.DeleteView"
              x:DataType="vm:DeleteViewModel">
@@ -17,10 +18,10 @@
           </ContentControl.ContentTemplate>
         </ContentControl>
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Classes="warn small" VerticalAlignment="Center" Margin="0,0,16,0" Text="Escolha onde guardar uma cópia, ou marque &quot;Apagar sem guardar&quot;." IsVisible="{Binding NeedsChoice}" />
+          <TextBlock Classes="warn small" VerticalAlignment="Center" Margin="0,0,16,0" Text="{l:Tr 'Choose where to save a copy, or check &quot;Delete without saving a copy&quot;.'}" IsVisible="{Binding NeedsChoice}" />
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-            <Button Command="{Binding CancelCommand}" IsCancel="True">Agora não</Button>
-            <Button Classes="accent" Command="{Binding ConfirmCommand}">Apagar</Button>
+            <Button Content="{l:Tr 'Not now'}" Command="{Binding CancelCommand}" IsCancel="True" />
+            <Button Content="{l:Tr 'Delete'}" Classes="accent" Command="{Binding ConfirmCommand}" />
           </StackPanel>
         </Grid>
       </StackPanel>
@@ -29,17 +30,17 @@
           <TextBlock Classes="wrap" Text="{Binding Text}" />
           <Border Classes="warning" IsVisible="{Binding WarnsLoss}">
             <StackPanel Spacing="8">
-              <TextBlock Classes="wrap" Text="Não achei outra cópia igual deste mod, nem na pasta de downloads nem na dos pacotes. Apagado sem guardar, ele pode se perder de vez." />
+              <TextBlock Classes="wrap" Text="{l:Tr 'Couldn\'t find another identical copy of this mod, in the downloads folder or in the packages folder. Deleted without saving a copy, it may be lost for good.'}" />
               <StackPanel Orientation="Horizontal" Spacing="16">
-                <Button Command="{Binding ChooseBackupCommand}">Guardar uma cópia em…</Button>
-                <CheckBox IsChecked="{Binding AcceptsLoss}">Apagar sem guardar</CheckBox>
+                <Button Content="{l:Tr 'Save a copy in…'}" Command="{Binding ChooseBackupCommand}" />
+                <CheckBox Content="{l:Tr 'Delete without saving a copy'}" IsChecked="{Binding AcceptsLoss}" />
               </StackPanel>
             </StackPanel>
           </Border>
           <Border Classes="notice" CornerRadius="6" Padding="12,8" IsVisible="{Binding CopyText, Converter={x:Static ObjectConverters.IsNotNull}}">
             <Grid ColumnDefinitions="*,Auto">
               <SelectableTextBlock Text="{Binding CopyText}" TextWrapping="Wrap" />
-              <Button Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}" IsVisible="{Binding HasBackup}">Não guardar</Button>
+              <Button Content="{l:Tr 'Don\'t save'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}" IsVisible="{Binding HasBackup}" />
             </Grid>
           </Border>
           <ItemsControl ItemsSource="{Binding Notes}">

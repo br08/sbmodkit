@@ -7,7 +7,7 @@ internal static class ClashText
 {
     /// <summary>O aviso de que gerar o pacote com este nome passaria por cima de outro.</summary>
     /// <param name="names">Como chamar os mods do que está lá.</param>
-    public static string? Of(PackageClash? clash, ModNames names) => clash is null
+    public static Message? Of(PackageClash? clash, ModNames names) => clash is null
         ? null
-        : $"Já existe {clash.Folder}, {clash.Describe(names)}. Gerar este pacote com o mesmo nome passa por cima do que está lá.";
+        : Message.Of($"{clash.Folder} already exists: {clash.Describe(names)}. Building this package with the same name overwrites it.");
 }

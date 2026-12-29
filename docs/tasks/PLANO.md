@@ -334,6 +334,14 @@ Cada fase só termina quando os critérios de aceite passam.
   - **Aceite**: os mods aceitos podem ser editados e juntados, com cada arquivo inteiro no pacote, e no jogo um traje editado aparece como pedido.
 - Medir no jogo o que o teste 1 não cobriu, para o programa dizer qual mod vale também nesses casos: caracteres especiais e acentos, pasta cujo nome é o começo do de outra, número antes do `_P`, pak sem `_P` ou sem container, `LogicMods` contra `~mods` e arquivos do `.pak` fora do container. **Feito** pelo teste 11 ([F0_FERRAMENTAS.md](F0_FERRAMENTAS.md)).
 
+### F10 — Idiomas
+- Spec: os cenários de [Escolher o idioma](../specs/SPEC.md#escolher-o-idioma). O desenho está em [F10_IDIOMAS.md](F10_IDIOMAS.md).
+- Limites: em português, as frases continuam as mesmas. Só passa a sair em português o que ainda estava em inglês, como os títulos da ajuda e os menus do botão direito. O que está gravado em disco (pastas, registros, códigos dos planos) continua como está, para valer nos dois idiomas e com o que já existe.
+- [x] 1. Cenários e testes. Verificação: os testes acusam cada quebra de propósito do que eles conferem
+- [x] 2. Implementação. Verificação: camada 1 da RUBRIC.md
+- [x] 3. Revisão e jogo. Verificação: camadas 2 e 3
+- Medida: 5 tentativas e cerca de 6 horas, em 28 e 29/12/2026. O revisor reprovou os itens 2.1, 2.6 e 2.12 na 1ª e o 2.1 na 2ª, e aprovou a 3ª. Um ajuste depois dela foi reprovado em 2.1, 2.5 e 2.6, e a 5ª passou. A suíte com o jogo passou de primeira: 1258 de 1258, nenhum pulado. Nada aqui depende do jogo aberto, e por isso não há roteiro
+
 ### Pendências
 
 O que falta conferir, e só dá para fazer com o jogo:
@@ -347,7 +355,7 @@ O que falta conferir, e só dá para fazer com o jogo:
 Modelo para a próxima fase, que entra antes das pendências. Marque cada passo quando a verificação dele passar.
 
 ```markdown
-### F10 — Nome da fase
+### F11 — Nome da fase
 - Spec: os cenários de docs/specs/SPEC.md que a fase atende
 - Limites: só o que vale nesta fase e não está no AGENTS.md
 - [ ] 1. Cenários e testes. Verificação: os testes rodam e falham por falta da implementação

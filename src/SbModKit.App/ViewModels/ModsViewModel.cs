@@ -12,9 +12,9 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
 {
     private List<ModItem> _all = [];
 
-    public override string Title => "Mods";
+    public override string Title => Tr("Mods");
 
-    public IReadOnlyList<string> Filters { get; } = ["Todos", "Que mudam tabelas ou shows", "Com arquivos em comum", "Sem efeito hoje", "Com avisos", "Desligados"];
+    public IReadOnlyList<string> Filters => [Tr("All"), Tr("Change tables or shows"), Tr("With files in common"), Tr("No effect now"), Tr("With warnings"), Tr("Off##filter")];
 
     /// <summary>
     /// A aba da lista: 0 mostra os mods em pak de <c>~mods</c>; 1, os Blueprints de <c>LogicMods</c>; e 2, os scripts do
@@ -55,16 +55,16 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
     [ObservableProperty]
     public partial string? FoldersText { get; set; }
 
-    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os mods instalados…", async cancellation =>
+    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync(Tr("Reading the installed mods…"), async cancellation =>
     {
         var inventory = await Kit.ScanAsync(refresh, cancellation);
         Shell.ForgetInstalled(inventory.Mods);
         var overlaps = inventory.Overlaps();
         var shared = overlaps.SelectMany(o => o.ProvidedBy).CountBy(m => m.Id).ToDictionary();
         var losses = LoadOrder.LossesOf(overlaps);
-        var warnings = inventory.Warnings.ToLookup(w => Path.ChangeExtension(w.Subject, null), w => w.Message, StringComparer.OrdinalIgnoreCase);
+        var warnings = inventory.Warnings.ToLookup(w => Path.ChangeExtension(w.Subject, null), w => w.Message.ToString(), StringComparer.OrdinalIgnoreCase);
         var keys = inventory.KeyClashes()
-            .SelectMany(c => c.Mods.Select(m => (m.Id, Text: $"{c.Key.Text} também é usada pelo {string.Join(" e pelo ", c.Mods.Where(o => o.Id != m.Id).Select(o => o.Label))}, que está ligado.")))
+            .SelectMany(c => c.Mods.Select(m => (m.Id, Text: KeyText(c.Key, [.. c.Mods.Where(o => o.Id != m.Id).Select(o => o.Label)]))))
             .ToLookup(x => x.Id, x => x.Text);
         _all =
         [
@@ -75,16 +75,20 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
         ];
         var sharing = _all.Count(m => m.SharedFiles > 0);
         var idle = _all.Count(m => m.HasNoEffect);
-        Summary = Counted.Of(inventory.Mods.Count, "mod", "mods")
-            + (sharing == 0 ? "" : $"; {sharing} trazem arquivos que outro também traz")
-            + (idle == 0 ? "" : $"; {Counted.Of(idle, "não tem efeito hoje", "não têm efeito hoje")}");
+        Summary = string.Join("; ", new[]
+        {
+            Plural(inventory.Mods.Count, "{0} mod", "{0} mods"),
+            sharing == 0 ? null : Plural(sharing, "{0} shares files with another one", "{0} share files with others"),
+            idle == 0 ? null : Plural(idle, "{0} has no effect now", "{0} have no effect now"),
+        }.OfType<string>());
         var misplaced = inventory.Mods.Count(Installer.IsInOtherFolder);
-        FoldersText = misplaced == 0 ? null : $"{Counted.Of(misplaced, "mod está numa pasta", "mods estão em pastas")} com outro nome.";
+        FoldersText = misplaced == 0 ? null : Plural(misplaced, "{0} mod is in a folder with a different name.", "{0} mods are in folders with a different name.");
         if (Detail is { } open)
         {
             // Uma instalação pode ter mudado o mod de pasta, sem mudar o que há nele.
             var now = _all.Where(i => i.Mod.Fingerprint == open.Item.Mod.Fingerprint).OrderByDescending(i => i.Mod.Id == open.Item.Mod.Id).FirstOrDefault();
             if (now is null) Open(null);
+            else if (open.Language != Language.Current) await TranslateAsync(open, now, cancellation);
             else
             {
                 open.Item = now;
@@ -104,13 +108,17 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
     private void Apply()
     {
         var tabs = _all.Where(Matches).ToLookup(TabOf);
-        PaksTab = $"Mods ({tabs[0].Count()})";
-        LogicModsTab = $"Logical Mods ({tabs[1].Count()})";
-        ScriptsTab = $"Scripts e plugins ({tabs[2].Count()})";
+        PaksTab = Tr($"Mods ({tabs[0].Count()})");
+        LogicModsTab = Tr($"Logical Mods ({tabs[1].Count()})");
+        ScriptsTab = Tr($"Scripts and plugins ({tabs[2].Count()})");
         Items.Clear();
         foreach (var item in tabs[Tab]) Items.Add(item);
         Selected = Items.FirstOrDefault(i => i == Detail?.Item);
     }
+
+    /// <summary>"F9 também é usada pelo Azul, que está ligado."</summary>
+    private static string KeyText(ScriptKey key, IReadOnlyList<string> mods) =>
+        Plural(mods.Count, "{1} is also used by {2}, which is on.", "{1} is also used by {2}, which are on.", key.Text, ListOf(mods));
 
     private static int TabOf(ModItem item) => item.Mod.IsMergeable ? 0 : item.Mod.Kind == ModKind.LogicMod ? 1 : 2;
 
@@ -128,6 +136,19 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
         Detail?.Stop();
         Detail = item is null ? null : new ModDetailViewModel(Shell, Kit, item);
         _ = Detail?.LoadAsync();
+    }
+
+    /// <summary>O idioma mudou: o mod aberto é lido de novo, e a edição que estava em andamento continua nele.</summary>
+    private async Task TranslateAsync(ModDetailViewModel open, ModItem item, CancellationToken cancellation)
+    {
+        var detail = new ModDetailViewModel(Shell, Kit, item);
+        using var registration = cancellation.Register(detail.Stop);
+        await detail.LoadAsync();
+        // Se o usuário cancelou, fica na tela o que estava, com a edição; a próxima leitura tenta de novo.
+        cancellation.ThrowIfCancellationRequested();
+        detail.ContinueFrom(open);
+        open.Stop();
+        Detail = detail;
     }
 
     /// <summary>Dá à pasta de cada mod o nome dele, depois de o usuário ver o plano e confirmar.</summary>

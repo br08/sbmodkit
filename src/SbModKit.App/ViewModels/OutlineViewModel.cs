@@ -59,7 +59,7 @@ public sealed partial class OutlineRow(OutlineViewModel owner, OutlineNode node,
     public string Removed => Node.Mark == ChangeKind.Removed ? "− " : "";
 
     /// <summary>O que o sinal quer dizer; nulo se não há sinal.</summary>
-    public string? MarkTip => Node.Mark switch { ChangeKind.Added => "O mod acrescenta", ChangeKind.Removed => "O mod tira", _ => null };
+    public string? MarkTip => Node.Mark switch { ChangeKind.Added => Tr("The mod adds this"), ChangeKind.Removed => Tr("The mod removes this"), _ => null };
 
     public string Key => Node.Key is null ? "" : Node.Key + (Node.Value is not null || (CanOpen && Node.Note is null) ? ": " : "");
 
@@ -71,7 +71,7 @@ public sealed partial class OutlineRow(OutlineViewModel owner, OutlineNode node,
     public string Note => Node switch
     {
         { Note: { } note } => (Node.Key ?? Node.Value) is null ? note : "  " + note,
-        { Value: null } when CanOpen && !IsOpen => Counted.Of(Node.Children.Count, "item", "itens"),
+        { Value: null } when CanOpen && !IsOpen => Plural(Node.Children.Count, "{0} item", "{0} items"),
         _ => "",
     };
 

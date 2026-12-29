@@ -11,6 +11,7 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 - Round-trip sem mudanças deve ser byte a byte idêntico (teste obrigatório).
 - Depois de cada mudança no código, rode `dotnet build` e `dotnet test --no-build --filter "Categoria!=Integração"`.
 - Se o comportamento mudou, atualize na mesma tarefa o documento da parte, em `docs/tasks/`, e, se ele diverge do plano, o [docs/DECISOES.md](docs/DECISOES.md). O README.md é em inglês e só para quem usa o programa: sem documentos internos, nem problemas do jogo ou de outros mods. O resto é em português.
+- Texto que o usuário lê é escrito em inglês dentro de `Tr`, `Plural`, `Say`, `Message.Of` ou `{l:Tr}`, com a tradução em cada arquivo de `translations/`. Como escolher entre eles e as armadilhas: [docs/tasks/F10_IDIOMAS.md](docs/tasks/F10_IDIOMAS.md). O `TranslationTests` confere.
 - Nome de documento `.md` em CAIXA_ALTA, com underscore entre as palavras. O `DocumentationTests` confere.
 - Rascunhos e scripts de uso único ficam em `scratch/`, fora do git.
 
@@ -39,7 +40,7 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 | Arquivo | Para quê |
 |---|---|
 | [docs/specs/SPEC.md](docs/specs/SPEC.md) | O que construir e por quê, com os cenários de aceite e o teste de cada um |
-| [docs/tasks/PLANO.md](docs/tasks/PLANO.md) | Como construir, em fases. Ao lado dele, um documento por parte, de `F0_…` a `F9_…` |
+| [docs/tasks/PLANO.md](docs/tasks/PLANO.md) | Como construir, em fases. Ao lado dele, um documento por parte, de `F0_…` a `F10_…` |
 | [docs/RUBRIC.md](docs/RUBRIC.md) | Critérios de aceite, em sim ou não |
 | [docs/FALHAS.md](docs/FALHAS.md) | Tentativas que falharam e por quê |
 | [docs/DECISOES.md](docs/DECISOES.md) | O que foi decidido e o que mudou em relação ao plano |

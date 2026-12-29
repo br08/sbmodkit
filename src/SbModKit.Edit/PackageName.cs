@@ -21,7 +21,7 @@ public static class PackageName
         name = name.Trim();
         if (name.Length == 0 || name.IndexOfAny([.. "<>:\"/\\|?*", .. Enumerable.Range(0, 32).Select(c => (char)c)]) >= 0)
         {
-            throw new EditException($"\"{name}\" não serve como nome de pacote: use só o nome, sem pasta nem os caracteres < > : \" / \\ | ? *.");
+            throw new EditException(Tr($"\"{name}\" can't be a package name: use only the name, without a folder or the characters < > : \" / \\ | ? *."));
         }
         if (name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase)) name = name[..^Suffix.Length];
         return name + Suffix;

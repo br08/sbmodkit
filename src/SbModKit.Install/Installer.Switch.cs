@@ -85,7 +85,7 @@ public sealed partial class Installer
             steps.AddRange(places.Select(p => new InstallStep(StepKind.Copy, source.Mod, p.Source, p.Target, files[p.Source])));
             switched.Add(new SwitchedMod(source.Mod, SwitchChange.Enters));
         }
-        if (FirstOccupied(steps, present) is { } blocked) throw new InstallException($"Não dá para trocar para o perfil {profile.Name}: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
+        if (FirstOccupied(steps, present) is { } blocked) throw new InstallException(Tr($"Can't switch to the profile {profile.Name}: there's already another file in {blocked.Target}. Move it out of there first."));
 
         var stay = profile.EmptyFolders.Select(f => FullPath(profile, f));
         return new SwitchPlan
@@ -118,10 +118,10 @@ public sealed partial class Installer
     /// <returns>Caminho do registro, com que a troca pode ser desfeita.</returns>
     public string Switch(SwitchPlan plan, string confirmation)
     {
-        if (plan.IsUndo) throw new InvalidOperationException($"Um plano de {nameof(PlanSwitchBack)} é executado por {nameof(SwitchBack)}.");
-        if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
-        if (plan.Steps.Count == 0) throw new InstallException(plan.IsFolders ? "Não há nada a mover: a pasta de cada mod já tem o nome dele." : plan.IsToggle ? "Não há nada a mover: os mods já estão como você pediu." : $"Não há nada a mover: os mods ligados já são os do perfil {plan.Profile}.");
-        var what = plan.IsFolders ? "A mudança do nome das pastas" : plan.IsToggle ? "A mudança dos mods ligados" : "A troca de perfil";
+        if (plan.IsUndo) throw new InvalidOperationException(Tr($"A plan from {nameof(PlanSwitchBack)} is executed by {nameof(SwitchBack)}."));
+        if (confirmation != plan.Code) throw new InstallException(Tr("The confirmation doesn't match this plan. Check the plan and confirm again."));
+        if (plan.Steps.Count == 0) throw new InstallException(plan.IsFolders ? Tr("There's nothing to move: each mod's folder already has its name.") : plan.IsToggle ? Tr("There's nothing to move: the mods are already as you asked.") : Tr($"There's nothing to move: the active mods are already the ones in the profile {plan.Profile}."));
+        var what = plan.IsFolders ? Tr("Changing the folder names") : plan.IsToggle ? Tr("Turning mods on and off") : Tr("Switching profiles");
         var started = DateTimeOffset.Now;
         Directory.CreateDirectory(recordsFolder);
         var path = Free(Path.Combine(recordsFolder, $"{started.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)} {(plan.IsFolders ? "pastas" : plan.IsToggle ? "ligar e desligar" : plan.Profile)}"), SwitchRecord.FileSuffix);
@@ -130,10 +130,10 @@ public sealed partial class Installer
         record.Save(path);
         if (RunAll(plan.Steps) is ({ } e, var stuck))
         {
-            if (stuck is not null) throw new InstallException($"{what} falhou ({e.Message}) e não consegui devolver tudo ao lugar ({stuck.Message}). Feche o jogo e desfaça-a.", e);
+            if (stuck is not null) throw new InstallException(Tr($"{what} failed ({e.Message}), and not everything could be put back ({stuck.Message}). Close the game and undo it."), e);
             (record with { UndoneAt = DateTimeOffset.Now }).Save(path);
             RemoveEmptyFolders(record.CreatedFolders);
-            throw new InstallException($"{what} falhou e foi desfeita: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
+            throw new InstallException(Tr($"{what} failed and was undone: {e.Message} If the game is open, close it and try again."), e);
         }
         RemoveEmptyFolders(plan.EmptyFolders);
         (record with { FinishedAt = DateTimeOffset.Now }).Save(path);
@@ -164,22 +164,23 @@ public sealed partial class Installer
     public SwitchPlan PlanSwitchBack(string recordPath, bool readsArchives = true)
     {
         var record = SwitchRecord.Load(recordPath);
-        if (record.UndoneAt is not null) throw new InstallException($"Esta troca já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
+        if (record.UndoneAt is not null) throw new InstallException(Tr($"This switch was already undone on {record.UndoneAt:yyyy-MM-dd HH:mm}."));
         EnsureNoInterruptedInstall();
         if (LastSwitch()?.Path is { } latest && !Path.GetFullPath(recordPath).Equals(Path.GetFullPath(latest), StringComparison.OrdinalIgnoreCase))
         {
-            throw new InstallException("Só a última mudança dos mods ligados pode ser desfeita. Para voltar a um conjunto mais antigo, troque para o perfil dele.");
+            throw new InstallException(Tr("Only the last change to the active mods can be undone. To go back to an older set, switch to its profile."));
         }
         // Um registro editado à mão não consegue apontar outra pasta.
-        if (record.Steps.Any(s => !IsModFile(s.Target) || !(s.Kind == StepKind.Move ? IsModFile(s.Source) : s.Kind == StepKind.Copy && record.Downloads.Any(d => d.Mod == s.Mod)))) throw new InstallException($"{recordPath} aponta para fora das pastas de mods.");
-        if (CountDone(record) is not { } done) throw new InstallException($"Não dá para desfazer {record.Subject}: os arquivos dos mods mudaram de lugar depois dela. Ligue e desligue os mods que quiser, ou troque de perfil.");
-        if (done == 0) throw new InstallException("Não há nada a desfazer: os arquivos já estão onde estavam.");
+        if (record.Steps.Any(s => !IsModFile(s.Target) || !(s.Kind == StepKind.Move ? IsModFile(s.Source) : s.Kind == StepKind.Copy && record.Downloads.Any(d => d.Mod == s.Mod)))) throw new InstallException(Tr($"{recordPath} points outside the mod folders."));
+        if (CountDone(record) is not { } done) throw new InstallException(Tr($"Can't undo {record.Subject}: the mods' files were moved after it. Turn the mods you want on and off, or switch profiles."));
+        if (done == 0) throw new InstallException(Tr("There's nothing to undo: the files are already where they were."));
         List<InstallStep> steps = [.. record.Steps.Take(done).Reverse().Select(Undoing)];
         var touched = steps.Select(s => s.Mod).ToHashSet(StringComparer.Ordinal);
         var copied = record.Downloads.Where(d => steps.Any(s => s.Kind == StepKind.Delete && s.Mod == d.Mod)).ToList();
         if (copied.DistinctBy(d => d.Archive).FirstOrDefault(d => !(readsArchives ? IsSame(d.Archive, d.ArchiveSha256) : File.Exists(d.Archive))) is { } lost)
         {
-            throw new InstallException($"Não dá para desfazer {record.Subject}: o {lost.Mod[(lost.Mod.LastIndexOf('/') + 1)..]} veio de {lost.Archive}, que não está mais lá como era, e desfazer apagaria do jogo a única cópia dele. Ponha o arquivo de volta{(record.FinishedAt is null ? "" : ", ou troque de perfil: aí o mod vai para ~mods_disabled")}.");
+            var reason = Tr($"Can't undo {record.Subject}: {lost.Mod[(lost.Mod.LastIndexOf('/') + 1)..]} came from {lost.Archive}, which is no longer there as it was, and undoing would delete the only copy of it from the game.");
+            throw new InstallException($"{reason} {(record.FinishedAt is null ? Tr("Put the file back.") : Tr("Put the file back, or switch profiles: then the mod goes to ~mods_disabled."))}");
         }
         return new SwitchPlan
         {
@@ -192,7 +193,7 @@ public sealed partial class Installer
     public void SwitchBack(string recordPath, string confirmation)
     {
         var plan = PlanSwitchBack(recordPath);
-        if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
+        if (confirmation != plan.Code) throw new InstallException(Tr("The confirmation doesn't match this plan. Check the plan and confirm again."));
         var created = FoldersCreatedBy(plan.Steps);
         var record = SwitchRecord.Load(recordPath);
         // Desfeita pela metade, a troca fica como uma que parou no mesmo ponto. O registro diz isso antes do primeiro
@@ -200,10 +201,10 @@ public sealed partial class Installer
         (record with { FinishedAt = null }).Save(recordPath);
         if (RunAll(plan.Steps) is ({ } e, var stuck))
         {
-            if (stuck is not null) throw new InstallException($"Não consegui desfazer {record.Subject} ({e.Message}) nem voltar ao que era antes ({stuck.Message}). Feche o jogo e tente desfazer de novo.", e);
+            if (stuck is not null) throw new InstallException(Tr($"Couldn't undo {record.Subject} ({e.Message}) or go back to how things were before ({stuck.Message}). Close the game and try to undo it again."), e);
             record.Save(recordPath);
             RemoveEmptyFolders(created);
-            throw new InstallException($"Não consegui desfazer {record.Subject}, e nada mudou: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
+            throw new InstallException(Tr($"Couldn't undo {record.Subject}, and nothing changed: {e.Message} If the game is open, close it and try again."), e);
         }
         // Todas as cópias do registro, e não só as do plano: uma queda de energia pode ter deixado uma pela metade, na ida, ou
         // escondida, na volta.
@@ -283,7 +284,7 @@ public sealed partial class Installer
     {
         var places = mod.Files.GroupBy(RoleOf).ToDictionary(g => g.Key, g => FullPath(profile, g.First()));
         // Um arquivo que o perfil não conhece, como o .ucas de uma versão nova, fica com os outros.
-        var pak = places.FirstOrDefault(p => p.Key != ManifestRole).Value ?? throw new InstallException($"O perfil {profile.Name} não diz onde ficam os arquivos de {mod.Id}.");
+        var pak = places.FirstOrDefault(p => p.Key != ManifestRole).Value ?? throw new InstallException(Tr($"The profile {profile.Name} doesn't say where the files of {mod.Id} go."));
         var active = GameLayout.ActiveName(pak);
         var stem = active[..^Path.GetExtension(active).Length];
         // O .pak por último: sem ele, o jogo não monta o resto do mod.
@@ -369,7 +370,7 @@ public sealed partial class Installer
         // O Windows tira os pontos e os espaços do fim de um nome: ".. " também voltaria uma pasta.
         return parts.All(p => p.TrimEnd('.', ' ').Length > 0 && p.IndexOfAny(['\\', ':']) < 0)
             ? Path.Combine([game.Mods, .. parts])
-            : throw new InstallException($"O perfil {profile.Name} aponta para fora de ~mods: {path}");
+            : throw new InstallException(Tr($"The profile {profile.Name} points outside ~mods: {path}"));
     }
 
     private bool IsModFile(string path) => Path.GetDirectoryName(path) is { } folder && (GameLayout.IsIn(game.Mods, folder) || GameLayout.IsIn(game.DisabledMods, folder));
@@ -414,7 +415,11 @@ public sealed partial class Installer
     {
         // Só a última pode estar assim, porque ela impede as seguintes. O registro de uma mais antiga que não chegou a mover
         // nada pode casar, por acaso, com o que outra deixou.
-        if (LastSwitch()?.Record is { FinishedAt: null } interrupted && CountDone(interrupted) is { } done && done < interrupted.Steps.Count) throw new InstallException($"{char.ToUpperInvariant(interrupted.Subject[0])}{interrupted.Subject[1..]}, de {interrupted.StartedAt:yyyy-MM-dd HH:mm}, foi interrompida no meio. Desfaça-a antes.");
+        if (LastSwitch()?.Record is { FinishedAt: null } interrupted && CountDone(interrupted) is { } done && done < interrupted.Steps.Count)
+        {
+            var subject = char.ToUpperInvariant(interrupted.Subject[0]) + interrupted.Subject[1..];
+            throw new InstallException(Tr($"{subject}, from {interrupted.StartedAt:yyyy-MM-dd HH:mm}, was interrupted halfway. Undo it first."));
+        }
     }
 
     /// <summary>Por que nenhuma troca pode ser feita agora: algo foi interrompido no meio. Nulo se está tudo certo.</summary>
@@ -441,7 +446,7 @@ public sealed partial class Installer
     {
         // Um pacote copiado pela metade pode parecer um mod inteiro. Um registro sem nada mais a desfazer não atrapalha.
         var install = Records().Select(r => r.Record).FirstOrDefault(r => r is { FinishedAt: null, UndoneAt: null } && StepsToUndo(r, backup: null).Steps.Count > 0);
-        if (install is not null) throw new InstallException($"A instalação de {install.Package}, de {install.StartedAt:yyyy-MM-dd HH:mm}, foi interrompida no meio. Desfaça-a antes: {RollbackCommand(install.Package)}");
+        if (install is not null) throw new InstallException(Tr($"The installation of {install.Package}, from {install.StartedAt:yyyy-MM-dd HH:mm}, was interrupted halfway. Undo it first: {RollbackCommand(install.Package)}"));
     }
 
     /// <summary>

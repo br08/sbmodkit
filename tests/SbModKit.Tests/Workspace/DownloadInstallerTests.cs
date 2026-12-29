@@ -104,7 +104,7 @@ public sealed class DownloadInstallerTests : IDisposable
         // O programa reconhece que são os mesmos mods, e que estão ligados.
         var inspected = await _downloads.InspectAsync(file, Cancellation);
         Assert.Equal(DownloadStatus.Installed, inspected.Status);
-        Assert.All(inspected.Mods, m => Assert.Equal((InstallState.Installed, "já está instalado."), (m.State, m.Obstacle)));
+        Assert.All(inspected.Mods, m => Assert.Equal((InstallState.Installed, $"O {m.Mod.Name} já está instalado."), (m.State, m.Obstacle)));
         Assert.Equal("O Azul_P já está instalado.", await FailAsync(file, "Pasta/Azul_P"));
 
         _installer.Rollback(record, _installer.PlanRollback(record).Code);

@@ -39,7 +39,7 @@ public sealed record ScriptKey(string? Key, IReadOnlyList<string> Modifiers, str
 
     /// <summary>"Ctrl+Num 6"; para uma escolhida ao rodar, diz isso.</summary>
     [JsonIgnore]
-    public string Text => Key is null ? "uma tecla que o script escolhe ao rodar" : KeyNames.Describe(Key, Modifiers);
+    public string Text => Key is null ? Tr("a key that the script picks while running") : KeyNames.Describe(Key, Modifiers);
 
     /// <summary>A mesma tecla com os mesmos modificadores. Duas escolhidas ao rodar nunca são a mesma.</summary>
     public bool IsSameAs(ScriptKey other) => Key is not null && Key == other.Key && Modifiers.SequenceEqual(other.Modifiers);
@@ -103,9 +103,9 @@ public sealed record SettingChange(ScriptSetting Setting, string? Installed, str
     [JsonIgnore]
     public string Text => Kind switch
     {
-        SettingChangeKind.OnlyDownloaded => $"{Setting.Name}: só no download, com {Downloaded ?? ScriptText.Unknown}",
-        SettingChangeKind.OnlyInstalled => $"{Setting.Name}: só no instalado, com {Installed ?? ScriptText.Unknown}",
-        _ => $"{Setting.Name}: {Installed ?? ScriptText.Unknown} no instalado, {Downloaded ?? ScriptText.Unknown} no download",
+        SettingChangeKind.OnlyDownloaded => Tr($"{Setting.Name}: only in the download, with {Downloaded ?? ScriptText.Unknown}"),
+        SettingChangeKind.OnlyInstalled => Tr($"{Setting.Name}: only in the installed one, with {Installed ?? ScriptText.Unknown}"),
+        _ => Tr($"{Setting.Name}: {Installed ?? ScriptText.Unknown} in the installed one, {Downloaded ?? ScriptText.Unknown} in the download"),
     };
 }
 
@@ -119,34 +119,32 @@ public sealed record SharedKey(ScriptKey Key, ModPackage Mod);
 public static class ScriptText
 {
     /// <summary>O valor de uma configuração que só se conhece rodando o script.</summary>
-    public const string Unknown = "(só dá para saber rodando o script)";
+    public static string Unknown => Tr("(only known by running the script)");
 
     /// <summary>"13 configurações em CharacterLight.cfg"; vazio se não há nenhuma.</summary>
     public static string SummaryOf(ScriptConfig config)
     {
         if (config.Settings.Count == 0) return "";
         var files = config.Files;
-        var where = files.Count <= 2 ? string.Join(" e ", files) : $"{files.Count} arquivos";
-        return $"{(config.Settings.Count == 1 ? "1 configuração" : $"{config.Settings.Count} configurações")} em {where}";
+        var where = files.Count <= 2 ? ListOf(files) : Plural(files.Count, "{0} file", "{0} files");
+        return Plural(config.Settings.Count, "{0} setting in {1}", "{0} settings in {1}", where);
     }
 
     /// <summary>"F9, Page Up e Ctrl+Num 6"; com as escolhidas ao rodar no fim.</summary>
     public static string KeysOf(ScriptConfig config)
     {
         var known = config.KnownKeys.DistinctBy(k => k.Identity).Select(k => k.Text).ToList();
-        if (config.Keys.Any(k => k.IsRuntime)) known.Add(known.Count == 0 ? "teclas que o script escolhe ao rodar" : "outras que o script escolhe ao rodar");
-        return known.Count <= 1 ? string.Concat(known) : $"{string.Join(", ", known.Take(known.Count - 1))} e {known[^1]}";
+        if (config.Keys.Any(k => k.IsRuntime)) known.Add(known.Count == 0 ? Tr("keys that the script picks while running") : Tr("others that the script picks while running"));
+        return ListOf(known);
     }
 
     /// <summary>"F9 também é usada pelo CharacterLightControl, que está ligado".</summary>
-    public static string SharedOf(SharedKey shared) => $"{shared.Key.Text} também é usada pelo {shared.Mod.Label}, que está ligado";
+    public static string SharedOf(SharedKey shared) => Tr($"{shared.Key.Text} is also used by {shared.Mod.Label}, which is on");
 
     /// <summary>"só a configuração muda: Enabled, Temperature e AnglePitch".</summary>
     public static string ChangesOf(IReadOnlyList<SettingChange> changes)
     {
-        if (changes.Count == 0) return "só os comentários ou o formato da configuração mudam";
-        var names = changes.Select(c => c.Setting.Name).ToList();
-        var list = names.Count <= 1 ? string.Concat(names) : $"{string.Join(", ", names.Take(names.Count - 1))} e {names[^1]}";
-        return $"só a configuração muda, em {(changes.Count == 1 ? "1 valor" : $"{changes.Count} valores")}: {list}";
+        if (changes.Count == 0) return Tr("only the comments or the formatting of the settings change");
+        return Plural(changes.Count, "only the settings change, in {0} value: {1}", "only the settings change, in {0} values: {1}", ListOf(changes.Select(c => c.Setting.Name)));
     }
 }

@@ -41,9 +41,9 @@ public sealed class AssetLoader
 
     public AssetLoader(string usmapPath)
     {
-        if (!File.Exists(usmapPath)) throw new ToolchainException($"Não encontrei o usmap {usmapPath}.");
+        if (!File.Exists(usmapPath)) throw new ToolchainException(Tr($"Couldn't find the usmap {usmapPath}."));
         _mappings = new Usmap(usmapPath);
-        if (_mappings.Schemas.Count == 0) throw new ToolchainException($"O usmap {usmapPath} não tem nenhum schema.");
+        if (_mappings.Schemas.Count == 0) throw new ToolchainException(Tr($"The usmap {usmapPath} has no schemas."));
     }
 
     public AssetLoader(Usmap mappings) => _mappings = mappings;
@@ -52,7 +52,7 @@ public sealed class AssetLoader
 
     public LoadedAsset Load(string uassetPath)
     {
-        if (!File.Exists(uassetPath)) throw new FileNotFoundException($"Asset não encontrado: {uassetPath}", uassetPath);
+        if (!File.Exists(uassetPath)) throw new FileNotFoundException(Tr($"Asset not found: {uassetPath}"), uassetPath);
 
         // Ao ler um Blueprint, o UAssetAPI registra o schema dele no usmap recebido. Cada asset ganha
         // a própria cópia, senão a versão do mod mudaria o jeito de gravar a do vanilla.
@@ -88,7 +88,7 @@ public sealed class AssetLoader
 
         foreach (var file in (string[])[uassetPath, uexpPath])
         {
-            if (!File.Exists(file) || new FileInfo(file).Length == 0) throw new ToolchainException($"O asset foi salvo sem erro, mas {file} não existe ou está vazio.");
+            if (!File.Exists(file) || new FileInfo(file).Length == 0) throw new ToolchainException(Tr($"The asset was saved without errors, but {file} doesn't exist or is empty."));
         }
     }
 
@@ -135,7 +135,7 @@ public sealed class AssetLoader
         foreach (var export in asset.Exports) export.ObjectFlags |= EObjectFlags.RF_Public;
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         asset.Write(target);
-        if (!File.Exists(target)) throw new ToolchainException($"A cópia de {sourcePath} como {targetPath} foi gravada sem erro, mas {target} não existe.");
+        if (!File.Exists(target)) throw new ToolchainException(Tr($"The copy of {sourcePath} as {targetPath} was written without errors, but {target} doesn't exist."));
     }
 
     /// <summary>Lê nomes, imports e a lista de exports, sem interpretar o conteúdo deles.</summary>

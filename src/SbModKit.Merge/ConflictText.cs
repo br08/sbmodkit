@@ -25,19 +25,20 @@ public static class ConflictText
     public static string? Vanilla(Conflict conflict, int width = 120) => conflict switch
     {
         { CanKeepVanilla: false } => null,
-        { Path.Export: null } => "o arquivo original",
+        { Path.Export: null } => Tr("the original file"),
         { Vanilla: { } value } => Cut(value.ToDisplay(width), width),
-        _ when conflict.Sides.All(s => s.IsPartial) => "como está",
-        _ => "não existe",
+        _ when conflict.Sides.All(s => s.IsPartial) => Tr("as it is"),
+        _ => Tr("doesn't exist"),
     };
 
     private static string Describe(Conflict conflict, ConflictSide side)
     {
-        if (conflict.Path.Export is null && !side.IsPartial) return "o arquivo dele";
-        if (!side.IsPartial) return side.Value?.ToDisplay(1000) ?? "tira";
+        if (conflict.Path.Export is null && !side.IsPartial) return Tr("its file");
+        if (!side.IsPartial) return side.Value?.ToDisplay(1000) ?? Tr("removes it");
         var start = conflict.Path.ToString().Length;
-        var parts = side.Changes.Take(MaxParts).Select(c => $"{c.Path.ToString()[start..].TrimStart('.', ' ', '/')}: {(c.Value is null ? "tira" : ChangeText.Values(c, 200))}");
-        return string.Join("; ", parts) + (side.Changes.Count > MaxParts ? $"; e mais {side.Changes.Count - MaxParts}" : "");
+        var parts = side.Changes.Take(MaxParts).Select(c => $"{c.Path.ToString()[start..].TrimStart('.', ' ', '/')}: {(c.Value is null ? Tr("removes it") : ChangeText.Values(c, 200))}");
+        var text = string.Join("; ", parts);
+        return side.Changes.Count > MaxParts ? Tr($"{text}; and {side.Changes.Count - MaxParts} more") : text;
     }
 
     private static string Cut(string text, int width) => text.Length <= width ? text : string.Concat(text.AsSpan(0, width - 1), "…");

@@ -27,7 +27,7 @@ public sealed class GameScanner(
         var warnings = results.SelectMany(r => r.Warnings).ToList();
         foreach (var copies in mods.Where(m => m.IsMergeable && m.Enabled).GroupBy(m => m.Fingerprint).Where(g => g.Count() > 1))
         {
-            warnings.Add(new ScanWarning(copies.First().Id, "Instalado mais de uma vez: " + string.Join(", ", copies.Skip(1).Select(m => m.Id))));
+            warnings.Add(new ScanWarning(copies.First().Id, Message.Of($"Installed more than once: {string.Join(", ", copies.Skip(1).Select(m => m.Id))}")));
         }
         return new Inventory(game, build, mods, warnings);
 

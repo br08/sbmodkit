@@ -1,16 +1,17 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
              xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.FixedCellsView"
              x:DataType="vm:FixedCellsViewModel">
   <Border Classes="card">
     <Grid ColumnDefinitions="Auto,*">
-      <ToggleSwitch IsChecked="{Binding IsOn}" OnContent="Ligado" OffContent="Desligado" VerticalAlignment="Top" Margin="0,-6,16,0" AutomationProperties.Name="Consertar as células malformadas" />
+      <ToggleSwitch IsChecked="{Binding IsOn}" OnContent="{l:Tr 'On##switch'}" OffContent="{l:Tr 'Off##switch'}" VerticalAlignment="Top" Margin="0,-6,16,0" AutomationProperties.Name="{l:Tr 'Repair the malformed cells'}" />
       <StackPanel Grid.Column="1" Spacing="6">
         <TextBlock Classes="subtitle" Text="{Binding Title}" />
         <TextBlock Classes="wrap" Text="{Binding Text}" />
-        <Expander Header="Ver cada célula" HorizontalAlignment="Stretch">
+        <Expander Header="{l:Tr 'See each cell'}" HorizontalAlignment="Stretch">
           <ItemsControl ItemsSource="{Binding Cells}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:FixedCellItem">

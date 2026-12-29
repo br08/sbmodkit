@@ -70,7 +70,7 @@ internal sealed class MergePlanner(KnowledgeBase knowledge, CustomValueApplier c
         var added = outcome.Accepted.Select(a => a.Change).Where(c => c is { Kind: ChangeKind.Added, Path: { Row: not null, Field.IsEmpty: true } });
         foreach (var table in added.Select(c => GamePath.ShortName(c.Path.Asset)).Distinct().Where(t => !knowledge.Catalog.AcceptsNewRows(t)))
         {
-            yield return $"{table}: o jogo ignora linhas novas nesta tabela.";
+            yield return Tr($"{table}: the game ignores new rows in this table.");
         }
     }
 }

@@ -71,32 +71,31 @@ public sealed class MissingAssetMarker(AssetReferenceFinder finder, VanillaPaks 
     private Suspicion Suspect(string table, Change change, IReadOnlyList<AssetReference> missing, Func<string, bool> inGame)
     {
         var names = missing.Select(r => AssetReferenceFinder.Display(r.GamePath)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var detail = $"Aponta para {Noun(missing.All(r => r.IsShow), names.Count)} {List(names)}, que não {(names.Count == 1 ? "existe" : "existem")} no jogo nem no mod.";
+        var detail = missing.All(r => r.IsShow)
+            ? Plural(names.Count, "It points to the show {1}, which doesn't exist in the game or in the mod.", "It points to the shows {1}, which don't exist in the game or in the mod.", List(names))
+            : Plural(names.Count, "It points to the file {1}, which doesn't exist in the game or in the mod.", "It points to the files {1}, which don't exist in the game or in the mod.", List(names));
         // O jogo também pode citar, no mesmo lugar, algo que não existe; aí o mod não piora nada.
         var before = finder.In(table, change.Path.Field, change.Vanilla).Where(r => !inGame(r.GamePath)).ToList();
         if (before.Count > 0)
         {
             var old = before.Select(r => AssetReferenceFinder.Display(r.GamePath)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            detail += $" O jogo também aponta aqui para {(before.All(r => r.IsShow) ? "um show" : "um arquivo")} que não existe: {List(old)}.";
+            detail += " " + (before.All(r => r.IsShow) ? Tr($"The game also points here to a show that doesn't exist: {List(old)}.") : Tr($"The game also points here to a file that doesn't exist: {List(old)}."));
         }
-        return new Suspicion(SuspicionReason.MissingAsset, detail, missing[0].GamePath);
+        return new Suspicion(SuspicionReason.MissingAsset, Message.Raw(detail), missing[0].GamePath);
     }
 
-    private static string Dependency(ModPackage provider, IReadOnlyList<AssetReference> references)
+    private static Message Dependency(ModPackage provider, IReadOnlyList<AssetReference> references)
     {
         var names = references.Select(r => AssetReferenceFinder.Display(r.GamePath)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var noun = references.All(r => r.IsShow) ? (names.Count == 1 ? "um show" : $"{names.Count} shows") : (names.Count == 1 ? "um arquivo" : $"{names.Count} arquivos");
-        return $"Cita {noun} que só {(names.Count == 1 ? "existe" : "existem")} em {provider.Label} ({List(names)}). Sem esse mod instalado, o jogo não {(names.Count == 1 ? "o" : "os")} acha.";
+        return Message.Raw(references.All(r => r.IsShow)
+            ? Plural(
+                names.Count, "It mentions a show that only exists in {1} ({2}). Without that mod installed, the game can't find it.",
+                "It mentions {0} shows that only exist in {1} ({2}). Without that mod installed, the game can't find them.", provider.Label, List(names))
+            : Plural(
+                names.Count, "It mentions a file that only exists in {1} ({2}). Without that mod installed, the game can't find it.",
+                "It mentions {0} files that only exist in {1} ({2}). Without that mod installed, the game can't find them.", provider.Label, List(names)));
     }
 
-    private static string Noun(bool shows, int count) => (shows, count == 1) switch
-    {
-        (true, true) => "o show",
-        (true, false) => "os shows",
-        (false, true) => "o arquivo",
-        (false, false) => "os arquivos",
-    };
-
     private static string List(IReadOnlyList<string> names) =>
-        string.Join(", ", names.Take(MaxNames)) + (names.Count > MaxNames ? $" e mais {names.Count - MaxNames}" : "");
+        names.Count > MaxNames ? Tr($"{string.Join(", ", names.Take(MaxNames))} and {names.Count - MaxNames} more") : string.Join(", ", names);
 }

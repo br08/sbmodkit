@@ -10,7 +10,7 @@ public abstract class TextJsonConverter<T>(Func<string, T> parse) : JsonConverte
 {
     public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType != JsonTokenType.String) throw new JsonException($"Era esperado um texto para {typeof(T).Name}.");
+        if (reader.TokenType != JsonTokenType.String) throw new JsonException(Tr($"Expected a string for {typeof(T).Name}."));
         try
         {
             return parse(reader.GetString()!);

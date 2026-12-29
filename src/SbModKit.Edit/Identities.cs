@@ -12,6 +12,6 @@ internal static class Identities
         var sample = changes.Children.Select(c => c.Segment!).FirstOrDefault(s => s.Kind != SegmentKind.Order)
             // Só a ordem mudou: os elementos citados nela dizem qual é o critério.
             ?? ((ListNode)changes.All().First().Value!).Items.Select(i => (PathSegment)i.Source!).First();
-        return ListAligner.Identify(list, sample) ?? throw new InvalidOperationException($"Os elementos de {changes.All().First().Path} não têm mais identidade própria.");
+        return ListAligner.Identify(list, sample) ?? throw new InvalidOperationException(Tr($"The elements of {changes.All().First().Path} no longer have an identity of their own."));
     }
 }

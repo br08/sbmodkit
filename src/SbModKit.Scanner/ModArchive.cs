@@ -164,8 +164,8 @@ public static class ModArchive
     {
         Span<byte> start = stackalloc byte[8];
         using (var stream = File.OpenRead(file)) start = start[..stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)];
-        if (start.Length == 0) throw new ModArchiveException(file, "o arquivo está vazio. Baixe-o de novo.");
-        return FormatOf(start) ?? throw new ModArchiveException(file, "apesar do nome, não é um zip, 7z nem rar. Baixe-o de novo.");
+        if (start.Length == 0) throw new ModArchiveException(file, Message.Of("the file is empty. Download it again."));
+        return FormatOf(start) ?? throw new ModArchiveException(file, Message.Of("despite its name, it isn't a zip, 7z or rar. Download it again."));
     }
 
     private static Format? FormatOf(ReadOnlySpan<byte> start)
@@ -194,7 +194,7 @@ public static class ModArchive
             _ => ArchiveFactory.OpenArchive(stream, options),
         };
         if (archive.Entries.Any(e => e.IsEncrypted)) throw Protected(file);
-        if (!archive.IsComplete) throw new ModArchiveException(file, "é uma parte de um arquivo dividido, e não dá para juntar as partes por aqui. Extraia-o com o 7-Zip ou o WinRAR.");
+        if (!archive.IsComplete) throw new ModArchiveException(file, Message.Of("it's one part of a split file, and the parts can't be joined here. Extract it with 7-Zip or WinRAR."));
         return archive;
     });
 
@@ -255,12 +255,12 @@ public static class ModArchive
     private static string TargetOf(string file, string root, string path)
     {
         var target = Path.GetFullPath(Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar)));
-        return target.StartsWith(root, StringComparison.Ordinal) ? target : throw new ModArchiveException(file, $"tem um caminho suspeito, que sairia da pasta: {path}");
+        return target.StartsWith(root, StringComparison.Ordinal) ? target : throw new ModArchiveException(file, Message.Of($"it has a suspicious path, which would leave the folder: {path}"));
     }
 
-    private static ModArchiveException Protected(string file, Exception? cause = null) => new(file, "está protegido por senha.", cause);
+    private static ModArchiveException Protected(string file, Exception? cause = null) => new(file, Message.Of("it's password-protected."), cause);
 
-    private static ModArchiveException Damaged(string file, Exception? cause = null) => new(file, "está incompleto ou corrompido. Baixe-o de novo.", cause);
+    private static ModArchiveException Damaged(string file, Exception? cause = null) => new(file, Message.Of("it's incomplete or corrupted. Download it again."), cause);
 
     private static T Guard<T>(string file, Func<T> action)
     {
@@ -275,7 +275,7 @@ public static class ModArchive
         }
         catch (Exception e) when (e is NotSupportedException or NotImplementedException)
         {
-            throw new ModArchiveException(file, "usa uma compressão desconhecida. Extraia-o com o 7-Zip ou o WinRAR.", e);
+            throw new ModArchiveException(file, Message.Of("it uses an unknown compression method. Extract it with 7-Zip or WinRAR."), e);
         }
         // Não há um erro só para arquivo estragado: depende do ponto em que a leitura parou.
         catch (Exception e) when (e is EndOfStreamException || e is not (ModArchiveException or OperationCanceledException or IOException or UnauthorizedAccessException or OutOfMemoryException))
@@ -287,7 +287,7 @@ public static class ModArchive
 
 /// <summary>Um arquivo baixado que não dá para ler.</summary>
 /// <param name="reason">O motivo, para completar "Não consegui ler X: …".</param>
-public sealed class ModArchiveException(string file, string reason, Exception? cause = null) : Exception($"Não consegui ler \"{Path.GetFileName(file)}\": {reason}", cause)
+public sealed class ModArchiveException(string file, Message reason, Exception? cause = null) : Exception(Tr($"Couldn't read \"{Path.GetFileName(file)}\": {reason}"), cause)
 {
-    public string Reason { get; } = reason;
+    public Message Reason { get; } = reason;
 }

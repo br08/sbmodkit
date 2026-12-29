@@ -33,7 +33,7 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     public bool IsTurnedOff => IsOff && Mod.EnabledSource != ModPackage.NotInstalled;
 
     /// <summary>Se ele está no jogo, para uma lista que mistura os ligados, os desligados e os abertos de um arquivo.</summary>
-    public string State => IsTurnedOff ? "desligado" : IsOff ? "não instalado" : "ligado";
+    public string State => IsTurnedOff ? Tr("off") : IsOff ? Tr("not installed") : Tr("on");
 
     /// <summary>Não está no jogo: o usuário o abriu de um arquivo, só para ver, editar ou juntar.</summary>
     public bool IsLoose => Mod.EnabledSource == ModPackage.NotInstalled;
@@ -71,7 +71,7 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// <summary>Está em <c>~mods_disabled</c>, mas o jogo ainda o carrega: a chave já o mostra desligado, e falta desligá-lo de vez.</summary>
     public bool IsStillLoaded => Mod.CanToggle && Mod.IsStillLoaded;
 
-    public string? Shared => SharedFiles == 0 ? null : Counted.Of(SharedFiles, "arquivo em comum", "arquivos em comum");
+    public string? Shared => SharedFiles == 0 ? null : Plural(SharedFiles, "{0} file in common", "{0} files in common");
 
     /// <summary>Em todos os arquivos dele vale outro mod ligado: hoje ele não muda nada no jogo.</summary>
     public bool HasNoEffect => Losses?.HasNoEffect == true;
@@ -80,29 +80,29 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     public string? Effect => Losses switch
     {
         null => null,
-        { Lost: 0 } l => $"Em {Counted.Of(l.Unsure, "arquivo que outro mod também traz", "arquivos que outro mod também traz")}, não dá para saber qual mod vale.",
-        var l when HasNoEffect => $"Hoje não tem efeito: {(l.Lost == 1 ? "no único arquivo dele" : $"em todos os {l.Lost} arquivos dele")}, vale {Winners(l)}.",
-        var l => $"Em {l.Lost} dos {l.Files} arquivos dele, vale {Winners(l)}." + (l.Unsure > 0 ? $" Em mais {l.Unsure}, não dá para saber qual vale." : ""),
+        { Lost: 0 } l => Plural(l.Unsure, "There's no way to know which mod wins for {0} file that another mod also has.", "There's no way to know which mod wins for {0} files that another mod also has."),
+        var l when HasNoEffect => Plural(l.Lost, "Has no effect now: for its only file, the game uses {1}.", "Has no effect now: for all of its {0} files, the game uses {1}.", Winners(l)),
+        var l => Tr($"For {l.Lost} of its {l.Files} files, the game uses {Winners(l)}.") + (l.Unsure > 0 ? " " + Tr($"For {l.Unsure} more, there's no way to know which one wins.") : ""),
     };
 
     public string Subtitle => string.Join(" · ", new[]
     {
         Kind,
-        Mod.Assets.Count > 0 ? Counted.Of(Mod.Assets.Count, "arquivo", "arquivos") : null,
-        Mod.Archive?.PublishedAt is { } date ? $"de {date:dd/MM/yyyy}" : null,
-        IsTurnedOff ? $"desligado ({Mod.EnabledSource})" : IsOff ? "não instalado, só aberto para ver" : null,
+        Mod.Assets.Count > 0 ? Plural(Mod.Assets.Count, "{0} file", "{0} files") : null,
+        Mod.Archive?.PublishedAt is { } date ? Tr($"from {date:d}") : null,
+        IsTurnedOff ? Tr($"off ({Mod.EnabledSource})") : IsOff ? Tr("not installed, only opened to view") : null,
     }.OfType<string>());
 
     /// <summary>O que o mod é, pelo que ele traz: "Tabelas", "Script (UE4SS)".</summary>
     public string Kind => Mod.Kind switch
     {
-        ModKind.Zen or ModKind.LegacyPak when Mod.Assets.Any(IsTable) => "Tabelas",
-        ModKind.Zen or ModKind.LegacyPak when Mod.Assets.Any(IsShow) => "Shows de skill",
-        ModKind.Zen or ModKind.LegacyPak => "Aparência e outros arquivos",
-        ModKind.LogicMod => "Blueprint (UE4SS)",
-        ModKind.Ue4ssLua => "Script (UE4SS)",
-        ModKind.CpsPlugin => "Plugin do CPS",
-        _ => "DLL carregadora",
+        ModKind.Zen or ModKind.LegacyPak when Mod.Assets.Any(IsTable) => Tr("Tables"),
+        ModKind.Zen or ModKind.LegacyPak when Mod.Assets.Any(IsShow) => Tr("Skill shows"),
+        ModKind.Zen or ModKind.LegacyPak => Tr("Appearance and other files"),
+        ModKind.LogicMod => Tr("Blueprint (UE4SS)"),
+        ModKind.Ue4ssLua => Tr("Script (UE4SS)"),
+        ModKind.CpsPlugin => Tr("CPS plugin##start"),
+        _ => Tr("Loader DLL"),
     };
 
     /// <summary>
@@ -111,7 +111,7 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     /// </summary>
     internal static string KeyOf(ModPackage mod) => $"{mod.Id}|{mod.Enabled}|{mod.Folder}".ToUpperInvariant();
 
-    private static string Winners(ModLosses losses) => losses.Winners.Count == 1 ? $"o {losses.Winners[0].Label}" : LoadOrder.NamesOf(losses.Winners);
+    private static string Winners(ModLosses losses) => losses.Winners.Count == 1 ? Tr($"{losses.Winners[0].Label}##the mod") : LoadOrder.NamesOf(losses.Winners);
 
     private static bool IsTable(ProvidedAsset asset) => asset.AssetClass == "DataTable";
 

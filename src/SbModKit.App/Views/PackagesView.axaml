@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
              x:Class="SbModKit.App.Views.PackagesView"
              x:DataType="vm:PackagesViewModel">
@@ -7,15 +8,15 @@
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,14">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto">
         <TextBlock Classes="title" Text="{Binding Title}" />
-        <Button Grid.Column="1" Classes="quiet" Command="{Binding ShowFolderCommand}">Abrir a pasta</Button>
-        <Button Grid.Column="2" Classes="quiet" Margin="4,0,0,0" Command="{Binding ChangeFolderCommand}" ToolTip.Tip="Escolher outra pasta para os pacotes gerados">Mudar a pasta…</Button>
-        <Button Grid.Column="3" Classes="icon" Margin="4,0,0,0" Command="{Binding ReloadCommand}" ToolTip.Tip="Ler de novo" AutomationProperties.Name="Ler de novo"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
+        <Button Content="{l:Tr 'Open the folder'}" Grid.Column="1" Classes="quiet" Command="{Binding ShowFolderCommand}" />
+        <Button Content="{l:Tr 'Change the folder…'}" Grid.Column="2" Classes="quiet" Margin="4,0,0,0" Command="{Binding ChangeFolderCommand}" ToolTip.Tip="{l:Tr 'Choose another folder for the packages you build'}" />
+        <Button Grid.Column="3" Classes="icon" Margin="4,0,0,0" Command="{Binding ReloadCommand}" ToolTip.Tip="{l:Tr 'Read again'}" AutomationProperties.Name="{l:Tr 'Read again'}"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
       </Grid>
       <TextBlock Classes="muted wrap" Text="{Binding FolderText}" />
     </StackPanel>
     <ScrollViewer x:Name="Scroller">
       <StackPanel Spacing="10">
-        <TextBlock Classes="wrap" IsVisible="{Binding IsEmpty}" Text="Nada por aqui ainda. Desligue partes de um mod na tela Mods, junte mods na tela Juntar mods ou instale um mod pela tela Downloads." />
+        <TextBlock Classes="wrap" IsVisible="{Binding IsEmpty}" Text="{l:Tr 'Nothing here yet. Turn off parts of a mod on the Mods screen, merge mods on the Merge Mods screen or install a mod from the Downloads screen.'}" />
         <ItemsControl ItemsSource="{Binding Packages}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PackageItem">
@@ -23,7 +24,7 @@
                 <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                   <StackPanel Spacing="4">
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                      <TextBlock Classes="subtitle" Text="{Binding Name}" ToolTip.Tip="Clique duas vezes para abrir na tela Mods" />
+                      <TextBlock Classes="subtitle" Text="{Binding Name}" ToolTip.Tip="{l:Tr 'Double-click to open on the Mods screen'}" />
                       <Border Classes="tag" Margin="0"><TextBlock Text="{Binding State}" /></Border>
                     </StackPanel>
                     <SelectableTextBlock Text="{Binding FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -32,17 +33,17 @@
                     <TextBlock Classes="warn" Text="{Binding OutdatedText}" IsVisible="{Binding IsOutdated}" />
                   </StackPanel>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="12,0,0,0">
-                    <Button Classes="quiet" Command="{Binding ShowFolderCommand}" IsVisible="{Binding HasFolder}">Abrir a pasta</Button>
-                    <Button Classes="quiet" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" ToolTip.Tip="Tirar do jogo e devolver os mods que a instalação tirou">Desfazer…</Button>
-                    <Button Classes="accent" Command="{Binding RebaseCommand}" IsVisible="{Binding IsOutdated}">Refazer</Button>
-                    <Button Classes="accent" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}">Instalar…</Button>
+                    <Button Content="{l:Tr 'Open the folder'}" Classes="quiet" Command="{Binding ShowFolderCommand}" IsVisible="{Binding HasFolder}" />
+                    <Button Content="{l:Tr 'Undo…'}" Classes="quiet" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" ToolTip.Tip="{l:Tr 'Take it out of the game and bring back the mods that the installation took out'}" />
+                    <Button Content="{l:Tr 'Rebuild'}" Classes="accent" Command="{Binding RebaseCommand}" IsVisible="{Binding IsOutdated}" />
+                    <Button Content="{l:Tr 'Install…'}" Classes="accent" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" />
                   </StackPanel>
                   <ItemsControl Grid.Row="1" Grid.ColumnSpan="2" ItemsSource="{Binding Older}" IsVisible="{Binding Older.Count}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:InstallationItem">
                         <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
                           <TextBlock Classes="muted small wrap" Text="{Binding Text}" VerticalAlignment="Center" />
-                          <Button Grid.Column="1" Classes="quiet" Margin="12,0,0,0" Command="{Binding UndoCommand}" ToolTip.Tip="Desfazer só esta instalação, anterior à última">Desfazer…</Button>
+                          <Button Content="{l:Tr 'Undo…'}" Grid.Column="1" Classes="quiet" Margin="12,0,0,0" Command="{Binding UndoCommand}" ToolTip.Tip="{l:Tr 'Undo only this installation, which came before the last one'}" />
                         </Grid>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>

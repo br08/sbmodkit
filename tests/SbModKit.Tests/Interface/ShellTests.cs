@@ -16,7 +16,7 @@ public class ShellTests
         await shell.StartAsync();
 
         Assert.Null(shell.StartError);
-        Assert.Equal(["Mods", "Downloads", "Arquivos em comum", "Juntar mods", "Pacotes", "Perfis"], shell.Pages.Select(p => p.Title));
+        Assert.Equal(["Mods", "Downloads", "Arquivos em Comum", "Juntar Mods", "Pacotes", "Perfis"], shell.Pages.Select(p => p.Title));
         var mods = Assert.IsType<ModsViewModel>(shell.Page);
         Assert.True(mods.IsCurrent);
         Assert.Single(mods.Items);
@@ -189,13 +189,34 @@ public class ShellTests
     [Fact]
     public async Task Avisa_ao_abrir_que_ha_pacotes_feitos_para_outra_versao_do_jogo()
     {
-        var kit = new FakeKit();
-        var old = new GameBuild(new string('b', 64), new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero));
-        kit.Packages.Add(new GeneratedPackage("/saida/ZZ_Merged_P", Samples.Manifest("ZZ_Merged_P", PackageKind.Merge, old, "A"), IsCurrent: false, IsInstalled: false));
-        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        var shell = new ShellViewModel(new FakePlatform(_ => WithOldPackage()));
 
         await shell.StartAsync();
 
         Assert.Contains("1 pacote foi feito para uma versão anterior", shell.Notice!.Text);
+        Assert.False(shell.Notice.IsError);
+    }
+
+    /// <summary>O recado da abertura vem depois de a primeira tela ser lida, e não pode esconder o que deu errado nela.</summary>
+    [Fact]
+    public async Task O_recado_da_abertura_nao_cobre_o_erro_da_primeira_tela()
+    {
+        var kit = WithOldPackage();
+        kit.Gate = new TaskCompletionSource();
+        kit.Gate.SetException(new WorkspaceException("Falta a pasta dos mods."));
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+
+        await shell.StartAsync();
+
+        Assert.True(shell.Notice!.IsError);
+        Assert.StartsWith("Falta a pasta dos mods.\nO jogo foi atualizado, e 1 pacote foi feito para uma versão anterior.", shell.Notice.Text);
+    }
+
+    private static FakeKit WithOldPackage()
+    {
+        var kit = new FakeKit();
+        var old = new GameBuild(new string('b', 64), new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero));
+        kit.Packages.Add(new GeneratedPackage("/saida/ZZ_Merged_P", Samples.Manifest("ZZ_Merged_P", PackageKind.Merge, old, "A"), IsCurrent: false, IsInstalled: false));
+        return kit;
     }
 }

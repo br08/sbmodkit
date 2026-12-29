@@ -18,7 +18,7 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
 
     public string Name => state.Profile.Name;
 
-    public string Contents => $"{Counted.Of(state.Profile.Mods.Count(m => m.IsOn), "mod ligado", "mods ligados")} · guardado em {state.Profile.SavedAt.ToLocalTime():dd/MM/yyyy HH:mm}";
+    public string Contents => Plural(state.Profile.Mods.Count(m => m.IsOn), "{0} active mod · saved on {1}", "{0} active mods · saved on {1}", state.Profile.SavedAt.ToLocalTime().ToString("g", Language.Current.Culture));
 
     /// <summary>Os mods ligados são os dele, ainda que um falte ou tenha sido atualizado.</summary>
     public bool IsInUse => state.IsCurrent || state.IsCurrentWithChanges;
@@ -29,18 +29,24 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
     public bool CanSearch => state.Plan is { Steps.Count: 0, Missing.Count: > 0 };
 
     /// <summary>O que trocar para ele faria, ou por que não dá.</summary>
-    public string? Effect => state.Plan is { Steps.Count: > 0 } plan
-        ? "Trocar para ele: " + string.Join(", ", new[]
+    public string? Effect
+    {
+        get
         {
-            Part(plan.Count(SwitchChange.Enters), "entra", "entram"), Part(plan.Count(SwitchChange.Leaves), "sai", "saem"), Part(plan.Count(SwitchChange.Moves), "muda de lugar", "mudam de lugar"),
-        }.OfType<string>()) + "."
-        : null;
+            if (state.Plan is not { Steps.Count: > 0 } plan) return null;
+            var parts = new List<string>();
+            if (plan.Count(SwitchChange.Enters) is > 0 and var entering) parts.Add(Plural(entering, "{0} turned on", "{0} turned on"));
+            if (plan.Count(SwitchChange.Leaves) is > 0 and var leaving) parts.Add(Plural(leaving, "{0} turned off", "{0} turned off"));
+            if (plan.Count(SwitchChange.Moves) is > 0 and var moving) parts.Add(Plural(moving, "{0} moved", "{0} moved"));
+            return Tr($"Switching to it: {string.Join(", ", parts)}.");
+        }
+    }
 
     public string? Problem => state.Problem;
 
-    public string? MissingText => state.Plan is { Missing: { Count: > 0 } missing } ? $"{(missing.Count == 1 ? "Falta 1 mod" : $"Faltam {missing.Count} mods")}: {Some(missing, kit.Names)}." : null;
+    public string? MissingText => state.Plan is { Missing: { Count: > 0 } missing } ? Plural(missing.Count, "{0} mod is missing: {1}.", "{0} mods are missing: {1}.", Some(missing, kit.Names)) : null;
 
-    public string? ChangedText => state.Plan is { Changed: { Count: > 0 } updated } ? $"{Counted.Of(updated.Count, "mod foi atualizado", "mods foram atualizados")} desde que ele foi guardado: {Some(updated, kit.Names)}." : null;
+    public string? ChangedText => state.Plan is { Changed: { Count: > 0 } updated } ? Plural(updated.Count, "{0} mod was updated since it was saved: {1}.", "{0} mods were updated since it was saved: {1}.", Some(updated, kit.Names)) : null;
 
     /// <summary>O nome está sendo trocado.</summary>
     [ObservableProperty]
@@ -73,7 +79,7 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
     [RelayCommand(CanExecute = nameof(CanRename))]
     private async Task RenameAsync()
     {
-        if (await shell.RunAsync("Mudando o nome…", cancellation => kit.RenameProfileAsync(Name, NewName, cancellation))) await changed();
+        if (await shell.RunAsync(Tr("Renaming…"), cancellation => kit.RenameProfileAsync(Name, NewName, cancellation))) await changed();
     }
 
     [RelayCommand]
@@ -82,21 +88,23 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
     [RelayCommand]
     private async Task DeleteAsync()
     {
-        if (await shell.RunAsync("Apagando o perfil…", cancellation => kit.DeleteProfileAsync(Name, cancellation))) await changed();
+        if (await shell.RunAsync(Tr("Deleting the profile…"), cancellation => kit.DeleteProfileAsync(Name, cancellation))) await changed();
     }
 
     [RelayCommand]
     private void GoBack() => IsRenaming = IsDeleting = false;
 
-    private static string? Part(int count, string one, string many) => count == 0 ? null : $"{count} {(count == 1 ? one : many)}";
-
-    private static string Some(IReadOnlyList<string> mods, ModNames names) => string.Join(", ", mods.Take(NamesShown).Select(names.Of)) + (mods.Count > NamesShown ? $" e mais {mods.Count - NamesShown}" : "");
+    private static string Some(IReadOnlyList<string> mods, ModNames names)
+    {
+        var shown = string.Join(", ", mods.Take(NamesShown).Select(names.Of));
+        return mods.Count > NamesShown ? Tr($"{shown} and {mods.Count - NamesShown} more") : shown;
+    }
 }
 
 /// <summary>Os conjuntos de mods guardados, e a troca de um para outro.</summary>
 public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
 {
-    public override string Title => "Perfis";
+    public override string Title => Tr("Profiles");
 
     public ObservableCollection<ProfileItem> Profiles { get; } = [];
 
@@ -144,7 +152,7 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
         CheckClash();
     }
 
-    private void CheckClash() => Clash = Kit.FindProfileName(NewName) is { } taken ? $"Já existe um perfil chamado {taken}." : null;
+    private void CheckClash() => Clash = Kit.FindProfileName(NewName) is { } taken ? Tr($"There's already a profile called {taken}.") : null;
 
     private bool CanSave => !string.IsNullOrWhiteSpace(NewName) && (!HasClash || Replaces);
 
@@ -152,10 +160,10 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
     private async Task SaveAsync()
     {
         var name = "";
-        if (!await Shell.RunAsync("Guardando o perfil…", async cancellation => name = (await Kit.SaveProfileAsync(NewName, Replaces, cancellation)).Name)) return;
+        if (!await Shell.RunAsync(Tr("Saving the profile…"), async cancellation => name = (await Kit.SaveProfileAsync(NewName, Replaces, cancellation)).Name)) return;
         NewName = "";
         await ReadAgainAsync();
-        Shell.Tell($"Os mods ligados agora estão guardados no perfil {name}.");
+        Shell.Tell(Tr($"The active mods are now saved in the profile {name}."));
     }
 
     [RelayCommand]
@@ -167,7 +175,7 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
         return ShowAsync();
     }
 
-    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync("Lendo os perfis…", async cancellation =>
+    protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync(Tr("Reading the profiles…"), async cancellation =>
     {
         var view = await Kit.FindProfilesAsync(refresh, cancellation);
         Profiles.Clear();
@@ -176,10 +184,10 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
         foreach (var problem in new[] { view.Interruption }.OfType<string>().Concat(StillLoaded(view.StillLoaded, Kit.Names)).Concat(view.Unreadable)) Problems.Add(problem);
         IsEmpty = Profiles.Count == 0;
         CurrentText = TextOf(view);
-        LastSwitchText = view.LastSwitch is { } last
-            ? $"{(last.Record.IsFolders ? FolderText.Done(last.Record, Kit.Names) : last.Record.IsToggle ? ToggleText.Done(last.Record.Mods, Kit.Names) : $"Para o perfil {last.Record.Profile}")}, em {last.Record.StartedAt.ToLocalTime():dd/MM/yyyy HH:mm}.{(last.Problem is null ? "" : " " + last.Problem)}"
-            : null;
-        LastSwitchTitle = view.LastSwitch?.Record is { IsToggle: false, IsFolders: false } ? "Última troca" : "Última mudança";
+        LastSwitchText = view.LastSwitch is not { } last ? null
+            : Tr($"{(last.Record.IsFolders ? FolderText.Done(last.Record, Kit.Names) : last.Record.IsToggle ? ToggleText.Done(last.Record.Mods, Kit.Names) : Tr($"To the profile {last.Record.Profile}"))}, on {last.Record.StartedAt.ToLocalTime():g}.")
+                + (last.Problem is null ? "" : " " + last.Problem);
+        LastSwitchTitle = view.LastSwitch?.Record is { IsToggle: false, IsFolders: false } ? Tr("Last switch") : Tr("Last change");
         CanUndo = view.LastSwitch is { Problem: null };
         // Um perfil pode ter sido apagado ou mudado de nome desde que o nome foi digitado.
         CheckClash();
@@ -187,18 +195,23 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
 
     private static string TextOf(ProfileOverview view)
     {
-        var on = Counted.Of(view.ModsOn, "mod ligado", "mods ligados") + " agora";
-        if (view.Interruption is not null) return $"{on}.";
-        return view.Profiles.FirstOrDefault(p => p.IsCurrent) is { } current
-            ? $"{on}, como no perfil {current.Profile.Name}."
-            : view.IsAlmostSaved
-                ? $"{on}, como no perfil {view.Profiles.First(p => p.IsCurrentWithChanges).Profile.Name}, com as diferenças que aparecem nele."
-                : $"{on}. Este conjunto não está guardado em nenhum perfil.";
+        if (view.Interruption is not null) return Plural(view.ModsOn, "{0} active mod now.", "{0} active mods now.");
+        if (view.Profiles.FirstOrDefault(p => p.IsCurrent) is { } current)
+        {
+            return Plural(view.ModsOn, "{0} active mod now, as in the profile {1}.", "{0} active mods now, as in the profile {1}.", current.Profile.Name);
+        }
+        if (view.IsAlmostSaved)
+        {
+            return Plural(view.ModsOn, "{0} active mod now, as in the profile {1}, with the differences shown in it.", "{0} active mods now, as in the profile {1}, with the differences shown in it.",
+                view.Profiles.First(p => p.IsCurrentWithChanges).Profile.Name);
+        }
+        return Plural(view.ModsOn, "{0} active mod now. This set isn't saved in any profile.", "{0} active mods now. This set isn't saved in any profile.");
     }
 
     private static IEnumerable<string> StillLoaded(IReadOnlyList<string> mods, ModNames names)
     {
         if (mods.Count == 0) yield break;
-        yield return $"{Counted.Of(mods.Count, "mod está", "mods estão")} em ~mods_disabled sem {GameLayout.DisabledSuffix} no fim do nome dos arquivos, e o jogo provavelmente ainda {(mods.Count == 1 ? "o" : "os")} carrega: {string.Join(", ", names.ListOf(mods))}.";
+        yield return Plural(mods.Count, "{0} mod is in ~mods_disabled without {1} at the end of its file names, and the game probably still loads it: {2}.",
+            "{0} mods are in ~mods_disabled without {1} at the end of their file names, and the game probably still loads them: {2}.", GameLayout.DisabledSuffix, string.Join(", ", names.ListOf(mods)));
     }
 }

@@ -131,14 +131,14 @@ public sealed record BuildManifest
     {
         try
         {
-            var manifest = JsonSerializer.Deserialize<BuildManifest>(File.ReadAllText(path), Options) ?? throw new InvalidDataException($"{path} está vazio.");
+            var manifest = JsonSerializer.Deserialize<BuildManifest>(File.ReadAllText(path), Options) ?? throw new InvalidDataException(Tr($"{path} is empty."));
             return manifest.Format == CurrentFormat
                 ? manifest
-                : throw new InvalidDataException($"{path} está no formato {manifest.Format}, e nesta versão só dá para ler o {CurrentFormat}.");
+                : throw new InvalidDataException(Tr($"{path} is in format {manifest.Format}, and this version can only read format {CurrentFormat}."));
         }
         catch (JsonException e)
         {
-            throw new InvalidDataException($"{path} não é um manifesto do SBModKit: {e.Message}", e);
+            throw new InvalidDataException(Tr($"{path} isn't an SBModKit manifest: {e.Message}"), e);
         }
     }
 }

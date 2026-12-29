@@ -9,7 +9,7 @@ public sealed class PackageIndexStore(CacheDatabase database, Retoc retoc, Actio
     public async Task<IPackageIndex> GetAsync(string buildId, string paksDirectory, CancellationToken cancellation = default)
     {
         if (await ReadCountAsync(buildId, cancellation) is { } count) return new StoredIndex(database, buildId, count);
-        notify?.Invoke("Indexando os assets do jogo (só na primeira vez deste build)…");
+        notify?.Invoke(Tr("Indexing the game's assets (only the first time for this build)…"));
         var chunks = await retoc.ListAsync(paksDirectory, includeImports: true, cancellation);
         await SaveAsync(buildId, chunks, cancellation);
         return new StoredIndex(database, buildId, await ReadCountAsync(buildId, cancellation) ?? 0);
@@ -48,7 +48,7 @@ public sealed class PackageIndexStore(CacheDatabase database, Retoc retoc, Actio
             isImported.Value = imported.Contains(chunk.PackageId!.Value) ? 1 : 0;
             count += insert.ExecuteNonQuery();
         }
-        if (count == 0) throw new ToolchainException("O retoc não listou nenhum pacote do jogo.");
+        if (count == 0) throw new ToolchainException(Tr("retoc didn't list any package from the game."));
 
         await using var done = connection.CreateCommand();
         done.Transaction = transaction;

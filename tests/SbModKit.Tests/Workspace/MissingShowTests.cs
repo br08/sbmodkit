@@ -34,7 +34,7 @@ public class MissingShowTests(GameFixture fixture)
         var index = await workspace.Vanilla.GetIndexAsync(Cancellation);
         Assert.All(suspects.Except(doubled), c => Assert.NotNull(index.FilePathOf(c.Suspicion!.Target![..^"NoTimeScale".Length])));
         // Onde o jogo também cita um show que não existe, o detalhe diz.
-        Assert.Contains(suspects, c => c.Path.Row == "M_DollHead" && c.Suspicion!.Detail.Contains("O jogo também aponta aqui para um show que não existe", StringComparison.Ordinal));
+        Assert.Contains(suspects, c => c.Path.Row == "M_DollHead" && c.Suspicion!.Detail.ToString().Contains("O jogo também aponta aqui para um show que não existe", StringComparison.Ordinal));
     }
 
     [Fact]

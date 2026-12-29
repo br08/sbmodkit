@@ -38,7 +38,7 @@ public class ScreenTests
         kit.Mods.AddRange(
         [
             aio, med, Samples.Mod("CombatOverhaul_v1.3_P", Samples.Effects), Samples.Mod("ESE-Shield/ESE-Shield_P", Samples.Effects),
-            Samples.Costume("Outfits/CrimsonWings_P"), Samples.Costume("Outfits/CrimsonWings_NoJacket_P"), Samples.Script("UE4SS/ActorDumperMod") with { Enabled = false, EnabledSource = "mods.txt" },
+            Samples.Costume("Outfits/CrimsonWings_P"), Samples.Costume("Outfits/CrimsonWings_NoJacket_P"), Samples.Script("UE4SS/ActorDumperMod") with { Enabled = false, EnabledSource = Message.Raw("mods.txt") },
         ]);
         kit.Diffs[aio.Id] = Samples.Diff(
             aio,
@@ -306,7 +306,7 @@ public class ScreenTests
         }
     }
 
-    /// <summary>A tela Juntar mods continuava igual à de antes de gerar, e parecia que nada tinha acontecido.</summary>
+    /// <summary>A tela Juntar Mods continuava igual à de antes de gerar, e parecia que nada tinha acontecido.</summary>
     [AvaloniaFact]
     public async Task Instalado_o_merge_a_tela_Pacotes_abre_com_ele_no_alto()
     {

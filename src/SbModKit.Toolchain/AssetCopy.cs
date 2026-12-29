@@ -22,20 +22,20 @@ public static class AssetCopy
         foreach (var part in PartsOf(original))
         {
             var other = Path.Combine(Path.GetDirectoryName(copy)!, Path.GetFileName(part));
-            if (!File.Exists(other)) return $"{Path.GetFileName(part)} sumiu";
-            if (!File.ReadAllBytes(part).AsSpan().SequenceEqual(File.ReadAllBytes(other))) return $"o conteúdo de {Path.GetFileName(part)} mudou";
+            if (!File.Exists(other)) return Tr($"{Path.GetFileName(part)} is gone");
+            if (!File.ReadAllBytes(part).AsSpan().SequenceEqual(File.ReadAllBytes(other))) return Tr($"the contents of {Path.GetFileName(part)} changed");
         }
 
         var before = AssetLoader.OpenHeader(original);
         var after = AssetLoader.OpenHeader(copy);
-        return FirstDifference("nome", Names(before), Names(after))
+        return FirstDifference(Tr("the name"), Names(before), Names(after))
             // O jogo não diferencia maiúsculas: o número de um pacote vem do nome em minúsculas. Um import que só muda de
             // grafia, como a pasta materials que o mod cita e a Materials do jogo, que é a que a releitura acha, é o mesmo.
-            ?? FirstDifference("import", before.Imports.Select(Describe), after.Imports.Select(Describe), StringComparer.OrdinalIgnoreCase)
-            ?? (before.Exports.Count == after.Exports.Count ? null : $"tinha {before.Exports.Count} objetos e ficou com {after.Exports.Count}")
-            ?? FirstDifference("objeto", before.Exports.Select(Describe), after.Exports.Select(Describe))
+            ?? FirstDifference(Tr("the import"), before.Imports.Select(Describe), after.Imports.Select(Describe), StringComparer.OrdinalIgnoreCase)
+            ?? (before.Exports.Count == after.Exports.Count ? null : Tr($"it had {before.Exports.Count} objects and now has {after.Exports.Count}"))
+            ?? FirstDifference(Tr("the object"), before.Exports.Select(Describe), after.Exports.Select(Describe))
             // Ganhar a marca de público é inofensivo; perdê-la esconde o objeto de quem o importa.
-            ?? before.Exports.Zip(after.Exports).Where(p => p.First.ObjectFlags.HasFlag(EObjectFlags.RF_Public) && !p.Second.ObjectFlags.HasFlag(EObjectFlags.RF_Public)).Select(p => $"{p.First.ObjectName} deixou de ser público").FirstOrDefault();
+            ?? before.Exports.Zip(after.Exports).Where(p => p.First.ObjectFlags.HasFlag(EObjectFlags.RF_Public) && !p.Second.ObjectFlags.HasFlag(EObjectFlags.RF_Public)).Select(p => Tr($"{p.First.ObjectName} is no longer public")).FirstOrDefault();
     }
 
     /// <summary>Todos os arquivos de um asset: cabeçalho, dados, texturas e malhas.</summary>
@@ -52,8 +52,8 @@ public static class AssetCopy
         var index = 0;
         foreach (var item in before)
         {
-            if (index >= copy.Count) return $"o {what} {index} ({item}) sumiu";
-            if (!comparer.Equals(item, copy[index])) return $"o {what} {index} era {item} e virou {copy[index]}";
+            if (index >= copy.Count) return Tr($"{what} {index} ({item}) is gone");
+            if (!comparer.Equals(item, copy[index])) return Tr($"{what} {index} was {item} and became {copy[index]}");
             index++;
         }
         return null;
@@ -62,9 +62,8 @@ public static class AssetCopy
     private static IEnumerable<string> Names(UAsset asset) => asset.GetNameMapIndexList().Select(n => n.Value);
 
     private static string Describe(Import import) =>
-        $"{import.ClassPackage}.{import.ClassName} {import.ObjectName} em {import.OuterIndex.Index}";
+        Tr($"{import.ClassPackage}.{import.ClassName} {import.ObjectName} in {import.OuterIndex.Index}");
 
     private static string Describe(Export export) =>
-        $"{export.ObjectName} (classe {export.ClassIndex.Index}, base {export.SuperIndex.Index}, modelo {export.TemplateIndex.Index}, "
-        + $"dono {export.OuterIndex.Index}, {export.ObjectFlags & ~EObjectFlags.RF_Public}, {export.SerialSize} bytes)";
+        Tr($"{export.ObjectName} (class {export.ClassIndex.Index}, base {export.SuperIndex.Index}, template {export.TemplateIndex.Index}, owner {export.OuterIndex.Index}, {export.ObjectFlags & ~EObjectFlags.RF_Public}, {export.SerialSize} bytes)");
 }

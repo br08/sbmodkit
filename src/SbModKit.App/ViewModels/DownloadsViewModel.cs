@@ -25,7 +25,7 @@ public sealed record DownloadItem(InspectedDownload Inspected)
     public string Subtitle => string.Join(" · ", new[]
     {
         Inspected.Mods.Count > 0 ? DownloadText.ContentsOf(Inspected) : null,
-        Download.Archive.PublishedAt is { } date ? $"de {date:dd/MM/yyyy}" : null,
+        Download.Archive.PublishedAt is { } date ? Tr($"from {date:d}") : null,
         DownloadText.SizeOf(Download.Size),
     }.OfType<string>());
 
@@ -33,9 +33,9 @@ public sealed record DownloadItem(InspectedDownload Inspected)
     public string? State => Inspected.Status switch
     {
         DownloadStatus.Installed => DownloadText.StateOf(Inspected),
-        DownloadStatus.Partial when Inspected.Mods.Count(m => m.IsInstalled) is > 0 and var installed => $"{installed} de {Inspected.Mods.Count} {(installed == 1 ? "instalado" : "instalados")}",
-        DownloadStatus.Partial => "instalado com outro conteúdo",
-        DownloadStatus.NoMods => "sem mods",
+        DownloadStatus.Partial when Inspected.Mods.Count(m => m.IsInstalled) is > 0 and var installed => Plural(installed, "{0} of {1} installed", "{0} of {1} installed", Inspected.Mods.Count),
+        DownloadStatus.Partial => Tr("installed with other content"),
+        DownloadStatus.NoMods => Tr("no mods inside"),
         _ => null,
     };
 
@@ -76,7 +76,7 @@ public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspect
     public partial bool IsChosen { get; set; }
 
     /// <summary>Por que não dá para instalá-lo; nulo se dá, ou se a situação dele já o diz.</summary>
-    public string? Obstacle => inspected.State is InstallState.Installed or InstallState.OtherSettings || CanTurnOn || inspected.Obstacle is not { } obstacle ? null : $"O {Name} {obstacle}";
+    public string? Obstacle => inspected.State is InstallState.Installed or InstallState.OtherSettings || CanTurnOn || inspected.Obstacle is not { } obstacle ? null : obstacle;
 
     /// <summary>Já está instalado, só que desligado: ligá-lo é o que falta.</summary>
     public bool CanTurnOn => inspected is { State: InstallState.Disabled, Installed.CanToggle: true };
@@ -88,17 +88,17 @@ public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspect
 
     public string? Difference => inspected.State switch
     {
-        InstallState.Different => $"O {inspected.Installed!.Label} que está instalado tem outro conteúdo: é outra versão, ou é esta com algum arquivo mudado.",
-        InstallState.OtherSettings => $"O {inspected.Installed!.Label} que está instalado tem os mesmos arquivos; {ScriptText.ChangesOf(inspected.Changes)}. Não dá para instalar por cima: esses valores seriam trocados pelos do download."
+        InstallState.Different => Tr($"The installed {inspected.Installed!.Label} has other content: it's another version, or this one with a changed file."),
+        InstallState.OtherSettings => Tr($"The installed {inspected.Installed!.Label} has the same files; {ScriptText.ChangesOf(inspected.Changes)}. This one can't be installed over it: those values would be replaced by the ones from the download.")
             + string.Concat(inspected.Changes.Select(c => $"\n    {c.Text}")),
         _ => null,
     };
 
     /// <summary>"Teclas: F6 e F7."; nulo se ele não usa nenhuma.</summary>
-    public string? Keys => _mod.Config is { Keys.Count: > 0 } config ? $"Teclas: {ScriptText.KeysOf(config)}." : null;
+    public string? Keys => _mod.Config is { Keys.Count: > 0 } config ? Tr($"Keys: {ScriptText.KeysOf(config)}.") : null;
 
     /// <summary>As teclas dele que um mod ligado também usa, uma por linha; nulo se não há nenhuma.</summary>
-    public string? SharedKeys => inspected.SharedKeys.Count == 0 ? null : string.Join('\n', inspected.SharedKeys.Select(s => $"A tecla {ScriptText.SharedOf(s)}."));
+    public string? SharedKeys => inspected.SharedKeys.Count == 0 ? null : string.Join('\n', inspected.SharedKeys.Select(s => Tr($"The key {ScriptText.SharedOf(s)}.")));
 
     /// <summary>"13 configurações em CharacterLight.cfg"; nulo se ele não tem nenhuma.</summary>
     public string? ConfigHeader => _mod.Config is { Settings.Count: > 0 } config ? ScriptText.SummaryOf(config) : null;
@@ -110,18 +110,18 @@ public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspect
 
     /// <summary>Os mods ligados que trazem algum dos arquivos dele, um por linha; nulo se não há nenhum.</summary>
     public string? Rivals => inspected.Rivals.Count == 0 ? null
-        : string.Join('\n', inspected.Rivals.Select(r => $"{Counted.Of(r.Count, "arquivo", "arquivos")} em comum com o {r.Mod.Label}, que está ligado."));
+        : string.Join('\n', inspected.Rivals.Select(r => Plural(r.Count, "{0} file in common with {1}, which is on.", "{0} files in common with {1}, which is on.", r.Mod.Label)));
 
     public string? Siblings => inspected.Siblings.Count == 0 ? null
-        : $"Neste download, {DownloadText.NamesOf(inspected.Siblings, samePage: true)} também {(inspected.Siblings.Count == 1 ? "traz" : "trazem")} arquivos dele.";
+        : Plural(inspected.Siblings.Count, "In this download, {1} also has some of its files.", "In this download, {1} also have some of its files.", DownloadText.NamesOf(inspected.Siblings, samePage: true));
 
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
     /// <summary>De um mod em pak, o que importa são os arquivos do jogo que ele traz; dos outros, os próprios arquivos.</summary>
-    private IReadOnlyList<string> Files => _mod.Assets.Count > 0 ? [.. _mod.Assets.Select(a => $"{a.GamePath}  ·  {a.AssetClass}").Order(StringComparer.OrdinalIgnoreCase)] : _mod.Files;
+    private IReadOnlyList<string> Files => _mod.Assets.Count > 0 ? [.. _mod.Assets.Select(a => $"{a.GamePath}  ·  {AssetClassText.Of(a.AssetClass)}").Order(StringComparer.OrdinalIgnoreCase)] : _mod.Files;
 
-    public string FilesHeader => Counted.Of(_mod.Assets.Count > 0 ? _mod.Assets.Count : _mod.Files.Count, "arquivo", "arquivos");
+    public string FilesHeader => Plural(_mod.Assets.Count > 0 ? _mod.Assets.Count : _mod.Files.Count, "{0} file", "{0} files");
 
     public string FilesText => string.Join('\n', Files);
 
@@ -157,14 +157,28 @@ public sealed partial class DownloadDetailViewModel : ObservableObject
 
     public DownloadItem Item { get; }
 
+    /// <summary>O idioma em que a tela o mostrou.</summary>
+    public Language Language { get; } = Language.Current;
+
+    /// <summary>Este é o mesmo download, lido em outro idioma: continua com os mods marcados e com o que estava aberto.</summary>
+    public void ContinueFrom(DownloadDetailViewModel before)
+    {
+        foreach (var (mod, same) in Mods.Join(before.Mods, m => m.Id, m => m.Id, (mod, same) => (mod, same)))
+        {
+            mod.IsChosen = same.IsChosen;
+            mod.IsOpen = same.IsOpen;
+            mod.IsConfigOpen = same.IsConfigOpen;
+        }
+    }
+
     private Download Download => Item.Inspected.Download;
 
     public string Facts => string.Join(" · ", new[]
     {
         DownloadText.SizeOf(Download.Size),
-        Download.Archive.PublishedAt is { } published ? $"publicado em {published:dd/MM/yyyy}" : null,
-        $"baixado em {Download.SavedAt.ToLocalTime():dd/MM/yyyy}",
-        Download.Archive.NexusId is { } id ? $"mod {id} do Nexus" : null,
+        Download.Archive.PublishedAt is { } published ? Tr($"published on {published:d}") : null,
+        Tr($"downloaded on {Download.SavedAt.ToLocalTime():d}"),
+        Download.Archive.NexusId is { } id ? Tr($"mod {id} on Nexus") : null,
     }.OfType<string>());
 
     /// <summary>"Nenhum instalado."; nulo se não há mais de um mod: a situação de um só já está no cartão dele.</summary>
@@ -188,7 +202,7 @@ public sealed partial class DownloadDetailViewModel : ObservableObject
 
     private IReadOnlyList<DownloadedModItem> Chosen => [.. Mods.Where(m => m.CanInstall && (m.IsChosen || !Chooses))];
 
-    public string InstallText => !Chooses ? "Instalar…" : Chosen.Count == 0 ? "Instalar os marcados…" : $"Instalar {Counted.Of(Chosen.Count, "marcado", "marcados")}…";
+    public string InstallText => !Chooses ? Tr("Install…") : Chosen.Count == 0 ? Tr("Install the checked ones…") : Plural(Chosen.Count, "Install the checked one…", "Install the {0} checked ones…");
 
     private bool HasChosen => Chosen.Count > 0;
 
@@ -197,28 +211,28 @@ public sealed partial class DownloadDetailViewModel : ObservableObject
 
     /// <summary>Para onde vai o que dá para instalar; nulo se não há nada.</summary>
     public string? Destinations => Item.Inspected.Mods.Where(m => m.Obstacle is null).Select(m => m.Mod.Kind).Distinct().Select(k => DownloadText.DestinationOf(k)).Distinct().ToList() is { Count: > 0 } places
-        ? $"Ao instalar, {string.Join("; ", places)}."
+        ? Tr($"When installing, {string.Join("; ", places)}.")
         : null;
 
-    public string? Problem => Download.Problem is { } problem ? $"Não deu para ler: {problem}" : null;
+    public string? Problem => Download.Problem is { } problem ? Tr($"Couldn't read it: {problem}##download") : null;
 
-    public string? Note => Download.Note is { } note ? $"Não traz nenhum mod: {note}" : null;
+    public string? Note => Download.Note is { } note ? Tr($"It has no mods: {note}") : null;
 
     /// <summary>O que a disputa por um arquivo quer dizer; nulo se nenhum mod dele disputa nada.</summary>
     public string? RivalsNote => Item.HasRivals
-        ? $"Em cada arquivo em comum, o jogo usa só a versão de um dos mods: {LoadOrder.Rule}."
+        ? Tr($"For each file in common, the game only uses the version from one of the mods: {LoadOrder.Rule}.")
         : null;
 
     public IReadOnlyList<DownloadedModItem> Mods { get; }
 
     /// <summary>Outro arquivo compactado dentro deste; nulo se não há, ou se a <see cref="Note"/> já fala dele.</summary>
     public string? Inner => Mods.Count > 0 && Download.Others.FirstOrDefault(f => f.IsArchive) is { } inner
-        ? $"{inner.Name} é outro arquivo compactado. Para ver o que há dentro dele, extraia-o para a pasta de downloads."
+        ? Tr($"{inner.Name} is another compressed file. To see what's inside it, extract it to the downloads folder.")
         : null;
 
     public bool HasOthers => Download.Others.Count > 0;
 
-    public string OthersHeader => Mods.Count == 0 ? $"Arquivos dentro dele ({Download.Others.Count})" : $"Outros arquivos, que não são parte de nenhum mod ({Download.Others.Count})";
+    public string OthersHeader => Mods.Count == 0 ? Tr($"Files inside it ({Download.Others.Count})") : Tr($"Other files, which aren't part of any mod ({Download.Others.Count})");
 
     public string OthersText => string.Join('\n', Download.Others.Select(f => $"{f.Path}  ·  {DownloadText.SizeOf(f.Size)}"));
 }
@@ -228,10 +242,10 @@ public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : Page
 {
     private List<DownloadItem> _all = [];
 
-    public override string Title => "Downloads";
+    public override string Title => Tr("Downloads");
 
-    public IReadOnlyList<string> Filters { get; } =
-        ["Todos", "Não instalados", "Instalados em parte, ou com outro conteúdo", "Instalados", "Com arquivos que um mod ligado também traz", "Sem mods, ou que não deu para ler"];
+    public IReadOnlyList<string> Filters =>
+        [Tr("All"), Tr("Not installed##filter"), Tr("Partly installed, or with other content"), Tr("Installed##filter"), Tr("Sharing files with an active mod"), Tr("No mods, or couldn't be read")];
 
     [ObservableProperty]
     public partial int Filter { get; set; }
@@ -267,7 +281,7 @@ public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : Page
             Show(new DownloadReport("", [], []));
             return Task.FromResult(true);
         }
-        return Shell.RunAsync("Olhando dentro dos arquivos baixados…", async cancellation => Show(await Kit.FindDownloadsAsync(refresh, cancellation)));
+        return Shell.RunAsync(Tr("Looking inside the downloaded files…"), async cancellation => Show(await Kit.FindDownloadsAsync(refresh, cancellation)));
     }
 
     private void Show(DownloadReport report)
@@ -276,12 +290,17 @@ public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : Page
         _all = [.. report.Downloads.OrderByDescending(d => d.Download.SavedAt).ThenBy(d => d.Download.Archive.PageName ?? d.Download.Title, StringComparer.OrdinalIgnoreCase).Select(d => new DownloadItem(d))];
         var absent = _all.Count(d => d.Inspected.Status == DownloadStatus.Absent);
         var unreadable = _all.Count(d => d.IsUnreadable);
-        Summary = NeedsFolder ? "" : $"{Counted.Of(_all.Count, "arquivo", "arquivos")} em {report.Folder}"
-            + (absent == 0 ? "" : $"; {Counted.Of(absent, "não instalado", "não instalados")}")
-            + (unreadable == 0 ? "" : $"; {unreadable} que não deu para ler");
-        Ignored = report.Ignored.Count == 0 ? null : $"Ficaram de fora, porque não são zip, 7z nem rar: {string.Join(", ", report.Ignored)}";
-        var open = _all.Find(d => d.FileName == Detail?.Item.FileName);
+        Summary = NeedsFolder ? "" : string.Join("; ", new[]
+        {
+            Plural(_all.Count, "{0} file in {1}", "{0} files in {1}", report.Folder),
+            absent == 0 ? null : Plural(absent, "{0} not installed", "{0} not installed"),
+            unreadable == 0 ? null : Plural(unreadable, "{0} couldn't be read", "{0} couldn't be read"),
+        }.OfType<string>());
+        Ignored = report.Ignored.Count == 0 ? null : Tr($"Left out, because they aren't zip, 7z or rar: {string.Join(", ", report.Ignored)}");
+        var before = Detail;
+        var open = _all.Find(d => d.FileName == before?.Item.FileName);
         Detail = open is null ? null : new DownloadDetailViewModel(Shell, open);
+        if (before is not null && before.Language != Language.Current) Detail?.ContinueFrom(before);
         Apply();
     }
 

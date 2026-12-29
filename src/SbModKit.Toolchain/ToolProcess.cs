@@ -14,7 +14,7 @@ public sealed record ToolResult(string Tool, int ExitCode, string StdOut, string
 
     public ToolResult EnsureSuccess()
     {
-        if (ExitCode != 0) throw new ToolchainException($"{Tool} terminou com código {ExitCode}:\n{Tail()}");
+        if (ExitCode != 0) throw new ToolchainException(Tr($"{Tool} exited with code {ExitCode}:\n{Tail()}"));
         return this;
     }
 }
@@ -68,7 +68,7 @@ public static class ToolProcess
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException)
         {
-            throw new ToolchainException($"Não consegui executar {executable}: {e.Message}", e);
+            throw new ToolchainException(Tr($"Couldn't run {executable}: {e.Message}"), e);
         }
 
         // As ferramentas leem o stdin herdado e consumiriam a entrada de quem nos chamou.

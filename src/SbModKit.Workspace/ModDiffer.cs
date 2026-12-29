@@ -43,8 +43,8 @@ public sealed class ModDiffer(
         if (!mod.IsMergeable)
         {
             throw new WorkspaceException(mod.Kind == ModKind.LogicMod
-                ? $"{mod.Id} foi feito para LogicMods: traz Blueprints que o UE4SS carrega, e não há valores do jogo para comparar."
-                : $"{mod.Id} não é um mod em pak; não há o que comparar com o vanilla.");
+                ? Tr($"{mod.Id} was made for LogicMods: it has Blueprints that UE4SS loads, and there are no game values to compare.")
+                : Tr($"{mod.Id} isn't a pak mod; there's nothing to compare with the vanilla game."));
         }
 
         var comparable = mod.Assets.Where(CanCompare).ToList();
@@ -61,7 +61,7 @@ public sealed class ModDiffer(
                 if (!CanCompare(asset)) return AssetDiffer.Whole(asset.GamePath, asset.AssetClass, AssetDiffKind.Replaced);
                 if (!extracted.TryGetValue(asset.GamePath, out var modFile))
                 {
-                    return AssetDiffer.Whole(asset.GamePath, asset.AssetClass, AssetDiffKind.Replaced, "O retoc não conseguiu extrair este asset do mod; ele só pode ser usado inteiro.");
+                    return AssetDiffer.Whole(asset.GamePath, asset.AssetClass, AssetDiffKind.Replaced, Message.Of("retoc couldn't extract this asset from the mod, so it can only be used whole."));
                 }
                 var vanillaFile = (await vanilla.GetAsync(asset.GamePath, cancellation))!;
                 await open.WaitAsync(cancellation);

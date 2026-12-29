@@ -53,7 +53,7 @@ public sealed class GivenNameStore(string path)
 
     private (SortedDictionary<string, string> Names, bool HasChanged) Change(string file, string? name)
     {
-        if (name?.Length > MaxLength) throw new WorkspaceException($"O nome tem {name.Length} caracteres, e o máximo é {MaxLength}.");
+        if (name?.Length > MaxLength) throw new WorkspaceException(Tr($"The name has {name.Length} characters, and the maximum is {MaxLength}."));
         var names = Read();
         var changes = names.Remove(file, out var previous) ? previous != name : name is not null;
         if (name is not null) names[file] = name;
@@ -74,7 +74,7 @@ public sealed class GivenNameStore(string path)
         }
         catch (JsonException e)
         {
-            throw new WorkspaceException($"{path}, onde ficam os nomes que você deu aos mods, não é um JSON válido: {e.Message}");
+            throw new WorkspaceException(Tr($"{path}, which keeps the names you gave to the mods, isn't valid JSON: {e.Message}"));
         }
         return names;
     }

@@ -50,7 +50,7 @@ internal sealed class Rebaser(SbWorkspace workspace, string? downloads)
         catch (EditException e)
         {
             // Um valor digitado numa linha que a atualização tirou, por exemplo.
-            throw new EditException($"Uma das decisões de {manifest.Package} não se aplica mais a esta versão do jogo. {e.Message} Faça a edição de novo com sbmod edit.");
+            throw new EditException(Tr($"One of the decisions of {manifest.Package} no longer applies to this version of the game. {e.Message} Make the edit again with sbmod edit."));
         }
     }
 
@@ -90,8 +90,8 @@ internal sealed class Rebaser(SbWorkspace workspace, string? downloads)
         // Um pacote gerado aqui também pode ser entrada de outro, e aí ele precisa estar em dia.
         if (workspace.FindPackages().FirstOrDefault(p => !p.IsInstalled && p.Manifest.Package.Equals(ModReference.NameOf(input.Mod), StringComparison.OrdinalIgnoreCase)) is { } generated)
         {
-            if (!generated.IsCurrent) throw new WorkspaceException($"{generated.Manifest.Package} faz parte deste pacote e também foi feito para a versão anterior do jogo. Refaça-o antes: sbmod rebase {generated.Manifest.Package}");
-            notes.Add($"{generated.Manifest.Package} foi gerado de novo desde então.");
+            if (!generated.IsCurrent) throw new WorkspaceException(Tr($"{generated.Manifest.Package} is part of this package and was also made for the previous version of the game. Rebuild it first: sbmod rebase {generated.Manifest.Package}"));
+            notes.Add(Tr($"{generated.Manifest.Package} has been built again since then."));
             return await workspace.FindModAsync(generated.Directory, cancellation);
         }
         // O arquivo baixado que o trouxe, ou um em que ele foi desativado, pela instalação ou pelo próprio usuário.
@@ -103,10 +103,10 @@ internal sealed class Rebaser(SbWorkspace workspace, string? downloads)
         }
         if (installed.FirstOrDefault(m => m.Id.Equals(input.Mod, StringComparison.OrdinalIgnoreCase)) is { } updated)
         {
-            notes.Add($"{input.Mod} não é mais o mesmo arquivo: foi atualizado ou trocado. Confira o resultado.");
+            notes.Add(Tr($"{input.Mod} is no longer the same file: it was updated or replaced. Check the result."));
             return await workspace.OpenAsync(updated, cancellation);
         }
-        throw new WorkspaceException($"Não achei {input.Mod}, que faz parte de {input.Archive ?? "um mod instalado"}. Ponha-o de volta em ~mods ou em ~mods_disabled, solto ou compactado com o nome dele, ou na pasta de downloads.");
+        throw new WorkspaceException(Tr($"Couldn't find {input.Mod}, which is part of {input.Archive ?? Tr("an installed mod")}. Put it back in ~mods or in ~mods_disabled, loose or compressed with its own name, or in the downloads folder."));
     }
 
     /// <summary>

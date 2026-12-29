@@ -61,8 +61,8 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         foreach (var output in manifest.Outputs)
         {
             var file = Path.Combine(packageDirectory, output.Name);
-            if (!File.Exists(file)) throw new InstallException($"Falta {file}. Gere o pacote de novo.");
-            if (await hasher.Sha256Async(file, cancellation) != output.Sha256) throw new InstallException($"{file} não é o arquivo que o manifesto descreve. Gere o pacote de novo.");
+            if (!File.Exists(file)) throw new InstallException(Tr($"{file} is missing. Build the package again."));
+            if (await hasher.Sha256Async(file, cancellation) != output.Sha256) throw new InstallException(Tr($"{file} isn't the file that the manifest describes. Build the package again."));
             hashes[output.Name] = output.Sha256;
         }
         hashes[BuildManifest.FileName] = await FileHasher.Instance.Sha256Async(Path.Combine(packageDirectory, BuildManifest.FileName), cancellation);
@@ -78,7 +78,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var mod in disable)
         {
-            if (mod.Files.Any(f => !GameLayout.IsIn(game.Mods, f))) throw new InstallException($"{mod.Id} não está em {game.Mods}; não há o que tirar.");
+            if (mod.Files.Any(f => !GameLayout.IsIn(game.Mods, f))) throw new InstallException(Tr($"{mod.Id} isn't in {game.Mods}, so there's nothing to remove."));
             var leaving = FilesLeaving(mod, method);
             steps.AddRange(Disable(mod.Id, leaving, method, taken, await HashesAsync(leaving, method, cancellation)));
         }
@@ -169,7 +169,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// <returns>Caminho do registro, com que a instalação pode ser desfeita.</returns>
     public string Execute(InstallPlan plan, string confirmation)
     {
-        if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
+        if (confirmation != plan.Code) throw new InstallException(Tr("The confirmation doesn't match this plan. Check the plan and confirm again."));
         var started = DateTimeOffset.Now;
         Directory.CreateDirectory(recordsFolder);
         var path = Free(Path.Combine(recordsFolder, $"{started.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture)} {plan.Package}"), InstallRecord.FileSuffix);
@@ -182,11 +182,11 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         record.Save(path);
         if (RunAll(plan.Steps) is ({ } e, var stuck))
         {
-            if (stuck is not null) throw new InstallException($"A instalação falhou ({e.Message}) e não consegui devolver tudo ao lugar ({stuck.Message}). Feche o jogo e desfaça com: {RollbackCommand(plan.Package)}", e);
+            if (stuck is not null) throw new InstallException(Tr($"The installation failed ({e.Message}), and not everything could be put back ({stuck.Message}). Close the game and undo it with: {RollbackCommand(plan.Package)}"), e);
             (record with { UndoneAt = DateTimeOffset.Now }).Save(path);
             RemoveEmptyFolders(record.CreatedFolders);
             RemoveIfEmpty(plan.BackupDirectory);
-            throw new InstallException($"A instalação falhou e foi desfeita: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
+            throw new InstallException(Tr($"The installation failed and was undone: {e.Message} If the game is open, close it and try again."), e);
         }
         // Só agora sai de vez a versão anterior do pacote, que até aqui estava escondida, e saem as pastas que os mods
         // deixaram vazias: até aqui, uma falha ainda os traria de volta para elas.
@@ -215,28 +215,28 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     public InstallPlan PlanRollback(string recordPath, bool deletePackage = false, string? backupFolder = null)
     {
         var record = InstallRecord.Load(recordPath);
-        if (record.UndoneAt is not null) throw new InstallException($"Esta instalação já foi desfeita em {record.UndoneAt:yyyy-MM-dd HH:mm}.");
+        if (record.UndoneAt is not null) throw new InstallException(Tr($"This installation was already undone on {record.UndoneAt:yyyy-MM-dd HH:mm}."));
         EnsureNoInterruptedSwitch();
         // Um registro editado à mão não consegue apontar outra pasta.
-        if (record.Archive is not null && Copies(record).Any(s => !IsDownloadPlace(s.Target))) throw new InstallException($"{recordPath} aponta para fora das pastas de mods.");
+        if (record.Archive is not null && Copies(record).Any(s => !IsDownloadPlace(s.Target))) throw new InstallException(Tr($"{recordPath} points outside the mod folders."));
         record = Located(record);
         if (FindSwitchedOff(record) is var (mod, off))
         {
-            if (record.Archive is not null) throw new InstallException($"O {mod[(mod.LastIndexOf('/') + 1)..]}, desta instalação, está desligado, em {off}. Desfazer agora o deixaria perdido ali. Ligue-o antes, ou volte a um perfil em que ele esteja ligado.");
-            throw new InstallException($"{record.Package} está desligado, em {off}. Desfazer agora traria de volta os mods que a instalação tirou e deixaria o pacote perdido ali. Ligue-o antes, ou volte a um perfil em que ele esteja ligado.");
+            if (record.Archive is not null) throw new InstallException(Tr($"{mod[(mod.LastIndexOf('/') + 1)..]}, from this installation, is off, in {off}. Undoing now would leave it stranded there. Turn it on first, or go back to a profile where it's on."));
+            throw new InstallException(Tr($"{record.Package} is off, in {off}. Undoing now would bring back the mods that the installation removed and leave the package stranded there. Turn it on first, or go back to a profile where it's on."));
         }
         var backup = backupFolder is null ? null : BackupDirectory(backupFolder, record.Package);
         var (steps, unique, missing, isSame) = StepsToUndo(record, backup);
-        if (steps.Count == 0 && !isSame) throw new InstallException("Não há nada a desfazer: nenhum dos arquivos desta instalação está onde ela os deixou.");
-        if (FirstBlocked(steps) is { } blocked) throw new InstallException($"Não dá para desfazer: já existe outro arquivo em {blocked.Target}. Tire-o de lá antes.");
+        if (steps.Count == 0 && !isSame) throw new InstallException(Tr("There's nothing to undo: none of this installation's files are where it left them."));
+        if (FirstBlocked(steps) is { } blocked) throw new InstallException(Tr($"Can't undo: there's already another file in {blocked.Target}. Move it out of there first."));
         // Se o pacote continua no jogo, apagá-lo da pasta de saída não faz parte de desfazer.
         var folder = isSame ? null : PackageFolder(record);
         if (deletePackage && folder is null)
         {
-            if (record.Archive is not null) throw new InstallException("Esta instalação veio de um arquivo baixado, e não de um pacote: nada na pasta de downloads é apagado. Desfaça sem apagar o pacote.");
+            if (record.Archive is not null) throw new InstallException(Tr("This installation came from a downloaded file, not from a package: nothing in the downloads folder is deleted. Undo it without deleting the package."));
             throw new InstallException(isSame
-                ? "O pacote continua no jogo, porque a versão anterior tem os mesmos arquivos de jogo. Desfaça sem apagar o pacote da pasta de saída."
-                : "A pasta de saída não guarda mais a versão instalada deste pacote, então não há o que apagar lá. Desfaça sem apagar o pacote.");
+                ? Tr("The package stays in the game, because the previous version has the same game files. Undo it without deleting the package from the output folder.")
+                : Tr("The output folder no longer has the installed version of this package, so there's nothing to delete there. Undo it without deleting the package."));
         }
         return new InstallPlan
         {
@@ -253,17 +253,17 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     public RollbackResult Rollback(string recordPath, string confirmation, bool deletePackage = false, string? backupFolder = null)
     {
         var plan = PlanRollback(recordPath, deletePackage, backupFolder);
-        if (confirmation != plan.Code) throw new InstallException("A confirmação não corresponde a este plano. Confira o plano e confirme de novo.");
+        if (confirmation != plan.Code) throw new InstallException(Tr("The confirmation doesn't match this plan. Check the plan and confirm again."));
         var record = InstallRecord.Load(recordPath);
         var leaving = FoldersToRemove(Located(record));
         // A pasta de um mod que volta, se a instalação a tirou.
         var created = FoldersCreatedBy(plan.Steps);
         if (RunAll(plan.Steps) is ({ } e, var stuck))
         {
-            if (stuck is not null) throw new InstallException($"Não consegui desfazer a instalação ({e.Message}) nem voltar ao que era antes ({stuck.Message}). Feche o jogo e tente desfazer de novo.", e);
+            if (stuck is not null) throw new InstallException(Tr($"Couldn't undo the installation ({e.Message}) or go back to how things were before ({stuck.Message}). Close the game and try to undo it again."), e);
             RemoveEmptyFolders(created);
             RemoveIfEmpty(plan.BackupDirectory);
-            throw new InstallException($"Não consegui desfazer a instalação, e nada mudou: {e.Message} Se o jogo estiver aberto, feche-o e tente de novo.", e);
+            throw new InstallException(Tr($"Couldn't undo the installation, and nothing changed: {e.Message} If the game is open, close it and try again."), e);
         }
         (record with { UndoneAt = DateTimeOffset.Now, UndoSteps = plan.Steps }).Save(recordPath);
         var undeleted = FinishDeletes(plan.Steps);
@@ -299,11 +299,11 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         // Num terminal estreito, um caminho longo sai quebrado em linhas; copiado assim, a quebra entra no argumento.
         if (packageOrPath.AsSpan().IndexOfAny('\r', '\n') >= 0)
         {
-            throw new InstallException("O caminho tem uma quebra de linha, que entra quando o comando é copiado em mais de uma linha. Indique a instalação pelo nome do pacote, ou rode sbmod rollback sem nada para ver as instalações feitas.");
+            throw new InstallException(Tr("The path has a line break, which gets in when the command is copied across more than one line. Give the package name instead, or run sbmod rollback on its own to see the installations made."));
         }
         if (packageOrPath.EndsWith(InstallRecord.FileSuffix, StringComparison.OrdinalIgnoreCase)) return Path.GetFullPath(packageOrPath);
         return Records().Where(r => r.Record.UndoneAt is null && string.Equals(r.Record.Package, packageOrPath, StringComparison.OrdinalIgnoreCase)).Select(r => r.Path).FirstOrDefault()
-            ?? throw new InstallException($"Não há instalação de {packageOrPath} por desfazer. Rode sbmod rollback sem nada para ver as instalações feitas.");
+            ?? throw new InstallException(Tr($"There's no installation of {packageOrPath} left to undo. Run sbmod rollback on its own to see the installations made."));
     }
 
     /// <summary>O comando que desfaz a instalação mais recente do pacote. É curto para não ser quebrado em linhas.</summary>
@@ -337,7 +337,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
             {
                 DisableMethod.Move => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(game.DisabledMods, n), GameLayout.RelativeTo(game.Mods, GameLayout.ActiveName(f))) + GameLayout.DisabledSuffix))],
                 DisableMethod.Rename => [.. ordered.Select(f => new InstallStep(StepKind.Move, mod, f, Path.Combine(Another(Path.GetDirectoryName(f)!, n), Path.GetFileName(f)) + GameLayout.DisabledSuffix))],
-                _ => Zip(mod, ordered, n, hashes ?? throw new InvalidOperationException("O zip precisa do hash de cada arquivo.")),
+                _ => Zip(mod, ordered, n, hashes ?? throw new InvalidOperationException(Tr("The zip needs the hash of each file."))),
             };
             if (steps.Any(s => exists(s.Target) || taken.Contains(s.Target))) continue;
             taken.UnionWith(steps.Select(s => s.Target));
@@ -496,7 +496,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     private string BackupDirectory(string folder, string package, string? reserved = null)
     {
         var full = Path.GetFullPath(folder);
-        if (game.Contains(full)) throw new InstallException($"\"{full}\" fica dentro da pasta do jogo. Escolha uma pasta fora dela para a cópia.");
+        if (game.Contains(full)) throw new InstallException(Tr($"\"{full}\" is inside the game folder. Choose a folder outside it for the copy."));
         var name = package[(package.LastIndexOfAny(['/', '\\']) + 1)..];
         for (var n = 1; ; n++)
         {
@@ -763,7 +763,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         try
         {
             File.Copy(step.Source, temp, overwrite: true);
-            if (step.Sha256 is not null && Sha256(temp) != step.Sha256) throw new IOException($"{step.Source} não é o arquivo do plano; nada foi copiado.");
+            if (step.Sha256 is not null && Sha256(temp) != step.Sha256) throw new IOException(Tr($"{step.Source} isn't the file in the plan, so nothing was copied."));
             File.Move(temp, step.Target, overwrite: false);
         }
         finally
@@ -779,8 +779,8 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// </summary>
     private static void Hide(InstallStep step)
     {
-        if (Sha256(step.Source) != step.Sha256) throw new IOException($"{step.Source} mudou depois do plano; nada foi apagado.");
-        if (step.Target.Length > 0 && !IsSame(step.Target, step.Sha256)) throw new IOException($"{step.Target} mudou depois do plano; nada foi apagado.");
+        if (Sha256(step.Source) != step.Sha256) throw new IOException(Tr($"{step.Source} changed after the plan, so nothing was deleted."));
+        if (step.Target.Length > 0 && !IsSame(step.Target, step.Sha256)) throw new IOException(Tr($"{step.Target} changed after the plan, so nothing was deleted."));
         File.Move(step.Source, HiddenPath(step.Source, step.Sha256), overwrite: true);
     }
 
@@ -830,7 +830,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     private static void Compress(IReadOnlyList<InstallStep> unit, IReadOnlySet<string>? remove = null)
     {
         var zip = unit[0].Target;
-        if (File.Exists(zip)) throw new IOException($"Já existe {zip}.");
+        if (File.Exists(zip)) throw new IOException(Tr($"There's already a file named {zip}."));
         var temp = zip + TempSuffix;
         try
         {
@@ -879,16 +879,16 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
             {
                 // O zip tem de ser exatamente o que a instalação fez: os mesmos arquivos, e nada mais.
                 var names = unit.Select(s => EntryName(zip, s.Target)).ToHashSet(StringComparer.Ordinal);
-                if (archive.Entries.Count != names.Count || archive.Entries.Any(e => !names.Contains(e.FullName))) throw new IOException($"{zip} não é o zip que a instalação fez; ele fica onde está.");
+                if (archive.Entries.Count != names.Count || archive.Entries.Any(e => !names.Contains(e.FullName))) throw new IOException(Tr($"{zip} isn't the zip that the installation made, so it stays where it is."));
                 foreach (var step in unit)
                 {
                     var name = EntryName(zip, step.Target);
                     var entry = archive.GetEntry(name)!;
                     if (File.Exists(step.Target))
                     {
-                        if (Sha256(step.Target) != step.Sha256) throw new IOException($"Já existe outro arquivo em {step.Target}.");
+                        if (Sha256(step.Target) != step.Sha256) throw new IOException(Tr($"There's already another file in {step.Target}."));
                         // Já está no lugar. Antes de o zip sair, falta conferir que ele guarda o mesmo arquivo.
-                        if (Sha256(entry) != step.Sha256) throw new IOException($"{name}, em {zip}, não é o arquivo que saiu; o zip fica onde está.");
+                        if (Sha256(entry) != step.Sha256) throw new IOException(Tr($"{name}, in {zip}, isn't the file that was removed, so the zip stays where it is."));
                         continue;
                     }
                     Directory.CreateDirectory(Path.GetDirectoryName(step.Target)!);
@@ -896,7 +896,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
                     try
                     {
                         entry.ExtractToFile(temp, overwrite: true);
-                        if (Sha256(temp) != step.Sha256) throw new IOException($"{name}, em {zip}, não é o arquivo que saiu.");
+                        if (Sha256(temp) != step.Sha256) throw new IOException(Tr($"{name}, in {zip}, isn't the file that was removed."));
                         File.Move(temp, step.Target, overwrite: false);
                     }
                     finally
@@ -920,14 +920,14 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// <summary>Relê o zip e confere que cada arquivo está lá, com o hash do plano, e que não há mais nada.</summary>
     private static void Check(string path, string zip, IReadOnlyList<InstallStep> unit)
     {
-        var expected = unit.ToDictionary(s => EntryName(zip, s.Source), s => s.Sha256 ?? throw new InvalidOperationException($"Falta o hash de {s.Source}."), StringComparer.Ordinal);
+        var expected = unit.ToDictionary(s => EntryName(zip, s.Source), s => s.Sha256 ?? throw new InvalidOperationException(Tr($"The hash of {s.Source} is missing.")), StringComparer.Ordinal);
         using var archive = ZipFile.OpenRead(path);
-        if (archive.Entries.Count != expected.Count) throw new IOException($"O zip {zip} não saiu com os {expected.Count} arquivos do mod; nada foi apagado.");
+        if (archive.Entries.Count != expected.Count) throw new IOException(Tr($"The zip {zip} didn't come out with the mod's {expected.Count} files, so nothing was deleted."));
         foreach (var entry in archive.Entries)
         {
             if (!expected.TryGetValue(entry.FullName, out var hash) || Sha256(entry) != hash)
             {
-                throw new IOException($"{entry.FullName}, no zip {zip}, não confere com o arquivo do plano; nada foi apagado.");
+                throw new IOException(Tr($"{entry.FullName}, in the zip {zip}, doesn't match the file in the plan, so nothing was deleted."));
             }
         }
     }

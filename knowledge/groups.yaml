@@ -1,89 +1,90 @@
 # Mudanças que já apareceram em mods reais e merecem um nome melhor que o da linha.
+# Os textos são em inglês, e a tradução de cada um está em translations/.
 #
 # Um padrão é comparado com as linhas mudadas, com o que elas citam e, em mudanças soltas, com o nome
 # da coluna. Com "Tabela:" na frente, vale só para aquela tabela. Mudanças que casam com a mesma
 # entrada ficam no mesmo grupo. Se um grupo casa com mais de uma entrada, vale a primeira.
-- title: Troca de traje quando o escudo quebra
+- title: Outfit change when the shield breaks
   match: [P_Eve_BrokenNanoSuit, nanosuit_break]
-  tags: [Traje, Combate]
-- title: Dano das execuções
+  tags: [Outfit, Combat]
+- title: Execution damage
   match: ["SkillDamage_EveLink*"]
-  tags: [Combate]
-- title: Asa do modo Tachy
+  tags: [Combat]
+- title: Tachy Mode wing
   match: ["*Tachy*Wing*"]
-  tags: [Traje]
-- title: Energia Explosiva (Burst) ganha por golpe
+  tags: [Outfit]
+- title: Burst Energy gained per attack
   match: ["SkillResultTable:BurstGauge"]
-  tags: [Energia, Combate]
-- title: Energia Beta ganha por golpe
+  tags: [Energy, Combat]
+- title: Beta Energy gained per attack
   match: ["SkillResultTable:BetaGauge"]
-  tags: [Energia, Combate]
-- title: Dano de equilíbrio das habilidades
+  tags: [Energy, Combat]
+- title: Balance damage of the skills
   match: ["SkillResultTable:*P_Eve_SkillTree_*_StaminaDamage*"]
-  tags: [Combate]
-- title: Dano das habilidades em escudos
+  tags: [Combat]
+- title: Shield damage of the skills
   match: ["SkillResultTable:*P_Eve_SkillTree_*_ShieldDamage*"]
-  tags: [Combate]
-- title: Regeneração de energia
+  tags: [Combat]
+- title: Energy regeneration
   match: ["T_Eve_*GaugeRegen"]
-  tags: [Energia]
-- title: Bônus de combate corpo a corpo
+  tags: [Energy]
+- title: Melee combat bonus
   match: ["P_Eve_MeleeCombatBuff*"]
-  tags: [Combate]
-- title: Varredura do drone
+  tags: [Combat]
+- title: Drone scan
   match: ["N_Drone_Scan*"]
   tags: [Drone]
-- title: "Componentes: chance de crítico"
+- title: "Gear: critical chance"
   match: ["Gear_CriticalPercentage*"]
-  tags: [Componentes, Combate]
-- title: "Componentes: dano de crítico"
+  tags: [Gear, Combat]
+- title: "Gear: critical damage"
   match: ["Gear_CriticalValueRate*"]
-  tags: [Componentes, Combate]
-- title: "Componentes: velocidade de ataque"
+  tags: [Gear, Combat]
+- title: "Gear: attack speed"
   match: ["Gear_AttackSpeed*"]
-  tags: [Componentes, Combate]
-- title: "Componentes: ganho de energia Beta"
+  tags: [Gear, Combat]
+- title: "Gear: Beta Energy gain"
   match: ["Gear_BetaCrystalAdditiveRate*"]
-  tags: [Componentes, Energia]
-- title: "Componentes: ganho de experiência"
+  tags: [Gear, Energy]
+- title: "Gear: experience gain"
   match: ["Gear_SPExpAdditiveRate*"]
-  tags: [Componentes, Progressão]
-- title: Travas de movimento durante os golpes
+  tags: [Gear, Progression]
+- title: Movement locks during attacks
   match: ["SkillActiveStepTable:BlockAction_Step", "SkillActiveStepTable:BlockMove_Step", "SkillActiveStepTable:BlockRotation_Step"]
-  tags: [Combate, Movimento]
-- title: Travas de habilidade durante os golpes
+  tags: [Combat, Movement]
+- title: Skill locks during attacks
   match: ["SkillActiveStepTable:BlockSkill_Step", "SkillActiveStepTable:BlockFirstSkill", BlockGuard_Skill]
-  tags: [Combate]
-- title: Invulnerabilidade durante golpes e esquivas
+  tags: [Combat]
+- title: Invulnerability during attacks and dodges
   match: ["SkillActiveStepTable:NoDamageNoHit*"]
-  tags: [Combate]
-- title: Resistência a impactos durante os golpes
+  tags: [Combat]
+- title: Impact resistance during attacks
   match: ["SkillActiveStepTable:AddHitDefense*"]
-  tags: [Combate]
-- title: Golpes que podem ser interrompidos
+  tags: [Combat]
+- title: Attacks that can be interrupted
   match: ["SkillActiveStepTable:CanCutoff"]
-  tags: [Combate]
-- title: Duração dos golpes
+  tags: [Combat]
+- title: Duration of the attacks
   match: ["SkillActiveStepTable:Duration"]
-  tags: [Combate]
-- title: Janela para encadear comandos
+  tags: [Combat]
+- title: Window to chain commands
   match: ["SkillCommandTable:InputDuration"]
-  tags: [Combate]
-- title: Como os botões acionam os golpes
+  tags: [Combat]
+- title: How the buttons trigger the attacks
   match: ["SkillCommandTable:HoldDuration", "SkillCommandTable:InputType", "SkillCommandTable:bPressInputTypeWhenNoOtherCommand"]
-  tags: [Combate]
-- title: Mortes sem câmera lenta
+  tags: [Combat]
+- title: Deaths without slow motion
   match: ["CharacterDeadTable:*NoTimeScale"]
   tags: [SlowMo]
-- title: Câmera lenta dos golpes
+- title: Slow motion of the attacks
   match: ["SBShowTimeScaleKey:*"]
   tags: [SlowMo]
-- title: Movimento da câmera nos golpes
+- title: Camera movement in the attacks
   match: ["SBShowCamShakeKey:*", "SBShowControlCamLagSpeedKey:*"]
-  tags: [Câmera]
-- title: Evolução das armas
+  tags: [Camera]
+- title: Weapon growth
   match: ["CharacterLevelTable:BaseGrowth_Weapon_*"]
-  tags: [Progressão, Combate]
-- title: Música dos trajes de NieR
+  tags: [Progression, Combat]
+- title: Music of the NieR outfits
   match: ["SoundEquipmentSetTable:BS_Nier_*"]
-  tags: [Áudio]
+  tags: [Audio]

@@ -36,7 +36,7 @@ public sealed record ModLosses(int Lost, IReadOnlyList<ModPackage> Winners, int 
 public static partial class LoadOrder
 {
     /// <summary>A regra em poucas palavras, para completar "o jogo usa só a versão de um dos mods: ".</summary>
-    public const string Rule = "a do que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo; um número antes do _P, como em Nome_2_P, passa na frente";
+    public static string Rule => Tr("the one that comes first in alphabetical order, by folder and file name; a number before _P, as in Name_2_P, goes ahead");
 
     /// <summary>Quem vale num arquivo que mais de um mod traz.</summary>
     public static Precedence Of(AssetEntry entry) => Of(entry.ProvidedBy, [entry.GamePath]);
@@ -49,12 +49,12 @@ public static partial class LoadOrder
         var (inContainer, loose) = (new List<string>(), new List<string>());
         foreach (var file in files) (IsPackage(mods, file) ? inContainer : loose).Add(file);
         var packages = inContainer.Select(f => OfPackage(mods, f)).Distinct().ToList();
-        if (packages.Count > 1) return packages.Find(p => p.Winner is null) ?? Precedence.Unknown("em alguns desses arquivos vale um, e em outros, outro");
+        if (packages.Count > 1) return packages.Find(p => p.Winner is null) ?? Precedence.Unknown(Tr("some of these files come from one, and others from the other"));
         if (loose.Count == 0) return packages[0];
         var last = First(mods, reversed: true);
         if (packages.Count == 0 || packages[0].Winner is null) return packages.Count == 0 ? last : packages[0];
         if (last.Winner is null || ReferenceEquals(last.Winner, packages[0].Winner)) return last;
-        return Precedence.Unknown($"nos assets vale o {packages[0].Winner!.Label}, e nos arquivos soltos no .pak, como {GamePath.ShortName(loose[0])}, o {last.Winner.Label}");
+        return Precedence.Unknown(Tr($"the assets come from {packages[0].Winner!.Label}, and the loose files in the .pak, like {GamePath.ShortName(loose[0])}, from {last.Winner.Label}"));
     }
 
     /// <summary>Um asset da Unreal, e não um arquivo solto, como um <c>.ini</c>.</summary>
@@ -70,7 +70,7 @@ public static partial class LoadOrder
         // No teste 11, um asset num pak sem container perdeu para o de container e, sozinho, nem foi lido.
         var readable = mods.Where(m => Contains(m, file)).ToList();
         return readable.Count == 0
-            ? Precedence.Unknown($"nenhum deles traz {GamePath.ShortName(file)} num container (.utoc), e no teste o jogo não leu um asset fora de um")
+            ? Precedence.Unknown(Tr($"none of them has {GamePath.ShortName(file)} in a container (.utoc), and in the test the game didn't read an asset outside one"))
             : First(readable, reversed: false);
     }
 
@@ -81,23 +81,23 @@ public static partial class LoadOrder
         var ranks = new Dictionary<ModPackage, (int Level, bool IsDecimal)>(ReferenceEqualityComparer.Instance);
         foreach (var mod in mods)
         {
-            if (RankOf(mod.Name) is not { } rank) return Precedence.Unknown($"o {mod.Name} tem antes do _P um número num formato que o teste no jogo não mediu");
+            if (RankOf(mod.Name) is not { } rank) return Precedence.Unknown(Tr($"{mod.Name} has a number before _P in a format that the in-game test didn't measure"));
             ranks[mod] = rank;
         }
         if (reversed && ranks.Values.Select(r => r.Level).Distinct().Count() > 1)
         {
-            return Precedence.Unknown("nos arquivos soltos no .pak, o teste no jogo só comparou nomes com o mesmo final, e os destes diferem no _P ou num número antes dele");
+            return Precedence.Unknown(Tr("for loose files in the .pak, the in-game test only compared names with the same ending, and these differ in the _P or in a number before it"));
         }
         var top = ranks.Values.Max(r => r.Level);
         // "1.3" passou na frente de um nome sem número, mas não foi comparado com outro número.
         if (top > 1 && ranks.Values.Count(r => r.Level > 1) > 1 && ranks.FirstOrDefault(r => r.Value.IsDecimal).Key is { } point)
         {
-            return Precedence.Unknown($"o número antes do _P no {point.Name} tem um ponto, e o teste no jogo não o comparou com outro número");
+            return Precedence.Unknown(Tr($"the number before _P in {point.Name} has a decimal point, and the in-game test didn't compare it with another number"));
         }
         var best = mods.Where(m => ranks[m].Level == top).ToList();
         var winner = best.Find(m => best.TrueForAll(o => ReferenceEquals(o, m) || (Compare(PathOf(m), PathOf(o)) is { } order && (reversed ? order > 0 : order < 0))));
         return winner is null
-            ? Precedence.Unknown("os nomes diferem num caractere que o teste no jogo não mediu, como um ideograma")
+            ? Precedence.Unknown(Tr("the names differ in a character that the in-game test didn't measure, like an ideogram"))
             : new Precedence(winner, null);
     }
 
@@ -149,11 +149,7 @@ public static partial class LoadOrder
     }
 
     /// <summary>"A", "A e B", "A, B e C".</summary>
-    public static string NamesOf(IEnumerable<ModPackage> mods)
-    {
-        var names = mods.Select(m => m.Label).ToList();
-        return names.Count <= 1 ? string.Concat(names) : string.Join(", ", names.Take(names.Count - 1)) + " e " + names[^1];
-    }
+    public static string NamesOf(IEnumerable<ModPackage> mods) => ListOf(mods.Select(m => m.Label));
 
     /// <summary>
     /// O que o final do nome vale: 0 sem <c>_P</c>, 1 com ele, e mais que isso com um número antes dele. Nulo se o número

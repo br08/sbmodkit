@@ -47,17 +47,17 @@ internal sealed class RuntimeModScanner(IFileHasher hasher, Task<ArchiveCatalog>
 
     /// <summary>O que a DLL carrega, se for a de um dos carregadores conhecidos.</summary>
     /// <param name="exists">Diz se há um arquivo, pelo caminho a partir da pasta da DLL.</param>
-    public static string? LoaderOf(string dll, Func<string, bool> exists) => dll.ToLowerInvariant() switch
+    public static Message? LoaderOf(string dll, Func<string, bool> exists) => dll.ToLowerInvariant() switch
     {
-        "dwmapi.dll" when exists("ue4ss/UE4SS.dll") => "carregador do UE4SS",
-        "winmm.dll" when exists("CPS/CPS.dll") => "carregador do CPS",
+        "dwmapi.dll" when exists("ue4ss/UE4SS.dll") => Message.Of("the UE4SS loader"),
+        "winmm.dll" when exists("CPS/CPS.dll") => Message.Of("the CPS loader"),
         _ => null,
     };
 
     /// <summary>De onde vem um mod do UE4SS, ou do que ele é feito; nulo se é um script comum.</summary>
-    public static string? DescribeUe4ss(string name, bool hasDlls) => BundledUe4ss.Contains(name) ? "vem com o UE4SS" : hasDlls ? "mod em C++" : null;
+    public static Message? DescribeUe4ss(string name, bool hasDlls) => BundledUe4ss.Contains(name) ? Message.Of("comes with UE4SS") : hasDlls ? Message.Of("C++ mod") : null;
 
-    private async Task<ModPackage> SingleFileAsync(string file, ModKind kind, string prefix, string? detail, CancellationToken cancellation) => new()
+    private async Task<ModPackage> SingleFileAsync(string file, ModKind kind, string prefix, Message? detail, CancellationToken cancellation) => new()
     {
         Id = prefix + Path.GetFileNameWithoutExtension(file),
         Name = Path.GetFileName(file),
@@ -87,7 +87,7 @@ internal sealed class RuntimeModScanner(IFileHasher hasher, Task<ArchiveCatalog>
             bool? inJson = json.TryGetValue(name, out var j) ? j : null;
             if (!forced && inText is not null && inJson is not null && inText != inJson)
             {
-                lock (warnings) warnings.Add(new ScanWarning("ue4ss/" + name, $"mods.txt diz {(inText.Value ? "ligado" : "desligado")} e mods.json diz o contrário."));
+                lock (warnings) warnings.Add(new ScanWarning("ue4ss/" + name, inText.Value ? Message.Of("mods.txt says on, and mods.json says the opposite.") : Message.Of("mods.txt says off, and mods.json says the opposite.")));
             }
             var files = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Order(StringComparer.OrdinalIgnoreCase).ToList();
             var relative = files.Select(f => (Path.GetRelativePath(folder, f), f)).ToList();
@@ -101,7 +101,7 @@ internal sealed class RuntimeModScanner(IFileHasher hasher, Task<ArchiveCatalog>
                 Fingerprint = await FingerprintAsync(relative, cancellation),
                 Config = await ScriptConfigReader.ReadAsync(relative, cancellation),
                 Enabled = forced || (inText ?? inJson ?? false),
-                EnabledSource = forced ? "enabled.txt" : inText is not null ? "mods.txt" : inJson is not null ? "mods.json" : "não está em mods.txt",
+                EnabledSource = forced ? Message.Raw("enabled.txt") : inText is not null ? Message.Raw("mods.txt") : inJson is not null ? Message.Raw("mods.json") : Message.Of("not in mods.txt"),
                 Detail = DescribeUe4ss(name, Directory.Exists(Path.Combine(folder, "dlls"))),
                 IsPartOfLoader = BundledUe4ss.Contains(name),
                 Archive = await ArchiveOfAsync(name, files),
@@ -145,7 +145,7 @@ internal sealed class RuntimeModScanner(IFileHasher hasher, Task<ArchiveCatalog>
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
-            warnings.Add(new ScanWarning("ue4ss/mods.json", $"Não consegui ler: {e.Message}"));
+            warnings.Add(new ScanWarning("ue4ss/mods.json", Message.Of($"Couldn't read it: {e.Message}")));
         }
         return result;
     }

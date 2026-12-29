@@ -78,6 +78,8 @@ internal class FakeKit : IModKit
 
     public Dictionary<string, GroupedDiff> Diffs { get; } = [];
 
+    public List<ScanWarning> Warnings { get; } = [];
+
     public ConflictReport? Shared { get; set; }
 
     /// <summary>O que cada pedido de merge devolve.</summary>
@@ -143,13 +145,16 @@ internal class FakeKit : IModKit
     {
         Scans++;
         if (Gate is not null) await Gate.Task.WaitAsync(cancellation);
-        return new Inventory(new GameLayout("/jogo"), Samples.Build, [.. Mods], []);
+        return new Inventory(new GameLayout("/jogo"), Samples.Build, [.. Mods], [.. Warnings]);
     }
 
     public Task<ModPackage> OpenAsync(string path, CancellationToken cancellation) =>
         Loose is null ? throw new WorkspaceException($"Não achei nenhum mod em \"{path}\".") : Task.FromResult(Loose);
 
-    public Task<GroupedDiff> DiffAsync(ModPackage mod, CancellationToken cancellation) => Task.FromResult(Diffs.TryGetValue(mod.Id, out var diff) ? diff : Samples.Diff(mod));
+    public Task<GroupedDiff> DiffAsync(ModPackage mod, CancellationToken cancellation) => Task.FromResult(Compare?.Invoke(mod) ?? (Diffs.TryGetValue(mod.Id, out var diff) ? diff : Samples.Diff(mod)));
+
+    /// <summary>Faz o diff na hora, como o programa, com os textos no idioma em uso; nulo, ou nulo para um mod, para valer <see cref="Diffs"/>.</summary>
+    public Func<ModPackage, GroupedDiff?>? Compare { get; set; }
 
     public IReadOnlyList<Dependent> FindDependents(IReadOnlyCollection<Change> accepted, IReadOnlyCollection<Change> rejected) => Dependents(accepted, rejected);
 
@@ -362,6 +367,9 @@ internal class FakeKit : IModKit
 internal sealed class FakePlatform(Func<string?, IModKit> open) : IPlatform
 {
     public List<string?> Opened { get; } = [];
+
+    /// <summary>Os idiomas de verdade, sem nenhum escolhido. A escolha só pode ser guardada se o teste disser onde.</summary>
+    public LanguageSetting Languages { get; init; } = LanguageSetting.Load(Localization.LanguageCollection.All, null, () => throw new WorkspaceException("Este teste não diz onde guardar o idioma."));
 
     public List<string> Saved { get; } = [];
 

@@ -140,7 +140,7 @@ public sealed class LooseModScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
-    /// <summary>Tirado da lista, ele sai também da tela Juntar mods.</summary>
+    /// <summary>Tirado da lista, ele sai também da tela Juntar Mods.</summary>
     [AvaloniaFact(Timeout = 60000)]
     public async Task Tirar_da_lista_vale_tambem_para_a_tela_de_juntar()
     {

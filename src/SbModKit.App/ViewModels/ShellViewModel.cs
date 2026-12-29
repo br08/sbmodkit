@@ -26,6 +26,15 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     private IModKit? _kit;
     private CancellationTokenSource? _running;
 
+    /// <summary>A pasta com que se tentou abrir o jogo por último; nula para detectar.</summary>
+    private string? _folder;
+
+    /// <summary>Quantos pacotes, vistos ao abrir, são de antes da última atualização do jogo.</summary>
+    private int _outdated;
+
+    /// <summary>O recado da abertura, como ficou no alto da janela.</summary>
+    private Notice? _news;
+
     public ShellViewModel(IPlatform platform)
     {
         _platform = platform;
@@ -49,8 +58,24 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     /// <summary>Nada cobre as telas: dá para usá-las.</summary>
     public bool IsFree => !IsBusy && Dialog is null && SwitchDialog is null && MissingDialog is null && DeleteDialog is null && StartError is null;
 
-    [ObservableProperty]
-    public partial string GameText { get; set; } = "";
+    /// <summary>A versão do jogo; vazio enquanto ele não abre.</summary>
+    public string GameText => _kit is null ? "" : Tr($"Game version: {_kit.GameDate:d}");
+
+    /// <summary>Os idiomas que há, cada um com o nome escrito nele mesmo.</summary>
+    public IReadOnlyList<Language> Languages => _platform.Languages.All;
+
+    /// <summary>O idioma da janela. Escolher outro na lista vale na hora; nulo é só a lista saindo da tela.</summary>
+    public Language? Language
+    {
+        get => Core.Localization.Language.Current;
+        set
+        {
+            if (value is not null && value != Language.Current) _ = ChangeLanguageAsync(value);
+        }
+    }
+
+    /// <summary>O idioma mudou, e os textos dos layouts só são lidos quando eles são criados: é preciso criar todos de novo.</summary>
+    public event Action? LanguageChanged;
 
     /// <summary>O que está sendo feito; nulo quando a janela está livre.</summary>
     [ObservableProperty]
@@ -72,7 +97,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     /// <summary>A janela vai fechar. Falso se ela deve continuar aberta.</summary>
     public bool CanClose()
     {
-        if (IsWritingGame) Tell("Espere terminar: fechar agora deixaria a pasta de mods pela metade.");
+        if (IsWritingGame) Tell(Tr("Wait for it to finish: closing now would leave the mods folder half changed."));
         return !IsWritingGame;
     }
 
@@ -102,7 +127,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         }
         if (!hasChanged || !IsFree) return;
         Refresh();
-        await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
+        await RunAsync(Tr("Reading the installed mods…"), cancellation => _kit!.ScanAsync(true, cancellation));
         if (Page is not null) await Page.ShowAsync();
     }
 
@@ -141,7 +166,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         if (isOpen)
         {
             // Só na janela de confirmação: se o usuário desistir da mudança, o aviso sai junto com ela.
-            TellDialog(new Notice("O Stellar Blade está aberto, e nada foi mudado. Feche o jogo e confirme de novo.", IsError: true));
+            TellDialog(new Notice(Tr("Stellar Blade is open, and nothing was changed. Close the game and confirm again."), IsError: true));
             return false;
         }
         if (!isDone && failed is not null) await failed();
@@ -196,12 +221,52 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     private T PageOf<T>()
         where T : PageViewModel => Pages.OfType<T>().Single();
 
+    /// <summary>
+    /// Passa a janela para outro idioma e guarda a escolha. O que estava aberto, desligado ou digitado nas telas continua, e as
+    /// que não estão aparecendo são lidas de novo quando aparecerem. Se a escolha não pode ser guardada, ela vale até fechar.
+    /// </summary>
+    public async Task ChangeLanguageAsync(Language language)
+    {
+        // Quem chama é a lista de idiomas, que ainda está se fechando e vai sair junto com o resto do que está na janela.
+        await Task.Yield();
+        Language.Current = language;
+        // O recado que estava no alto ficaria no idioma anterior. O da abertura, que talvez ainda não tenha sido lido, é dito de novo no fim.
+        var hasNews = Notice is not null && Notice == _news;
+        Notice = null;
+        LanguageChanged?.Invoke();
+        string? warning = null;
+        var isSaved = await RunAsync(
+            Tr("Saving the choice…"),
+            _ =>
+            {
+                warning = _platform.Languages.Save(language);
+                return Task.CompletedTask;
+            },
+            canCancel: false);
+        // A causa já está no alto. Falta o que ela muda para quem acabou de escolher. Com esta janela aberta, escolher de novo
+        // não adianta: o idioma já está em uso, e a lista nem avisa que clicaram nele.
+        if (!isSaved) TellAlso(Tr("The language you chose wasn't saved, and only lasts until you close this window. Fix this and choose it again the next time you open the window."));
+        if (warning is not null) TellAlso(warning);
+        if (StartError is not null)
+        {
+            // Não há telas, só o motivo de o jogo não ter aberto, que também sai no idioma novo.
+            await StartAsync(_folder);
+            return;
+        }
+        var before = Notice;
+        Refresh();
+        if (Page is not null) await Page.ShowAsync();
+        TellAgain(before);
+        if (hasNews) TellNews();
+    }
+
     /// <summary>Abre o jogo e mostra a primeira tela.</summary>
     /// <param name="folder">Pasta escolhida pelo usuário; nula para detectar.</param>
     public async Task StartAsync(string? folder = null)
     {
+        _folder = folder;
         StartError = null;
-        var opening = Begin("Procurando o jogo…", canCancel: false);
+        var opening = Begin(Tr("Looking for the game…"), canCancel: false);
         try
         {
             _kit = await _platform.OpenGameAsync(folder, _progress, CancellationToken.None);
@@ -209,45 +274,63 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         }
         catch (Exception e)
         {
-            StartError = e.IsForUser() ? e.Message : Describe(e);
+            // O cartão do motivo cobre o alto da janela: o que foi dito lá, como a escolha do idioma que não pôde ser guardada, vai junto.
+            StartError = string.Join("\n\n", new[] { e.IsForUser() ? e.Message : Describe(e) }.Concat(Notice?.Text.Split('\n') ?? []).Concat(LanguageProblems).Distinct());
             return;
         }
         finally
         {
             End(opening);
         }
-        GameText = $"Jogo de {_kit.GameDate:dd/MM/yyyy}";
+        OnPropertyChanged(nameof(GameText));
         Pages.Add(new ModsViewModel(this, _kit));
         Pages.Add(new DownloadsViewModel(this, _kit));
         Pages.Add(new SharedViewModel(this, _kit));
         Pages.Add(new MergeViewModel(this, _kit));
         Pages.Add(new PackagesViewModel(this, _kit));
         Pages.Add(new ProfilesViewModel(this, _kit));
+        // Antes de a primeira tela aparecer, porque é aí que ela começa a ser lida.
+        var before = Notice;
         Page = Pages[0];
         await Pages[0].ShowAsync();
-        await RunAsync("Lendo os pacotes…", async cancellation =>
-        {
-            var outdated = (await _kit.FindPackagesAsync(cancellation)).Where(p => !p.IsCurrent).Select(p => p.Manifest.Package).Distinct().Count();
-            if (outdated > 0) Tell($"O jogo foi atualizado, e {Counted.Of(outdated, "pacote foi feito", "pacotes foram feitos")} para uma versão anterior. Refaça {(outdated == 1 ? "esse pacote" : "esses pacotes")} na tela Pacotes.");
-        });
+        await RunAsync(
+            Tr("Reading the packages…"),
+            async cancellation => _outdated = (await _kit.FindPackagesAsync(cancellation)).Where(p => !p.IsCurrent).Select(p => p.Manifest.Package).Distinct().Count());
+        TellAgain(before);
+        TellNews();
     }
+
+    /// <summary>Diz o que o usuário precisa saber ao abrir, junto com o que já foi dito.</summary>
+    private void TellNews()
+    {
+        if (_outdated > 0)
+        {
+            TellAlso(Plural(_outdated, "The game was updated, and {0} package was made for an earlier version. Rebuild that package on the Packages screen.",
+                "The game was updated, and {0} packages were made for an earlier version. Rebuild those packages on the Packages screen."));
+        }
+        foreach (var problem in LanguageProblems) TellAlso(problem);
+        _news = Notice;
+    }
+
+    /// <summary>O que há de errado com as traduções, para dizer ao abrir.</summary>
+    private IEnumerable<string> LanguageProblems => _platform.Languages.Problems.Select(p => p.ToString());
 
     public async Task ChangeOutputFolderAsync()
     {
-        if (await _platform.PickFolderAsync("Escolha onde gravar os pacotes gerados") is not { } folder) return;
+        if (await _platform.PickFolderAsync(Tr("Choose where to save the packages you build")) is not { } folder) return;
         var previous = _kit!.OutputFolder;
-        if (!await RunAsync("Mudando a pasta dos pacotes…", cancellation => _kit.ChangeOutputFolderAsync(folder, cancellation))) return;
+        if (!await RunAsync(Tr("Changing the packages folder…"), cancellation => _kit.ChangeOutputFolderAsync(folder, cancellation))) return;
         if (string.Equals(_kit.OutputFolder, previous, StringComparison.OrdinalIgnoreCase)) return;
         _platform.SaveOutputFolder(_kit.OutputFolder);
         Refresh();
         if (Page is not null) await Page.ShowAsync();
-        Tell($"Os pacotes novos vão para {_kit.OutputFolder}. Os que já estavam em {previous} ficam lá, e a tela Pacotes só os mostra se estiverem instalados.");
+        Tell(Tr($"New packages go to {_kit.OutputFolder}. The ones that were already in {previous} stay there, and the Packages screen only shows them if they're installed."));
     }
 
     public async Task ChangeDownloadsFolderAsync()
     {
-        if (await _platform.PickFolderAsync("Escolha a pasta dos mods que você baixa") is not { } folder) return;
-        if (!await RunAsync("Mudando a pasta dos downloads…", cancellation => _kit!.ChangeDownloadsFolderAsync(folder, cancellation))) return;
+        if (await _platform.PickFolderAsync(Tr("Choose the folder with the mods you download")) is not { } folder) return;
+        if (!await RunAsync(Tr("Changing the downloads folder…"), cancellation => _kit!.ChangeDownloadsFolderAsync(folder, cancellation))) return;
         _platform.SaveDownloadsFolder(_kit!.DownloadsFolder!);
         Refresh();
         if (Page is not null) await Page.ShowAsync();
@@ -256,7 +339,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     [RelayCommand]
     private async Task ChooseGameAsync()
     {
-        if (await _platform.PickFolderAsync("Escolha a pasta do Stellar Blade") is { } folder) await StartAsync(folder);
+        if (await _platform.PickFolderAsync(Tr("Choose the Stellar Blade folder")) is { } folder) await StartAsync(folder);
     }
 
     partial void OnPageChanged(PageViewModel? oldValue, PageViewModel? newValue)
@@ -279,7 +362,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         }
         catch (Exception) when (running.IsCancellationRequested)
         {
-            Tell("Cancelado.");
+            Tell(Tr("Canceled."));
         }
         catch (Exception e) when (e.IsForUser())
         {
@@ -323,9 +406,21 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     public void Tell(string text) => Notice = new Notice(text, IsError: false);
 
+    /// <summary>Diz mais uma coisa junto com o que já está no alto, sem deixar um erro parecer um aviso.</summary>
+    private void TellAlso(string text, bool isError = false) => Notice = Notice is { } said ? new Notice($"{said.Text}\n{text}", said.IsError || isError) : new Notice(text, isError);
+
+    /// <summary>
+    /// Diz de novo o que estava no alto antes de as telas serem lidas, como o que houve com a escolha do idioma. Uma leitura
+    /// cancelada ou com erro põe o recado dela no lugar, e os dois precisam aparecer.
+    /// </summary>
+    private void TellAgain(Notice? before)
+    {
+        if (before is not null && before != Notice) TellAlso(before.Text, before.IsError);
+    }
+
     public void Fail(Exception error) => Notice = new Notice(Describe(error), IsError: true);
 
-    private string Describe(Exception error) => $"Algo deu errado e eu não sei explicar: {error.Message} Os detalhes estão em {_platform.Log(error)}.";
+    private string Describe(Exception error) => Tr($"Something unexpected went wrong: {error.Message} The details are in {_platform.Log(error)}.");
 
     public Task ShowFolderAsync(string folder) => _platform.ShowFolderAsync(folder);
 
@@ -338,7 +433,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         if (await _platform.PickModAsync() is not { } path) return null;
         ModPackage? mod = null;
-        await RunAsync("Abrindo o arquivo…", async cancellation =>
+        await RunAsync(Tr("Opening the file…"), async cancellation =>
         {
             mod = await _kit!.OpenAsync(path, cancellation);
             // Escolher um arquivo que já está instalado, ligado ou não, só mostra o mod que está lá.
@@ -386,13 +481,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public async Task<bool> RenameAsync(string file, string? name)
     {
         SwitchPreview? preview = null;
-        if (!await RunAsync("Vendo o que muda…", async cancellation => preview = await _kit!.PlanRenameAsync(file, name, cancellation))) return false;
+        if (!await RunAsync(Tr("Checking what changes…"), async cancellation => preview = await _kit!.PlanRenameAsync(file, name, cancellation))) return false;
         if (preview is not null)
         {
-            Confirm(preview, "Mudando o nome…", $"O mod agora se chama {preview.NewName}, e a pasta dele também. Para voltar atrás, use Desfazer na tela Perfis.", () => NameLooseMods(file));
+            Confirm(preview, Tr("Renaming…"), Tr($"The mod is now called {preview.NewName}, and so is its folder. To go back, use Undo on the Profiles screen."), () => NameLooseMods(file));
             return false;
         }
-        if (!await RunAsync("Mudando o nome…", cancellation => _kit!.RenameAsync(file, name, cancellation))) return false;
+        if (!await RunAsync(Tr("Renaming…"), cancellation => _kit!.RenameAsync(file, name, cancellation))) return false;
         NameLooseMods(file);
         Refresh();
         if (Page is not null) await Page.ShowAsync();
@@ -408,7 +503,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         }
     }
 
-    public Task NameFoldersAsync() => RunAsync("Vendo o que muda…", async cancellation =>
+    public Task NameFoldersAsync() => RunAsync(Tr("Checking what changes…"), async cancellation =>
     {
         var preview = await _kit!.PlanFoldersAsync(cancellation);
         if (preview.Plan.Steps.Count == 0)
@@ -416,10 +511,10 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             // A pasta mudou depois que a lista foi lida.
             Refresh();
             if (Page is not null) await Page.ShowAsync();
-            Tell("Não há nada a mover: a pasta de cada mod já tem o nome dele.");
+            Tell(Tr("There's nothing to move: each mod's folder already has its name."));
             return;
         }
-        Confirm(preview, "Mudando o nome das pastas…", "A pasta de cada mod agora tem o nome dele. Para voltar atrás, use Desfazer na tela Perfis.");
+        Confirm(preview, Tr("Renaming the folders…"), Tr("Each mod's folder now has its name. To go back, use Undo on the Profiles screen."));
     });
 
     public async Task InstallAsync(string packageDirectory, IReadOnlyList<string>? notes = null) => await ShowInstallAsync(
@@ -442,20 +537,20 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     private async Task<bool> ShowInstallAsync(
         Func<IReadOnlyList<ModPackage>, DisableMethod, string?, CancellationToken, Task<InstallPreview>> makePlan, Func<InstallPlan, Task> install, IReadOnlyList<string>? notes, PendingPackage? pending = null)
     {
-        var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod, Pending = pending };
+        var dialog = new InstallViewModel(Tr("Install in the game"), Tr("Install"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod, Pending = pending };
         dialog.MethodChanged = ChangeMethodAsync;
-        OfferBackup(dialog, "Escolha onde guardar a versão anterior do pacote", PlanAsync);
+        OfferBackup(dialog, Tr("Choose where to save the previous version of the package"), PlanAsync);
         foreach (var note in notes ?? []) dialog.Notes.Add(note);
         InstallPreview? preview = null;
         if (!await PlanAsync()) return false;
-        foreach (var mod in preview!.NotInstalled) dialog.Notes.Add($"{_kit.Names.Of(mod)} não está em ~mods, então não há o que tirar.");
+        foreach (var mod in preview!.NotInstalled) dialog.Notes.Add(Tr($"{_kit.Names.Of(mod)} isn't in ~mods, so there's nothing to take out."));
         foreach (var mod in preview.Overlapping) dialog.Rivals.Add(RivalViewModel.OfPackage(mod, preview.Against(mod), ReplanAsync));
         // Logo depois de gerar, a janela de instalar é onde o usuário fica sabendo de que mods o pacote precisa.
         foreach (var note in preview.MissingNeeds.Count > 0 ? preview.MissingNeeds : PackageNeeds.Describe(preview.Manifest, _kit.Names)) dialog.Notes.Add(note);
         Dialog = dialog;
         return true;
 
-        Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
+        Task<bool> PlanAsync() => RunAsync(Tr("Planning the installation…"), async cancellation =>
         {
             preview = await makePlan([.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, dialog.BackupFolder, cancellation);
             // O nome de um pacote novo só é guardado com a instalação, mas a janela já o mostra.
@@ -478,7 +573,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
         async Task ConfirmAsync(InstallPlan plan)
         {
-            if (!await WriteGameAsync("Instalando…", () => install(plan))) return;
+            if (!await WriteGameAsync(Tr("Installing…"), () => install(plan))) return;
             // A tela em que o pacote foi gerado continuaria igual à de antes, como se nada tivesse acontecido.
             var packages = pending is null ? null : PageOf<PackagesViewModel>();
             await FinishAsync(Installed(plan, _kit!.Names), packages);
@@ -489,13 +584,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public async Task InstallDownloadAsync(string archive, IReadOnlyCollection<string> mods)
     {
         DownloadPreview? preview = null;
-        var dialog = new InstallViewModel("Instalar no jogo", "Instalar", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
+        var dialog = new InstallViewModel(Tr("Install in the game"), Tr("Install"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
         dialog.MethodChanged = ChangeMethodAsync;
         if (!await PlanAsync()) return;
         foreach (var rival in preview!.Rivals) dialog.Rivals.Add(RivalViewModel.OfDownload(rival, ReplanAsync));
         Dialog = dialog;
 
-        Task<bool> PlanAsync() => RunAsync("Planejando a instalação…", async cancellation =>
+        Task<bool> PlanAsync() => RunAsync(Tr("Planning the installation…"), async cancellation =>
         {
             preview = await _kit!.PlanDownloadAsync(archive, mods, [.. dialog.Rivals.Where(r => r.IsLeaving).Select(r => r.Mod)], dialog.Method, cancellation);
             dialog.Names = preview.Names;
@@ -520,9 +615,9 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
         async Task ConfirmAsync(InstallPlan plan)
         {
-            if (!await WriteGameAsync("Instalando…", () => _kit!.InstallAsync(plan))) return;
-            var what = preview!.Mods is [var only] ? $"O {only.Label} foi instalado." : $"{preview.Mods.Count} mods de {plan.Package} foram instalados.";
-            await FinishAsync($"{what} Para voltar atrás, use Desfazer em {plan.Package}, na tela Pacotes.");
+            if (!await WriteGameAsync(Tr("Installing…"), () => _kit!.InstallAsync(plan))) return;
+            var what = preview!.Mods is [var only] ? Tr($"{only.Label} was installed.") : Tr($"{preview.Mods.Count} mods from {plan.Package} were installed.");
+            await FinishAsync($"{what} {Tr($"To go back, use Undo on {plan.Package}, on the Packages screen.")}");
         }
     }
 
@@ -538,7 +633,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             Notice = null;
             if (await _platform.PickFolderAsync(title) is { } folder) await UseAsync(folder);
-            else Tell("Nenhuma pasta foi escolhida: por enquanto, nenhuma cópia vai ser guardada.");
+            else Tell(Tr("No folder was chosen: for now, no copy will be saved."));
         };
         dialog.ClearBackup = () => UseAsync(null);
 
@@ -555,22 +650,22 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         var previous = plan switch
         {
-            { BackupDirectory: { } backup } => $" A versão anterior ficou guardada em {backup}.",
-            { UniqueFiles.Count: > 0 } => " A versão anterior foi apagada, sem cópia.",
-            _ => "",
+            { BackupDirectory: { } backup } => Tr($"The previous version was saved in {backup}."),
+            { UniqueFiles.Count: > 0 } => Tr("The previous version was deleted, without a copy."),
+            _ => null,
         };
-        return $"{names.OfPackage(plan.Package)} foi instalado.{previous} Para voltar atrás, use Desfazer na tela Pacotes.";
+        return string.Join(' ', new[] { Tr($"{names.OfPackage(plan.Package)} was installed.##package"), previous, Tr("To go back, use Undo on the Packages screen.") }.OfType<string>());
     }
 
-    public Task RollbackAsync(string record) => RunAsync("Vendo o que há para desfazer…", async cancellation =>
+    public Task RollbackAsync(string record) => RunAsync(Tr("Checking what there is to undo…"), async cancellation =>
     {
-        var dialog = new InstallViewModel("Desfazer a instalação", "Desfazer", _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Names = _kit.Names };
+        var dialog = new InstallViewModel(Tr("Undo the installation"), Tr("Undo"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Names = _kit.Names };
         dialog.DeletePackageChanged = ReplanAsync;
-        OfferBackup(dialog, "Escolha onde guardar a cópia do que foi instalado", PlanAsync);
+        OfferBackup(dialog, Tr("Choose where to save the copy of what was installed"), PlanAsync);
         dialog.Show(await _kit.PlanRollbackAsync(record, deletePackage: false, backupFolder: null, cancellation));
         Dialog = dialog;
 
-        Task<bool> PlanAsync() => RunAsync("Planejando…", async c => dialog.Show(await _kit!.PlanRollbackAsync(record, dialog.DeletesPackage, dialog.BackupFolder, c)));
+        Task<bool> PlanAsync() => RunAsync(Tr("Planning…"), async c => dialog.Show(await _kit!.PlanRollbackAsync(record, dialog.DeletesPackage, dialog.BackupFolder, c)));
 
         async Task ReplanAsync()
         {
@@ -581,26 +676,27 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         async Task ConfirmAsync(InstallPlan plan)
         {
             RollbackResult? result = null;
-            if (!await WriteGameAsync("Desfazendo a instalação…", async () => result = await _kit!.RollbackAsync(record, plan))) return;
+            if (!await WriteGameAsync(Tr("Undoing the installation…"), async () => result = await _kit!.RollbackAsync(record, plan))) return;
             await FinishAsync(RolledBack(plan, result!, _kit!.Names));
         }
     });
 
     private static string RolledBack(InstallPlan plan, RollbackResult result, ModNames names)
     {
-        var text = $"A instalação de {(plan.Archive is null ? names.OfPackage(plan.Package) : plan.Package)} foi desfeita.";
-        if (plan.IsSameVersion) text += " O pacote continua no jogo, porque a versão anterior tem os mesmos arquivos de jogo.";
-        if (plan.MissingFiles.Count > 0) text += " A versão anterior não voltou, porque não ficou uma cópia dela, e o pacote saiu do jogo.";
-        if (plan.BackupDirectory is not null) text += $" A cópia {(plan.Archive is null ? "da versão instalada" : "do que foi instalado")} ficou em {plan.BackupDirectory}.";
-        return result.UndeletedFiles.Count switch
+        var text = new List<string> { Tr($"The installation of {(plan.Archive is null ? names.OfPackage(plan.Package) : plan.Package)} was undone.") };
+        if (plan.IsSameVersion) text.Add(Tr("The package is still in the game, because the previous version has the same game files."));
+        if (plan.MissingFiles.Count > 0) text.Add(Tr("The previous version didn't come back, because no copy of it was kept, and the package is no longer in the game."));
+        if (plan.BackupDirectory is { } backup) text.Add(plan.Archive is null ? Tr($"The copy of the installed version is in {backup}.") : Tr($"The copy of what was installed is in {backup}."));
+        if (result.UndeletedFiles is { Count: > 0 } left)
         {
-            0 when plan.PackageFiles.Count > 0 => $"{text} O pacote também foi apagado de {plan.PackageFolder}.",
-            0 => text,
-            _ => $"{text} {Undeleted(result.UndeletedFiles, "que mudou depois do plano ou está em uso", "que mudaram depois do plano ou estão em uso")}",
-        };
+            text.Add(Plural(left.Count, "Couldn't delete {1}, which changed after the plan or is in use. The game doesn't read it; delete it by hand, if you want.",
+                "Couldn't delete {0} files, which changed after the plan or are in use: {1}. The game doesn't read them; delete them by hand, if you want.", string.Join(", ", left)));
+        }
+        else if (plan.PackageFiles.Count > 0) text.Add(Tr($"The package was also deleted from {plan.PackageFolder}."));
+        return string.Join(' ', text);
     }
 
-    public Task SwitchProfileAsync(string name) => RunAsync("Vendo o que muda…", async cancellation =>
+    public Task SwitchProfileAsync(string name) => RunAsync(Tr("Checking what changes…"), async cancellation =>
     {
         var preview = await _kit!.PlanSwitchAsync(name, searchDownloads: false, cancellation);
         if (preview.Missing.Count == 0)
@@ -618,7 +714,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             // Sem escolher a pasta, a pergunta continua na tela.
             if (_kit.DownloadsFolder is null) return;
             SwitchPreview? found = null;
-            if (await RunAsync("Procurando nos downloads…", async c => found = await _kit.PlanSwitchAsync(name, searchDownloads: true, c))) await ConfirmSwitchAsync(found!);
+            if (await RunAsync(Tr("Searching the downloads…"), async c => found = await _kit.PlanSwitchAsync(name, searchDownloads: true, c))) await ConfirmSwitchAsync(found!);
         }
     });
 
@@ -627,21 +723,21 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         MissingDialog = null;
         if (preview.Plan.Steps.Count > 0)
         {
-            Confirm(preview, "Trocando os mods…", $"Os mods ligados agora são os do perfil {preview.Plan.Profile}. Para voltar atrás, use Desfazer na tela Perfis.");
+            Confirm(preview, Tr("Switching the mods…"), Tr($"The active mods are now the ones in the profile {preview.Plan.Profile}. To go back, use Undo on the Profiles screen."));
             return;
         }
         // A pasta mudou depois que a lista foi lida, ou não se achou nada do que faltava.
         Refresh();
         if (Page is not null) await Page.ShowAsync();
         Tell(preview.Search is { } search
-            ? string.Join(' ', [$"Não achei o que falta do perfil {preview.Plan.Profile} em {search.Folder}, e nada mudou.", .. MissingText.NotesOf(search, _kit!.Names)])
-            : $"Não há nada a mover: os mods ligados já são os do perfil {preview.Plan.Profile}.");
+            ? string.Join(' ', [Tr($"Couldn't find what's missing from the profile {preview.Plan.Profile} in {search.Folder}, and nothing changed."), .. MissingText.NotesOf(search, _kit!.Names)])
+            : Tr($"There's nothing to move: the active mods are already the ones in the profile {preview.Plan.Profile}."));
     }
 
     public async Task ToggleModAsync(ModPackage mod, bool isOn, Action? givenUp = null)
     {
         var isAsking = false;
-        await RunAsync("Vendo o que muda…", async cancellation =>
+        await RunAsync(Tr("Checking what changes…"), async cancellation =>
         {
             var preview = await _kit!.PlanToggleAsync(mod, isOn, cancellation);
             if (preview.Plan.Steps.Count == 0)
@@ -649,16 +745,21 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
                 // A pasta mudou depois que a lista foi lida.
                 Refresh();
                 if (Page is not null) await Page.ShowAsync();
-                Tell($"O {mod.Label} já está {(isOn ? "ligado" : "desligado")}.");
+                Tell(isOn ? Tr($"{mod.Label} is already on.") : Tr($"{mod.Label} is already off."));
                 return;
             }
-            Confirm(preview, isOn ? "Ligando o mod…" : "Desligando o mod…", $"{ToggleText.Done(preview.Plan.Mods, _kit.Names)}. Para voltar atrás, {(isOn ? "desligue-o" : "ligue-o")} na tela Mods, ou use Desfazer na tela Perfis.", givenUp: givenUp);
+            var done = ToggleText.Done(preview.Plan.Mods, _kit.Names);
+            Confirm(
+                preview,
+                isOn ? Tr("Turning the mod on…") : Tr("Turning the mod off…"),
+                isOn ? Tr($"{done}. To go back, turn it off on the Mods screen, or use Undo on the Profiles screen.") : Tr($"{done}. To go back, turn it on again on the Mods screen, or use Undo on the Profiles screen."),
+                givenUp: givenUp);
             isAsking = true;
         });
         if (!isAsking) givenUp?.Invoke();
     }
 
-    public Task UndoMergeAsync(ModPackage package) => RunAsync("Vendo o que muda…", async cancellation =>
+    public Task UndoMergeAsync(ModPackage package) => RunAsync(Tr("Checking what changes…"), async cancellation =>
     {
         var preview = await _kit!.PlanUnmergeAsync(package, cancellation);
         if (preview.Plan.Steps.Count == 0)
@@ -666,16 +767,16 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             // A pasta mudou depois que a lista foi lida.
             Refresh();
             if (Page is not null) await Page.ShowAsync();
-            Tell($"A junção do {package.Label} já está desfeita.");
+            Tell(Tr($"The merge of {package.Label} is already undone."));
             return;
         }
-        Confirm(preview, "Desfazendo a junção…", $"{UnmergeText.Done(preview, _kit.Names)}. Para voltar atrás, use Desfazer na tela Perfis.");
+        Confirm(preview, Tr("Undoing the merge…"), Tr($"{UnmergeText.Done(preview, _kit.Names)}. To go back, use Undo on the Profiles screen."));
     });
 
     public Task DeleteModAsync(ModPackage mod) => AskToDeleteAsync(mod, backupFolder: null);
 
     /// <param name="backupFolder">Onde guardar uma cópia antes; nula para não guardar. Se ela não serve, a janela que já estava aberta diz por quê.</param>
-    private Task AskToDeleteAsync(ModPackage mod, string? backupFolder) => RunAsync("Vendo o que muda…", async cancellation =>
+    private Task AskToDeleteAsync(ModPackage mod, string? backupFolder) => RunAsync(Tr("Checking what changes…"), async cancellation =>
     {
         var preview = await _kit!.PlanDeleteAsync(mod, backupFolder, cancellation);
         Notice = null;
@@ -684,37 +785,42 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         async Task ChooseBackupAsync()
         {
             Notice = null;
-            if (await _platform.PickFolderAsync("Escolha onde guardar a cópia do mod") is { } folder) await AskToDeleteAsync(mod, folder);
-            else Tell("Nenhuma pasta foi escolhida: por enquanto, nenhuma cópia vai ser guardada.");
+            if (await _platform.PickFolderAsync(Tr("Choose where to save the copy of the mod")) is { } folder) await AskToDeleteAsync(mod, folder);
+            else Tell(Tr("No folder was chosen: for now, no copy will be saved."));
         }
 
         async Task ConfirmAsync()
         {
             IReadOnlyList<string> left = [];
-            if (!await WriteGameAsync("Apagando o mod…", async () => left = await _kit!.DeleteAsync(preview.Plan), ShowFolderAsItIsAsync)) return;
+            if (!await WriteGameAsync(Tr("Deleting the mod…"), async () => left = await _kit!.DeleteAsync(preview.Plan), ShowFolderAsItIsAsync)) return;
             await FinishAsync(Deleted(preview.Plan, left));
         }
     });
 
     private static string Deleted(DeletePlan plan, IReadOnlyList<string> left)
     {
-        var text = $"O {plan.Label} foi apagado." + (plan.BackupDirectory is { } backup ? $" A cópia ficou em {backup}." : "");
-        return left.Count == 0 ? text : $"{text} {Undeleted(left, "que está em uso", "que estão em uso")}";
+        var text = new List<string> { Tr($"{plan.Label} was deleted.") };
+        if (plan.BackupDirectory is { } backup) text.Add(Tr($"The copy is in {backup}."));
+        if (left.Count > 0)
+        {
+            text.Add(Plural(left.Count, "Couldn't delete {1}, which is in use. The game doesn't read it; delete it by hand, if you want.",
+                "Couldn't delete {0} files, which are in use: {1}. The game doesn't read them; delete them by hand, if you want.", string.Join(", ", left)));
+        }
+        return string.Join(' ', text);
     }
 
-    /// <summary>O que dizer dos arquivos que o sistema não deixou apagar.</summary>
-    private static string Undeleted(IReadOnlyList<string> files, string whyOne, string whyMany) => files.Count == 1
-        ? $"Não consegui apagar {files[0]}, {whyOne}. O jogo não o lê; apague-o à mão, se quiser."
-        : $"Não consegui apagar {files.Count} arquivos, {whyMany}: {string.Join(", ", files)}. O jogo não os lê; apague-os à mão, se quiser.";
-
-    public Task UndoSwitchAsync() => RunAsync("Vendo o que há para desfazer…", async cancellation =>
+    public Task UndoSwitchAsync() => RunAsync(Tr("Checking what there is to undo…"), async cancellation =>
     {
         var preview = await _kit!.PlanSwitchBackAsync(cancellation);
-        var what = preview.Plan is { IsToggle: false, IsFolders: false } ? "troca" : "mudança";
-        Confirm(preview, $"Desfazendo a {what}…", $"A {what} foi desfeita: os mods estão como antes dela.", () =>
-        {
-            if (preview.Plan.Rename is { } rename) NameLooseMods(rename.File);
-        });
+        var isSwitch = preview.Plan is { IsToggle: false, IsFolders: false };
+        Confirm(
+            preview,
+            isSwitch ? Tr("Undoing the switch…") : Tr("Undoing the change…"),
+            isSwitch ? Tr("The switch was undone: the mods are as they were before it.") : Tr("The change was undone: the mods are as they were before it."),
+            () =>
+            {
+                if (preview.Plan.Rename is { } rename) NameLooseMods(rename.File);
+            });
     });
 
     /// <param name="writing">O que aparece enquanto os arquivos são movidos.</param>
@@ -741,11 +847,11 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
         async Task<bool> SaveAsync(string name)
         {
-            if (!await RunAsync("Guardando o perfil…", async cancellation => name = (await _kit!.SaveProfileAsync(name, replace: false, cancellation)).Name)) return false;
+            if (!await RunAsync(Tr("Saving the profile…"), async cancellation => name = (await _kit!.SaveProfileAsync(name, replace: false, cancellation)).Name)) return false;
             // Se o usuário desistir da troca, a tela Perfis já mostra o perfil novo.
             PageOf<ProfilesViewModel>().Invalidate();
             if (Page is ProfilesViewModel page) await page.ShowAsync();
-            Tell($"O conjunto de agora está guardado no perfil {name}.");
+            Tell(Tr($"The current set is saved in the profile {name}."));
             return true;
         }
     }
@@ -757,7 +863,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     private async Task ShowFolderAsItIsAsync()
     {
         Refresh();
-        await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
+        await RunAsync(Tr("Reading the installed mods…"), cancellation => _kit!.ScanAsync(true, cancellation));
         if (Page is not null) await Page.ShowAsync();
     }
 
@@ -770,7 +876,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         MissingDialog = null;
         DeleteDialog = null;
         Refresh();
-        await RunAsync("Lendo os mods instalados…", cancellation => _kit!.ScanAsync(true, cancellation));
+        await RunAsync(Tr("Reading the installed mods…"), cancellation => _kit!.ScanAsync(true, cancellation));
         // Só depois da leitura: a tela seguinte já aparece com o que mudou.
         if (next is not null) Page = next;
         if (Page is not null) await Page.ShowAsync();

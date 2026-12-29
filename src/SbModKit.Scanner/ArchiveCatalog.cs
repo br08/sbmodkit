@@ -68,7 +68,7 @@ public sealed partial class ArchiveCatalog
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Pode ser só por agora, como um download em andamento: não fica guardado.
-            return new ArchiveContent { Files = [], Problem = e.Message };
+            return new ArchiveContent { Files = [], Problem = Message.Raw(e.Message) };
         }
         known?.Save(file, content);
         return content;

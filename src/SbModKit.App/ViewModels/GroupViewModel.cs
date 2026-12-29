@@ -31,12 +31,13 @@ public sealed partial class GroupViewModel(int number, ChangeGroup group, Action
     /// <summary>Por que o grupo parece não ser intenção do autor; nulo se ele não é suspeito.</summary>
     public string? SuspectText => !Group.IsSuspect ? null : Group.Changes switch
     {
-        var all when all.All(c => c.Suspicion!.IsStale) => "Parece ser só tabela velha, e não intenção do autor. Desligue para ficar com o conteúdo atual do jogo.",
-        var all when all.Any(c => c.Suspicion!.IsStale) => "Não parece ser intenção do autor. Desligue para ficar com o conteúdo atual do jogo.",
-        var all => $"Aponta para {(all.All(c => c.Suspicion!.IsMissingShow) ? "shows" : "arquivos")} que não existem no jogo nem no mod: o jogo não os acha. Desligue para ficar com o conteúdo atual do jogo.",
+        var all when all.All(c => c.Suspicion!.IsStale) => Tr("Seems to be just an old table, and not what the author meant. Turn it off to keep the game's current content."),
+        var all when all.Any(c => c.Suspicion!.IsStale) => Tr("Doesn't seem to be what the author meant. Turn it off to keep the game's current content."),
+        var all when all.All(c => c.Suspicion!.IsMissingShow) => Tr("Points to shows that don't exist in the game or in the mod: the game doesn't find them. Turn it off to keep the game's current content."),
+        _ => Tr("Points to files that don't exist in the game or in the mod: the game doesn't find them. Turn it off to keep the game's current content."),
     };
 
-    public string CountText => Counted.Of(Group.Changes.Count, "mudança", "mudanças");
+    public string CountText => Plural(Group.Changes.Count, "{0} change", "{0} changes");
 
     /// <summary>O que o grupo faz.</summary>
     public OutlineViewModel Explanation { get; } = new(group.Explanation);
@@ -59,21 +60,37 @@ public sealed partial class GroupViewModel(int number, ChangeGroup group, Action
     [ObservableProperty]
     public partial bool ShowsChanges { get; set; }
 
-    public string ChangesHeader => Group.Changes.Count == 1 ? "Ver a mudança na tabela" : $"Ver as {Group.Changes.Count} mudanças, uma a uma";
+    public string ChangesHeader => Plural(Group.Changes.Count, "See the change in the table", "See the {0} changes, one by one");
 
     /// <summary>Quantas das mudanças ainda não foram mostradas.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MoreText))]
     public partial int Hidden { get; set; } = group.Changes.Count;
 
-    public string? MoreText => Hidden == 0 ? null : $"Mostrar mais {Math.Min(Page, Hidden)} de {Hidden}";
+    public string? MoreText => Hidden == 0 ? null : Tr($"Show {Math.Min(Page, Hidden)} more of {Hidden}");
 
     /// <summary>Quantas das mudanças saem por dependerem de outro grupo, que está desligado.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UndoneText))]
     public partial int Undone { get; set; }
 
-    public string? UndoneText => Undone == 0 ? null : $"{Undone} de {Group.Changes.Count} {(Undone == 1 ? "sai" : "saem")} junto com o que foi desligado";
+    public string? UndoneText => Undone == 0 ? null : Plural(Undone, "{0} of {1} undone by what was turned off", "{0} of {1} undone by what was turned off", Group.Changes.Count);
+
+    /// <summary>Este é o mesmo grupo, escrito em outro idioma: continua como o usuário o deixou.</summary>
+    public void ContinueFrom(GroupViewModel before)
+    {
+        while (Changes.Count < before.Changes.Count) ShowMore();
+        var changes = before.Changes.ToDictionary(c => c.Change.Id);
+        foreach (var change in Changes)
+        {
+            if (!changes.TryGetValue(change.Change.Id, out var same)) continue;
+            change.Text = same.Text;
+            change.IsEditing = same.IsEditing;
+        }
+        IsOpen = before.IsOpen;
+        ShowsChanges = before.ShowsChanges;
+        IsOn = before.IsOn;
+    }
 
     partial void OnIsOnChanged(bool value) => switched();
 

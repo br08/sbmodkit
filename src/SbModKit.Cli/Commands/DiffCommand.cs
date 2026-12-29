@@ -16,13 +16,13 @@ internal static class DiffCommand
 
     public static Command Create()
     {
-        var mod = new Argument<string>("mod") { Description = "Nome, caminho ou trecho do nome do mod." };
-        var group = new Option<string?>("--group") { Description = "Mostra todas as mudanças de um grupo, pelo número ou pelo nome.", HelpName = "grupo" };
-        var raw = new Option<bool>("--raw") { Description = "Uma linha por mudança, campo a campo, sem agrupar." };
-        var json = new Option<bool>("--json") { Description = "Imprime o diff completo em JSON." };
-        var all = new Option<bool>("--all") { Description = "Não abrevia listas longas." };
-        var refresh = new Option<bool>("--refresh") { Description = "Recalcula mesmo que o diff já esteja no cache." };
-        var command = new Command("diff", "Mostra o que um mod muda em relação ao jogo atual.") { mod, group, raw, json, all, refresh };
+        var mod = new Argument<string>("mod") { Description = Tr("Name of the mod, its path, or part of its name.") };
+        var group = new Option<string?>("--group") { Description = Tr("Shows all the changes of a group, by its number or name."), HelpName = Tr("group") };
+        var raw = new Option<bool>("--raw") { Description = Tr("One line per change, field by field, without grouping.") };
+        var json = new Option<bool>("--json") { Description = Tr("Prints the whole diff in JSON.") };
+        var all = new Option<bool>("--all") { Description = Tr("Doesn't shorten long lists.") };
+        var refresh = new Option<bool>("--refresh") { Description = Tr("Computes the diff again even if it's already in the cache.") };
+        var command = new Command("diff", Tr("Shows what a mod changes compared with the current game.")) { mod, group, raw, json, all, refresh };
         command.SetWorkspaceAction(async (workspace, parse, cancellation) =>
         {
             var package = await workspace.FindModAsync(parse.GetRequiredValue(mod), cancellation);
@@ -72,7 +72,7 @@ internal static class DiffCommand
     {
         foreach (var asset in diff.Assets)
         {
-            AnsiConsole.MarkupLineInterpolated($"[bold]{asset.GamePath}[/] [grey]{asset.ClassName}[/]");
+            AnsiConsole.MarkupLineInterpolated($"[bold]{asset.GamePath}[/] [grey]{AssetClassText.Of(asset.ClassName)}[/]");
             foreach (var change in asset.Changes)
             {
                 AnsiConsole.MarkupLine($"  [grey]{change.Id}[/] {Sign(change.Kind)} {Markup.Escape(change.Path.Local)}: {Markup.Escape(ChangeText.Values(change))}{Suspicion(change)}");
@@ -84,7 +84,7 @@ internal static class DiffCommand
     private static void Print(GroupedDiff result, int limit)
     {
         var diff = result.Diff;
-        AnsiConsole.MarkupLineInterpolated($"[bold]{diff.ModId}[/] comparado com o jogo atual (build {diff.BuildId[..12]})");
+        Say.Line($"[bold]{diff.ModId}[/] compared with the current game (build {diff.BuildId[..12]})");
         foreach (var asset in diff.Assets.OrderBy(a => a.Kind).Where(a => a.Kind == AssetDiffKind.Values || a.Warnings.Count > 0))
         {
             AnsiConsole.MarkupLineInterpolated($"  {GamePath.ShortName(asset.GamePath)}: {Summary(asset.Changes, asset.Kind)}");
@@ -99,7 +99,7 @@ internal static class DiffCommand
             foreach (var (depth, text) in lines.Take(limit)) PrintWrapped(depth, text);
             if (lines.Count > limit)
             {
-                AnsiConsole.MarkupLineInterpolated($"      [grey]… e mais {lines.Count - limit} linhas (use --group {i + 1} para ver tudo)[/]");
+                Say.Plural(lines.Count - limit, "      [grey]… and {0} more line (use --group {1} to see everything)[/]", "      [grey]… and {0} more lines (use --group {1} to see everything)[/]", i + 1);
             }
         }
     }
@@ -121,7 +121,8 @@ internal static class DiffCommand
         var tags = group.Tags.Count > 0 ? $"  [blue]{Markup.Escape(string.Join(", ", group.Tags))}[/]" : "";
         AnsiConsole.MarkupLine($"[bold green]{number}[/] [bold]{Markup.Escape(group.Title)}[/]{tags}");
         var kind = group.Changes.All(c => c.Path.Export is null) ? AssetDiffKind.Replaced : AssetDiffKind.Values;
-        AnsiConsole.MarkupLineInterpolated($"  [grey]{Summary(group.Changes, kind)}{(group.IsSuspect ? "; desligar o grupo devolve o conteúdo do jogo" : "")}[/]");
+        var summary = Summary(group.Changes, kind);
+        AnsiConsole.MarkupLineInterpolated($"  [grey]{(group.IsSuspect ? Tr($"{summary}; turning the group off brings the game's content back") : summary)}[/]");
     }
 
     private static void PrintWrapped(int depth, string text) =>
@@ -129,19 +130,19 @@ internal static class DiffCommand
 
     private static string Summary(IReadOnlyCollection<Change> changes, AssetDiffKind kind)
     {
-        if (kind != AssetDiffKind.Values) return changes.Count == 1 ? ChangeText.Values(changes.First()) : Count(changes.Count, "arquivo", "arquivos");
-        if (changes.Count == 0) return "igual à do jogo";
+        if (kind != AssetDiffKind.Values) return changes.Count == 1 ? ChangeText.Values(changes.First()) : Plural(changes.Count, "{0} file", "{0} files");
+        if (changes.Count == 0) return Tr("the same as the game's");
         var added = changes.Count(c => c.Path.Field.IsEmpty && c.Kind == ChangeKind.Added);
         var removed = changes.Count(c => c.Path.Field.IsEmpty && c.Kind == ChangeKind.Removed);
         var fields = changes.Where(c => !c.Path.Field.IsEmpty).ToList();
         var parts = new List<string>();
-        if (added > 0) parts.Add(Count(added, "linha nova", "linhas novas"));
-        if (removed > 0) parts.Add(Count(removed, "linha a menos", "linhas a menos"));
+        if (added > 0) parts.Add(Plural(added, "{0} new row", "{0} new rows"));
+        if (removed > 0) parts.Add(Plural(removed, "{0} row missing", "{0} rows missing"));
         if (fields.Count > 0)
         {
             var containers = fields.Select(c => (c.Path.Asset.ToUpperInvariant(), c.Path.Container?.ToUpperInvariant())).Distinct().Count();
             var isTable = fields.TrueForAll(c => c.Path.Row is not null);
-            parts.Add($"{Count(fields.Count, "valor mudado", "valores mudados")} em {(isTable ? Count(containers, "linha", "linhas") : Count(containers, "objeto", "objetos"))}");
+            parts.Add(Tr($"{Plural(fields.Count, "{0} changed value", "{0} changed values")} in {(isTable ? Plural(containers, "{0} row", "{0} rows") : Plural(containers, "{0} object", "{0} objects"))}"));
         }
         return string.Join(", ", parts);
     }
@@ -154,12 +155,12 @@ internal static class DiffCommand
             AnsiConsole.MarkupLineInterpolated($"  {ChangeText.Values(changes[0])}");
             return;
         }
-        PrintWholeRows("Linhas novas", [.. whole[ChangeKind.Added]], limit);
-        PrintWholeRows("Linhas do jogo que o mod não tem", [.. whole[ChangeKind.Removed]], limit);
+        PrintWholeRows(Tr("New rows"), [.. whole[ChangeKind.Added]], limit);
+        PrintWholeRows(Tr("Rows of the game that the mod doesn't have"), [.. whole[ChangeKind.Removed]], limit);
 
         var rows = changes.Where(c => !c.Path.Field.IsEmpty).GroupBy(c => c.Path.Container!, StringComparer.OrdinalIgnoreCase).ToList();
         if (rows.Count == 0) return;
-        AnsiConsole.MarkupLine("  Valores mudados");
+        Say.Line("  Changed values");
         foreach (var row in rows.Take(limit))
         {
             AnsiConsole.MarkupLineInterpolated($"    [bold]{row.Key}[/]");
@@ -184,14 +185,16 @@ internal static class DiffCommand
 
     private static void PrintRest(int hidden)
     {
-        if (hidden > 0) AnsiConsole.MarkupLineInterpolated($"    [grey]… e mais {hidden} (use --all para ver todas)[/]");
+        if (hidden > 0) Say.Line($"    [grey]… and {hidden} more (use --all to see them all)[/]");
     }
 
     private static void PrintWarnings(AssetDiff asset, int limit)
     {
         if (asset.FixedCells.Count > 0)
         {
-            AnsiConsole.MarkupLineInterpolated($"  [red]![/] Em {Count(asset.FixedCells.Count, "célula", "células")}, o autor fechou a lista antes da hora, e o jogo descarta uma célula assim inteira. Aqui {(asset.FixedCells.Count == 1 ? "ela já aparece consertada, como sai" : "elas já aparecem consertadas, como saem")} na edição e no merge:");
+            Say.Plural(
+                asset.FixedCells.Count, "  [red]![/] In {0} cell, the author closed the list too soon, and the game discards the whole cell. Here it already appears repaired, as it comes out in an edit and in a merge:",
+                "  [red]![/] In {0} cells, the author closed the list too soon, and the game discards the whole cells. Here they already appear repaired, as they come out in an edit and in a merge:");
             foreach (var cell in asset.FixedCells.Take(limit)) AnsiConsole.MarkupLineInterpolated($"      {ChangeText.Address(cell.Path)}");
             PrintRest(asset.FixedCells.Count - limit);
         }
@@ -201,11 +204,13 @@ internal static class DiffCommand
     private static string Suspicion(Change change) => change.Suspicion switch
     {
         null => "",
-        { Reason: SuspicionReason.OffTheme } => " [yellow](talvez tabela velha)[/]",
-        { Reason: SuspicionReason.MissingAsset, IsMissingShow: true } => " [yellow](cita um show que não existe)[/]",
-        { Reason: SuspicionReason.MissingAsset } => " [yellow](cita um arquivo que não existe)[/]",
-        _ => " [yellow](suspeita: tabela velha)[/]",
+        { Reason: SuspicionReason.OffTheme } => Doubt(Tr("maybe an old table")),
+        { Reason: SuspicionReason.MissingAsset, IsMissingShow: true } => Doubt(Tr("mentions a show that doesn't exist")),
+        { Reason: SuspicionReason.MissingAsset } => Doubt(Tr("mentions a file that doesn't exist")),
+        _ => Doubt(Tr("suspicious: old table")),
     };
+
+    private static string Doubt(string text) => $" [yellow]({Markup.Escape(text)})[/]";
 
     private static string Sign(ChangeKind kind) => kind switch
     {
@@ -213,6 +218,4 @@ internal static class DiffCommand
         ChangeKind.Removed => "[red]-[/]",
         _ => "~",
     };
-
-    private static string Count(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
 }

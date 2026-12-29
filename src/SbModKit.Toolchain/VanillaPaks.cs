@@ -49,6 +49,10 @@ public sealed class VanillaPaks(Retoc retoc, string paksDirectory, string storeD
         return LocalPath(index.FilePathOf(gamePath)!);
     }
 
+    /// <summary>Como <see cref="GetAsync"/>, para um asset que precisa existir.</summary>
+    internal async Task<string> RequireAsync(string gamePath, CancellationToken cancellation) =>
+        await GetAsync(gamePath, cancellation) ?? throw new ToolchainException(Tr($"The vanilla game doesn't have {gamePath}."));
+
     /// <summary>Extrai os assets que ainda não estão na pasta local e devolve os que o vanilla não tem.</summary>
     public async Task<IReadOnlyList<string>> EnsureAsync(IEnumerable<string> gamePaths, CancellationToken cancellation = default)
     {
@@ -88,7 +92,7 @@ public sealed class VanillaPaks(Retoc retoc, string paksDirectory, string storeD
             if (absent.Count > 0)
             {
                 throw new ToolchainException(
-                    $"O retoc não extraiu {absent.Count} asset(s) do vanilla, por exemplo {absent[0]}." +
+                    Tr($"retoc didn't extract {absent.Count} asset(s) from the vanilla game, for example {absent[0]}.") +
                     (result.Errors.Count > 0 ? "\n" + string.Join("\n", result.Errors.Take(5)) : ""));
             }
         }

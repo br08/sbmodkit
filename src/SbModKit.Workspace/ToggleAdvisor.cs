@@ -56,7 +56,7 @@ public sealed class ToggleAdvisor(
             }
             catch (Exception e) when (e is ToolchainException or WorkspaceException or IOException)
             {
-                notes.Add($"Não consegui ver o que há no {mod.Label}, e não sei dizer que outros mods mudam com ele: {e.Message}");
+                notes.Add(Tr($"Couldn't see what's in {mod.Label}, so there's no way to tell which other mods change with it: {e.Message}"));
             }
             // No lugar em que ele vai ficar, que é o que decide quem vale.
             return mod with { Id = IdOf(game, target), Enabled = true, Assets = opened.Assets };
@@ -107,12 +107,15 @@ public sealed class ToggleAdvisor(
             .. from change in changes
                group change by (change.Before, change.After.Winner, change.After.Doubt) into same
                orderby same.Count() descending, same.Key.Before!.Label
-               let files = same.Count() == 1 ? "1 arquivo" : $"{same.Count()} arquivos"
                let loser = after.Find(m => ReferenceEquals(original[m], same.Key.Before))!
                let isIdle = lossesAfter.GetValueOrDefault(loser.Id)?.HasNoEffect == true && lossesBefore.GetValueOrDefault(same.Key.Before!.Id)?.HasNoEffect != true
                select same.Key.Winner is { } winner
-                   ? $"Em {files}, passa a valer o {winner.Label} no lugar do {loser.Label}, por causa da ordem das pastas.{(isIdle ? $" O {loser.Label} deixa de ter efeito no jogo." : "")}"
-                   : $"Em {files}, deixa de dar para saber se vale o {loser.Label}: {same.Key.Doubt}.",
+                   ? Plural(
+                       same.Count(), "For {0} file, the game now uses {1} instead of {2}, because of the order of the folders.",
+                       "For {0} files, the game now uses {1} instead of {2}, because of the order of the folders.", winner.Label, loser.Label) + (isIdle ? " " + Tr($"{loser.Label} no longer has any effect in the game.") : "")
+                   : Plural(
+                       same.Count(), "For {0} file, there's no longer a way to tell whether the game uses {1}: {2}.",
+                       "For {0} files, there's no longer a way to tell whether the game uses {1}: {2}.", loser.Label, same.Key.Doubt),
         ];
     }
 
@@ -133,8 +136,10 @@ public sealed class ToggleAdvisor(
         foreach (var (mod, packages) in lost)
         {
             var users = after.Where((_, i) => used[i].Overlaps(packages)).Select(m => m.Label).ToList();
-            if (users.Count == 1) notes.Add($"O {users[0]}, que continua ligado, usa arquivos do {mod.Label} que o jogo não tem. Sem eles, pode aparecer com defeito.");
-            if (users.Count > 1) notes.Add($"{users.Count} mods que continuam ligados usam arquivos do {mod.Label} que o jogo não tem: {ToggleText.Some(users)}. Sem eles, podem aparecer com defeito.");
+            if (users.Count == 0) continue;
+            notes.Add(Plural(
+                users.Count, "{2}, which is still on, uses files from {1} that the game doesn't have. Without them, it may look broken.",
+                "{0} mods that are still on use files from {1} that the game doesn't have: {2}. Without them, they may look broken.", mod.Label, ToggleText.Some(users)));
         }
         return notes;
     }
@@ -158,9 +163,9 @@ public sealed class ToggleAdvisor(
             var found = owners.SelectMany(o => o.Packages).ToHashSet();
             var enough = owners.Where(o => o.Packages.Count == found.Count).ToList();
             var names = (enough.Count > 0 ? enough : owners).Select(o => o.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
-            notes.Add(names.Count == 1
-                ? $"O {mod.Label} usa arquivos do {names[0]}, que está desligado. Ligue também o {names[0]}, ou o {mod.Label} pode aparecer com defeito."
-                : $"O {mod.Label} usa arquivos de {(enough.Count > 0 ? "um destes mods, que estão desligados" : "outros mods, que estão desligados")}: {ToggleText.List(names, enough.Count > 0 ? "ou" : "e")}. Sem {(enough.Count > 0 ? "um deles" : "eles")}, pode aparecer com defeito.");
+            notes.Add(names.Count == 1 ? Tr($"{mod.Label} uses files from {names[0]}, which is off. Turn {names[0]} on too, or {mod.Label} may look broken.")
+                : enough.Count > 0 ? Tr($"{mod.Label} uses files from one of these mods, which are off: {AnyOf(names)}. Without one of them, it may look broken.")
+                : Tr($"{mod.Label} uses files from other mods, which are off: {ListOf(names)}. Without them, it may look broken."));
         }
         return notes;
     }
@@ -172,19 +177,25 @@ public sealed class ToggleAdvisor(
         {
             if (InputsOf(mod) is not { } inputs || staying.Concat(entering).Any(m => inputs.Contains(m.Fingerprint))) continue;
             var parts = off.Where(m => inputs.Contains(m.Fingerprint)).Select(m => m.Label).ToList();
-            if (parts.Count > 0) yield return $"O {mod.Label} traz as mudanças de {ToggleText.Some(parts)}, e sem ele elas também deixam de valer. Para usar {(parts.Count == 1 ? "esse mod sozinho, ligue-o" : "esses mods separados, ligue-os")}.";
+            if (parts.Count == 0) continue;
+            yield return Plural(
+                parts.Count, "{1} has the changes of {2}, and without it they no longer apply either. To use that mod on its own, turn it on.",
+                "{1} has the changes of {2}, and without it they no longer apply either. To use those mods separately, turn them on.", mod.Label, ToggleText.Some(parts));
         }
         if (entering.Count == 0) yield break;
         foreach (var mod in entering)
         {
             if (InputsOf(mod) is not { } inputs) continue;
             var parts = staying.Concat(entering).Where(m => inputs.Contains(m.Fingerprint)).Select(m => m.Label).ToList();
-            if (parts.Count > 0) yield return $"O {mod.Label} já traz as mudanças de {ToggleText.Some(parts)}. Com {(parts.Count == 1 ? "os dois" : "todos")} ligados, elas não se somam: desligue {(parts.Count == 1 ? "o mod separado" : "os mods separados")}.";
+            if (parts.Count == 0) continue;
+            yield return Plural(
+                parts.Count, "{1} already has the changes of {2}. With both on, they don't add up: turn off the separate mod.",
+                "{1} already has the changes of {2}. With all of them on, they don't add up: turn off the separate mods.", mod.Label, ToggleText.Some(parts));
         }
         foreach (var package in staying)
         {
             if (InputsOf(package) is not { } inputs) continue;
-            foreach (var part in entering.Where(m => inputs.Contains(m.Fingerprint))) yield return $"O {part.Label} já faz parte do {package.Label}, que está ligado. Com os dois ligados, as mudanças não se somam.";
+            foreach (var part in entering.Where(m => inputs.Contains(m.Fingerprint))) yield return Tr($"{part.Label} is already part of {package.Label}, which is on. With both on, the changes don't add up.");
         }
     }
 
@@ -196,27 +207,32 @@ public sealed class ToggleAdvisor(
         var lost = entries.Where(e => e.Winner is not null && !ReferenceEquals(e.Winner, mod)).ToList();
         if (files > 0 && lost.Count == files)
         {
-            yield return $"O {mod.Label} não vai ter efeito: {(files == 1 ? "no único arquivo dele" : $"em todos os {files} arquivos dele")}, vale {Winners(lost.Select(l => l.Winner!))}.";
+            yield return Plural(
+                files, "{1} won't have any effect: for its only file, the game uses {2}.", "{1} won't have any effect: for all of its {0} files, the game uses {2}.", mod.Label, Winners(lost.Select(l => l.Winner!)));
             yield break;
         }
         // Com o mesmo conteúdo nos dois, tanto faz qual deles vale.
         entries.RemoveAll(e => IsSame(e.Entry));
         lost.RemoveAll(e => IsSame(e.Entry));
-        if (lost.Count > 0) yield return $"Em {lost.Count} dos {files} arquivos do {mod.Label}, continua valendo {Winners(lost.Select(l => l.Winner!))}.";
+        if (lost.Count > 0) yield return Tr($"For {lost.Count} of the {files} files in {mod.Label}, the game keeps using {Winners(lost.Select(l => l.Winner!))}.");
         var won = entries.Where(e => ReferenceEquals(e.Winner, mod)).ToList();
         if (won.Count > 0)
         {
             var replaced = won.SelectMany(e => e.Entry.ProvidedBy.Where(m => !ReferenceEquals(m, mod)) is var others && LoadOrder.Of([.. others], [e.Entry.GamePath]).Winner is { } previous ? [previous] : others);
-            yield return $"Em {(won.Count == 1 ? "1 arquivo" : $"{won.Count} arquivos")}, o {mod.Label} passa a valer no lugar de outro mod: {ToggleText.Some(replaced.Select(m => m.Label))}.";
+            yield return Plural(
+                won.Count, "For {0} file, the game now uses {1} instead of another mod: {2}.", "For {0} files, the game now uses {1} instead of another mod: {2}.", mod.Label, ToggleText.Some(replaced.Select(m => m.Label)));
         }
         var unsure = entries.Count(e => e.Winner is null);
-        if (unsure > 0) yield return $"Em {(unsure == 1 ? "1 arquivo" : $"{unsure} arquivos")} que outro mod ligado também traz, não dá para saber se vai valer o {mod.Label}.";
+        if (unsure == 0) yield break;
+        yield return Plural(
+            unsure, "For {0} file that another active mod also has, there's no way to tell whether the game will use {1}.",
+            "For {0} files that another active mod also has, there's no way to tell whether the game will use {1}.", mod.Label);
     }
 
     private static string Winners(IEnumerable<ModPackage> winners)
     {
         var names = winners.Select(w => w.Label).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        return names.Count == 1 ? $"o {names[0]}" : ToggleText.Some(names);
+        return names.Count == 1 ? Tr($"{names[0]}##the mod") : ToggleText.Some(names);
     }
 
     private static bool IsSame(AssetEntry entry)

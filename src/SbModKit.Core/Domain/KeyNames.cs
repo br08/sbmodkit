@@ -44,22 +44,6 @@ public static partial class KeyNames
         ["CTRL"] = "CONTROL", ["CONTROL"] = "CONTROL", ["SHIFT"] = "SHIFT", ["ALT"] = "ALT",
     };
 
-    /// <summary>Os nomes para mostrar das teclas cujo nome no UE4SS não diz muito.</summary>
-    private static readonly Dictionary<string, string> Display = new(StringComparer.Ordinal)
-    {
-        ["PAGE_UP"] = "Page Up", ["PAGE_DOWN"] = "Page Down", ["INS"] = "Insert", ["DEL"] = "Delete", ["HOME"] = "Home", ["END"] = "End",
-        ["SPACE"] = "Espaço", ["RETURN"] = "Enter", ["ESCAPE"] = "Esc", ["TAB"] = "Tab", ["BACKSPACE"] = "Backspace", ["PAUSE"] = "Pause",
-        ["CAPS_LOCK"] = "Caps Lock", ["NUM_LOCK"] = "Num Lock", ["SCROLL_LOCK"] = "Scroll Lock", ["PRINT_SCREEN"] = "Print Screen",
-        ["UP_ARROW"] = "Seta para cima", ["DOWN_ARROW"] = "Seta para baixo", ["LEFT_ARROW"] = "Seta para a esquerda", ["RIGHT_ARROW"] = "Seta para a direita",
-        ["MULTIPLY"] = "Num *", ["ADD"] = "Num +", ["SUBTRACT"] = "Num -", ["DIVIDE"] = "Num /", ["DECIMAL"] = "Num ,",
-        ["LEFT_MOUSE_BUTTON"] = "botão esquerdo do mouse", ["RIGHT_MOUSE_BUTTON"] = "botão direito do mouse", ["MIDDLE_MOUSE_BUTTON"] = "botão do meio do mouse",
-        // As teclas OEM mudam de lugar conforme o teclado; o caractere é o do teclado americano, para quem quiser procurar.
-        ["OEM_ONE"] = "OEM_ONE (; no teclado americano)", ["OEM_TWO"] = "OEM_TWO (/ no teclado americano)", ["OEM_THREE"] = "OEM_THREE (` no teclado americano)",
-        ["OEM_FOUR"] = "OEM_FOUR ([ no teclado americano)", ["OEM_FIVE"] = "OEM_FIVE (\\ no teclado americano)", ["OEM_SIX"] = "OEM_SIX (] no teclado americano)",
-        ["OEM_SEVEN"] = "OEM_SEVEN (' no teclado americano)", ["OEM_PLUS"] = "OEM_PLUS (= no teclado americano)", ["OEM_MINUS"] = "OEM_MINUS (- no teclado americano)",
-        ["OEM_COMMA"] = "OEM_COMMA (, no teclado americano)", ["OEM_PERIOD"] = "OEM_PERIOD (. no teclado americano)",
-    };
-
     /// <summary>É o nome de uma tecla no UE4SS, como em <c>Key.F9</c>.</summary>
     public static bool IsKnown(string name) => Known.Contains(name);
 
@@ -89,11 +73,59 @@ public static partial class KeyNames
     /// <summary>"Ctrl+Num 6", "F9", "Page Up".</summary>
     public static string Describe(string key, IReadOnlyList<string> modifiers)
     {
-        var name = Display.GetValueOrDefault(key)
+        var name = DisplayOf(key)
             ?? (Array.IndexOf(Digits, key) is >= 0 and var digit ? digit.ToString() : null)
             ?? (key.StartsWith("NUM_", StringComparison.Ordinal) && Array.IndexOf(Digits, key[4..]) is >= 0 and var num ? $"Num {num}" : key);
         return string.Concat(modifiers.Select(m => m switch { "CONTROL" => "Ctrl+", "SHIFT" => "Shift+", _ => "Alt+" })) + name;
     }
+
+    /// <summary>O nome para mostrar de uma tecla cujo nome no UE4SS não diz muito; nulo para as outras.</summary>
+    private static string? DisplayOf(string key) => key switch
+    {
+        "PAGE_UP" => "Page Up",
+        "PAGE_DOWN" => "Page Down",
+        "INS" => "Insert",
+        "DEL" => "Delete",
+        "HOME" => "Home",
+        "END" => "End",
+        "SPACE" => Tr("Space"),
+        "RETURN" => "Enter",
+        "ESCAPE" => "Esc",
+        "TAB" => "Tab",
+        "BACKSPACE" => "Backspace",
+        "PAUSE" => "Pause",
+        "CAPS_LOCK" => "Caps Lock",
+        "NUM_LOCK" => "Num Lock",
+        "SCROLL_LOCK" => "Scroll Lock",
+        "PRINT_SCREEN" => "Print Screen",
+        "UP_ARROW" => Tr("Up Arrow"),
+        "DOWN_ARROW" => Tr("Down Arrow"),
+        "LEFT_ARROW" => Tr("Left Arrow"),
+        "RIGHT_ARROW" => Tr("Right Arrow"),
+        "MULTIPLY" => "Num *",
+        "ADD" => "Num +",
+        "SUBTRACT" => "Num -",
+        "DIVIDE" => "Num /",
+        "DECIMAL" => Tr("Num ."),
+        "LEFT_MOUSE_BUTTON" => Tr("left mouse button"),
+        "RIGHT_MOUSE_BUTTON" => Tr("right mouse button"),
+        "MIDDLE_MOUSE_BUTTON" => Tr("middle mouse button"),
+        // As teclas OEM mudam de lugar conforme o teclado; o caractere é o do teclado americano, para quem quiser procurar.
+        "OEM_ONE" => OnUsKeyboard(key, ';'),
+        "OEM_TWO" => OnUsKeyboard(key, '/'),
+        "OEM_THREE" => OnUsKeyboard(key, '`'),
+        "OEM_FOUR" => OnUsKeyboard(key, '['),
+        "OEM_FIVE" => OnUsKeyboard(key, '\\'),
+        "OEM_SIX" => OnUsKeyboard(key, ']'),
+        "OEM_SEVEN" => OnUsKeyboard(key, '\''),
+        "OEM_PLUS" => OnUsKeyboard(key, '='),
+        "OEM_MINUS" => OnUsKeyboard(key, '-'),
+        "OEM_COMMA" => OnUsKeyboard(key, ','),
+        "OEM_PERIOD" => OnUsKeyboard(key, '.'),
+        _ => null,
+    };
+
+    private static string OnUsKeyboard(string key, char character) => Tr($"{key} ({character} on a US keyboard)");
 
     private static string? KeyOf(string text)
     {

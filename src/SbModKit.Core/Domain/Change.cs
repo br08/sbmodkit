@@ -27,7 +27,7 @@ public enum SuspicionReason
 /// um asset que não existe.
 /// </summary>
 /// <param name="Target">Na citação quebrada, o caminho de jogo do asset que falta.</param>
-public sealed record Suspicion(SuspicionReason Reason, string Detail, string? Target = null)
+public sealed record Suspicion(SuspicionReason Reason, Message Detail, string? Target = null)
 {
     /// <summary>A mudança parece só levar o jogo de volta a uma versão anterior: tabela velha.</summary>
     [JsonIgnore]
@@ -117,7 +117,7 @@ public sealed record AssetDiff
     /// <summary>Vazio quer dizer que o asset é igual ao do vanilla.</summary>
     public IReadOnlyList<Change> Changes { get; init; } = [];
 
-    public IReadOnlyList<string> Warnings { get; init; } = [];
+    public IReadOnlyList<Message> Warnings { get; init; } = [];
 
     /// <summary>As células que o mod traz malformadas e que <see cref="Changes"/> já traz consertadas.</summary>
     public IReadOnlyList<FixedCell> FixedCells { get; init; } = [];

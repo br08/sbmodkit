@@ -8,9 +8,12 @@ using SbModKit.Workspace;
 namespace SbModKit.App.Services;
 
 /// <param name="window">A janela dona das caixas de escolher arquivo.</param>
-internal sealed class DesktopPlatform(Func<TopLevel> window) : IPlatform
+/// <param name="languages">O que foi lido ao abrir, antes de a janela existir.</param>
+internal sealed class DesktopPlatform(Func<TopLevel> window, LanguageSetting languages) : IPlatform
 {
     private static string LogPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "SbModKit", "erros.log");
+
+    public LanguageSetting Languages => languages;
 
     public Task<IModKit> OpenGameAsync(string? folder, IProgress<string> progress, CancellationToken cancellation) => Task.Run<IModKit>(
         async () =>
@@ -44,7 +47,7 @@ internal sealed class DesktopPlatform(Func<TopLevel> window) : IPlatform
     {
         var picked = await window().StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Escolha um mod",
+            Title = Tr("Choose a mod"),
             FileTypeFilter = [new FilePickerFileType("Mods (.zip, .7z, .rar, .utoc, .pak)") { Patterns = ["*.zip", "*.7z", "*.rar", "*.utoc", "*.pak"] }],
         });
         return picked.Count == 0 ? null : picked[0].TryGetLocalPath();

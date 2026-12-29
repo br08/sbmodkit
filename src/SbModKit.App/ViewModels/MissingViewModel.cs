@@ -21,12 +21,12 @@ public sealed partial class MissingViewModel(SwitchPreview preview, string? fold
 
     public string Question { get; } = MissingText.Question(preview.Missing.Count, folder);
 
-    public string SearchText { get; } = folder is null ? "Escolher a pasta e procurar…" : "Procurar nos downloads";
+    public string SearchText { get; } = folder is null ? Tr("Choose the folder and search…") : Tr("Search the downloads");
 
     /// <summary>Falso se os mods ligados já são os do perfil: sem os que faltam, não há o que trocar.</summary>
     public bool CanGoOn { get; } = preview.Plan.Steps.Count > 0;
 
-    public string GoOnText { get; } = preview.Missing.Count == 1 ? "Trocar sem ele" : "Trocar sem eles";
+    public string GoOnText { get; } = Plural(preview.Missing.Count, "Switch without it", "Switch without them");
 
     /// <summary>O recado que chegou com a janela aberta, como o de uma pasta que não existe mais.</summary>
     [ObservableProperty]
