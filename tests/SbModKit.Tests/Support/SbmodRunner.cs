@@ -14,7 +14,12 @@ internal static class SbmodRunner
     {
         var (console, culture) = (AnsiConsole.Console, CultureInfo.CurrentUICulture);
         using var output = new StringWriter { NewLine = "\n" };
-        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings { Ansi = AnsiSupport.No, ColorSystem = ColorSystemSupport.NoColors, Interactive = InteractionSupport.No, Out = new AnsiConsoleOutput(output) });
+        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Ansi = AnsiSupport.No, ColorSystem = ColorSystemSupport.NoColors, Interactive = InteractionSupport.No, Out = new AnsiConsoleOutput(output),
+            // Sem isto, o Spectre liga as cores quando vê que está no GitHub Actions, mesmo com o que foi pedido acima.
+            Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false },
+        });
         AnsiConsole.Profile.Width = 240;
         try
         {

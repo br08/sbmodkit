@@ -41,6 +41,23 @@ public sealed partial class LanguageCommandTests(GameFixture fixture) : IDisposa
             """, list, ignoreLineEndingDifferences: true);
     }
 
+    /// <summary>O GitHub Actions põe esta variável, e as cores que o Spectre liga por causa dela entravam no meio do texto conferido.</summary>
+    [Fact]
+    public async Task No_GitHub_a_saida_conferida_tambem_nao_tem_cores()
+    {
+        var before = Environment.GetEnvironmentVariable("GITHUB_ACTIONS");
+        Environment.SetEnvironmentVariable("GITHUB_ACTIONS", "true");
+        try
+        {
+            var (_, list) = await RunAsync("language");
+            Assert.DoesNotContain('\e', list);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GITHUB_ACTIONS", before);
+        }
+    }
+
     [Fact]
     public async Task Escolher_o_idioma_vale_para_os_comandos_seguintes()
     {
@@ -90,7 +107,10 @@ public sealed partial class LanguageCommandTests(GameFixture fixture) : IDisposa
         Environment.SetEnvironmentVariable("SBMODKIT_LANGUAGE", code);
         try
         {
-            var result = await ToolProcess.RunAsync("dotnet", [program, "edt"], TestContext.Current.CancellationToken);
+            // No Windows, o sbmod escreve na codificação do console, e a do GitHub (437) não tem todos os acentos.
+            var result = OperatingSystem.IsWindows()
+                ? await ToolProcess.RunAsync("cmd.exe", ["/d", "/c", "chcp", "65001", ">nul", "&", "dotnet", program, "edt"], TestContext.Current.CancellationToken)
+                : await ToolProcess.RunAsync("dotnet", [program, "edt"], TestContext.Current.CancellationToken);
             Assert.All(expected, text => Assert.Contains(text, result.StdOut + result.StdErr));
         }
         finally
