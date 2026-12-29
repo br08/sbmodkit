@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
 using SbModKit.App.Views;
@@ -127,6 +128,63 @@ public sealed class NavigationScreenTests : AllScreens
             gate.SetResult();
             await busy;
         }
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Sem isto, quem clicasse num campo uma vez só voltaria a usar as teclas depois de clicar numa aba.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Sai_se_do_campo_com_um_clique_fora_dele_ou_com_Esc()
+    {
+        await FillAsync();
+        await OpenAsync();
+        Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
+        await Screen.WaitAsync();
+        // Um texto, um lugar vazio, a barra de rolagem, um mod da lista e a barra de título, que o Windows só entrega no botão direito.
+        foreach (var (place, leave) in new (string, Action)[]
+        {
+            ("o título da tela", () => ClickAt(AreaOf(Screen.Find<TextBlock>(t => t.Classes.Contains("title") && t.Text == "Mods")).Center)),
+            ("o canto vazio", () => ClickAt(new Point(8, 400))),
+            ("a barra de rolagem", () => ClickAt(AreaOf(Screen.All<ScrollBar>(b => b.Orientation == Orientation.Vertical && b.FindAncestorOfType<ListBox>() is not null).First()).Center)),
+            ("um mod da lista", () => Screen.Click(Screen.All<ListBoxItem>(i => i.DataContext is ModItem).First())),
+            ("a barra de título", () => ClickAt(new Point(300, 10), MouseButton.Right)),
+            ("Esc", () => Screen.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None)),
+        })
+        {
+            // Outro clique dentro dele não o larga, e a letra é digitada.
+            var field = Screen.Find<TextBox>(t => t.Name == "Search");
+            Screen.Click(field);
+            Screen.Click(field);
+            await PressAsync(PhysicalKey.E);
+            Assert.Equal((true, "e"), (field.IsFocused, Mods.Query));
+            Assert.Same(Mods, Shell.Page);
+            Mods.Query = "";
+            await Screen.WaitAsync();
+
+            leave();
+            Screen.Pump();
+            Assert.False(field.IsFocused, $"{place}: o cursor continua no campo.");
+            await PressAsync(PhysicalKey.E);
+            Assert.True(Shell.Page is DownloadsViewModel, $"{place}: a tecla não trocou de aba.");
+            await PressAsync(PhysicalKey.Q);
+            Assert.Equal((true, ""), (Shell.Page == Mods, Mods.Query));
+        }
+
+        // O menu do próprio campo, como o de colar, não o larga.
+        var search = Screen.Find<TextBox>(t => t.Name == "Search");
+        Screen.Click(search);
+        ClickAt(AreaOf(search).Center, MouseButton.Right);
+        Screen.Click(Screen.All<MenuItem>(i => i.IsEffectivelyEnabled).Single());
+        await Screen.WaitAsync();
+        Assert.True(search.IsFocused);
+
+        // Na revisão de uma junção, o primeiro Esc sai do campo, e o segundo volta à escolha dos mods.
+        await Shell.MergeAsync([.. _kit.Mods.Where(m => m.Id is Alfa or Beta)]);
+        await Screen.WaitAsync();
+        Screen.Click(Screen.Find<TextBox>(t => t.Text == Merge.PackageName));
+        await PressAsync(PhysicalKey.Escape);
+        Assert.True(Merge.IsReviewing);
+        await PressAsync(PhysicalKey.Escape);
+        Assert.False(Merge.IsReviewing);
         Screen.AssertNoBindingErrors();
     }
 
@@ -523,6 +581,14 @@ public sealed class NavigationScreenTests : AllScreens
     private TabStripItem TabOf<T>() => AllTabs().Single(t => t.DataContext is T);
 
     private Rect AreaOf(Control control) => new(control.TranslatePoint(default, Screen.Window)!.Value, control.Bounds.Size);
+
+    private void ClickAt(Point point, MouseButton button = MouseButton.Left)
+    {
+        Screen.Window.MouseMove(point);
+        Screen.Window.MouseDown(point, button);
+        Screen.Window.MouseUp(point, button);
+        Screen.Pump();
+    }
 
     private Task OpenAsync(int height = 820) => OpenAsync(LanguageCollection.All, "pt-BR", height: height);
 
