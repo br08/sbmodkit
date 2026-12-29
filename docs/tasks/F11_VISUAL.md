@@ -1,6 +1,6 @@
 # F11: a interface com a cara do jogo
 
-**Situação: plano aprovado pelo usuário em 2026-12-29. A etapa 1 está pronta, e a 2 está em andamento.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
+**Situação: plano aprovado pelo usuário em 2026-12-29. As etapas 1 e 2 estão prontas. A próxima é a 3, que espera o usuário pedir.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
 
 A janela passa a ter o visual do menu do Stellar Blade: fundo de espaço quase preto, abas no topo, seleção branca com halo azul, laranja no que merece atenção e a roda das Habilidades para decidir os conflitos de uma junção.
 
@@ -164,7 +164,7 @@ Uma branch só, `feat/f11-visual`. Ao fim de cada etapa, a janela funciona intei
 | Etapa | O que entra | Pronta quando |
 |---|---|---|
 | 1. Tema (pronta) | Cores, letras, fundo e estilos; sai o tema claro | O contraste passa, e todas as telas de hoje aparecem no visual novo |
-| 2. Estrutura | Abas, contagem, perfil, rodapé, teclas e barra de título | Tudo se alcança pelo topo e pelo teclado, em 1280 e em 960 px |
+| 2. Estrutura (pronta) | Abas, contagem, perfil, rodapé, teclas e barra de título | Tudo se alcança pelo topo e pelo teclado, em 1280 e em 960 px |
 | 3. Dia a dia | Mods, Scripts e plugins, Downloads, Arquivos em Comum, Pacotes e Perfis | Cada tela faz tudo o que fazia, e os textos não saem cortados |
 | 4. Juntar Mods | O diagrama, a roda e `moves.yaml` | Os três casos reais abaixo se resolvem só com o teclado e só com o mouse |
 | 5. Confirmações | "Segure para…" e a dica ao apagar | Nenhum caminho muda a pasta do jogo com um clique |
