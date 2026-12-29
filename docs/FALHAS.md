@@ -18,6 +18,13 @@ Leia antes de escolher uma abordagem. O que está aqui já foi tentado, ou presu
 - Não repetir: usar no teste a mesma marca que o código põe, em vez de olhar o que está escrito; e corrigir só o que o revisor citou, sem conferir contra a folha de peças (`12-pecas.png`) o resto do que o documento promete
 - Próxima ideia: o triângulo nos avisos e a Saira nos valores dos conflitos, como na folha de peças; um teste que compara os pontos em volta de cada controle com e sem o halo; e reler frase por frase o que a F8 e a F11 dizem da aparência
 
+### F11, etapa 1, tentativa 3: FALHOU
+- Mudança: o triângulo nos avisos, a Saira nos valores dos conflitos, o halo sem recorte e os testes de cada um (`16b0626`, `c503f4a`)
+- Resultado: a camada 1 passou, com 1181 testes, e o revisor reprovou pela terceira vez os itens 2.1, 2.5 e 2.17. Pelo protocolo, a etapa parou à espera do usuário
+- Causa: pela conta do revisor, a contagem de um grupo desligado fica em 4,14 para 1 quando para em cima da borda do planeta, porque os 80% de opacidade valem também para o fundo do cartão. O teste mede cada tela numa posição só, com poucos grupos. Por isso também é falsa a frase da F11 que diz que esse texto passa no contraste. A imagem de fundo e o laranja dos títulos não têm teste
+- Não repetir: medir o contraste só onde a tela de teste põe cada texto
+- Próxima ideia: apagar só o que está escrito no grupo, e não o cartão; medir com grupos desligados em cima da borda; e um teste que falhe sem a imagem de fundo ou sem o laranja dos títulos
+
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
 ```markdown
