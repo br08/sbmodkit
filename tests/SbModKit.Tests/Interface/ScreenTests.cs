@@ -306,7 +306,7 @@ public class ScreenTests
         }
     }
 
-    /// <summary>A tela Juntar mods continuava igual à de antes de gerar, e parecia que nada tinha acontecido.</summary>
+    /// <summary>A tela Juntar Mods continuava igual à de antes de gerar, e parecia que nada tinha acontecido.</summary>
     [AvaloniaFact]
     public async Task Instalado_o_merge_a_tela_Pacotes_abre_com_ele_no_alto()
     {

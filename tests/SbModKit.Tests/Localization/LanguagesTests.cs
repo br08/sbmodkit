@@ -23,7 +23,7 @@ public sealed class LanguagesTests : IDisposable
     [Fact]
     public void Um_arquivo_novo_vira_um_idioma_e_o_que_falta_nele_sai_em_ingles()
     {
-        Write("de", """{ "name": "Deutsch", "gameTexts": "de", "shortDate": "dd.MM.yyyy", "decimalSeparator": ",", "texts": { "Merge mods": "Mods zusammenführen" } }""");
+        Write("de", """{ "name": "Deutsch", "gameTexts": "de", "shortDate": "dd.MM.yyyy", "decimalSeparator": ",", "texts": { "Merge Mods": "Mods zusammenführen" } }""");
 
         var languages = Languages.Load(_folder);
 
@@ -32,7 +32,7 @@ public sealed class LanguagesTests : IDisposable
         var german = languages.Find("DE")!;
         Assert.Equal("Deutsch", german.Name);
         Assert.Equal("de", german.GameTexts);
-        Assert.Equal("Mods zusammenführen", german.Translate("Merge mods"));
+        Assert.Equal("Mods zusammenführen", german.Translate("Merge Mods"));
         Assert.Equal("Packages", german.Translate("Packages"));
         Assert.Equal("31.12.2026 1,5", string.Format(german.Culture, "{0:d} {1:0.0}", new DateTime(2026, 12, 31), 1.5));
         Assert.Null(languages.Find("fr"));

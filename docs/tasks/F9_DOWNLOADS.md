@@ -141,7 +141,7 @@ O conteúdo é comparado pela mesma impressão digital do inventário. Num trio,
 sbmod diff "D:\Modding\Stellar Blade\Downloads\Smooth Combat.zip/DeadEnemy_NoSlowMo_P"
 ```
 
-Na interface, é o botão **Ver o que muda**. O mod abre na tela **Mods**, e de lá dá para desligar partes dele e gerar um pacote, ou escolhê-lo em **Juntar mods**. Só o mod pedido é extraído, para o cache.
+Na interface, é o botão **Ver o que muda**. O mod abre na tela **Mods**, e de lá dá para desligar partes dele e gerar um pacote, ou escolhê-lo em **Juntar Mods**. Só o mod pedido é extraído, para o cache.
 
 ## Quando não dá para ler
 

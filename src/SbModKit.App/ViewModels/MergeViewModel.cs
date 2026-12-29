@@ -79,7 +79,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     /// <summary>Várias decisões estão mudando de uma vez; a conta é feita só no fim.</summary>
     private bool _isChangingAll;
 
-    public override string Title => Tr("Merge mods");
+    public override string Title => Tr("Merge Mods");
 
     /// <summary>Verdadeiro no segundo passo, em que os mods já foram comparados.</summary>
     [ObservableProperty]

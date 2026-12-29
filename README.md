@@ -65,7 +65,7 @@ SBModKit runs on Windows. It needs four files from StellarTool 0.6.10, which are
 | **Mods** | Seeing the installed mods and what each one changes. Leaving out groups of changes, or setting other values, and building a package from the result. Turning a mod on or off, renaming it, deleting it or undoing a merge. |
 | **Downloads** | Seeing what is inside your downloaded archives and installing mods from them. |
 | **Common Files** | Seeing which mods ship the same files, which one wins and what merging them would do. |
-| **Merge mods** | Choosing the mods, deciding the conflicts and building the package. |
+| **Merge Mods** | Choosing the mods, deciding the conflicts and building the package. |
 | **Packages** | Seeing the packages you built and the downloads you installed, undoing an installation, and rebuilding a package after a game update. |
 | **Profiles** | Saving the set of mods that is on, switching to another one and undoing the last change. |
 

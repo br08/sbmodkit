@@ -44,7 +44,7 @@ public sealed class LanguageSettingTests : IDisposable
         Language.Current = languages.Chosen;
         var window = new ShellViewModel(new FakePlatform(_ => new FakeKit()) { Languages = languages });
         await window.StartAsync();
-        Assert.Equal("Arquivos em comum", window.Pages[2].Title);
+        Assert.Equal("Arquivos em Comum", window.Pages[2].Title);
 
         await window.ChangeLanguageAsync(Language.English);
         Assert.Equal("Common Files", window.Pages[2].Title);

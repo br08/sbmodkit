@@ -16,7 +16,7 @@ public class ShellTests
         await shell.StartAsync();
 
         Assert.Null(shell.StartError);
-        Assert.Equal(["Mods", "Downloads", "Arquivos em comum", "Juntar mods", "Pacotes", "Perfis"], shell.Pages.Select(p => p.Title));
+        Assert.Equal(["Mods", "Downloads", "Arquivos em Comum", "Juntar Mods", "Pacotes", "Perfis"], shell.Pages.Select(p => p.Title));
         var mods = Assert.IsType<ModsViewModel>(shell.Page);
         Assert.True(mods.IsCurrent);
         Assert.Single(mods.Items);

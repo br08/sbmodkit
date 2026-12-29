@@ -1,6 +1,6 @@
 # F8: a interface
 
-A interface faz o mesmo que a linha de comando, numa janela só, com seis telas: **Mods**, **Downloads**, **Arquivos em comum**, **Juntar mods**, **Pacotes** e **Perfis**. Ela usa o mesmo workspace, então os pacotes, as regras de merge e as verificações são os mesmos.
+A interface faz o mesmo que a linha de comando, numa janela só, com seis telas: **Mods**, **Downloads**, **Arquivos em Comum**, **Juntar Mods**, **Pacotes** e **Perfis**. Ela usa o mesmo workspace, então os pacotes, as regras de merge e as verificações são os mesmos.
 
 Nada vai para a pasta do jogo sem você ver o que muda e confirmar. Se o Stellar Blade estiver aberto na hora de confirmar, o programa avisa e não muda nada: feche o jogo e confirme de novo.
 
@@ -60,7 +60,7 @@ O que há em cada arquivo baixado, e a instalação dos mods que você escolher 
 
 Se o programa não acha a pasta dos downloads, a tela pede que você a escolha. **Mudar a pasta…** troca por outra. A escolha fica no `settings.json` e vale também para a linha de comando.
 
-### Arquivos em comum
+### Arquivos em Comum
 
 É a matriz de sobreposição da F1 junto com a tela de conflitos: cada cartão é um conjunto de mods que trazem os mesmos arquivos, com o que um merge faria em cada arquivo. A frase do topo do cartão diz o que isso significa: só um deles tem efeito hoje, e dá para juntar com ou sem conflitos; ou eles trazem exatamente o mesmo conteúdo; ou cada um tem a sua versão de um arquivo inteiro, e só dá para escolher um. A frase diz qual deles vale hoje: o que vem primeiro em ordem alfabética, pela pasta e pelo nome do arquivo, como mostraram os testes 1 e 11 do roteiro ([F0_FERRAMENTAS.md](F0_FERRAMENTAS.md)). Quando a regra medida não responde, por exemplo com nomes que diferem num ideograma, uma linha embaixo diz por que não dá para saber.
 
@@ -74,7 +74,7 @@ Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: �
 
 **Juntar estes mods** abre o assistente de merge já com eles escolhidos e comparados. O botão só aparece quando todos os mods do cartão podem ir para um pacote e mudam valores, e não só arquivos inteiros. Quando a frase diz para desligar um mod, **Desligar o …** faz isso, com a mesma confirmação da tela **Mods**.
 
-### Juntar mods
+### Juntar Mods
 
 1. **Escolher os mods.** A lista mostra os que mudam tabelas ou shows; uma caixa mostra também os que só trocam arquivos inteiros. Ao lado do nome, uma marca diz se o mod está **ligado**, **desligado** ou **não instalado**, e os pacotes que o programa fez juntando outros mods levam também **resultado de junção**, com os mods que eles juntam numa linha embaixo. **Adicionar arquivo…** inclui um mod que não está instalado.
 2. **Decidir os conflitos.** O topo diz que arquivos o merge junta e quantas mudanças se juntam sozinhas. Cada conflito mostra o valor de cada mod, o do jogo e, num valor simples, um campo para digitar outro. O lado sugerido vem marcado, e há botões para usar um mod em todos os conflitos que faltam ou para aceitar as sugestões. Se um mod tem mudanças com cara de tabela velha, uma caixa permite ignorá-las, e a comparação é refeita sem perder as decisões. As células malformadas dos mods aparecem consertadas num cartão, com a mesma chave da tela **Mods**.

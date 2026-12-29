@@ -16,7 +16,7 @@
     </StackPanel>
     <ScrollViewer x:Name="Scroller">
       <StackPanel Spacing="10">
-        <TextBlock Classes="wrap" IsVisible="{Binding IsEmpty}" Text="{l:Tr 'Nothing here yet. Turn off parts of a mod on the Mods screen, merge mods on the Merge mods screen or install a mod from the Downloads screen.'}" />
+        <TextBlock Classes="wrap" IsVisible="{Binding IsEmpty}" Text="{l:Tr 'Nothing here yet. Turn off parts of a mod on the Mods screen, merge mods on the Merge Mods screen or install a mod from the Downloads screen.'}" />
         <ItemsControl ItemsSource="{Binding Packages}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PackageItem">

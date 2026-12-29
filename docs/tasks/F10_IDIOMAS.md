@@ -43,10 +43,10 @@ O texto é escrito em inglês, no lugar em que é usado:
 
 | Onde | Como |
 |---|---|
-| No código | `Tr("Merge mods")` ou, com valores, `Tr($"{mod} is on.")` |
+| No código | `Tr("Merge Mods")` ou, com valores, `Tr($"{mod} is on.")` |
 | Quando muda com a quantidade | `Plural(n, "{0} mod in {1}", "{0} mods in {1}", folder)`. A quantidade é o `{0}`, e a chave da tradução é o plural |
 | Numa linha do terminal | `Say.Line($"[bold]{mod}[/] is on.")` e `Say.Plural(…)`: os valores saem como são, mesmo que pareçam uma cor |
-| Num layout da janela | `{l:Tr 'Merge mods'}` |
+| Num layout da janela | `{l:Tr 'Merge Mods'}` |
 | No que fica guardado, no cache ou na memória | `Message.Of($"{file} is missing.")`, que só vira frase quando alguém a lê |
 | Em `knowledge/*.yaml` | O texto em inglês, direto no arquivo |
 

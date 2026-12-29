@@ -46,7 +46,7 @@ Vale com `Eve-All-in-One-Mod_P`, `ESE-Shield_P` e `Modified Execution Damage_P` 
 | 30 s, ou 31 s com a melhoria   | 6                       | vence o último: o All-in-One na EffectTable e o Modified Execution Damage na SkillResultTable        |
 | outra combinação               |                         | a ordem não é a alfabética; anote o que viu                                                          |
 
-O resultado deve concordar com o da dica da tela de carregamento. Ele também mostra o que está valendo hoje: em cada tabela, o que o mod perdedor muda não tem efeito, inclusive a troca de traje do mod que perde a EffectTable. Para ter os três, junte-os na tela **Juntar mods** da interface ou com `sbmod merge`.
+O resultado deve concordar com o da dica da tela de carregamento. Ele também mostra o que está valendo hoje: em cada tabela, o que o mod perdedor muda não tem efeito, inclusive a troca de traje do mod que perde a EffectTable. Para ter os três, junte-os na tela **Juntar Mods** da interface ou com `sbmod merge`.
 
 Inimigos marcados: `~8 s` Equilíbrio por bloqueio: `2`
 
@@ -163,7 +163,7 @@ A interface foi testada sem janela, no Linux. Este teste confere a janela de ver
    O mod tem dois grupos: `Test_Middle` e `UITutorialTable: provável tabela velha`. Desligue `Test_Middle`. No alto da lista aparece o quadro **Isso também desfaz**, com `UITutorialTable / Test_Final: tira UITutorialTable/Test_Final, que volta a ser citada`, e o cartão do outro grupo diz `1 de 1 sai junto com o que foi desligado`. Desligado, `Test_Middle` volta a citar `Test_Final`, e por isso a linha não pode ficar de fora. Religue `Test_Middle`, e o quadro some.
 
 5. Use **Abrir arquivo…** com um zip da pasta de downloads e veja se o mod aparece na lista.
-6. Na tela **Arquivos em comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy, marque **Ignorar** nas mudanças do DeadEnemy que citam shows que não existem, como no teste 3, e gere o pacote. Na confirmação, confira a lista do que sai e do que entra, escolha **Compactar em zip** e instale. Confira que os dois mods viraram zips nas pastas deles, em `~mods`.
+6. Na tela **Arquivos em Comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy, marque **Ignorar** nas mudanças do DeadEnemy que citam shows que não existem, como no teste 3, e gere o pacote. Na confirmação, confira a lista do que sai e do que entra, escolha **Compactar em zip** e instale. Confira que os dois mods viraram zips nas pastas deles, em `~mods`.
 7. Abra o jogo e repita a conferência do teste 3.
 8. Feche o jogo e, na tela **Pacotes**, use **Desfazer…** na instalação. Confira se os dois mods voltaram para `~mods` e se os zips sumiram. A cópia do pacote é apagada de `~mods`, com a pasta dele, e o pacote continua em `Documentos\SBModKit`.
 
@@ -189,7 +189,7 @@ Para refazer os passos 6 e 8: copie de novo a pasta do programa, que já foi ref
 
 Resultado do desfazer, refeito: `Deletou o mod junto com a pasta, como esperado.`
 
-Para conferir a reinstalação: na tela **Juntar mods**, gere de novo o pacote do passo 6, com o mesmo nome, mas sem marcar **Ignorar** nas mudanças do DeadEnemy; esse merge não tem conflitos, e o **Ignorar** é o que muda o pacote. Instale por cima do que está instalado; não é preciso abrir o jogo. A confirmação deve avisar que a versão instalada hoje não existe em nenhum outro lugar e oferecer **Guardar uma cópia em…**; escolha uma pasta fora do jogo. Depois da instalação, a versão anterior deve estar nessa pasta, e nada dela em `~mods_disabled`. Desfaça a reinstalação: a versão anterior deve voltar para `~mods`, e a cópia continuar na pasta escolhida.
+Para conferir a reinstalação: na tela **Juntar Mods**, gere de novo o pacote do passo 6, com o mesmo nome, mas sem marcar **Ignorar** nas mudanças do DeadEnemy; esse merge não tem conflitos, e o **Ignorar** é o que muda o pacote. Instale por cima do que está instalado; não é preciso abrir o jogo. A confirmação deve avisar que a versão instalada hoje não existe em nenhum outro lugar e oferecer **Guardar uma cópia em…**; escolha uma pasta fora do jogo. Depois da instalação, a versão anterior deve estar nessa pasta, e nada dela em `~mods_disabled`. Desfaça a reinstalação: a versão anterior deve voltar para `~mods`, e a cópia continuar na pasta escolhida.
 
 Resultado da reinstalação: `A reinstalação voltou a versão anterior para ~mods e a cópia continuou na pasta escolhida.`
 
@@ -217,8 +217,8 @@ Para refazer a reinstalação, do começo, copie de novo a pasta do programa, re
 | das cópias  | a versão que sai do jogo quando você reinstala | na janela de confirmação, em **Guardar uma cópia em…** |
 
 1. Na tela **Pacotes**, use **Mudar a pasta…** e escolha uma pasta nova, só para os pacotes, como `D:\Modding\Stellar Blade\Mods\Pacotes`.
-2. Na tela **Arquivos em comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy. Marque **Ignorar** nas mudanças do DeadEnemy, deixe o nome que a tela sugere, `00_Merged_P`, gere o pacote e instale. Esta é a primeira versão.
-3. A tela **Juntar mods** continua com esse merge aberto. Desmarque **Ignorar** e gere o pacote de novo, com o mesmo nome. A janela deve avisar, em amarelo, que a versão instalada não existe em nenhum outro lugar. **Instalar** deve estar desligado.
+2. Na tela **Arquivos em Comum**, use **Juntar estes mods** no cartão do RemoveSlowMotion com o DeadEnemy. Marque **Ignorar** nas mudanças do DeadEnemy, deixe o nome que a tela sugere, `00_Merged_P`, gere o pacote e instale. Esta é a primeira versão.
+3. A tela **Juntar Mods** continua com esse merge aberto. Desmarque **Ignorar** e gere o pacote de novo, com o mesmo nome. A janela deve avisar, em amarelo, que a versão instalada não existe em nenhum outro lugar. **Instalar** deve estar desligado.
 4. Clique em **Guardar uma cópia em…** e escolha a pasta das cópias, `D:\Modding\Stellar Blade\Mods\Backup`. Se a caixa do Windows abrir em outro lugar, como na pasta do jogo, vá até ela. No lugar do quadro amarelo deve aparecer um azul, que diz onde a cópia vai ficar: em `Backup\00_Merged_P (2)`, porque já existe uma `00_Merged_P` ali. Se aparecer um recado vermelho, anote o que ele diz.
 5. Clique em **Instalar**. O recado no alto da tela deve dizer onde a versão anterior ficou guardada. Confira se essa pasta tem os quatro arquivos: `.pak`, `.ucas`, `.utoc` e `manifest.json`.
 6. Na tela **Pacotes**, use **Desfazer…** na instalação mais recente. A pasta `00_Merged_P`, em `~mods`, deve ter os quatro arquivos, agora os da primeira versão, e a cópia deve continuar em `Backup`.

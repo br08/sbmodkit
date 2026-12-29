@@ -11,7 +11,7 @@ public class TextsTests
     {
         ["{0} and {1}"] = new(null, "{0} e {1}"),
         ["{0} or {1}"] = new(null, "{0} ou {1}"),
-        ["Merge mods"] = new(null, "Juntar mods"),
+        ["Merge Mods"] = new(null, "Juntar Mods"),
         ["Open"] = new(null, "Aberto"),
         ["Open##button"] = new(null, "Abrir"),
         ["{0}'s folder is {1}"] = new(null, "{1} é a pasta de {0}"),
@@ -27,8 +27,8 @@ public class TextsTests
     [Fact]
     public void Um_texto_sai_no_idioma_em_uso_e_sem_traducao_em_ingles()
     {
-        Assert.Equal(("Juntar mods", "Packages"), In(Portuguese, () => (Tr("Merge mods"), Tr("Packages"))));
-        Assert.Equal(("Merge mods", "Packages"), In(Language.English, () => (Tr("Merge mods"), Tr("Packages"))));
+        Assert.Equal(("Juntar Mods", "Packages"), In(Portuguese, () => (Tr("Merge Mods"), Tr("Packages"))));
+        Assert.Equal(("Merge Mods", "Packages"), In(Language.English, () => (Tr("Merge Mods"), Tr("Packages"))));
     }
 
     [Fact]

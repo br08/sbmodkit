@@ -87,7 +87,7 @@ public sealed partial class LanguageScreenTests : IDisposable
         await OpenAsync(LanguageCollection.All);
 
         Assert.Same(Language.English, Language.Current);
-        Assert.Equal(["Mods", "Downloads", "Common Files", "Merge mods", "Packages", "Profiles"], Shell.Pages.Select(p => p.Title));
+        Assert.Equal(["Mods", "Downloads", "Common Files", "Merge Mods", "Packages", "Profiles"], Shell.Pages.Select(p => p.Title));
         Assert.Equal("Game version: 2025-09-12", Shell.GameText);
         // Uma frase é portuguesa se cabe numa das traduções, com qualquer coisa no lugar dos valores, e em nenhum texto em inglês.
         var texts = LanguageCollection.All.Find("pt-BR")!.Translations;
@@ -301,7 +301,7 @@ public sealed partial class LanguageScreenTests : IDisposable
 
         await ChooseAsync("Português (Brasil)");
 
-        Assert.Equal("Arquivos em comum", Shell.Pages[2].Title);
+        Assert.Equal("Arquivos em Comum", Shell.Pages[2].Title);
         Assert.True(Shell.Notice!.IsError);
         var said = Shell.Notice.Text.Split('\n');
         Assert.StartsWith($"{SettingsFile} não é um JSON válido: ", said[0]);
