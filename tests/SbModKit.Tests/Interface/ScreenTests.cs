@@ -143,7 +143,7 @@ public class ScreenTests
 
         Assert.True(detail.HasConfig);
         Assert.Equal("Teclas: F9 e Page Up.", detail.KeysText);
-        Assert.Equal(["F9 também é usada pelo LineTraceMod, que está ligado."], detail.Item.SharedKeys);
+        Assert.Equal(["F9 também é usada pelo LineTraceMod, que está ligado."], detail.Keyboard!.Shortcuts.Where(s => s.IsDisputed).Select(s => s.Text));
         Assert.Equal(["Enabled = 1", "Intensity = 0.5", "Temperature = 7500"], detail.ConfigFiles.Single().Settings.Select(s => s.Text));
         Assert.Equal("Brilho, de 0 a 10", detail.ConfigFiles.Single().Settings[1].Comment);
         screen.Save("1c-mods-script-com-configuracao");

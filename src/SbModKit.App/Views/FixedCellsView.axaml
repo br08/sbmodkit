@@ -6,10 +6,10 @@
              x:Class="SbModKit.App.Views.FixedCellsView"
              x:DataType="vm:FixedCellsViewModel">
   <Border Classes="card">
-    <Grid ColumnDefinitions="Auto,*">
-      <ToggleSwitch IsChecked="{Binding IsOn}" OnContent="{l:Tr 'On##switch'}" OffContent="{l:Tr 'Off##switch'}" VerticalAlignment="Top" Margin="0,-6,16,0" AutomationProperties.Name="{l:Tr 'Repair the malformed cells'}" />
-      <StackPanel Grid.Column="1" Spacing="6">
-        <TextBlock Classes="subtitle" Text="{Binding Title}" />
+    <Grid ColumnDefinitions="*,Auto">
+      <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding IsOn}" VerticalAlignment="Top" Margin="14,-4,-8,0" AutomationProperties.Name="{l:Tr 'Repair the malformed cells'}" />
+      <StackPanel Grid.ColumnSpan="2" Spacing="6">
+        <TextBlock Classes="subtitle" Text="{Binding Title}" Margin="0,0,64,0" />
         <TextBlock Classes="wrap" Text="{Binding Text}" />
         <Expander Header="{l:Tr 'See each cell'}" HorizontalAlignment="Stretch">
           <ItemsControl ItemsSource="{Binding Cells}">

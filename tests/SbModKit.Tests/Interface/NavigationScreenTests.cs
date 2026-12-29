@@ -142,7 +142,7 @@ public sealed class NavigationScreenTests : AllScreens
         // Um texto, um lugar vazio, a barra de rolagem, um mod da lista e a barra de título, que o Windows só entrega no botão direito.
         foreach (var (place, leave) in new (string, Action)[]
         {
-            ("o título da tela", () => ClickAt(AreaOf(Screen.Find<TextBlock>(t => t.Classes.Contains("title") && t.Text == "Mods")).Center)),
+            ("um texto da tela", () => ClickAt(AreaOf(Screen.Find<TextBlock>(t => t.Text == Mods.Summary)).Center)),
             ("o canto vazio", () => ClickAt(new Point(8, 400))),
             ("a barra de rolagem", () => ClickAt(AreaOf(Screen.All<ScrollBar>(b => b.Orientation == Orientation.Vertical && b.FindAncestorOfType<ListBox>() is not null).First()).Center)),
             ("um mod da lista", () => Screen.Click(Screen.All<ListBoxItem>(i => i.DataContext is ModItem).First())),
@@ -362,7 +362,8 @@ public sealed class NavigationScreenTests : AllScreens
         // Os dois com tanta coisa que nenhum cabe inteiro na janela.
         var compare = _kit.Compare!;
         _kit.Compare = mod => compare(mod.Id == Beta ? _kit.Mods.Single(m => m.Id == Alfa) : mod);
-        await OpenAsync(height: 600);
+        // Numa janela estreita, os grupos abrem na própria lista.
+        await OpenAsync(width: 960, height: 600);
         Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
         await Screen.WaitAsync();
         foreach (var group in Mods.Detail!.Groups) (group.IsOpen, group.ShowsChanges) = (true, true);
@@ -385,6 +386,43 @@ public sealed class NavigationScreenTests : AllScreens
         Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Beta);
         await Screen.WaitAsync();
         Assert.Equal((true, 0), (Scroll.Extent.Height > Scroll.Viewport.Height + 40, Scroll.Offset.Y));
+    }
+
+    /// <summary>Numa janela larga, o grupo escolhido fica ao lado da lista, um por vez. Numa estreita, ele abre na própria lista, e vários podem ficar abertos.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_grupo_escolhido_abre_ao_lado_e_na_janela_estreita_dentro_da_lista()
+    {
+        await FillAsync();
+        await OpenAsync();
+        Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
+        await Screen.WaitAsync();
+        var groups = Mods.Detail!.Groups;
+        Assert.Empty(Shown());
+        Screen.Find<TextBlock>(t => t.Text == "Escolha um grupo para ver o que ele faz.");
+
+        // Um segundo clique no mesmo não o fecha: não haveria o que pôr no lugar.
+        foreach (var (group, clicks) in new[] { (groups[1], 1), (groups[0], 2) })
+        {
+            for (var i = 0; i < clicks; i++) ClickAt(AreaOf(HeaderOf(group)).Center);
+            var view = Assert.Single(Shown());
+            Assert.Same(group, view.DataContext);
+            Assert.True(AreaOf(view).X > AreaOf(HeaderOf(group)).Right, $"O grupo está em {AreaOf(view)}, e a linha dele, em {AreaOf(HeaderOf(group))}.");
+        }
+
+        // O que estava aberto continua, agora dentro da linha dele, e outro abre junto.
+        (Screen.Window.Width, Screen.Window.Height) = (960, 600);
+        Screen.Pump();
+        Assert.Same(groups[0], Assert.Single(Shown()).DataContext);
+        HeaderOf(groups[1]).BringIntoView();
+        Screen.Pump();
+        ClickAt(AreaOf(HeaderOf(groups[1])).Center);
+        Assert.Equal([groups[0], groups[1]], Shown().OrderBy(v => AreaOf(v).Y).Select(v => v.DataContext));
+        foreach (var view in Shown()) Assert.InRange(AreaOf(view).X, AreaOf(HeaderOf((GroupViewModel)view.DataContext!)).X - 1, AreaOf(HeaderOf((GroupViewModel)view.DataContext!)).X + 1);
+        Screen.AssertNoBindingErrors();
+
+        List<GroupView> Shown() => Screen.All<GroupView>().ToList();
+
+        ToggleButton HeaderOf(GroupViewModel group) => Screen.Find<ToggleButton>(b => b.DataContext == group && AutomationProperties.GetName(b) == group.Title);
     }
 
     [AvaloniaFact(Timeout = 60000)]
@@ -590,7 +628,7 @@ public sealed class NavigationScreenTests : AllScreens
         Screen.Pump();
     }
 
-    private Task OpenAsync(int height = 820) => OpenAsync(LanguageCollection.All, "pt-BR", height: height);
+    private Task OpenAsync(int width = 1280, int height = 820) => OpenAsync(LanguageCollection.All, "pt-BR", width: width, height: height);
 
     /// <summary>O que o topo diz, da esquerda para a direita, à direita das abas.</summary>
     private List<string> TopTexts() => [.. Status.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(TextOf)];

@@ -42,7 +42,7 @@ O contorno que conta é o do que se pode usar, como um botão, um campo ou o tí
 
 **Cor nunca é o único sinal.** Toda caixa de aviso, laranja, ou de erro, vermelha, tem um triângulo com "!" à esquerda do texto, na cor dele e na altura da primeira linha. É enfeite para o leitor de tela, porque o texto já diz tudo. As caixas azuis, as etiquetas e as linhas soltas de texto ficam sem ele. Na etapa 4, um conflito decidido também muda de forma na roda, e o selecionado também tem um anel.
 
-**Letras.** Rajdhani no texto, Saira Extra Condensed SemiBold nos números e Michroma no nome da janela e na versão do jogo, embutidas no executável. Número é quantos mods estão ligados, no topo, e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
+**Letras.** Rajdhani no texto, Saira Extra Condensed SemiBold nos números e Michroma no nome da janela e na versão do jogo, embutidas no executável. Número é quantos mods estão ligados, no topo, quantas mudanças um grupo tem, na linha dele, e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
 
 **Fundo.** Um desenho próprio, feito para os protótipos. Nada é extraído do jogo.
 
@@ -191,27 +191,6 @@ Ficam aqui enquanto os testes não existem, porque o `DocumentationTests` só ac
 Os das etapas 1 e 2 já estão na [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo).
 
 ### Etapa 3
-
-**Cenário: as teclas de um script no desenho**
-
-- Dado um script ligado com três teclas, uma delas também usada por outro mod ligado
-- Quando o usuário o escolhe
-- Então o teclado marca as três, com a disputada em laranja, e a lista embaixo diz de quem é cada uma
-- Teste: `KeyboardScreenTests.O_teclado_mostra_as_teclas_e_a_disputada`
-
-**Cenário: tecla que não está no desenho**
-
-- Dado um script que usa um botão do mouse
-- Quando o usuário o escolhe
-- Então a lista mostra o botão, e a tela diz que ele não está no desenho
-- Teste: `KeyboardScreenTests.Tecla_fora_do_desenho_aparece_na_lista`
-
-**Cenário: script sem teclas**
-
-- Dado um script sem nenhuma tecla
-- Quando o usuário o escolhe
-- Então o teclado não aparece
-- Teste: `KeyboardScreenTests.Sem_teclas_nao_ha_teclado`
 
 **Cenário: quem vale hoje, no desenho**
 

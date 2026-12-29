@@ -22,7 +22,7 @@
       <Setter Property="Foreground" Value="{DynamicResource HighlightBrush}" />
     </Style>
     <!-- O valor de antes, as contagens e tudo o que é de um grupo desligado. -->
-    <Style Selector="Run.quiet, Border.card.off Run">
+    <Style Selector="Run.quiet, Border.group.off Run">
       <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
     </Style>
   </UserControl.Styles>

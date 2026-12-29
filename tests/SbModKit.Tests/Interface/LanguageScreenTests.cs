@@ -538,9 +538,9 @@ public sealed partial class LanguageScreenTests : AllScreens
 
     /// <summary>
     /// Uma palavra com barra, ponto, sublinhado ou til, ou com maiúscula no meio, como <c>EffectTable</c> e <c>SBShow</c>, os
-    /// campos das linhas dos testes e o que está escrito na tecla Esc, igual em qualquer teclado.
+    /// campos das linhas dos testes e o que está escrito nas teclas, igual em qualquer teclado.
     /// </summary>
-    [GeneratedRegex(@"\S*([/\\_~=]|\.\w|[a-z][A-Z]|[A-Z]{2}[a-z])\S*|\b(Alias|Valor|Esc)\b")]
+    [GeneratedRegex(@"\S*([/\\_~=]|\.\w|[a-z][A-Z]|[A-Z]{2}[a-z])\S*|\b(Alias|Valor|Esc|Tab|Caps|Enter|Shift|Ctrl|Win|Alt|Menu|Pause|Ins|Home|Del|End|Num)\b")]
     private static partial Regex DataRegex();
 
     [GeneratedRegex(@"\p{Ll}{2,}")]

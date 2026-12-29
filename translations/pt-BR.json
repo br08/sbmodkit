@@ -1774,6 +1774,22 @@
     "Music of the NieR outfits": "Música dos trajes de NieR",
     "Hair": "Cabelo",
     "Animation": "Animação",
-    "UI": "UI"
+    "UI": "UI",
+    "Search": "Buscar",
+    "Which mods the list shows": "Que mods a lista mostra",
+    "merge##tag": "junção",
+    "What it changes": "O que ele muda",
+    "Choose a group to see what it does.": "Escolha um grupo para ver o que ele faz.",
+    "Whether this group goes into the package": "Se este grupo entra no pacote",
+    "{0} groups": { "one": "{0} grupo", "other": "{0} grupos" },
+    "Keys": "Teclas",
+    "this script": "deste script",
+    "only this script uses it": "só este script usa",
+    "{0} shortcuts": { "one": "{0} atalho", "other": "{0} atalhos" },
+    "another mod that's on: {0}": "de outro mod ligado: {0}",
+    "{0} from {1}": "{0} do {1}",
+    "disputed: none": "disputada: nenhuma",
+    "disputed: {0}": "disputada: {0}",
+    "Not on the drawing: {1}.": { "one": "Não está no desenho: {1}.", "other": "Não estão no desenho: {1}." }
   }
 }

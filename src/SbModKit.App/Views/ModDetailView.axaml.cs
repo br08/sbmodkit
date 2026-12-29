@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using SbModKit.App.ViewModels;
 
 namespace SbModKit.App.Views;
@@ -23,6 +24,12 @@ public sealed partial class ModDetailView : UserControl
     private void OnNameDoubleTapped(object? sender, TappedEventArgs e)
     {
         if (DataContext is ModDetailViewModel { Rename: { IsOpen: false } rename }) rename.StartCommand.Execute(null);
+    }
+
+    /// <summary>Com o grupo ao lado da lista, o clique o escolhe, e um segundo clique não o fecha: não haveria o que pôr no lugar.</summary>
+    private void OnGroupClicked(object? sender, RoutedEventArgs e)
+    {
+        if (Side.IsVisible && sender is Control { DataContext: GroupViewModel group } && DataContext is ModDetailViewModel detail) detail.ShowOnly(group);
     }
 
     /// <summary>Abre um dos mods que o pacote junta. O que não está mais no jogo não tem o que abrir.</summary>

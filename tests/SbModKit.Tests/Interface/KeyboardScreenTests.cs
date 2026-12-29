@@ -1,0 +1,117 @@
+using System.Text;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
+using SbModKit.Core.Domain;
+using SbModKit.Scanner;
+
+namespace SbModKit.Tests.Interface;
+
+/// <summary>As teclas de um script, no teclado desenhado e na lista embaixo dele.</summary>
+public class KeyboardScreenTests : IDisposable
+{
+    private const string Mine = "MeuScript";
+
+    private readonly FakeKit _kit = new();
+    private Screen? _screen;
+
+    private Screen Screen => _screen!;
+
+    public void Dispose() => _screen?.Dispose();
+
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_teclado_mostra_as_teclas_e_a_disputada()
+    {
+        Add("LineTraceMod", "RegisterKeyBind(Key.F9, f)\nRegisterKeyBind(Key.F3, f)\nRegisterKeyBind(Key.J, f)");
+        Add("Desligado", "RegisterKeyBind(Key.PAGE_UP, f)\nRegisterKeyBind(Key.K, f)", isOn: false);
+        var keyboard = await OpenAsync("RegisterKeyBind(Key.F9, f)\nRegisterKeyBind(Key.J, {ModifierKey.CONTROL}, f)\nRegisterKeyBind(Key.PAGE_UP, f)");
+
+        // Ctrl+J não é a mesma tecla que J, e um mod desligado não disputa nada.
+        Assert.Equal(
+            [("CONTROL", KeyUse.Mine), ("F3", KeyUse.Other), ("F9", KeyUse.Disputed), ("J", KeyUse.Mine), ("PAGE_UP", KeyUse.Mine)],
+            keyboard.Blocks.SelectMany(b => b.Keys).Where(k => k.Use != KeyUse.None).Select(k => (k.Name, k.Use)).OrderBy(k => k.Name, StringComparer.Ordinal));
+        Assert.Equal(
+            [("F9", "F9 também é usada pelo LineTraceMod, que está ligado.", true), ("Ctrl+J", "só este script usa", false), ("Page Up", "só este script usa", false)],
+            keyboard.Shortcuts.Select(s => (string.Join('+', s.Caps), s.Text, s.IsDisputed)));
+        Assert.Equal("de outro mod ligado: F3 do LineTraceMod, J do LineTraceMod", keyboard.OthersText);
+        Assert.Equal("disputada: F9", keyboard.DisputedText);
+        Assert.Null(keyboard.AbsentText);
+
+        // O que se vê: branco nas dele, laranja na disputada, e nas de outro mod só o contorno, azul.
+        Assert.Equal(Colors.White, FaceOf("PAGE_UP"));
+        Assert.Equal(Colors.White, FaceOf("CONTROL"));
+        Assert.InRange(FaceOf("F9").ToHsv().H, 20, 40);
+        Assert.True(Contrast.Luminance(FaceOf("F3")) < 0.1 && Contrast.Luminance(FaceOf("K")) < 0.1);
+        Assert.InRange(EdgeOf("F3").ToHsv().H, 200, 220);
+        Assert.True(EdgeOf("K").ToHsv().S < 0.4, $"O contorno de uma tecla livre saiu em {EdgeOf("K")}.");
+        foreach (var text in new[] { "F9 também é usada pelo LineTraceMod, que está ligado.", "de outro mod ligado: F3 do LineTraceMod, J do LineTraceMod", "disputada: F9" }) Screen.Find<TextBlock>(t => t.Text == text);
+        Screen.Save("1f-teclado");
+        Screen.Window.Width = 960;
+        Screen.Window.Height = 600;
+        Screen.Save("1g-teclado-na-janela-estreita");
+        var room = AreaOf(Screen.Find<ScrollViewer>(s => s.Name == "Scroll"));
+        Assert.All(Screen.All<Border>(b => b.DataContext is KeyCap), cap => Assert.InRange(AreaOf(cap).Right, room.X, room.Right));
+        Screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Tecla_fora_do_desenho_aparece_na_lista()
+    {
+        // O sinal das teclas de pontuação muda de um teclado para outro: no desenho, elas ficam sem nome e sem marca.
+        var keyboard = await OpenAsync("RegisterKeyBind(Key.MIDDLE_MOUSE_BUTTON, f)\nRegisterKeyBind(Key.OEM_ONE, f)\nRegisterKeyBind(Key.F13, f)\nRegisterKeyBind(Key.H, f)\nRegisterKeyBind(Key[Escolhida], f)");
+
+        Assert.Equal(["H"], keyboard.Blocks.SelectMany(b => b.Keys).Where(k => k.Use != KeyUse.None).Select(k => k.Name));
+        Assert.Equal(["botão do meio do mouse", "OEM_ONE (; no teclado americano)", "F13", "H", "outras que o script escolhe ao rodar"], keyboard.Shortcuts.Select(s => s.Caps.Count == 0 ? s.Text : string.Join('+', s.Caps)));
+        Assert.Equal("Não estão no desenho: botão do meio do mouse, OEM_ONE (; no teclado americano) e F13.", keyboard.AbsentText);
+        Screen.Find<TextBlock>(t => t.Text == keyboard.AbsentText);
+        Screen.Find<TextBlock>(t => t.Text == "botão do meio do mouse");
+        Screen.Save("1h-teclado-fora-do-desenho");
+        Screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Sem_teclas_nao_ha_teclado()
+    {
+        Add("LineTraceMod", "RegisterKeyBind(Key.F3, f)");
+        Assert.Null(await FindAsync("print('sem teclas')"));
+        Assert.Empty(Screen.All<KeyboardView>());
+        Assert.Empty(Screen.All<Border>(b => b.DataContext is KeyCap));
+        Screen.AssertNoBindingErrors();
+    }
+
+    private Color FaceOf(string name) => Contrast.ColorsAt(Screen.Window, [AreaOf(CapOf(name)) is var area ? new Point(area.X + 5, area.Bottom - 6) : default]).Single();
+
+    private Color EdgeOf(string name) => Contrast.ColorsAt(Screen.Window, [AreaOf(CapOf(name)) is var area ? new Point(area.Center.X, area.Y) : default]).Single();
+
+    private Border CapOf(string name) => Screen.Find<Border>(b => b.DataContext is KeyCap cap && cap.Name == name);
+
+    private Rect AreaOf(Control control) => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(Screen.Window)!.Value);
+
+    private void Add(string name, string main, bool isOn = true) => _kit.Mods.Add(Samples.Script("ue4ss/" + name) with
+    {
+        Name = name,
+        Config = ScriptConfigReader.Read([("Scripts/main.lua", Encoding.UTF8.GetBytes(main))]),
+        Enabled = isOn,
+        EnabledSource = isOn ? null! : Message.Of("not in mods.txt"),
+    });
+
+    private async Task<KeyboardViewModel> OpenAsync(string main) => await FindAsync(main) ?? throw new InvalidOperationException("O script tem teclas, e o teclado não apareceu.");
+
+    /// <summary>Abre a janela com o script escolhido.</summary>
+    private async Task<KeyboardViewModel?> FindAsync(string main)
+    {
+        Add(Mine, main);
+        var shell = new ShellViewModel(new FakePlatform(_ => _kit));
+        _screen = new Screen(shell);
+        await shell.StartAsync();
+        var mods = (ModsViewModel)shell.Page!;
+        mods.Tab = 2;
+        mods.Selected = mods.Items.Single(i => i.Name == Mine);
+        await Screen.WaitAsync();
+        return mods.Detail!.Keyboard;
+    }
+}

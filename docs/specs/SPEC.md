@@ -337,7 +337,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado um computador sem as letras instaladas
 - Quando a janela abre em português
-- Então ela usa as que vêm no executável, com todos os acentos: Rajdhani no texto, Michroma no nome da janela e na versão do jogo e Saira Extra Condensed SemiBold nos números. Número é quantos mods estão ligados, no topo, e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença de cada uma está na pasta publicada
+- Então ela usa as que vêm no executável, com todos os acentos: Rajdhani no texto, Michroma no nome da janela e na versão do jogo e Saira Extra Condensed SemiBold nos números. Número é quantos mods estão ligados, no topo, quantas mudanças um grupo tem, na linha dele, e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença de cada uma está na pasta publicada
 - Teste: `ThemeTests.Cada_texto_sai_na_letra_do_lugar_dele` e `ThemeTests.As_letras_vem_na_janela_com_a_licenca`
 
 **Cenário: passar de aba pelo teclado**
@@ -430,3 +430,31 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando o usuário clica uma vez com o botão direito na barra de título
 - Então o Windows abre o menu da janela, com **Mover** e **Fechar**
 - Teste: `NavigationScreenTests.O_botao_direito_na_barra_de_titulo_nao_prende_o_mouse`, que confere o que faltava para o menu abrir. O menu em si só se vê no Windows
+
+**Cenário: o que um grupo faz, ao lado da lista**
+
+- Dado um mod aberto numa janela larga
+- Quando o usuário clica num grupo de mudanças
+- Então o que ele faz aparece ao lado da lista, um grupo por vez. Numa janela estreita, ele abre dentro da própria lista, e vários podem ficar abertos
+- Teste: `NavigationScreenTests.O_grupo_escolhido_abre_ao_lado_e_na_janela_estreita_dentro_da_lista`
+
+**Cenário: as teclas de um script no desenho**
+
+- Dado um script ligado com três teclas, uma delas também usada por outro mod ligado
+- Quando o usuário o escolhe
+- Então o teclado marca as três, com a disputada em laranja, e a lista embaixo diz de quem é cada uma
+- Teste: `KeyboardScreenTests.O_teclado_mostra_as_teclas_e_a_disputada`
+
+**Cenário: tecla que não está no desenho**
+
+- Dado um script que usa um botão do mouse
+- Quando o usuário o escolhe
+- Então a lista mostra o botão, e a tela diz que ele não está no desenho
+- Teste: `KeyboardScreenTests.Tecla_fora_do_desenho_aparece_na_lista`
+
+**Cenário: script sem teclas**
+
+- Dado um script sem nenhuma tecla
+- Quando o usuário o escolhe
+- Então o teclado não aparece
+- Teste: `KeyboardScreenTests.Sem_teclas_nao_ha_teclado`

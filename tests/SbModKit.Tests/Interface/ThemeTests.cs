@@ -120,7 +120,8 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
             // A janela cresce até nada sobrar para rolar: o que ficasse escondido não seria medido.
             foreach (var scroll in Screen.All<ScrollViewer>().ToList()) scroll.SetValue(Layoutable.MaxHeightProperty, double.PositiveInfinity, BindingPriority.Animation);
             SetHeight(820);
-            SetHeight(820 + Hidden());
+            // Uma lista com itens de alturas diferentes só sabe a altura certa depois de criar os que faltam.
+            for (var i = 0; i < 4 && Hidden() >= 1; i++) SetHeight(Screen.Window.Height + Hidden());
             Assert.True(Hidden() < 1, $"Ainda há {Hidden()} pontos para rolar.");
 
             Visual[] parts = [TopLayer(), TitleBar];
@@ -480,7 +481,8 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         // contagem no meio de uma frase não é, nem o que se digita num campo.
         static bool IsNumber(Control control, int start)
         {
-            if (control is not TextBlock block) return false;
+            // Numa tecla está escrito o nome dela, também quando é um número.
+            if (control is not TextBlock block || control.FindAncestorOfType<Border>() is { } key && (key.Classes.Contains("key") || key.DataContext is KeyCap)) return false;
             foreach (var part in block.Inlines is { Count: > 0 } inlines ? inlines.OfType<Run>().Select(r => r.Text ?? "") : [block.Text ?? ""])
             {
                 if (start < part.Length) return NumberAlone().IsMatch(part);

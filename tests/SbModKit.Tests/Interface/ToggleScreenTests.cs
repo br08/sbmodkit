@@ -118,7 +118,7 @@ public sealed class ToggleScreenTests : IDisposable
         Assert.Contains(Texts(), t => t.StartsWith("Nenhum arquivo é apagado: o mod desligado vai para ~mods_disabled", StringComparison.Ordinal));
         Screen.Save("31-desligar-com-aviso");
         await ClickAsync("Desligar");
-        Assert.Single(Texts(), t => t == "desligado");
+        Assert.Single(Texts(), t => t.StartsWith("desligado · ", StringComparison.Ordinal));
         Screen.Save("32-mod-desligado");
 
         // Sem a pele, ligar um traje diz do que ele precisa.

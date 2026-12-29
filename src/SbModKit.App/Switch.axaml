@@ -20,17 +20,38 @@
       <ControlTemplate>
         <StackPanel Background="{TemplateBinding Background}">
           <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" RecognizesAccessKey="True" />
-          <Grid ColumnDefinitions="44,12,Auto" Height="32" TemplatedControl.IsTemplateFocusTarget="True">
-            <Border Name="SwitchTrack" Height="2" />
-            <Canvas Name="PART_SwitchKnob" Width="33" Height="18" HorizontalAlignment="Left">
-              <Panel Name="PART_MovingKnobs" Width="11" Height="18"><Border Name="SwitchKnob" CornerRadius="1" /></Panel>
-            </Canvas>
-            <ContentPresenter Name="PART_OffContentPresenter" Grid.Column="2" VerticalAlignment="Center" Content="{TemplateBinding OffContent}" ContentTemplate="{TemplateBinding OffContentTemplate}" />
-            <ContentPresenter Name="PART_OnContentPresenter" Grid.Column="2" VerticalAlignment="Center" Content="{TemplateBinding OnContent}" ContentTemplate="{TemplateBinding OnContentTemplate}" Opacity="0" />
-          </Grid>
+          <Border Name="Pieces" TemplatedControl.IsTemplateFocusTarget="True">
+            <Grid ColumnDefinitions="Auto,44,Auto" Height="32">
+              <Border Name="SwitchTrack" Grid.Column="1" Height="2" />
+              <Canvas Name="PART_SwitchKnob" Grid.Column="1" Width="33" Height="18" HorizontalAlignment="Left">
+                <Panel Name="PART_MovingKnobs" Width="11" Height="18"><Border Name="SwitchKnob" CornerRadius="1" /></Panel>
+              </Canvas>
+              <ContentPresenter Name="PART_OffContentPresenter" VerticalAlignment="Center" Content="{TemplateBinding OffContent}" ContentTemplate="{TemplateBinding OffContentTemplate}" />
+              <ContentPresenter Name="PART_OnContentPresenter" VerticalAlignment="Center" Content="{TemplateBinding OnContent}" ContentTemplate="{TemplateBinding OnContentTemplate}" Opacity="0" />
+            </Grid>
+          </Border>
         </StackPanel>
       </ControlTemplate>
     </Setter>
+
+    <Style Selector="^ /template/ ContentPresenter#PART_OffContentPresenter, ^ /template/ ContentPresenter#PART_OnContentPresenter">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Margin" Value="12,0,0,0" />
+    </Style>
+    <!-- Encostada à direita: o que está escrito fica antes dela. -->
+    <Style Selector="^.end /template/ ContentPresenter#PART_OffContentPresenter, ^.end /template/ ContentPresenter#PART_OnContentPresenter">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Margin" Value="0,0,12,0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <!-- Só a chave: o nome do que ela liga está ao lado. -->
+    <Style Selector="^.bare /template/ ContentPresenter#PART_OffContentPresenter, ^.bare /template/ ContentPresenter#PART_OnContentPresenter">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- O halo do bloco, na ponta da direita, fica dentro da chave: o contorno do teclado vai logo depois dele. -->
+    <Style Selector="^.end /template/ Border#Pieces, ^.bare /template/ Border#Pieces">
+      <Setter Property="Padding" Value="0,0,6,0" />
+    </Style>
 
     <Style Selector="^ /template/ Border#SwitchTrack">
       <Setter Property="Background" Value="{DynamicResource SwitchTrackBrush}" />

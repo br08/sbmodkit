@@ -43,6 +43,15 @@
   <!-- O desenho de uma tecla. -->
   <SolidColorBrush x:Key="KeyBrush" Color="#EEF2F4" />
   <SolidColorBrush x:Key="KeyTextBrush" Color="#12161A" />
+  <!-- No teclado de um script, a tecla de outro mod ligado. -->
+  <SolidColorBrush x:Key="OtherKeyBrush" Color="#CC10253C" />
+  <!-- O hexágono com o tipo de cada item de uma lista: num mod ligado, num desligado e no item escolhido, que é branco. -->
+  <SolidColorBrush x:Key="HexBrush" Color="#0DFFFFFF" />
+  <SolidColorBrush x:Key="HexLineBrush" Color="#8B969E" />
+  <SolidColorBrush x:Key="OffHexBrush" Color="#2A1517" />
+  <SolidColorBrush x:Key="OffHexLineBrush" Color="#8D3A3A" />
+  <SolidColorBrush x:Key="OffHexIconBrush" Color="#D36A63" />
+  <SolidColorBrush x:Key="SelectedHexBrush" Color="#1F262C" />
   <!-- O que se clica sem parecer um botão, com o mouse em cima e apertado. Mais claro, o cinza e o laranja de dentro não dariam para ler. -->
   <SolidColorBrush x:Key="PlainOverBrush" Color="#14FFFFFF" />
   <SolidColorBrush x:Key="PlainPressedBrush" Color="#1FFFFFFF" />
@@ -51,6 +60,8 @@
   <SolidColorBrush x:Key="CloseOverBrush" Color="#C42B1C" />
   <SolidColorBrush x:Key="ClosePressedBrush" Color="#A32518" />
   <SolidColorBrush x:Key="MarkedBrush" Color="#292D78DC" />
+  <!-- A mesma marca num cartão que rola: escura o bastante para o texto de apoio dar para ler em cima da borda do planeta. -->
+  <SolidColorBrush x:Key="MarkedCardBrush" Color="#D90F2643" />
   <SolidColorBrush x:Key="SelectedBrush" Color="#FFFFFF" />
   <SolidColorBrush x:Key="SelectedTextBrush" Color="#1D2226" />
   <SolidColorBrush x:Key="SelectedMutedBrush" Color="#4C565D" />

@@ -22,6 +22,11 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="v:Smoothing.IsPlain" Value="True" />
   </Style>
+  <!-- Um título dentro de uma tela: o do grupo aberto, ao lado do mod. -->
+  <Style Selector="TextBlock.title.part">
+    <Setter Property="FontSize" Value="20" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
   <!-- O nome do que está aberto ao lado de uma lista. -->
   <Style Selector="SelectableTextBlock.title">
     <Setter Property="FontSize" Value="27" />
@@ -263,6 +268,92 @@
     <Setter Property="RenderTransform" Value="rotate(90deg)" />
   </Style>
 
+  <!-- O tipo de cada item de uma lista, num hexágono. O hexágono é um Polygon, e o desenho, um Path: é ele que se compara com o que há atrás. -->
+  <Style Selector="v|HexIcon">
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource HexBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HexLineBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <Polygon Points="17,1.7 30.25,9.35 30.25,24.65 17,32.3 3.75,24.65 3.75,9.35" Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1.2" />
+          <Panel Width="24" Height="24" RenderTransform="scale(0.79)"><Path Data="{TemplateBinding Data}" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.8" StrokeJoin="Round" StrokeLineCap="Round" /></Panel>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="v|HexIcon.off">
+    <Setter Property="Background" Value="{DynamicResource OffHexBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource OffHexLineBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OffHexIconBrush}" />
+  </Style>
+  <Style Selector="ListBoxItem:selected v|HexIcon">
+    <Setter Property="Background" Value="{DynamicResource SelectedHexBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SelectedHexBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource SelectedBrush}" />
+  </Style>
+
+  <Style Selector="v|SectionTitle">
+    <Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid ColumnDefinitions="Auto,*">
+          <Path Data="M1.5,0 A1.5,1.5 0 1 1 1.5,3 A1.5,1.5 0 1 1 1.5,0 Z M6.5,0 A1.5,1.5 0 1 1 6.5,3 A1.5,1.5 0 1 1 6.5,0 Z M1.5,5 A1.5,1.5 0 1 1 1.5,8 A1.5,1.5 0 1 1 1.5,5 Z M6.5,5 A1.5,1.5 0 1 1 6.5,8 A1.5,1.5 0 1 1 6.5,5 Z" Fill="{TemplateBinding Foreground}" VerticalAlignment="Top" Margin="0,7,8,0" />
+          <WrapPanel Grid.Column="1" ItemSpacing="8">
+            <TextBlock Text="{TemplateBinding Text}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" FontWeight="Medium" Text="{TemplateBinding Note}" TextWrapping="Wrap" IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </WrapPanel>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Um botão com o desenho do que ele faz antes do nome. O conteúdo continua sendo só o texto. -->
+  <Style Selector="Button.folder">
+    <Setter Property="ContentTemplate">
+      <DataTemplate DataType="x:String">
+        <StackPanel Orientation="Horizontal" Spacing="9"><Path Classes="glyph" Data="{StaticResource FolderIcon}" /><TextBlock Text="{Binding}" /></StackPanel>
+      </DataTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.delete">
+    <Setter Property="ContentTemplate">
+      <DataTemplate DataType="x:String">
+        <StackPanel Orientation="Horizontal" Spacing="9"><Path Classes="glyph" Data="{StaticResource TrashIcon}" /><TextBlock Text="{Binding}" /></StackPanel>
+      </DataTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.undo">
+    <Setter Property="ContentTemplate">
+      <DataTemplate DataType="x:String">
+        <StackPanel Orientation="Horizontal" Spacing="9"><Path Classes="glyph" Data="{StaticResource UndoIcon}" /><TextBlock Text="{Binding}" /></StackPanel>
+      </DataTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Path.glyph">
+    <Setter Property="Stroke" Value="{Binding $parent[ContentPresenter].Foreground}" />
+    <Setter Property="StrokeThickness" Value="1.4" />
+    <Setter Property="StrokeJoin" Value="Round" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- O que está escolhido numa lista que não é de verdade, como os grupos de um mod: azul, com uma seta do lado de fora. -->
+  <Style Selector="Path.marker">
+    <Setter Property="Data" Value="M0,0 L8,4.5 L0,9 Z" />
+    <Setter Property="Fill" Value="{DynamicResource StrongTextBrush}" />
+    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
   <Style Selector="ListBox">
     <Setter Property="Background" Value="Transparent" />
   </Style>
@@ -292,6 +383,10 @@
   </Style>
   <Style Selector="ListBox.mods > ListBoxItem TextBlock.muted">
     <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <!-- O nome de um mod desligado. -->
+  <Style Selector="ListBox.mods > ListBoxItem:not(:selected) TextBlock.off">
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
   </Style>
   <Style Selector="ListBox.mods > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource CardOverBrush}" />
@@ -357,6 +452,16 @@
     <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <!-- Um atalho, como teclas uma ao lado da outra. -->
+  <Style Selector="ItemsControl.keys">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5" /></ItemsPanelTemplate>
+    </Setter>
+    <Setter Property="ItemTemplate">
+      <DataTemplate DataType="x:String"><Border Classes="key"><TextBlock Text="{Binding}" /></Border></DataTemplate>
+    </Setter>
   </Style>
   <!-- O que se clica sem parecer um botão: uma tecla do rodapé e a contagem do topo. -->
   <Style Selector="Button.key, Button.status">
@@ -438,7 +543,7 @@
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Margin" Value="0,0,13,0" />
+    <Setter Property="Margin" Value="0,0,10,0" />
   </Style>
   <!--
     As barras de rolagem ficam sempre na espessura cheia. No tema, são um risco de 2 pontos até o mouse parar em cima delas.

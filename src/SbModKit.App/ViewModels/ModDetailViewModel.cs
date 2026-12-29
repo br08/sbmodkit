@@ -44,6 +44,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
         OnPropertyChanged(nameof(ConfigFiles));
         OnPropertyChanged(nameof(HasConfig));
         OnPropertyChanged(nameof(KeysText));
+        Keyboard = KeyboardViewModel.Of(newValue.Mod.Config, newValue.OtherKeys);
         ShowAsItIs();
         if (oldValue is null) return;
         Rename = RenameOf(newValue.Mod);
@@ -119,10 +120,46 @@ public sealed partial class ModDetailViewModel : ObservableObject
 
     public bool HasConfig => Item.Mod.Config is { Settings.Count: > 0 };
 
-    /// <summary>"Teclas: F9, Page Up e F10"; nulo se o script não usa nenhuma.</summary>
+    /// <summary>As teclas do script, num teclado e numa lista; nulo se ele não usa nenhuma.</summary>
+    [ObservableProperty]
+    public partial KeyboardViewModel? Keyboard { get; private set; }
+
+    /// <summary>"Teclas: F9, Page Up e F10", para quem ouve a tela, em vez de cada tecla do desenho; nulo se o script não usa nenhuma.</summary>
     public string? KeysText => Item.Mod.Config is { Keys.Count: > 0 } config ? Tr($"Keys: {ScriptText.KeysOf(config)}.") : null;
 
     public ObservableCollection<GroupViewModel> Groups { get; } = [];
+
+    public bool HasGroups => Groups.Count > 0;
+
+    /// <summary>"28 grupos, 1.032 mudanças".</summary>
+    public string GroupsNote => $"{Plural(Groups.Count, "{0} group", "{0} groups")}, {Plural(Groups.Sum(g => g.Group.Changes.Count), "{0} change", "{0} changes")}";
+
+    /// <summary>O último grupo aberto, que uma janela larga mostra ao lado da lista; nulo enquanto nenhum foi.</summary>
+    [ObservableProperty]
+    public partial GroupViewModel? Shown { get; private set; }
+
+    partial void OnShownChanged(GroupViewModel? oldValue, GroupViewModel? newValue)
+    {
+        oldValue?.IsShown = false;
+        newValue?.IsShown = true;
+    }
+
+    /// <summary>Numa janela larga, só cabe um grupo aberto: os outros fecham.</summary>
+    public void ShowOnly(GroupViewModel group)
+    {
+        foreach (var other in Groups.Where(g => g != group)) other.IsOpen = false;
+        group.IsOpen = true;
+        Shown = group;
+    }
+
+    private GroupViewModel Watched(GroupViewModel group)
+    {
+        group.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(GroupViewModel.IsOpen) && group.IsOpen) Shown = group;
+        };
+        return group;
+    }
 
     /// <summary>Ficam recolhidos: num mod com muitas células malformadas, eles tomariam a tela.</summary>
     public ObservableCollection<string> Warnings { get; } = [];
@@ -181,9 +218,11 @@ public sealed partial class ModDetailViewModel : ObservableObject
         {
             var result = await _kit.DiffAsync(Item.Mod, _stop.Token);
             foreach (var warning in result.Diff.Assets.SelectMany(a => a.Warnings.Select(w => $"{GamePath.ShortName(a.GamePath)}: {w}"))) Warnings.Add(warning);
-            for (var i = 0; i < result.Groups.Count; i++) Groups.Add(new GroupViewModel(i + 1, result.Groups[i], Recalculate, Summarize));
+            for (var i = 0; i < result.Groups.Count; i++) Groups.Add(Watched(new GroupViewModel(i + 1, result.Groups[i], Recalculate, Summarize)));
             if (result.Diff.FixedCells.Any()) Fixes = new FixedCellsViewModel(result.Diff.FixedCells.Select(f => ((string?)null, f)), isOn: true, Summarize);
-            CanEdit = Groups.Count > 0;
+            CanEdit = HasGroups;
+            OnPropertyChanged(nameof(HasGroups));
+            OnPropertyChanged(nameof(GroupsNote));
             Recalculate();
         }
         catch (Exception) when (_stop.IsCancellationRequested)
@@ -218,6 +257,7 @@ public sealed partial class ModDetailViewModel : ObservableObject
         {
             if (groups.TryGetValue(group.Group.Changes[0].Id, out var same)) group.ContinueFrom(same);
         }
+        Shown = Groups.FirstOrDefault(g => g.Group.Changes[0].Id == before.Shown?.Group.Changes[0].Id);
         _isChangingAll = false;
         Recalculate();
     }

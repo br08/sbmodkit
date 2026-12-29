@@ -77,6 +77,8 @@ public sealed class AppearanceTests : AllScreens
             { DeleteDialog: { } delete } => delete.Title,
             { Page: DownloadsViewModel { NeedsFolder: true } } => Texts.Tr("Where are the mods you download?"),
             { Page: MergeViewModel { IsReviewing: true } merge } => merge.Heading,
+            // Em Mods, o título é o do grupo aberto ao lado; o de um desligado fica apagado, como o resto dele.
+            { Page: ModsViewModel mods } => mods.Detail?.Shown is { IsOn: true } group ? group.Title : null,
             _ => Shell.Page!.Title,
         };
     }
@@ -255,7 +257,9 @@ public sealed class AppearanceTests : AllScreens
         var group = Mods.Detail!.Groups.Single(g => g.Group.Changes.Contains(Execution));
         (group.IsOpen, group.ShowsChanges) = (true, true);
         Screen.Pump();
+        // A linha dele na lista e, ao lado, o que ele faz.
         var card = Screen.All<Border>(b => b.DataContext == group && b.Classes.Contains("card")).Single();
+        var side = Screen.All<Border>(b => b.DataContext == group && b.Classes.Contains("group") && b != card).Single();
 
         var (textsOn, cardOn) = await LookAsync(true);
         var (textsOff, cardOff) = await LookAsync(false);
@@ -278,7 +282,7 @@ public sealed class AppearanceTests : AllScreens
             await Screen.WaitAsync();
             await Task.Delay(200, TestContext.Current.CancellationToken);
             Screen.Pump();
-            var texts = card.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Bounds.Width > 0 && TextOf(t) != "" && t.FindAncestorOfType<TextBox>() is null && t.FindAncestorOfType<Button>() is null or (ToggleButton and not ToggleSwitch)).ToList();
+            var texts = new[] { card, side }.SelectMany(b => b.GetVisualDescendants()).OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Bounds.Width > 0 && TextOf(t) != "" && t.FindAncestorOfType<TextBox>() is null && t.FindAncestorOfType<Button>() is null or (ToggleButton and not ToggleSwitch)).ToList();
             return ([.. texts.Select(t => (TextOf(t), Contrast.ColorsAt(Screen.Window, PointsIn(AreaOf(t))).Max(Contrast.Luminance)))], Contrast.ColorsAt(Screen.Window, AreaOf(card) is var area ? PointsIn(new Rect(area.X + 3, area.Y + 4, 6, area.Height - 8)) : []));
         }
     }

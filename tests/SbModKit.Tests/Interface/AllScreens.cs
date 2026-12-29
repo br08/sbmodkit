@@ -201,8 +201,9 @@ public abstract class AllScreens : IDisposable
                 }
                 Look($"o mod {id}");
                 if (id != Alfa) continue;
+                LookAtGroups($"o mod {id}");
                 foreach (var group in Mods.Detail.Groups) group.IsOn = false;
-                Look($"o mod {id}, com todos os grupos desligados");
+                LookAtGroups($"o mod {id}, com todos os grupos desligados");
             }
         }
 
@@ -276,6 +277,18 @@ public abstract class AllScreens : IDisposable
             OpenEverything();
             seen += TextsOf(Screen).Count();
             wrong.UnionWith(findWrong().Select(text => $"{place}: {text}"));
+        }
+
+        // Numa janela larga, o que cada grupo faz aparece ao lado da lista, um por vez.
+        void LookAtGroups(string place)
+        {
+            foreach (var group in Mods.Detail!.Groups)
+            {
+                group.IsOpen = false;
+                group.IsOpen = true;
+                Assert.Same(group, Mods.Detail.Shown);
+                Look($"{place}, com o grupo {group.Title}");
+            }
         }
 
         async Task LookAtDialogAsync(string what, Task opening)
