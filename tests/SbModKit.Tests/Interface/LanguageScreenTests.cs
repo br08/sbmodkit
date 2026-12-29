@@ -87,7 +87,7 @@ public sealed partial class LanguageScreenTests : IDisposable
         await OpenAsync(LanguageCollection.All);
 
         Assert.Same(Language.English, Language.Current);
-        Assert.Equal(["Mods", "Downloads", "Files in common", "Merge mods", "Packages", "Profiles"], Shell.Pages.Select(p => p.Title));
+        Assert.Equal(["Mods", "Downloads", "Common Files", "Merge mods", "Packages", "Profiles"], Shell.Pages.Select(p => p.Title));
         Assert.Equal("Game version: 2025-09-12", Shell.GameText);
         // Uma frase é portuguesa se cabe numa das traduções, com qualquer coisa no lugar dos valores, e em nenhum texto em inglês.
         var texts = LanguageCollection.All.Find("pt-BR")!.Translations;
@@ -368,7 +368,7 @@ public sealed partial class LanguageScreenTests : IDisposable
         hasGame = true;
         await ChooseAsync("English");
         Assert.Null(Shell.StartError);
-        Assert.Equal("Files in common", Shell.Pages[2].Title);
+        Assert.Equal("Common Files", Shell.Pages[2].Title);
         Screen.AssertNoBindingErrors();
     }
 

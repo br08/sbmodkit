@@ -124,7 +124,7 @@ public sealed partial class SharedGroup(IShell shell, IReadOnlyList<ModPackage> 
 /// <summary>A matriz de sobreposição: que arquivos mais de um mod ligado traz, e de que mods.</summary>
 public sealed partial class SharedViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
 {
-    public override string Title => Tr("Files in common");
+    public override string Title => Tr("Common Files");
 
     public ObservableCollection<SharedGroup> Groups { get; } = [];
 

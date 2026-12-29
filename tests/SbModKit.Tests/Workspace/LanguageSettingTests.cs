@@ -47,7 +47,7 @@ public sealed class LanguageSettingTests : IDisposable
         Assert.Equal("Arquivos em comum", window.Pages[2].Title);
 
         await window.ChangeLanguageAsync(Language.English);
-        Assert.Equal("Files in common", window.Pages[2].Title);
+        Assert.Equal("Common Files", window.Pages[2].Title);
         Assert.Contains("* en     English", await RunSbmodAsync("language"));
     }
 

@@ -289,7 +289,7 @@
     "The game now shows the version from {0}.": "Hoje aparece a versão do {0}.",
     "To use the one from {0}, turn off {1}.": "Para usar a do {0}, desligue o {1}.",
     "To use another one, turn off {0}.": "Para usar a de outro, desligue o {0}.",
-    "Files in common": "Arquivos em comum",
+    "Common Files": "Arquivos em comum",
     "Comparing the mods that share files…": "Comparando os mods que trazem os mesmos arquivos…",
     "No file is in more than one active mod.": "Nenhum arquivo é trazido por mais de um mod ligado.",
     "{0} files are in more than one mod. For each of them, the game only uses the version from one of the mods and ignores the others: {1}.": { "one": "{0} arquivo é trazido por mais de um mod. Em cada um deles, o jogo usa só a versão de um dos mods e ignora as outras: {1}.", "other": "{0} arquivos são trazidos por mais de um mod. Em cada um deles, o jogo usa só a versão de um dos mods e ignora as outras: {1}." },
