@@ -73,7 +73,7 @@ Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas 
 - **Conferir as telas só na largura em que a janela abre.** Com 960 px, que ela aceita, os botões de Mods e Downloads saíam cortados ou deixavam uma letra por linha para o nome do mod. *Hoje:* eles passam para baixo do nome, e o teste usa as duas larguras. (`LanguageScreenTests`)
 - **Pôr o fundo da janela num `ImageBrush`.** Ele refaz a imagem inteira a cada quadro, e a rolagem ficava pesada. *Hoje:* o fundo é uma `Image` atrás de tudo, que só redesenha o pedaço que mudou, com a interpolação mais simples (`LowQuality`). Só essa última troca levou o teste numa janela alta de 31 para 9 s. ([F11](tasks/F11_VISUAL.md))
 - **Pôr todas as letras embutidas na mesma pasta.** Quando falta um sinal numa letra, o Avalonia o procura nas outras da pasta antes de seguir a ordem pedida: o til de `~mods` saía na Michroma, mais alto que o texto, e não na Inter. *Hoje:* uma pasta por letra. (`ThemeTests.Cada_texto_sai_na_letra_do_lugar_dele`)
-- **Dar um halo a um controle só com `BoxShadow`.** Os controles com modelo do Avalonia recortam o que sai deles, e o halo some sem nenhum aviso. *Hoje:* os que têm halo levam `ClipToBounds="False"`. ([F11](tasks/F11_VISUAL.md))
+- **Dar um halo a um controle só com `BoxShadow`.** Os controles com modelo do Avalonia recortam o que sai deles, e o halo some sem nenhum aviso. As listas (`ItemsControl`) e as rolagens em volta também recortam: em **Juntar Mods**, a caixa marcada perdia o lado esquerdo. *Hoje:* os controles com halo e as listas não recortam, e as rolagens têm uma folga. (`ThemeTests.O_que_esta_escolhido_tem_um_halo_azul_em_volta` e `ThemeTests.Todo_halo_cabe_dos_lados`)
 
 ## Testes
 

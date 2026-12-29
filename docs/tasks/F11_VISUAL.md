@@ -30,15 +30,15 @@ As imagens mostram algumas coisas que a janela não teria como fazer, ou que atr
 
 ## As peças
 
-**Cores.** São as da folha de peças: fundo `#04070B`, azul do espaço `#0A1A2A`, seleção `#FFFFFF`, halo `#4AA3FF`, destaque `#F39A3F`, texto de apoio `#A3ADB4`, sem volta `#E86056`. Um teste mede o contraste de cada par de texto e fundo: 4,5 para 1 no texto, 3 para 1 em ícones e contornos. O contorno que conta é o do que se pode usar, como um botão, um campo ou o título de um bloco que abre e fecha. A linha em volta de um cartão é enfeite, também na lista de mods, em que o texto já diz onde clicar, e o que está bloqueado não precisa de contorno.
+**Cores.** São as da folha de peças: fundo `#04070B`, azul do espaço `#0A1A2A`, seleção `#FFFFFF`, halo `#4AA3FF`, destaque `#F39A3F`, texto de apoio `#A3ADB4`, sem volta `#E86056`. Esta última, por enquanto, só está no contorno das caixas de erro; os botões sem volta chegam na etapa 5. Um teste mede o contraste de cada par de texto e fundo: 4,5 para 1 no texto, 3 para 1 em ícones e contornos. O contorno que conta é o do que se pode usar, como um botão, um campo ou o título de um bloco que abre e fecha. A linha em volta de um cartão é enfeite, também na lista de mods, em que o texto já diz onde clicar, e o que está bloqueado não precisa de contorno.
 
-**Cor nunca é o único sinal.** Um conflito decidido também muda de forma, o selecionado também tem um anel, e um aviso também tem o ícone.
+**Cor nunca é o único sinal.** Toda caixa de aviso, laranja, ou de erro, vermelha, tem um triângulo com "!" à esquerda do texto, na cor dele e na altura da primeira linha. É enfeite para o leitor de tela, porque o texto já diz tudo. As caixas azuis, as etiquetas e as linhas soltas de texto ficam sem ele. Na etapa 4, um conflito decidido também muda de forma na roda, e o selecionado também tem um anel.
 
-**Letras.** Rajdhani no texto, Saira Extra Condensed nos números e Michroma no nome e na versão do jogo, embutidas no executável. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
+**Letras.** Rajdhani no texto, Saira Extra Condensed SemiBold nos números e Michroma no nome da janela e na versão do jogo, embutidas no executável. Número é o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
 
 **Fundo.** Um desenho próprio, feito para os protótipos. Nada é extraído do jogo.
 
-**Movimento.** Só o anel do "Segure para…" e a passagem de uma roda a outra. Nada se mexe com a janela parada.
+**Movimento.** Das peças novas, só o anel do "Segure para…", na etapa 5, e a passagem de uma roda a outra, na 4. Hoje se mexem o bloco da chave, que desliza ao ligar e desligar, a barra de andamento e o que já é dos controles do Avalonia, como a dica, que aparece aos poucos. Nada se mexe com a janela parada.
 
 Nada disso pede um pacote NuGet novo.
 
@@ -110,7 +110,7 @@ A janela tem um tema só, com as cores, as letras e o fundo dos protótipos. O m
 | Onde | O que tem |
 |---|---|
 | `Palette.axaml` | Todas as cores e as letras, inclusive as que os controles do Avalonia leem e a paleta que o `App.axaml` entrega ao tema deles. O `ThemeTests` acusa uma cor escrita em outro arquivo da janela |
-| `Styles.axaml` | As classes de texto, cartão, etiqueta, aviso, botão e lista |
+| `Styles.axaml` | As classes de texto, cartão, etiqueta, caixa de recado, botão e lista. O triângulo faz parte do desenho das caixas de aviso e de erro, e nenhuma tela precisa pedi-lo |
 | `Switch.axaml` | O desenho da chave **Ligado**/**Desligado** |
 | `Assets/Background.svg` | O fundo. A janela usa o `Background.webp`, feito dele |
 
@@ -118,7 +118,7 @@ O que saiu diferente dos protótipos, e por quê:
 
 - **A borda do planeta é mais escura**, e os cartões escurecem o que está atrás. Ao rolar, um texto pode parar em cima dela, e com o brilho do protótipo o contraste caía a 1,5 para 1.
 - **O til sai na Inter.** O da Rajdhani é quase reto, e `~mods` parecia "−mods". Ele foi tirado do arquivo da letra, o que a licença dela permite. Cada letra tem uma pasta em `Assets/Fonts`: com as três juntas, o Avalonia pegava o til e as setas de uma das outras duas.
-- **O halo é feito de anéis**, sem desfoque, e só existe no que está escolhido, marcado ou ligado e no nome do mod ou do download aberto.
+- **O halo é feito de anéis**, sem desfoque, e só existe em quatro lugares: no item escolhido das listas de mods e de downloads, na caixa marcada, na chave ligada e no nome do mod ou do download aberto.
 - **Um grupo desligado fica menos apagado**, com 80% da opacidade, e não 60%, para o texto dele passar no contraste.
 
 Rolar a lista com 144 mods, no pior caso, sem placa de vídeo, passou de 12 para 13,6 ms por quadro. O limite de uma tela de 60 Hz é 16,7 ms: antes, 95% dos quadros levavam até 15,5 ms, e agora, até 17,6. No Windows, com a placa de vídeo, isso ainda não foi medido.
