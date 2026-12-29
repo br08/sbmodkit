@@ -22,7 +22,7 @@ O script confere as ferramentas com os hashes de [versions.json](../../tools/ver
 
 Ao abrir, o programa procura o jogo como a linha de comando: pela variável `SBMODKIT_GAME`, pelo `settings.json` e, por último, nos lugares de costume. Se não achar, pede a pasta e guarda a escolha no `settings.json`.
 
-A janela abre em inglês. No pé do menu lateral, ao lado do globo, dá para passar ao português ou a outro idioma; a troca vale na hora e não perde o que estava aberto. Aqui os rótulos estão em português. Detalhes em [F10_IDIOMAS.md](F10_IDIOMAS.md).
+A janela abre em inglês. No rodapé, ao lado do globo, dá para passar ao português ou a outro idioma; a troca vale na hora e não perde o que estava aberto. Aqui os rótulos estão em português. Detalhes em [F10_IDIOMAS.md](F10_IDIOMAS.md).
 
 A primeira abertura numa versão nova do jogo demora alguns minutos: o programa indexa os pacotes do jogo e monta o mapa de citações entre as tabelas. A janela mostra cada etapa.
 
@@ -30,15 +30,39 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 
 A janela é sempre escura, mesmo com o Windows no tema claro, com o visual do menu do jogo ([F11_VISUAL.md](F11_VISUAL.md)). As letras vêm no executável, e as licenças delas, na pasta `licenses`.
 
-- **Laranja:** o título de cada tela e de cada confirmação, o valor novo de uma mudança e, mais claro, o que pede atenção. No item escolhido, que é branco, o que pede atenção fica num laranja escuro.
+- **Laranja:** o título de cada tela e de cada confirmação, quantos mods estão ligados, no topo, o ponto de uma aba, o valor novo de uma mudança e, mais claro, o que pede atenção. No item escolhido, que é branco, o que pede atenção fica num laranja escuro.
 - **Branco com um halo azul:** o mod ou o download escolhido na lista, uma caixa marcada e uma chave ligada. O nome do mod ou do download aberto também tem o halo.
-- **As outras escolhas:** a tela aberta fica, no menu, num cinza translúcido, com um traço branco à esquerda; a aba tem um traço branco embaixo; a opção de rádio, um ponto branco; o item em uso de uma lista que abre é branco, sem halo.
+- **As outras escolhas:** a aba escolhida, das telas ou de uma lista, tem o nome em branco e um traço branco embaixo; a opção de rádio, um ponto branco; o item em uso de uma lista que abre é branco, sem halo.
 - **Caixas de recado:** laranja num aviso e vermelha num erro, as duas com um triângulo antes do texto; azul no resto.
 - **Mais apagado:** o que está escrito num grupo de mudanças desligado. O cartão e os botões dele ficam iguais.
 - **Branco sobre azul:** o texto selecionado para copiar, seja qual for a cor dele.
 - **Contorno azul:** o que está em foco no teclado. Num campo e numa lista que abre, é a própria borda que fica azul.
 
-A janela abre com 1280 px de largura e aceita até 960. Quando falta espaço ao lado de um nome, os botões passam para baixo dele, por um `ContainerQuery` no layout da tela. O `LanguageScreenTests` confere as duas larguras: nenhum texto sai cortado nem com uma palavra quebrada no meio.
+A janela abre com 1280 × 820 e aceita até 960 × 600. Quando falta espaço ao lado de um nome, os botões passam para baixo dele, por um `ContainerQuery` no layout da tela. O `LanguageScreenTests` confere os dois tamanhos: nenhum texto sai cortado nem com uma palavra quebrada no meio.
+
+### Em volta das telas
+
+**No topo**, uma aba para cada tela. Um ponto laranja numa aba diz que algo ali pede atenção, mesmo com outra tela aberta, e com o mouse em cima aparece o quê:
+
+- em **Pacotes**, um pacote feito para uma versão anterior do jogo, ou uma instalação que parou no meio;
+- em **Perfis**, o que impede as trocas, um mod desligado que o jogo ainda carrega ou um arquivo de perfil que não deu para ler.
+
+**À direita das abas**, quantos mods em pak estão ligados, de quantos, e o perfil em uso. Se só falta um mod dele, ou se um foi atualizado, o nome vem com "com diferenças". Se o conjunto não está em nenhum perfil, aparece "conjunto não guardado". Com algo parado no meio, não dá para comparar, e o perfil não aparece. Um clique abre a tela **Perfis**. Quando falta largura, some o perfil, e depois a barrinha.
+
+O topo é lido junto com as telas: ao abrir a janela, depois de cada mudança e com **F5**, e não a cada aba. A leitura planeja uma troca para cada perfil: com 161 mods e 3 perfis, levou 2 segundos no Windows na primeira vez e 1,3 nas outras. Se nessa hora a leitura da tela ou a do topo falha ou é cancelada, a contagem e os pontos somem até a próxima que der certo, para não mostrar um número velho.
+
+**No rodapé**, a versão do jogo, o idioma e as teclas da tela aberta. Cada tecla também é um botão:
+
+| Tecla | Onde vale | O que faz |
+|---|---|---|
+| **Q** e **E** | Em todas as telas | Aba anterior e seguinte. Depois da última vem a primeira. Elas aparecem nas pontas das abas, e não no rodapé |
+| **F5** | Em todas as telas, menos na revisão de uma junção, que é dos mods como estavam ao serem comparados | Lê a tela de novo, com a pasta do jogo |
+| **F2** | Em **Mods**, com um mod aberto | Abre o campo do nome |
+| **Esc** | Na revisão de uma junção | Volta à escolha dos mods, sem perder as decisões |
+
+Nenhuma delas vale num campo de texto, com uma lista ou um menu aberto, com Ctrl, Alt ou Shift, com uma confirmação aberta nem com algo em andamento. Numa confirmação, **Esc** é o **Agora não**.
+
+**A barra de título** é desenhada pela janela, com os botões de minimizar, maximizar e fechar. O Windows continua cuidando de arrastar, de maximizar com dois cliques e de encaixar na borda da tela. Ela fica por cima também de uma confirmação. Com a tecla Tab não se chega aos botões dela: no teclado, o Windows já tem Alt+F4 e Alt+Espaço.
 
 ### Mods
 
@@ -46,7 +70,7 @@ A janela abre com 1280 px de largura e aceita até 960. Quando falta espaço ao 
 
 Cada mod aparece com o nome da página dele no Nexus e o do arquivo embaixo ([F9](F9_DOWNLOADS.md#o-nome-de-cada-mod)). A busca aceita os dois. Num mod que você renomeou, aparece o nome que você deu. Os filtros separam os que mudam tabelas ou shows, os que trazem arquivos que outro mod também traz, os que hoje não têm efeito nenhum, os que têm avisos e os desligados. Um mod em que todos os arquivos perdem para outros mods ligados leva a marca **sem efeito hoje**. Um pacote que o programa fez juntando outros mods leva a marca **resultado de junção**, e com o mouse em cima dela aparece de quais. Se há mods em pastas com outro nome, um aviso em cima da lista diz quantos são, e **Dar às pastas o nome dos mods…** mostra o plano para mudá-las ([F9](F9_DOWNLOADS.md#a-pasta-de-cada-mod)). **Abrir arquivo…** mostra um mod que não está instalado, a partir do zip, 7z ou rar, ou de um dos arquivos dele. Ele aparece na lista com a marca **não instalado**, só para ver: nada dele vai para o jogo, e nada fica por terminar. **Tirar da lista** o fecha, sem mexer no arquivo. Ele também sai sozinho quando o mod é instalado, e fechar o programa esvazia todos.
 
-À direita, o que o mod escolhido muda. Abaixo do nome, uma linha diz em quantos arquivos dele vale outro mod, e qual. Dois cliques no nome abrem um campo para escolher como o mod aparece no programa ([F9](F9_DOWNLOADS.md#dar-outro-nome-a-um-mod)). A pasta dele muda junto, depois de uma confirmação; os arquivos continuam com o nome deles. **Abrir a pasta** mostra no Explorer a pasta em que o mod está, em `~mods`, em `~mods_disabled` ou onde for; num mod aberto de um zip, 7z ou rar, que não tem uma pasta, o botão não aparece. **Apagar…** tira o mod do jogo de vez, depois de [uma confirmação](#a-confirmação-de-apagar). A chave **Ligado**/**Desligado** também abre a confirmação, com o que muda em outros mods, como os trajes que ficariam sem um arquivo ([F9_LIGAR.md](F9_LIGAR.md)). As mudanças aparecem nos mesmos grupos do `sbmod diff`:
+À direita, o que o mod escolhido muda. O nome e os botões dele ficam parados no alto, e o resto rola. Abaixo do nome, uma linha diz em quantos arquivos dele vale outro mod, e qual. Dois cliques no nome abrem um campo para escolher como o mod aparece no programa ([F9](F9_DOWNLOADS.md#dar-outro-nome-a-um-mod)). A pasta dele muda junto, depois de uma confirmação; os arquivos continuam com o nome deles. **Abrir a pasta** mostra no Explorer a pasta em que o mod está, em `~mods`, em `~mods_disabled` ou onde for; num mod aberto de um zip, 7z ou rar, que não tem uma pasta, o botão não aparece. **Apagar…** tira o mod do jogo de vez, depois de [uma confirmação](#a-confirmação-de-apagar). A chave **Ligado**/**Desligado** também abre a confirmação, com o que muda em outros mods, como os trajes que ficariam sem um arquivo ([F9_LIGAR.md](F9_LIGAR.md)). As mudanças aparecem nos mesmos grupos do `sbmod diff`:
 
 - Cada grupo tem uma chave. Desligar um grupo mostra na hora, em **Isso também desfaz**, o que precisa sair junto, como a mudança que cita uma linha que deixaria de existir.
 - Os grupos começam recolhidos, só com o título, as etiquetas e o número de mudanças. Um clique no título abre o que o grupo faz, numa árvore em que cada nó abre e fecha, como num YAML ([F3](F3_EXPLICACAO.md)). A árvore se abre sozinha, um nível por vez, até umas 25 linhas.
@@ -158,9 +182,10 @@ A janela e o `sbmod` usam as mesmas pastas, também quando ele roda no WSL: lá,
 - **Contraste em cada estado:** à parte, cada tipo de botão, campo, caixa, aba e lista é medido parado, com o mouse em cima, apertado, em foco e bloqueado. Os itens de uma lista aberta e os dos menus do botão direito, também; da dica, basta como ela abre. As barras de rolagem são medidas paradas, com o mouse em cima e apertadas; a de andamento não tem estados. O percurso não mostra tudo: ficam de fora, por exemplo, uma lista vazia, a espera pela comparação de um mod e a escolha de como os mods saem. Esses usam os mesmos textos e controles, que são medidos à parte, soltos no fundo ou num cartão.
 - **Texto selecionado:** no percurso, os testes selecionam cada texto que se pode copiar, inclusive cada trecho da árvore de mudanças, e o que está em cada campo preenchido, e medem as cores que saem na tela. Outro teste compara as letras de um mod aberto, ponto por ponto, antes e depois da seleção: só a cor muda.
 - **Contorno do teclado:** com a tecla Tab, um teste passa por tudo o que ela alcança nas seis telas, na revisão de uma junção e na confirmação de instalação. Em cada parada, ele confere o contraste entre as duas linhas do contorno e que ele não cobre nada do que está escrito ou marcado, no controle e nos vizinhos. Os campos e as listas que abrem mudam a própria borda, que é medida com os outros estados.
-- **Contraste ao rolar:** o fundo fica parado, e um texto pode parar em cima da parte mais clara dele, a borda do planeta. Por isso o percurso é feito também com uma cor só no lugar da imagem, a do pedaço mais claro dela, numa janela de 1280 px de largura e alta o bastante para nada ficar por rolar. Esse pedaço é procurado em seis tamanhos de janela, de 960×600 a 3840×2160, porque a imagem cresce com ela; o mais claro aparece na maior. O que nunca chega à borda, que são o menu, a coluna da esquerda e o alto das telas que não rola, é medido com a cor mais clara dessa parte da imagem. As peças soltas, as que ficam em cartões e as barras também são medidas com a cor da borda. A exceção é o que está solto e bloqueado: os botões que podem ficar assim com a janela livre, como **Aceitar as sugestões**, estão à esquerda ou no alto, longe dela.
-- **Cores:** no que foi desenhado, o `AppearanceTests` confere a imagem de fundo, os títulos em laranja e sem franjas, o que pede atenção, as marcas das escolhas sem halo, as caixas de recado e o grupo desligado.
+- **Contraste ao rolar:** o fundo fica parado, e um texto pode parar em cima da parte mais clara dele, a borda do planeta. Por isso o percurso é feito também com uma cor só no lugar da imagem, a do pedaço mais claro dela, numa janela de 1280 px de largura e alta o bastante para nada ficar por rolar. Esse pedaço é procurado em seis tamanhos de janela, de 960×600 a 3840×2160, porque a imagem cresce com ela; o mais claro aparece na maior. O que nunca chega à borda, que são o topo da janela, a coluna da esquerda e o alto das telas que não rola, é medido com a cor mais clara dessa parte da imagem. As peças soltas, as que ficam em cartões e as barras também são medidas com a cor da borda. A exceção é o que está solto e bloqueado: os botões que podem ficar assim com a janela livre, como **Aceitar as sugestões**, estão à esquerda ou no alto, longe dela.
+- **Cores:** no que foi desenhado, o `AppearanceTests` confere a imagem de fundo, os títulos em laranja e sem franjas, a aba da tela aberta, o ponto e a contagem do topo, o que pede atenção, as marcas das escolhas sem halo, as caixas de recado e o grupo desligado.
 - **Letras:** no mesmo percurso, em português, um teste lê a letra com que cada trecho saiu de fato, que é outra se a pedida não existe. O que é um número ele decide pelo que está escrito.
+- **Em volta das telas:** o `NavigationScreenTests` aperta as teclas e clica nos botões do rodapé, com **F5** nas seis telas, confere o topo com o instalador de verdade numa pasta de teste, e estreita a janela até o perfil e a barrinha saírem. Da barra de título, ele confere o que a janela responde ao Windows na faixa e em cada botão, e o que os três botões fazem. Arrastar, os dois cliques e o encaixe na borda só dá para ver no Windows.
 - **Triângulo e halo:** no mesmo percurso, um teste acha as caixas de recado pela cor e confere que as de aviso e de erro têm o triângulo, e as azuis, não. Outro compara os pontos desenhados em volta do que está escolhido com os mesmos pontos sem a escolha: o halo já sumiu uma vez por recorte, com a propriedade certa. Um terceiro confere, no mesmo percurso, que há espaço dos lados de cada caixa de marcar e de cada item das listas de mods e de downloads para o halo caber.
 - **Com o jogo de verdade:** um teste de integração percorre as telas com os mods instalados, desliga a troca de traje do All-in-One, gera o pacote, para na confirmação e desiste, sem instalar nem salvar nada. A confirmação lista o All-in-One saindo e o ESE-Shield e o Modified Execution Damage como mods que continuariam disputando arquivos com o pacote. Outro abre a tela **Downloads** com a pasta de verdade, escolhe um mod de tabelas que não está instalado e o compara com o jogo, de dentro do arquivo.
 - **No Windows:** a janela de verdade e o que depende do sistema, como escolher arquivos e abrir pastas, foram conferidos nos testes 5, 9, 10 e 12 do [roteiro](../TESTES_NO_JOGO.md).

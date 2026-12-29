@@ -1,6 +1,6 @@
 # F11: a interface com a cara do jogo
 
-**Situação: plano aprovado pelo usuário em 2026-12-29. A etapa 1 está pronta, e a próxima é a 2, que espera o usuário pedir.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
+**Situação: plano aprovado pelo usuário em 2026-12-29. A etapa 1 está pronta, e a 2 está em andamento.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
 
 A janela passa a ter o visual do menu do Stellar Blade: fundo de espaço quase preto, abas no topo, seleção branca com halo azul, laranja no que merece atenção e a roda das Habilidades para decidir os conflitos de uma junção.
 
@@ -38,11 +38,11 @@ O contorno que conta é o do que se pode usar, como um botão, um campo ou o tí
 - o contorno do que está bloqueado e a barra de rolagem bloqueada, que fica atrás de uma confirmação ou da espera;
 - a faixa azul da seleção, porque o que se lê é o texto em cima dela;
 - o cursor de digitar, que é quase branco num campo escuro, e as alças que o toque põe numa seleção;
-- a barra de título, que por enquanto é a do sistema.
+- a barrinha da contagem, no topo, porque o número ao lado diz o mesmo.
 
 **Cor nunca é o único sinal.** Toda caixa de aviso, laranja, ou de erro, vermelha, tem um triângulo com "!" à esquerda do texto, na cor dele e na altura da primeira linha. É enfeite para o leitor de tela, porque o texto já diz tudo. As caixas azuis, as etiquetas e as linhas soltas de texto ficam sem ele. Na etapa 4, um conflito decidido também muda de forma na roda, e o selecionado também tem um anel.
 
-**Letras.** Rajdhani no texto, Saira Extra Condensed SemiBold nos números e Michroma no nome da janela e na versão do jogo, embutidas no executável. Número é o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
+**Letras.** Rajdhani no texto, Saira Extra Condensed SemiBold nos números e Michroma no nome da janela e na versão do jogo, embutidas no executável. Número é quantos mods estão ligados, no topo, e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
 
 **Fundo.** Um desenho próprio, feito para os protótipos. Nada é extraído do jogo.
 
@@ -63,14 +63,14 @@ Nada disso pede um pacote NuGet novo.
 | Tecla | Onde | O que faz |
 |---|---|---|
 | **Q** e **E** | Todas as telas | Aba anterior e seguinte |
-| **F5** | Todas as telas | Lê de novo |
-| **F2** | Mods, Pacotes, Perfis | Muda o nome |
+| **F5** | Todas as telas, menos a revisão da junção | Lê de novo |
+| **F2** | Mods; na etapa 3, também Pacotes e Perfis | Muda o nome |
 | **Esc** | Confirmações e revisão da junção | Agora não, ou voltar |
 | **A** e **D** | Roda | Roda anterior e seguinte |
 | Setas, **N** | Roda | Outro conflito, ou o próximo sem decisão |
 | **1** a **9** | Roda | Escolhe uma das opções |
 
-Elas só valem quando não atrapalham: num campo de texto, a letra é digitada; com uma confirmação aberta, só valem as dela; com algo em andamento, nenhuma vale. Tudo o que uma tecla faz também tem um botão.
+Elas só valem quando não atrapalham: num campo de texto, a letra é digitada, e nenhuma tecla vale; com uma confirmação aberta, só valem as dela; com algo em andamento, nenhuma vale. Tudo o que uma tecla faz também tem um botão.
 
 ## A roda
 
@@ -113,7 +113,7 @@ Vale em toda confirmação que muda a pasta do jogo: instalar, desfazer, ligar, 
 
 ## O que a etapa 1 fez
 
-A janela tem um tema só, com as cores, as letras e o fundo dos protótipos. O menu lateral, os textos e o que cada botão faz são os de antes.
+A janela tem um tema só, com as cores, as letras e o fundo dos protótipos. Nessa etapa, o menu lateral, os textos e o que cada botão faz continuaram os de antes.
 
 | Onde | O que tem |
 |---|---|
@@ -139,6 +139,24 @@ O que os protótipos não mostram, e como ficou:
 
 Rolar a lista com 144 mods, no pior caso, sem placa de vídeo, passou de 12 para 13,6 ms por quadro. O limite de uma tela de 60 Hz é 16,7 ms: antes, 95% dos quadros levavam até 15,5 ms, e agora, até 17,9. No Windows, com a placa de vídeo, isso ainda não foi medido.
 
+## O que a etapa 2 fez
+
+O menu lateral saiu. Em volta das telas há agora o topo, com as abas, a contagem e o perfil, o rodapé, com o idioma e as teclas, e a barra de título da janela. O que cada um mostra, e quando, está na [F8](F8_INTERFACE.md#em-volta-das-telas).
+
+| Onde | O que tem |
+|---|---|
+| `ShellView` | O topo e o rodapé. Quando falta largura ao lado das abas, um `ContainerQuery` tira o perfil e depois a barrinha, pelo espaço que sobra, e não pela largura da janela: num idioma com nomes mais compridos, eles saem antes |
+| `TitleBar` | A barra de título. Cada parte diz ao Windows o que é, pelo `ElementRole` do Avalonia. Para voltar à do sistema, basta tirá-la, com o `ExtendClientAreaToDecorationsHint` da `MainWindow` |
+| `MainWindow` | As teclas, num lugar só. Cada tela diz quais são as dela em `Shortcuts`, e o rodapé mostra a mesma lista |
+| `ModsStatus` | O que o topo diz, a partir da mesma leitura da tela **Perfis** |
+
+O que saiu diferente dos protótipos, e por quê:
+
+- **O rodapé tem um fundo próprio**, escuro e translúcido. Ele fica em cima da borda do planeta.
+- **Uma tecla que não vale some**, em vez de ficar apagada: sem um mod aberto, não há F2.
+- **Em Mods, só o nome do mod e os botões dele ficam parados.** Com o topo e o rodapé, sobra menos altura, e em 960 px os avisos abertos empurravam **Gerar pacote** para fora da janela. Agora o arquivo, o efeito e os avisos rolam com o resto. Outro mod abre sempre do começo.
+- **Os títulos em laranja das telas ficam** até a etapa 3, que refaz cada uma.
+
 ## Etapas
 
 Uma branch só, `feat/f11-visual`. Ao fim de cada etapa, a janela funciona inteira, as camadas 1 e 2 da [rubrica](../RUBRIC.md) passaram, este documento e o da F8 dizem o que mudou, e o usuário recebe as imagens das telas. A `main` só recebe a fase completa, para não ficar com o visual pela metade; o que entrar nela no meio do caminho é trazido para a branch no começo de cada etapa.
@@ -163,44 +181,14 @@ No fim, a camada 3: a suíte completa e um roteiro curto na janela de verdade, n
 | Os testes do tema escuro perderem o sentido sem o claro | São adaptados, não apagados: passam a conferir o tema único, também com o Windows no claro |
 | Halos e fundo pesarem na janela | Fundo em imagem pronta e halo sem desfoque ao vivo. Se a lista de 144 mods rolar pior do que hoje, o halo fica só na seleção |
 | A roda ser pior que a lista com muitos conflitos | O maior caso real tem 8. Se aparecer um que passe de 5 rodas, parar e perguntar ao usuário sobre uma lista ao lado |
-| Um botão solto no fundo, que pode ficar bloqueado, ir para a direita ou para baixo nas etapas 2 e 3 | Em cima da borda do planeta, o texto apagado dele ficaria em 3,79 para 1. Hoje os testes não medem esse caso, porque nenhum botão desses chega lá: medi-lo, ou pôr o botão num cartão |
+| Um botão solto no fundo, que pode ficar bloqueado, ir para a direita ou para baixo na etapa 3 | Em cima da borda do planeta, o texto apagado dele ficaria em 3,79 para 1. Hoje os testes não medem esse caso, porque nenhum botão desses chega lá: medi-lo, ou pôr o botão num cartão. Os do rodapé têm o fundo dele, e uma tecla que não vale some |
 | As imagens dos testes não mostrarem o que o Windows mostra | Publicar uma cópia de teste, quando o usuário pedir, ao fim das etapas 2 e 4 |
 
 ## Cenários
 
 Ficam aqui enquanto os testes não existem, porque o `DocumentationTests` só aceita na [SPEC.md](../specs/SPEC.md) um cenário que cite um teste de verdade. Cada etapa começa passando os dela para lá, junto com os testes, que no começo falham. Os nomes abaixo são os previstos.
 
-Os da etapa 1 já estão na [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo).
-
-### Etapa 2
-
-**Cenário: passar de aba pelo teclado**
-
-- Dado a tela **Mods** aberta
-- Quando o usuário aperta E e depois Q
-- Então a janela vai a **Downloads** e volta, com o mesmo mod escolhido
-- Teste: `NavigationScreenTests.Q_e_E_passam_de_aba`
-
-**Cenário: digitar não troca de aba**
-
-- Dado o campo de busca em uso, uma confirmação aberta ou algo em andamento
-- Quando o usuário aperta uma tecla de atalho
-- Então a letra vai para o campo, ou nada acontece
-- Teste: `NavigationScreenTests.As_teclas_nao_valem_onde_atrapalham`
-
-**Cenário: quantos mods estão ligados**
-
-- Dado 88 mods em pak ligados de 144, no conjunto de um perfil
-- Quando um deles é desligado
-- Então o topo passa a 87 de 144 e a "conjunto não guardado"
-- Teste: `NavigationScreenTests.O_topo_diz_quantos_estao_ligados_e_o_perfil`
-
-**Cenário: janela estreita**
-
-- Dado a janela com 960 px, em inglês ou em português
-- Quando cada tela é aberta
-- Então as seis abas aparecem inteiras, e nenhum texto sai cortado
-- Teste: `LanguageScreenTests.Nenhum_texto_sai_cortado`, que já existe e passa a cobrir o topo e o rodapé
+Os das etapas 1 e 2 já estão na [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo).
 
 ### Etapa 3
 

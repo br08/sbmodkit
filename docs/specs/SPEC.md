@@ -337,5 +337,75 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado um computador sem as letras instaladas
 - Quando a janela abre em português
-- Então ela usa as que vêm no executável, com todos os acentos: Rajdhani no texto, Michroma no nome da janela e na versão do jogo e Saira Extra Condensed SemiBold nos números. Número é o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença de cada uma está na pasta publicada
+- Então ela usa as que vêm no executável, com todos os acentos: Rajdhani no texto, Michroma no nome da janela e na versão do jogo e Saira Extra Condensed SemiBold nos números. Número é quantos mods estão ligados, no topo, e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença de cada uma está na pasta publicada
 - Teste: `ThemeTests.Cada_texto_sai_na_letra_do_lugar_dele` e `ThemeTests.As_letras_vem_na_janela_com_a_licenca`
+
+**Cenário: passar de aba pelo teclado**
+
+- Dado a tela **Mods** aberta, com um mod escolhido
+- Quando o usuário aperta E e depois Q
+- Então a janela vai a **Downloads** e volta, com o mesmo mod escolhido. Depois da última aba vem a primeira
+- Teste: `NavigationScreenTests.Q_e_E_passam_de_aba`
+
+**Cenário: digitar não troca de aba**
+
+- Dado um campo de texto em uso, uma lista aberta, uma confirmação aberta, algo em andamento ou o jogo não encontrado
+- Quando o usuário aperta Q, E, F2 ou F5
+- Então a letra vai para o campo, e nada mais acontece. Numa confirmação, Esc é o **Agora não**
+- Teste: `NavigationScreenTests.As_teclas_nao_valem_onde_atrapalham`
+
+**Cenário: as teclas da tela aberta**
+
+- Dado cada tela, e a revisão de uma junção
+- Quando o usuário aperta uma tecla que o rodapé mostra, ou clica nela
+- Então as duas fazem o mesmo: F5 lê de novo, F2 abre o nome do mod aberto, Esc volta à escolha dos mods
+- Teste: `NavigationScreenTests.O_rodape_mostra_as_teclas_da_tela_e_cada_uma_e_um_botao`
+
+**Cenário: quantos mods estão ligados**
+
+- Dado 88 mods em pak ligados de 144, no conjunto de um perfil
+- Quando um deles é desligado
+- Então o topo passa a 87 de 144 e a "conjunto não guardado". Com o mod de volta, volta a dizer o perfil; se falta um mod dele, "com diferenças"
+- Teste: `NavigationScreenTests.O_topo_diz_quantos_estao_ligados_e_o_perfil` e `NavigationScreenTests.Guardar_o_conjunto_antes_de_trocar_muda_o_perfil_do_topo`
+
+**Cenário: o topo não diz um número velho**
+
+- Dado a contagem no topo
+- Quando o usuário aperta F5, e a leitura falha ou é cancelada
+- Então a contagem some, e volta com a próxima leitura que der certo
+- Teste: `NavigationScreenTests.Uma_leitura_que_nao_termina_tira_a_contagem_do_topo`
+
+**Cenário: o topo não atrasa a troca de aba**
+
+- Dado que ler os perfis leva de um a dois segundos
+- Quando o usuário passa pelas abas, sem que nada tenha mudado
+- Então o topo não os lê de novo. Depois de uma mudança ou de F5, ele os lê uma vez
+- Teste: `NavigationScreenTests.O_topo_le_os_perfis_uma_vez_por_mudanca`
+
+**Cenário: algo pede atenção noutra tela**
+
+- Dado um pacote feito para uma versão anterior do jogo, ou uma instalação que parou no meio
+- Quando a janela abre em **Mods**
+- Então a aba da tela em que se resolve isso tem um ponto laranja, e a dica e o nome dela para o leitor de tela dizem o que é
+- Teste: `NavigationScreenTests.Um_ponto_marca_a_aba_que_pede_atencao` e `AppearanceTests.O_topo_tem_a_tela_aberta_em_branco_e_a_atencao_em_laranja`
+
+**Cenário: janela pequena**
+
+- Dado a janela com 1280 × 820 ou com 960 × 600, em inglês ou em português
+- Quando cada tela é aberta
+- Então as seis abas aparecem inteiras, e nenhum texto sai cortado. Faltando largura, some o perfil e depois a barrinha
+- Teste: `LanguageScreenTests.Nenhum_texto_sai_cortado` e `NavigationScreenTests.Em_janela_estreita_o_perfil_sai_antes_da_barrinha_e_as_abas_ficam`
+
+**Cenário: abrir outro mod**
+
+- Dado um mod aberto e rolado até o fim
+- Quando o usuário aperta F2, ou escolhe outro mod
+- Então o campo do nome aparece à vista, e o outro mod abre do começo
+- Teste: `NavigationScreenTests.Outro_mod_abre_no_comeco_e_F2_mostra_o_campo_do_nome`
+
+**Cenário: a barra de título**
+
+- Dado a janela com uma confirmação aberta
+- Quando o usuário usa a barra de título
+- Então minimizar, maximizar, restaurar e fechar funcionam, e o Windows reconhece onde se arrasta. Com arquivos sendo movidos, fechar não fecha
+- Teste: `NavigationScreenTests.A_barra_de_titulo_e_da_janela_e_fica_por_cima_de_tudo`

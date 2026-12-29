@@ -69,9 +69,11 @@ SBModKit runs on Windows. It needs four files from StellarTool 0.6.10, which are
 | **Packages** | Seeing the packages you built and the downloads you installed, undoing an installation, and rebuilding a package after a game update. |
 | **Profiles** | Saving the set of mods that is on, switching to another one and undoing the last change. |
 
+The tabs at the top switch between them, and so do the **Q** and **E** keys. The bottom of the window shows the other keys of the open screen, such as **F5** to read everything again. To their right, the top also says how many pak mods are on and which profile that is.
+
 ## Language
 
-SBModKit starts in English. To switch to Brazilian Portuguese, use the list next to the globe, at the bottom of the sidebar. The window changes at once and keeps what you have open. On the command line, `sbmod language pt-BR` does the same. Both use the same choice, and `SBMODKIT_LANGUAGE` overrides it.
+SBModKit starts in English. To switch to Brazilian Portuguese, use the list next to the globe, at the bottom of the window. The window changes at once and keeps what you have open. On the command line, `sbmod language pt-BR` does the same. Both use the same choice, and `SBMODKIT_LANGUAGE` overrides it.
 
 The names of items, enemies and skills are the game's own, in the language you choose.
 

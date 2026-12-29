@@ -4,7 +4,7 @@ Só o jogo aberto responde a estas perguntas. Cada teste diz o que instalar, o q
 
 **Antes de começar:** faça uma cópia do seu save. Nada aqui altera saves de propósito, mas vale a precaução.
 
-**Idioma:** os botões e recados citados aqui estão em português. Para vê-los assim, escolha **Português (Brasil)** no pé do menu lateral da janela, ou rode `sbmod language pt-BR`.
+**Idioma:** os botões e recados citados aqui estão em português. Para vê-los assim, escolha **Português (Brasil)** no rodapé da janela, ou rode `sbmod language pt-BR`.
 
 **Nomes dos pacotes:** os dos testes 3, 4 e 7 começam com `ZZ_`, porque foram gerados antes do resultado do teste 1. Hoje o pacote de um merge começa com `00_`, já que vale o mod que vem primeiro em ordem alfabética. Nestes testes, o nome não muda nada: depois da instalação, nenhum mod ligado traz os mesmos arquivos que eles.
 
