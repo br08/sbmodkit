@@ -337,5 +337,5 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado um computador sem as letras instaladas
 - Quando a janela abre em português
-- Então ela usa as que vêm no executável, com todos os acentos, e a licença de cada uma está na pasta publicada
-- Teste: `ThemeTests.As_letras_vem_na_janela_com_a_licenca`
+- Então ela usa as que vêm no executável, com todos os acentos: Rajdhani no texto, Michroma no nome e na versão do jogo e Saira Extra Condensed nos números. A licença de cada uma está na pasta publicada
+- Teste: `ThemeTests.Cada_texto_sai_na_letra_do_lugar_dele` e `ThemeTests.As_letras_vem_na_janela_com_a_licenca`

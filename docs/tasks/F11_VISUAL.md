@@ -30,7 +30,7 @@ As imagens mostram algumas coisas que a janela não teria como fazer, ou que atr
 
 ## As peças
 
-**Cores.** São as da folha de peças: fundo `#04070B`, azul do espaço `#0A1A2A`, seleção `#FFFFFF`, halo `#4AA3FF`, destaque `#F39A3F`, texto de apoio `#A3ADB4`, sem volta `#E86056`. Um teste mede o contraste de cada par de texto e fundo: 4,5 para 1 no texto, 3 para 1 em ícones e contornos. O contorno que conta é o do que se pode usar, como um botão ou um campo. A linha em volta de um cartão é enfeite, e o que está bloqueado não precisa de contorno.
+**Cores.** São as da folha de peças: fundo `#04070B`, azul do espaço `#0A1A2A`, seleção `#FFFFFF`, halo `#4AA3FF`, destaque `#F39A3F`, texto de apoio `#A3ADB4`, sem volta `#E86056`. Um teste mede o contraste de cada par de texto e fundo: 4,5 para 1 no texto, 3 para 1 em ícones e contornos. O contorno que conta é o do que se pode usar, como um botão, um campo ou o título de um bloco que abre e fecha. A linha em volta de um cartão é enfeite, também na lista de mods, em que o texto já diz onde clicar, e o que está bloqueado não precisa de contorno.
 
 **Cor nunca é o único sinal.** Um conflito decidido também muda de forma, o selecionado também tem um anel, e um aviso também tem o ícone.
 
@@ -109,7 +109,7 @@ A janela tem um tema só, com as cores, as letras e o fundo dos protótipos. O m
 
 | Onde | O que tem |
 |---|---|
-| `Palette.axaml` | Todas as cores e as letras, inclusive as que os controles do Avalonia leem. Nenhuma tela tem cor própria |
+| `Palette.axaml` | Todas as cores e as letras, inclusive as que os controles do Avalonia leem e a paleta que o `App.axaml` entrega ao tema deles. O `ThemeTests` acusa uma cor escrita em outro arquivo da janela |
 | `Styles.axaml` | As classes de texto, cartão, etiqueta, aviso, botão e lista |
 | `Switch.axaml` | O desenho da chave **Ligado**/**Desligado** |
 | `Assets/Background.svg` | O fundo. A janela usa o `Background.webp`, feito dele |
@@ -117,7 +117,7 @@ A janela tem um tema só, com as cores, as letras e o fundo dos protótipos. O m
 O que saiu diferente dos protótipos, e por quê:
 
 - **A borda do planeta é mais escura**, e os cartões escurecem o que está atrás. Ao rolar, um texto pode parar em cima dela, e com o brilho do protótipo o contraste caía a 1,5 para 1.
-- **O til sai na Inter.** O da Rajdhani é quase reto, e `~mods` parecia "−mods". Ele foi tirado do arquivo da letra, o que a licença dela permite.
+- **O til sai na Inter.** O da Rajdhani é quase reto, e `~mods` parecia "−mods". Ele foi tirado do arquivo da letra, o que a licença dela permite. Cada letra tem uma pasta em `Assets/Fonts`: com as três juntas, o Avalonia pegava o til e as setas de uma das outras duas.
 - **O halo é feito de anéis**, sem desfoque, e só existe no que está escolhido, marcado ou ligado e no nome do mod ou do download aberto.
 - **Um grupo desligado fica menos apagado**, com 80% da opacidade, e não 60%, para o texto dele passar no contraste.
 
