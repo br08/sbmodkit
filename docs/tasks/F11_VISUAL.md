@@ -1,6 +1,6 @@
 # F11: a interface com a cara do jogo
 
-**Situação: plano aprovado pelo usuário em 2026-12-29. Em andamento, na etapa 1.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
+**Situação: plano aprovado pelo usuário em 2026-12-29. Etapa 1 pronta; a próxima é a 2.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
 
 A janela passa a ter o visual do menu do Stellar Blade: fundo de espaço quase preto, abas no topo, seleção branca com halo azul, laranja no que merece atenção e a roda das Habilidades para decidir os conflitos de uma junção.
 
@@ -30,11 +30,11 @@ As imagens mostram algumas coisas que a janela não teria como fazer, ou que atr
 
 ## As peças
 
-**Cores.** São as da folha de peças: fundo `#04070B`, azul do espaço `#0A1A2A`, seleção `#FFFFFF`, halo `#4AA3FF`, destaque `#F39A3F`, texto de apoio `#A3ADB4`, sem volta `#E86056`. Um teste mede o contraste de cada par de texto e fundo: 4,5 para 1 no texto, 3 para 1 em ícones e contornos.
+**Cores.** São as da folha de peças: fundo `#04070B`, azul do espaço `#0A1A2A`, seleção `#FFFFFF`, halo `#4AA3FF`, destaque `#F39A3F`, texto de apoio `#A3ADB4`, sem volta `#E86056`. Um teste mede o contraste de cada par de texto e fundo: 4,5 para 1 no texto, 3 para 1 em ícones e contornos. O contorno que conta é o do que se pode usar, como um botão ou um campo. A linha em volta de um cartão é enfeite, e o que está bloqueado não precisa de contorno.
 
 **Cor nunca é o único sinal.** Um conflito decidido também muda de forma, o selecionado também tem um anel, e um aviso também tem o ícone.
 
-**Letras.** Rajdhani no texto, Saira Extra Condensed nos números e Michroma no nome e na versão do jogo, embutidas no executável. A licença delas (SIL OFL) vai junto, e a etapa 1 confere o texto de cada uma. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
+**Letras.** Rajdhani no texto, Saira Extra Condensed nos números e Michroma no nome e na versão do jogo, embutidas no executável. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
 
 **Fundo.** Um desenho próprio, feito para os protótipos. Nada é extraído do jogo.
 
@@ -103,13 +103,33 @@ Vale em toda confirmação que muda a pasta do jogo: instalar, desfazer, ligar, 
 - O jogo aberto é conferido quando o anel se completa, como hoje no clique.
 - Um leitor de tela aciona o botão direto, porque não tem como segurar.
 
+## O que a etapa 1 fez
+
+A janela tem um tema só, com as cores, as letras e o fundo dos protótipos. O menu lateral, os textos e o que cada botão faz são os de antes.
+
+| Onde | O que tem |
+|---|---|
+| `Palette.axaml` | Todas as cores e as letras, inclusive as que os controles do Avalonia leem. Nenhuma tela tem cor própria |
+| `Styles.axaml` | As classes de texto, cartão, etiqueta, aviso, botão e lista |
+| `Switch.axaml` | O desenho da chave **Ligado**/**Desligado** |
+| `Assets/Background.svg` | O fundo. A janela usa o `Background.webp`, feito dele |
+
+O que saiu diferente dos protótipos, e por quê:
+
+- **A borda do planeta é mais escura**, e os cartões escurecem o que está atrás. Ao rolar, um texto pode parar em cima dela, e com o brilho do protótipo o contraste caía a 1,5 para 1.
+- **O til sai na Inter.** O da Rajdhani é quase reto, e `~mods` parecia "−mods". Ele foi tirado do arquivo da letra, o que a licença dela permite.
+- **O halo é feito de anéis**, sem desfoque, e só existe no que está escolhido, marcado ou ligado e no nome do mod ou do download aberto.
+- **Um grupo desligado fica menos apagado**, com 80% da opacidade, e não 60%, para o texto dele passar no contraste.
+
+Rolar a lista com 144 mods, no pior caso, sem placa de vídeo, passou de 12 para 13,6 ms por quadro. O limite de uma tela de 60 Hz é 16,7 ms: antes, 95% dos quadros levavam até 15,5 ms, e agora, até 17,6. No Windows, com a placa de vídeo, isso ainda não foi medido.
+
 ## Etapas
 
 Uma branch só, `feat/f11-visual`. Ao fim de cada etapa, a janela funciona inteira, as camadas 1 e 2 da [rubrica](../RUBRIC.md) passaram, este documento e o da F8 dizem o que mudou, e o usuário recebe as imagens das telas. A `main` só recebe a fase completa, para não ficar com o visual pela metade; o que entrar nela no meio do caminho é trazido para a branch no começo de cada etapa.
 
 | Etapa | O que entra | Pronta quando |
 |---|---|---|
-| 1. Tema | Cores, letras, fundo e estilos em `App.axaml` e `Styles.axaml`; sai o tema claro | O contraste passa, e todas as telas de hoje aparecem no visual novo |
+| 1. Tema (pronta) | Cores, letras, fundo e estilos; sai o tema claro | O contraste passa, e todas as telas de hoje aparecem no visual novo |
 | 2. Estrutura | Abas, contagem, perfil, rodapé, teclas e barra de título | Tudo se alcança pelo topo e pelo teclado, em 1280 e em 960 px |
 | 3. Dia a dia | Mods, Scripts e plugins, Downloads, Arquivos em Comum, Pacotes e Perfis | Cada tela faz tudo o que fazia, e os textos não saem cortados |
 | 4. Juntar Mods | O diagrama, a roda e `moves.yaml` | Os três casos reais abaixo se resolvem só com o teclado e só com o mouse |
@@ -133,28 +153,7 @@ No fim, a camada 3: a suíte completa e um roteiro curto na janela de verdade, n
 
 Ficam aqui enquanto os testes não existem, porque o `DocumentationTests` só aceita na [SPEC.md](../specs/SPEC.md) um cenário que cite um teste de verdade. Cada etapa começa passando os dela para lá, junto com os testes, que no começo falham. Os nomes abaixo são os previstos.
 
-### Etapa 1
-
-**Cenário: um tema só**
-
-- Dado o Windows no tema claro
-- Quando a janela abre
-- Então todas as telas aparecem no tema escuro
-- Teste: `ThemeTests.O_tema_e_sempre_o_escuro`
-
-**Cenário: dá para ler tudo**
-
-- Dado cada par de texto e fundo da interface
-- Quando o contraste é medido
-- Então nenhum fica abaixo de 4,5 para 1, nem de 3 para 1 em ícones e contornos
-- Teste: `ThemeTests.Todo_texto_tem_contraste_com_o_fundo`
-
-**Cenário: letras embutidas**
-
-- Dado um computador sem as letras instaladas
-- Quando a janela abre em português
-- Então ela usa as que vêm no executável, com todos os acentos, e a licença de cada uma está na pasta publicada
-- Teste: `ThemeTests.As_letras_vem_na_janela_com_a_licenca`
+Os da etapa 1 já estão na [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo).
 
 ### Etapa 2
 

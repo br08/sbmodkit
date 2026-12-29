@@ -59,6 +59,8 @@ Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas 
 - **Mandar o usuário fazer algo que ninguém experimentou.** Quando a escolha do idioma não era guardada, a janela dizia "escolha de novo". O idioma já estava em uso, e escolher o mesmo na lista não faz nada. *Hoje:* ela manda escolher na próxima vez que for aberta, e o teste segue o conselho até a escolha ficar guardada. (`LanguageScreenTests`, [F10](tasks/F10_IDIOMAS.md))
 - **Escrever o `--json` na codificação do console do Windows.** Caracteres viravam `??`. *Hoje:* o que não é ASCII sai como `\uXXXX`. (`d9fb612`)
 - **Conferir as telas só na largura em que a janela abre.** Com 960 px, que ela aceita, os botões de Mods e Downloads saíam cortados ou deixavam uma letra por linha para o nome do mod. *Hoje:* eles passam para baixo do nome, e o teste usa as duas larguras. (`LanguageScreenTests`)
+- **Pôr o fundo da janela num `ImageBrush`.** Ele refaz a imagem inteira a cada quadro, e a rolagem ficava pesada. *Hoje:* o fundo é uma `Image` atrás de tudo, que só redesenha o pedaço que mudou, com a interpolação mais simples (`LowQuality`). Só essa última troca levou o teste numa janela alta de 31 para 9 s. ([F11](tasks/F11_VISUAL.md))
+- **Dar um halo a um controle só com `BoxShadow`.** Os controles com modelo do Avalonia recortam o que sai deles, e o halo some sem nenhum aviso. *Hoje:* os que têm halo levam `ClipToBounds="False"`. ([F11](tasks/F11_VISUAL.md))
 
 ## Testes
 

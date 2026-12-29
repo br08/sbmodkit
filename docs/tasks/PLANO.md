@@ -346,7 +346,7 @@ Cada fase só termina quando os critérios de aceite passam.
 - **Plano aprovado pelo usuário em 2026-12-29.** Em andamento, uma etapa por vez.
 - Spec: os cenários de [F11_VISUAL.md](F11_VISUAL.md#cenários), que passam à [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo) junto com os testes, no começo de cada etapa. O desenho está no mesmo documento.
 - Limites: só a aparência e a navegação. O merge, a edição de assets e o que se grava na pasta do jogo não mudam. Nenhum pacote NuGet novo, e nada extraído do jogo. A `main` só recebe a fase completa.
-- [ ] 1. Tema: um só, o escuro, com as cores, as letras e o fundo. Verificação: camadas 1 e 2, e as imagens de todas as telas
+- [x] 1. Tema: um só, o escuro, com as cores, as letras e o fundo. Verificação: camadas 1 e 2, e as imagens de todas as telas
 - [ ] 2. Estrutura: abas no topo, contagem, perfil, teclas e barra de título. Verificação: a mesma, em 1280 e em 960 px
 - [ ] 3. Telas do dia a dia, com o teclado de **Scripts e plugins**. Verificação: a mesma, e nenhuma função de hoje a menos
 - [ ] 4. Juntar Mods: o diagrama, a roda e o nome dos golpes. Verificação: a mesma, com os três casos reais do documento

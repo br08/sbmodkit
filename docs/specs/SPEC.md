@@ -318,3 +318,24 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Imagens, letras ou sons extraídos do jogo.
 - Uso com controle.
 - Uma lista de conflitos ao lado da roda.
+
+**Cenário: um tema só**
+
+- Dado o Windows no tema claro
+- Quando a janela abre
+- Então todas as telas aparecem no tema escuro
+- Teste: `ThemeTests.O_tema_e_sempre_o_escuro`
+
+**Cenário: dá para ler tudo**
+
+- Dado cada par de texto e fundo da interface
+- Quando o contraste é medido
+- Então nenhum fica abaixo de 4,5 para 1, nem de 3 para 1 em ícones e contornos
+- Teste: `ThemeTests.Todo_texto_tem_contraste_com_o_fundo`
+
+**Cenário: letras embutidas**
+
+- Dado um computador sem as letras instaladas
+- Quando a janela abre em português
+- Então ela usa as que vêm no executável, com todos os acentos, e a licença de cada uma está na pasta publicada
+- Teste: `ThemeTests.As_letras_vem_na_janela_com_a_licenca`

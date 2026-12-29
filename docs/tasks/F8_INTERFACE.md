@@ -28,6 +28,8 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 
 ## As telas
 
+A janela é sempre escura, mesmo com o Windows no tema claro, com o visual do menu do jogo ([F11_VISUAL.md](F11_VISUAL.md)). O que está escolhido fica branco, com um halo azul; o laranja marca o que pede atenção e o valor novo de uma mudança. As letras vêm no executável, e as licenças delas, na pasta `licenses`.
+
 A janela abre com 1280 px de largura e aceita até 960. Quando falta espaço ao lado de um nome, os botões passam para baixo dele, por um `ContainerQuery` no layout da tela. O `LanguageScreenTests` confere as duas larguras: nenhum texto sai cortado nem com uma palavra quebrada no meio.
 
 ### Mods
@@ -143,7 +145,8 @@ A janela e o `sbmod` usam as mesmas pastas, também quando ele roda no WSL: lá,
 ## Como foi testado
 
 - **Modelos das telas:** busca e filtros sem perder o mod aberto, o que sai junto ao desligar um grupo, o pedido de edição que vai para o workspace, as decisões de um merge (inclusive valor digitado e refazer a comparação), a confirmação de instalação e de desfazer, erros e cancelamento. Tudo com um kit falso, sem o jogo.
-- **Telas desenhadas:** o Avalonia.Headless desenha cada tela com Skia, sem abrir janela. Os testes clicam como o mouse, conferem que nenhum binding falha e salvam uma imagem de cada tela, no tema claro e no escuro. Foi assim que apareceram dois defeitos: o estilo que esconde as telas inativas valia também para as listas de dentro delas, e o Avalonia apagava o `_` de nomes como `ESE-Shield_P` em botões e caixas de marcar.
+- **Telas desenhadas:** o Avalonia.Headless desenha cada tela com Skia, sem abrir janela. Os testes clicam como o mouse, conferem que nenhum binding falha e salvam uma imagem de cada tela. Foi assim que apareceram dois defeitos: o estilo que esconde as telas inativas valia também para as listas de dentro delas, e o Avalonia apagava o `_` de nomes como `ESE-Shield_P` em botões e caixas de marcar.
+- **Contraste:** em cada tela e em cada confirmação, os testes comparam a cor de cada texto, ícone e contorno com o que foi desenhado atrás dele. Cada tipo de controle também é medido com o mouse em cima, apertado, em foco e bloqueado. Os testes rodam como se o Windows estivesse no tema claro, e conferem que a janela continua escura.
 - **Com o jogo de verdade:** um teste de integração percorre as telas com os mods instalados, desliga a troca de traje do All-in-One, gera o pacote, para na confirmação e desiste, sem instalar nem salvar nada. A confirmação lista o All-in-One saindo e o ESE-Shield e o Modified Execution Damage como mods que continuariam disputando arquivos com o pacote. Outro abre a tela **Downloads** com a pasta de verdade, escolhe um mod de tabelas que não está instalado e o compara com o jogo, de dentro do arquivo.
 - **No Windows:** a janela de verdade e o que depende do sistema, como escolher arquivos e abrir pastas, foram conferidos nos testes 5, 9, 10 e 12 do [roteiro](../TESTES_NO_JOGO.md).
 
