@@ -109,19 +109,20 @@ A janela tem um tema só, com as cores, as letras e o fundo dos protótipos. O m
 
 | Onde | O que tem |
 |---|---|
-| `Palette.axaml` | Todas as cores e as letras, inclusive as que os controles do Avalonia leem e a paleta que o `App.axaml` entrega ao tema deles. O `ThemeTests` acusa uma cor escrita em outro arquivo da janela |
+| `Palette.axaml` | Todas as cores e as letras, inclusive as que os controles do Avalonia leem e a paleta que o `App.axaml` entrega ao tema deles. O `ThemeTests` acusa uma cor ou uma letra escrita em outro arquivo da janela |
 | `Styles.axaml` | As classes de texto, cartão, etiqueta, caixa de recado, botão e lista. O triângulo faz parte do desenho das caixas de aviso e de erro, e nenhuma tela precisa pedi-lo |
 | `Switch.axaml` | O desenho da chave **Ligado**/**Desligado** |
 | `Assets/Background.svg` | O fundo. A janela usa o `Background.webp`, feito dele |
 
 O que saiu diferente dos protótipos, e por quê:
 
-- **A borda do planeta é mais escura**, e os cartões escurecem o que está atrás. Ao rolar, um texto pode parar em cima dela, e com o brilho do protótipo o contraste caía a 1,5 para 1.
+- **A borda do planeta é mais escura**, e os cartões escurecem o que está atrás. Ao rolar, um texto pode parar em cima dela, e com o brilho do protótipo o contraste caía a 1,5 para 1. O tom foi escolhido para a janela em 4K, em que ela fica mais clara.
 - **O til sai na Inter.** O da Rajdhani é quase reto, e `~mods` parecia "−mods". Ele foi tirado do arquivo da letra, o que a licença dela permite. Cada letra tem uma pasta em `Assets/Fonts`: com as três juntas, o Avalonia pegava o til e as setas de uma das outras duas.
 - **O halo é feito de anéis**, sem desfoque, e só existe em quatro lugares: no item escolhido das listas de mods e de downloads, na caixa marcada, na chave ligada e no nome do mod ou do download aberto.
-- **Um grupo desligado fica menos apagado**, com 80% da opacidade, e não 60%, para o texto dele passar no contraste.
+- **Num grupo desligado, só o que está escrito fica mais apagado**, na cor do texto de apoio, e a chave aparece desligada. O cartão, os botões e os campos ficam iguais aos de um ligado. Antes, o grupo inteiro ficava mais transparente: a borda do planeta aparecia mais atrás dele, e o texto não passava no contraste.
+- **Os títulos em laranja têm a suavização em tons da própria cor.** A de sempre, que usa os três pontos de cor da tela, deixava franjas verdes e vermelhas nos traços finos. O resto do texto continua com ela.
 
-Rolar a lista com 144 mods, no pior caso, sem placa de vídeo, passou de 12 para 13,6 ms por quadro. O limite de uma tela de 60 Hz é 16,7 ms: antes, 95% dos quadros levavam até 15,5 ms, e agora, até 17,6. No Windows, com a placa de vídeo, isso ainda não foi medido.
+Rolar a lista com 144 mods, no pior caso, sem placa de vídeo, passou de 12 para 13,6 ms por quadro. O limite de uma tela de 60 Hz é 16,7 ms: antes, 95% dos quadros levavam até 15,5 ms, e agora, até 17,9. No Windows, com a placa de vídeo, isso ainda não foi medido.
 
 ## Etapas
 

@@ -331,7 +331,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Dado cada par de texto e fundo da interface
 - Quando o contraste é medido
 - Então nenhum fica abaixo de 4,5 para 1, nem de 3 para 1 em ícones e contornos
-- Teste: `ThemeTests.Todo_texto_tem_contraste_com_o_fundo`
+- Teste: `ThemeTests.Todo_texto_tem_contraste_com_o_fundo` e `ThemeTests.Todo_texto_tem_contraste_em_qualquer_posicao_da_rolagem`
 
 **Cenário: letras embutidas**
 
