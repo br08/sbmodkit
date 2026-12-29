@@ -343,7 +343,7 @@ Cada fase só termina quando os critérios de aceite passam.
 - Medida: 5 tentativas e cerca de 6 horas, em 28 e 29/12/2026. O revisor reprovou os itens 2.1, 2.6 e 2.12 na 1ª e o 2.1 na 2ª, e aprovou a 3ª. Um ajuste depois dela foi reprovado em 2.1, 2.5 e 2.6, e a 5ª passou. A suíte com o jogo passou de primeira: 1258 de 1258, nenhum pulado. Nada aqui depende do jogo aberto, e por isso não há roteiro
 
 ### F11 — A interface com a cara do jogo
-- **Plano à espera da aprovação do usuário.** Nenhum código antes dela.
+- **Plano aprovado pelo usuário em 2026-12-29.** Em andamento, uma etapa por vez.
 - Spec: os cenários de [F11_VISUAL.md](F11_VISUAL.md#cenários), que passam à [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo) junto com os testes, no começo de cada etapa. O desenho está no mesmo documento.
 - Limites: só a aparência e a navegação. O merge, a edição de assets e o que se grava na pasta do jogo não mudam. Nenhum pacote NuGet novo, e nada extraído do jogo. A `main` só recebe a fase completa.
 - [ ] 1. Tema: um só, o escuro, com as cores, as letras e o fundo. Verificação: camadas 1 e 2, e as imagens de todas as telas

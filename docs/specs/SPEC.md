@@ -305,7 +305,7 @@ Escreva cada cenário junto com o teste dele, que no começo falha. O `Documenta
 
 ### A interface com a cara do jogo
 
-À espera da aprovação do usuário. As regras, as etapas e os cenários estão em [F11_VISUAL.md](../tasks/F11_VISUAL.md). Os cenários só vêm para cá com os testes deles, etapa por etapa.
+Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os cenários estão em [F11_VISUAL.md](../tasks/F11_VISUAL.md). Os cenários só vêm para cá com os testes deles, etapa por etapa.
 
 **Problema.** A janela funciona, mas parece um programa de escritório ao lado do jogo. E decidir os conflitos de uma junção é percorrer uma lista de endereços técnicos, sem ver quantos faltam em cada tabela nem de que golpe cada um trata.
 
