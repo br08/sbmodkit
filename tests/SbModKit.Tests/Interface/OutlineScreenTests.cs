@@ -1,10 +1,13 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using SbModKit.App.ViewModels;
 using SbModKit.App.Views;
 using SbModKit.Core.Domain;
+using SbModKit.Knowledge.Grouping;
 
 namespace SbModKit.Tests.Interface;
 
@@ -82,5 +85,42 @@ public class OutlineScreenTests
         Assert.Equal("Valor", group.Changes[2].Outline.Rows[1].Node.Key);
         screen.Save("mods-arvore");
         screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>O laranja diz que o valor é novo, e a letra dos números, que é um número. Uma coisa não depende da outra.</summary>
+    [AvaloniaFact]
+    public async Task So_o_valor_novo_sai_em_laranja_e_so_os_numeros_na_letra_deles()
+    {
+        var kit = new FakeKit();
+        var mod = Samples.Mod("AiO_P", Samples.Skills);
+        kit.Mods.Add(mod);
+        kit.Diffs[mod.Id] = Samples.Diff(mod, new ChangeGroup
+        {
+            Title = "Dano das execuções",
+            Changes = [Samples.Set(Samples.Skills, "P_Eve_Execution", "Damage", 100, 150)],
+            Explanation =
+            [
+                new OutlineNode { Key = "intensidade", Before = "100", Value = "150" },
+                new OutlineNode { Key = "reação", Before = "nenhuma", Value = "queda" },
+                new OutlineNode { Key = "duração", Value = "2.5" },
+                new OutlineNode { Key = "alvo", Value = "inimigo" },
+            ],
+        });
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var mods = (ModsViewModel)shell.Page!;
+        mods.Selected = mods.Items.Single();
+        await Task.Yield();
+        screen.Pump();
+
+        screen.Click(screen.Find<ToggleButton>(t => t is not ToggleSwitch && AutomationProperties.GetName(t) == "Dano das execuções"));
+
+        var (changed, same) = (ColorOf("HighlightBrush"), ColorOf("TextBrush"));
+        var values = screen.All<SelectableTextBlock>(t => t.DataContext is OutlineRow).Select(t => Screen.Drawn(t).Last()).Select(run => (run.Text, run.Font, run.Color));
+        Assert.Equal([("150", "Saira ExtraCondensed", changed), ("queda", "Rajdhani", changed), ("2.5", "Saira ExtraCondensed", same), ("inimigo", "Rajdhani", same)], values);
+        screen.AssertNoBindingErrors();
+
+        static Color ColorOf(string brush) => ((ISolidColorBrush)Application.Current!.FindResource(brush)!).Color;
     }
 }

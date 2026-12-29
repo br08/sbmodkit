@@ -26,9 +26,6 @@ internal static class Contrast
     /// <summary>O lado do quadrado em que o fundo é medido. Uma estrela de um ponto não esconde uma letra; uma faixa clara, sim.</summary>
     private const int Block = 8;
 
-    /// <summary>As partes que desenham o contorno de cada controle.</summary>
-    private static readonly string[] Outlines = ["PART_ContentPresenter", "PART_BorderElement", "NormalRectangle", "OuterEllipse", "CheckOuterEllipse", "Background", "SwitchTrack", "SwitchKnob"];
-
     /// <summary>O que fica abaixo do mínimo dentro de <paramref name="root"/>, com o texto, a medida e as cores.</summary>
     public static (int Seen, IReadOnlyList<string> Problems) Measure(Visual root)
     {
@@ -95,16 +92,20 @@ internal static class Contrast
             : throw new InvalidOperationException($"{name} não tem uma cor só: {brush}");
     }
 
-    /// <summary>Um botão só com um ícone ou uma seta não tem contorno: o que se vê é o ícone. O que está bloqueado não precisa de um.</summary>
+    /// <summary>
+    /// Tudo o que desenha uma borda num botão, num campo ou numa lista que abre, seja qual for o nome da parte: de uma lista de
+    /// nomes, já faltou um. Um botão só com um ícone ou uma seta não tem contorno: o que se vê é o ícone. O que está bloqueado não
+    /// precisa de um.
+    /// </summary>
     private static bool HasOutline(Control control)
     {
-        if (control.TemplatedParent is not (Button or TextBox or ComboBox) || control.Name is null || !Outlines.Contains(control.Name) || !control.IsEffectivelyEnabled || control.Opacity == 0) return false;
+        if (control.TemplatedParent is not (Button or TextBox or ComboBox) || !control.IsEffectivelyEnabled || control.Opacity == 0) return false;
         return control switch
         {
             Border { Name: "SwitchTrack" or "SwitchKnob" } part => IsSeen(part.Background),
             Border border => border.BorderThickness != default && IsSeen(border.BorderBrush),
             ContentPresenter presenter => presenter.BorderThickness != default && IsSeen(presenter.BorderBrush),
-            Shape shape => IsSeen(shape.Stroke) || IsSeen(shape.Fill),
+            Shape shape and not Avalonia.Controls.Shapes.Path => IsSeen(shape.Stroke) || IsSeen(shape.Fill),
             _ => false,
         };
 

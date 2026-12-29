@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Logging;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -89,6 +92,26 @@ internal sealed class Screen : IDisposable
 
     public IEnumerable<T> All<T>(Func<T, bool>? where = null)
         where T : Control => Window.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible && (where?.Invoke(c) ?? true));
+
+    /// <summary>
+    /// Os trechos de um texto como saem na tela: onde cada um começa, a cor e a letra usada de fato, que não é a pedida se ela não
+    /// existe ou não tem o sinal.
+    /// </summary>
+    public static IEnumerable<(int Start, string Text, string Font, Color Color)> Drawn(Control text)
+    {
+        foreach (var line in (text is TextPresenter field ? field.TextLayout : ((TextBlock)text).TextLayout).TextLines)
+        {
+            var start = line.FirstTextSourceIndex;
+            foreach (var run in line.TextRuns)
+            {
+                if (run is ShapedTextRun shaped) yield return (start, shaped.Text.ToString(), FontOf(shaped.GlyphRun.GlyphTypeface), ((ISolidColorBrush)shaped.Properties.ForegroundBrush!).Color);
+                start += run.Length;
+            }
+        }
+    }
+
+    /// <summary>O nome da letra, sem o peso, que algumas põem junto.</summary>
+    public static string FontOf(GlyphTypeface typeface) => typeface.TypographicFamilyName is { Length: > 0 } name ? name : typeface.FamilyName;
 
     public Button Button(string text) => Find<Button>(b => b.Content is string content && content == text);
 

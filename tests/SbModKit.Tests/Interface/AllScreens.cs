@@ -246,6 +246,10 @@ public abstract class AllScreens : IDisposable
         gate.SetResult();
         await busy;
 
+        Shell.StartError = "MOTIVO";
+        Look("a tela de quando o jogo não abre");
+        Shell.StartError = null;
+
         Assert.True(seen > 1000, $"Só {seen} textos foram vistos.");
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
 

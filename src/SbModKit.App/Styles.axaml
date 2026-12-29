@@ -107,13 +107,13 @@
     <Setter Property="BorderBrush" Value="{DynamicResource WarnLineBrush}" />
   </Style>
   <Style Selector="Border.tag.attention TextBlock">
-    <Setter Property="Foreground" Value="#FFC48C" />
+    <Setter Property="Foreground" Value="{DynamicResource WarnTagTextBrush}" />
   </Style>
   <Style Selector="Border.tag.off">
-    <Setter Property="BorderBrush" Value="#38FFFFFF" />
+    <Setter Property="BorderBrush" Value="{DynamicResource OffTagLineBrush}" />
   </Style>
   <Style Selector="Border.tag.off TextBlock">
-    <Setter Property="Foreground" Value="#AAB4BC" />
+    <Setter Property="Foreground" Value="{DynamicResource OffTagTextBrush}" />
   </Style>
 
   <Style Selector="Border.warning">
@@ -231,7 +231,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource SelectedBrush}" />
   </Style>
   <Style Selector="ListBox.nav > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="#1FFFFFFF" />
+    <Setter Property="Background" Value="{DynamicResource SelectedPageBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
   </Style>
 
@@ -266,25 +266,25 @@
     <Setter Property="Foreground" Value="{DynamicResource SelectedMutedBrush}" />
   </Style>
   <Style Selector="ListBox.mods > ListBoxItem:selected TextBlock.warn">
-    <Setter Property="Foreground" Value="#8F4A08" />
+    <Setter Property="Foreground" Value="{DynamicResource SelectedWarnTextBrush}" />
   </Style>
   <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag">
-    <Setter Property="BorderBrush" Value="#8C2C5F96" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SelectedTagLineBrush}" />
   </Style>
   <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag TextBlock">
-    <Setter Property="Foreground" Value="#2C5F96" />
+    <Setter Property="Foreground" Value="{DynamicResource SelectedTagTextBrush}" />
   </Style>
   <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag.attention">
-    <Setter Property="BorderBrush" Value="#99BE6414" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SelectedWarnTagLineBrush}" />
   </Style>
   <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag.attention TextBlock">
-    <Setter Property="Foreground" Value="#A4560B" />
+    <Setter Property="Foreground" Value="{DynamicResource SelectedWarnTagTextBrush}" />
   </Style>
   <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag.off">
-    <Setter Property="BorderBrush" Value="#6628323C" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SelectedOffTagLineBrush}" />
   </Style>
   <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag.off TextBlock">
-    <Setter Property="Foreground" Value="#56616A" />
+    <Setter Property="Foreground" Value="{DynamicResource SelectedOffTagTextBrush}" />
   </Style>
 
   <!-- As abas de uma lista estreita: cada uma com a largura do nome, para caberem numa linha só. -->

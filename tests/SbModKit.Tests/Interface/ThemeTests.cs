@@ -1,5 +1,9 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -10,13 +14,17 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using SbModKit.App.Views;
 using SbModKit.Tests.Localization;
+using SbModKit.Tests.Support;
 
 namespace SbModKit.Tests.Interface;
 
 /// <summary>A aparência da janela: um tema só, o que dá para ler nele e as letras que vêm com ele.</summary>
 [Collection(LanguageCollection.Name)]
-public sealed class ThemeTests : AllScreens
+public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
 {
+    /// <summary>As letras do texto, do nome e da versão do jogo, e dos números, com o nome que cada arquivo dá à sua.</summary>
+    private const string Letters = "Rajdhani", Names = "Michroma", Numbers = "Saira ExtraCondensed";
+
     /// <summary>Os estados de um controle, com as marcas que o Avalonia põe nele em cada um.</summary>
     public static TheoryData<string, string[]> States => new()
     {
@@ -129,6 +137,73 @@ public sealed class ThemeTests : AllScreens
         }
     }
 
+    /// <summary>
+    /// A letra com que cada texto sai de fato, em todas as telas. Se um controle não pedisse a do tema, ele sairia na Inter, que
+    /// também vem no executável, e o teste das letras, embaixo, não veria.
+    /// </summary>
+    [AvaloniaFact(Timeout = 120000)]
+    public async Task Cada_texto_sai_na_letra_do_lugar_dele()
+    {
+        File.WriteAllText(SettingsFile, """{ "language": "pt-BR" }""");
+        await FillAsync();
+        await OpenAsync(LanguageCollection.All);
+        var seen = new HashSet<(string Place, string Font)>();
+
+        await VisitAllAsync(FindWrong);
+        // Os itens de uma lista que abre só existem com ela aberta.
+        Screen.Find<ComboBox>().IsDropDownOpen = true;
+        Screen.Pump();
+        Assert.Empty(FindWrong());
+
+        // Cada lugar foi visto, para o teste não passar por não ter olhado.
+        HashSet<string> places = [nameof(Button), nameof(ToggleButton), nameof(CheckBox), nameof(RadioButton), nameof(ToggleSwitch), nameof(TextBox), nameof(ComboBox), nameof(ComboBoxItem), nameof(ListBoxItem), nameof(TabStripItem), nameof(Expander)];
+        places.ExceptWith(seen.Where(s => s.Font == Letters).Select(s => s.Place));
+        Assert.Empty(places);
+        Assert.All([("SBModKit", Names), (Shell.GameText, Names), ("150", Numbers), ("~", "Inter")], s => Assert.Contains(s, seen));
+
+        List<string> FindWrong()
+        {
+            var wrong = new List<string>();
+            foreach (var control in Screen.All<Control>(c => c is TextBlock or TextPresenter))
+            {
+                foreach (var run in Screen.Drawn(control))
+                {
+                    var (place, wanted) = control.Classes.Contains("name") ? (((TextBlock)control).Text!, Names) : IsNumber(control, run.Start) ? (run.Text, Numbers) : (OwnerOf(control), Letters);
+                    // Só o sinal que a letra não tem pode sair noutra: na Inter, que também vem no executável.
+                    var isStandIn = run.Font == "Inter" && run.Text.All(c => char.IsWhiteSpace(c) || !Has(wanted, c));
+                    seen.Add((isStandIn ? run.Text : place, run.Font));
+                    if (run.Font != wanted && !isStandIn) wrong.Add($"\"{run.Text}\", em {place}, saiu em {run.Font}");
+                }
+            }
+            return wrong;
+        }
+
+        // O texto de um campo, por exemplo, fica numa rolagem que é parte do campo.
+        static string OwnerOf(Control text)
+        {
+            var owner = text.FindAncestorOfType<TemplatedControl>()!;
+            while (owner.TemplatedParent is TemplatedControl whole) owner = whole;
+            return owner.GetType().Name;
+        }
+
+        // A árvore marca os trechos que são números.
+        static bool IsNumber(Control control, int start)
+        {
+            foreach (var part in (control as TextBlock)?.Inlines?.OfType<Run>() ?? [])
+            {
+                if (start < part.Text?.Length) return part.Classes.Contains("number");
+                start -= part.Text?.Length ?? 0;
+            }
+            return false;
+        }
+
+        static bool Has(string font, char sign)
+        {
+            Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface($"avares://SbModKit/Assets/Fonts/{font.Replace(" ", "")}#{font}"), out var typeface));
+            return typeface.CharacterToGlyphMap.ContainsGlyph(sign);
+        }
+    }
+
     /// <summary>A letra pedida é a que vem no executável, tem tudo o que os textos usam, e a licença dela vai junto na pasta.</summary>
     [AvaloniaTheory]
     [InlineData("TextFont", FontWeight.Light, "Rajdhani", "Copyright (c) 2014, Indian Type Foundry")]
@@ -141,7 +216,7 @@ public sealed class ThemeTests : AllScreens
     {
         var font = Assert.IsType<FontFamily>(Application.Current!.FindResource(resource));
         Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface(font, weight: weight), out var typeface));
-        Assert.Equal((family, weight), (typeface.TypographicFamilyName is { Length: > 0 } name ? name : typeface.FamilyName, typeface.Weight));
+        Assert.Equal((family, weight), (Screen.FontOf(typeface), typeface.Weight));
 
         const string accents = "áàâãçéêíóôõúüÁÀÂÃÇÉÊÍÓÔÕÚÜ";
         Assert.Equal("", Missing(typeface, accents));
@@ -160,6 +235,30 @@ public sealed class ThemeTests : AllScreens
 
         static string Missing(GlyphTypeface typeface, IEnumerable<char> used) => string.Concat(used.Where(c => !typeface.CharacterToGlyphMap.ContainsGlyph(c)).Order());
     }
+
+    /// <summary>Uma cor escrita em outro lugar não mudaria junto com as da paleta, e nada diria que ela existe.</summary>
+    [Fact]
+    public void Toda_cor_fica_na_paleta()
+    {
+        var folder = Path.Combine(fixture.RepositoryRoot, "src", "SbModKit.App");
+        Assert.SkipUnless(Directory.Exists(folder), "O código da janela não está junto dos testes.");
+        var colors = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Where(f => Path.GetExtension(f) is ".axaml" or ".cs" && Path.GetRelativePath(folder, f).Split(Path.DirectorySeparatorChar)[0] is not ("bin" or "obj"))
+            .SelectMany(f => ColorsIn(f).Select(c => (File: Path.GetFileName(f), Color: c))).ToList();
+
+        Assert.True(colors.Count(c => c.File == "Palette.axaml") > 50, "As cores da paleta não foram achadas.");
+        var loose = colors.Where(c => c.File != "Palette.axaml").Select(c => $"{c.File}: {c.Color}").ToList();
+        Assert.True(loose.Count == 0, string.Join('\n', loose));
+
+        // Num layout, qualquer valor que o Avalonia leria como cor: "#FFC48C", "Red" ou a de uma sombra.
+        static IEnumerable<string> ColorsIn(string file) => Path.GetExtension(file) == ".cs"
+            ? ColorInCode().Matches(File.ReadAllText(file)).Select(m => m.Value)
+            : XDocument.Load(file).Descendants().SelectMany(e => e.Attributes().Select(a => a.Value).Concat(e.Nodes().OfType<XText>().Select(t => t.Value)))
+                .SelectMany(v => v.Split([' ', ',', '\n'], StringSplitOptions.RemoveEmptyEntries)).Where(v => v != "Transparent" && Color.TryParse(v, out _));
+    }
+
+    [GeneratedRegex(@"\bColor\.(From|Parse|TryParse)\w*|\b(Colors|Brushes)\.(?!Transparent\b)\w+|""#[0-9A-Fa-f]{3,8}""")]
+    private static partial Regex ColorInCode();
 
     /// <summary>Cada tipo de controle e de texto que as telas usam, com as classes delas.</summary>
     private static StackPanel Pieces()

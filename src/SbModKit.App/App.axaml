@@ -26,12 +26,8 @@
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <!-- Um tema só. O que os controles do Fluent não pegam daqui está em Palette.axaml. -->
-        <ColorPaletteResources x:Key="Dark" Accent="#4AA3FF" RegionColor="#04070B" ErrorText="#FFC0B8"
-                               BaseHigh="#E8EDF0" BaseMediumHigh="#C9D1D6" BaseMedium="#A3ADB4" BaseMediumLow="#98A2AA" BaseLow="#33FFFFFF"
-                               AltHigh="#04070B" AltMediumHigh="#CC04070B" AltMedium="#9904070B" AltMediumLow="#6604070B" AltLow="#3304070B"
-                               ChromeHigh="#6D7880" ChromeMedium="#0B131C" ChromeMediumLow="#0B131C" ChromeLow="#070C12"
-                               ListLow="#14FFFFFF" ListMedium="#24FFFFFF" />
+        <!-- Um tema só. -->
+        <StaticResource x:Key="Dark" ResourceKey="FluentPalette" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://SbModKit/Styles.axaml" />

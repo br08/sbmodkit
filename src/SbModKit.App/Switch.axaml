@@ -33,13 +33,13 @@
     </Setter>
 
     <Style Selector="^ /template/ Border#SwitchTrack">
-      <Setter Property="Background" Value="#89949B" />
+      <Setter Property="Background" Value="{DynamicResource SwitchTrackBrush}" />
     </Style>
     <Style Selector="^ /template/ Border#SwitchKnob">
-      <Setter Property="Background" Value="#A3ADB4" />
+      <Setter Property="Background" Value="{DynamicResource SwitchKnobBrush}" />
     </Style>
     <Style Selector="^:pointerover /template/ Border#SwitchKnob">
-      <Setter Property="Background" Value="#E8EDF0" />
+      <Setter Property="Background" Value="{DynamicResource SwitchKnobOverBrush}" />
     </Style>
     <Style Selector="^:checked">
       <Style Selector="^ /template/ Border#SwitchTrack">
@@ -59,7 +59,7 @@
     <Style Selector="^:disabled">
       <Setter Property="Foreground" Value="{DynamicResource OffTextBrush}" />
       <Style Selector="^ /template/ Border#SwitchTrack, ^ /template/ Border#SwitchKnob">
-        <Setter Property="Background" Value="#59636C" />
+        <Setter Property="Background" Value="{DynamicResource SwitchDisabledBrush}" />
         <Setter Property="BoxShadow" Value="none" />
       </Style>
     </Style>

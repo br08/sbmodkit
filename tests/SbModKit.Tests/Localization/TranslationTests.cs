@@ -262,6 +262,6 @@ public sealed partial class TranslationTests(GameFixture fixture)
     private static partial Regex TwoWords();
 
     /// <summary>Comandos para copiar, consultas, formatos de data, pastas, endereços das letras, registros, teclas e o que se procura na saída das ferramentas.</summary>
-    [GeneratedRegex(@"^ *sbmod (diff|install|language|profile|rollback) |^query\(|^yyyy-MM-dd|^avares://SbModKit/Assets/Fonts#|^(Games/)?Stellar Blade$|^Program Files|^outra cópia $|^ligar e desligar$|^(Page|Caps|Num|Scroll|Print) \w+$|^IMAGENAME eq $|^Failed to convert$")]
+    [GeneratedRegex(@"^ *sbmod (diff|install|language|profile|rollback) |^query\(|^yyyy-MM-dd|^avares://SbModKit/Assets/Fonts/|^(Games/)?Stellar Blade$|^Program Files|^outra cópia $|^ligar e desligar$|^(Page|Caps|Num|Scroll|Print) \w+$|^IMAGENAME eq $|^Failed to convert$")]
     private static partial Regex SameInEveryLanguage();
 }

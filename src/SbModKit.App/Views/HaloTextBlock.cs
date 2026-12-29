@@ -11,8 +11,9 @@ namespace SbModKit.App.Views;
 /// </summary>
 public sealed class HaloTextBlock : SelectableTextBlock
 {
-    private static readonly Pen[] Halo = [.. new[] { (18, 0.04), (13, 0.05), (9, 0.08), (6, 0.12), (3.5, 0.18), (1.8, 0.3) }
-        .Select(ring => new Pen(new SolidColorBrush(Color.FromRgb(0x2B, 0x8C, 0xFF), ring.Item2).ToImmutable(), ring.Item1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round))];
+    /// <summary>A largura e a força de cada traço, na cor do <c>Palette.axaml</c>.</summary>
+    private Pen[] Halo => field ??= [.. new[] { (18, 0.04), (13, 0.05), (9, 0.08), (6, 0.12), (3.5, 0.18), (1.8, 0.3) }
+        .Select(ring => new Pen(new SolidColorBrush(((ISolidColorBrush)this.FindResource("NameHaloBrush")!).Color, ring.Item2).ToImmutable(), ring.Item1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round))];
 
     static HaloTextBlock() => ClipToBoundsProperty.OverrideDefaultValue<HaloTextBlock>(false);
 

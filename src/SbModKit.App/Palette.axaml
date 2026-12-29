@@ -1,9 +1,10 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- As letras vêm no executável. O que faltar nelas sai na Inter ou na letra do sistema. -->
-  <FontFamily x:Key="TextFont">avares://SbModKit/Assets/Fonts#Rajdhani, fonts:Inter#Inter, $Default</FontFamily>
-  <FontFamily x:Key="NumberFont">avares://SbModKit/Assets/Fonts#Saira ExtraCondensed, avares://SbModKit/Assets/Fonts#Rajdhani, fonts:Inter#Inter, $Default</FontFamily>
-  <FontFamily x:Key="NameFont">avares://SbModKit/Assets/Fonts#Michroma, avares://SbModKit/Assets/Fonts#Rajdhani, fonts:Inter#Inter, $Default</FontFamily>
+  <!-- As letras vêm no executável. O que faltar nelas sai na Inter ou na letra do sistema.
+       Cada uma tem a pasta dela: um sinal que falta é procurado primeiro em todas as letras da mesma pasta. -->
+  <FontFamily x:Key="TextFont">avares://SbModKit/Assets/Fonts/Rajdhani#Rajdhani, fonts:Inter#Inter, $Default</FontFamily>
+  <FontFamily x:Key="NumberFont">avares://SbModKit/Assets/Fonts/SairaExtraCondensed#Saira ExtraCondensed, avares://SbModKit/Assets/Fonts/Rajdhani#Rajdhani, fonts:Inter#Inter, $Default</FontFamily>
+  <FontFamily x:Key="NameFont">avares://SbModKit/Assets/Fonts/Michroma#Michroma, avares://SbModKit/Assets/Fonts/Rajdhani#Rajdhani, fonts:Inter#Inter, $Default</FontFamily>
 
   <!-- As cores. -->
   <SolidColorBrush x:Key="WindowBrush" Color="#04070B" />
@@ -34,8 +35,20 @@
   <SolidColorBrush x:Key="SelectedBrush" Color="#FFFFFF" />
   <SolidColorBrush x:Key="SelectedTextBrush" Color="#1D2226" />
   <SolidColorBrush x:Key="SelectedMutedBrush" Color="#4C565D" />
+  <SolidColorBrush x:Key="SelectedWarnTextBrush" Color="#8F4A08" />
+  <SolidColorBrush x:Key="SelectedPageBrush" Color="#1FFFFFFF" />
   <SolidColorBrush x:Key="TagTextBrush" Color="#BCD9F7" />
   <SolidColorBrush x:Key="TagLineBrush" Color="#666EAFF5" />
+  <SolidColorBrush x:Key="WarnTagTextBrush" Color="#FFC48C" />
+  <SolidColorBrush x:Key="OffTagTextBrush" Color="#AAB4BC" />
+  <SolidColorBrush x:Key="OffTagLineBrush" Color="#38FFFFFF" />
+  <!-- As etiquetas do item escolhido, que é branco. -->
+  <SolidColorBrush x:Key="SelectedTagTextBrush" Color="#2C5F96" />
+  <SolidColorBrush x:Key="SelectedTagLineBrush" Color="#8C2C5F96" />
+  <SolidColorBrush x:Key="SelectedWarnTagTextBrush" Color="#A4560B" />
+  <SolidColorBrush x:Key="SelectedWarnTagLineBrush" Color="#99BE6414" />
+  <SolidColorBrush x:Key="SelectedOffTagTextBrush" Color="#56616A" />
+  <SolidColorBrush x:Key="SelectedOffTagLineBrush" Color="#6628323C" />
   <SolidColorBrush x:Key="WarnBrush" Color="#1AF39A3F" />
   <SolidColorBrush x:Key="WarnLineBrush" Color="#8CF39A3F" />
   <SolidColorBrush x:Key="WarnTextBrush" Color="#FFD3A6" />
@@ -46,10 +59,24 @@
   <SolidColorBrush x:Key="InfoLineBrush" Color="#664AA3FF" />
   <SolidColorBrush x:Key="InfoTextBrush" Color="#CFE5FB" />
   <SolidColorBrush x:Key="AddedTextBrush" Color="#7FD0FF" />
+  <!-- A chave Ligado e Desligado. Ligada, ela é da cor do que está escolhido. -->
+  <SolidColorBrush x:Key="SwitchTrackBrush" Color="#89949B" />
+  <StaticResource x:Key="SwitchKnobBrush" ResourceKey="MutedBrush" />
+  <StaticResource x:Key="SwitchKnobOverBrush" ResourceKey="TextBrush" />
+  <SolidColorBrush x:Key="SwitchDisabledBrush" Color="#59636C" />
 
   <!-- O halo azul do que está escolhido: anéis cada vez mais fracos, sem desfoque, que custaria a cada quadro. -->
   <BoxShadows x:Key="HaloShadow">0 0 0 1 #8C4AA3FF, 0 0 0 2 #594AA3FF, 0 0 0 3 #333F97FF, 0 0 0 5 #263F97FF, 0 0 0 7 #1A3F97FF, 0 0 0 9 #123F97FF, 0 0 0 11 #0B3F97FF</BoxShadows>
   <BoxShadows x:Key="SmallHaloShadow">0 0 0 1 #734AA3FF, 0 0 0 2 #404AA3FF, 0 0 0 4 #263F97FF, 0 0 0 6 #143F97FF</BoxShadows>
+  <!-- O do nome do mod ou do download aberto, que o HaloTextBlock desenha em volta das letras. -->
+  <SolidColorBrush x:Key="NameHaloBrush" Color="#2B8CFF" />
+
+  <!-- As cores de que o Fluent tira as que não estão embaixo. O App.axaml as entrega a ele. -->
+  <ColorPaletteResources x:Key="FluentPalette" Accent="#4AA3FF" RegionColor="#04070B" ErrorText="#FFC0B8"
+                         BaseHigh="#E8EDF0" BaseMediumHigh="#C9D1D6" BaseMedium="#A3ADB4" BaseMediumLow="#98A2AA" BaseLow="#33FFFFFF"
+                         AltHigh="#04070B" AltMediumHigh="#CC04070B" AltMedium="#9904070B" AltMediumLow="#6604070B" AltLow="#3304070B"
+                         ChromeHigh="#6D7880" ChromeMedium="#0B131C" ChromeMediumLow="#0B131C" ChromeLow="#070C12"
+                         ListLow="#14FFFFFF" ListMedium="#24FFFFFF" />
 
   <!-- Daqui para baixo, as chaves que os controles do Fluent leem. -->
   <CornerRadius x:Key="ControlCornerRadius">5</CornerRadius>
@@ -234,9 +261,9 @@
   <StaticResource x:Key="ExpanderHeaderForegroundPointerOver" ResourceKey="StrongTextBrush" />
   <StaticResource x:Key="ExpanderHeaderForegroundPressed" ResourceKey="StrongTextBrush" />
   <StaticResource x:Key="ExpanderHeaderForegroundDisabled" ResourceKey="OffTextBrush" />
-  <StaticResource x:Key="ExpanderHeaderBorderBrush" ResourceKey="LineBrush" />
-  <StaticResource x:Key="ExpanderHeaderBorderBrushPointerOver" ResourceKey="ControlLineBrush" />
-  <StaticResource x:Key="ExpanderHeaderBorderBrushPressed" ResourceKey="ControlLineBrush" />
+  <StaticResource x:Key="ExpanderHeaderBorderBrush" ResourceKey="ControlLineBrush" />
+  <StaticResource x:Key="ExpanderHeaderBorderBrushPointerOver" ResourceKey="ButtonBorderBrushPointerOver" />
+  <StaticResource x:Key="ExpanderHeaderBorderBrushPressed" ResourceKey="StrongTextBrush" />
   <StaticResource x:Key="ExpanderHeaderBorderBrushDisabled" ResourceKey="LineBrush" />
   <StaticResource x:Key="ExpanderChevronForeground" ResourceKey="MutedBrush" />
   <StaticResource x:Key="ExpanderChevronForegroundPointerOver" ResourceKey="StrongTextBrush" />
