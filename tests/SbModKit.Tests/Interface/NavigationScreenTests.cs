@@ -293,7 +293,10 @@ public sealed class NavigationScreenTests : AllScreens
         }
     }
 
-    /// <summary>Só o nome do mod e os botões dele ficam parados. O resto rola, e quem abre outro mod, ou o campo do nome, o vê do começo.</summary>
+    /// <summary>
+    /// Só ficam parados o nome do mod e os botões dele, no alto, e o cartão de Gerar pacote, embaixo. O resto rola, e quem abre outro
+    /// mod, ou o campo do nome, o vê do começo.
+    /// </summary>
     [AvaloniaFact(Timeout = 60000)]
     public async Task Outro_mod_abre_no_comeco_e_F2_mostra_o_campo_do_nome()
     {

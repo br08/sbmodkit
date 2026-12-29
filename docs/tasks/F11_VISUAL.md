@@ -70,7 +70,7 @@ Nada disso pede um pacote NuGet novo.
 | Setas, **N** | Roda | Outro conflito, ou o próximo sem decisão |
 | **1** a **9** | Roda | Escolhe uma das opções |
 
-Elas só valem quando não atrapalham: num campo de texto, a letra é digitada, e nenhuma tecla vale; com uma confirmação aberta, só valem as dela; com algo em andamento, nenhuma vale. Tudo o que uma tecla faz também tem um botão.
+Elas só valem quando não atrapalham: num campo de texto, a letra é digitada, e nenhuma tecla vale; com uma confirmação aberta, só valem as dela; com algo em andamento, nenhuma vale. Tudo o que uma tecla faz também dá para fazer com o mouse.
 
 ## A roda
 
@@ -146,15 +146,15 @@ O menu lateral saiu. Em volta das telas há agora o topo, com as abas, a contage
 | Onde | O que tem |
 |---|---|
 | `ShellView` | O topo e o rodapé. Quando falta largura ao lado das abas, um `ContainerQuery` tira o perfil e depois a barrinha, pelo espaço que sobra, e não pela largura da janela: num idioma com nomes mais compridos, eles saem antes |
-| `TitleBar` | A barra de título. Cada parte diz ao Windows o que é, pelo `ElementRole` do Avalonia. Para voltar à do sistema, basta tirá-la, com o `ExtendClientAreaToDecorationsHint` da `MainWindow` |
-| `MainWindow` | As teclas, num lugar só. Cada tela diz quais são as dela em `Shortcuts`, e o rodapé mostra a mesma lista |
+| `TitleBar` | A barra de título. Cada parte diz ao Windows o que é, pelo `ElementRole` do Avalonia. Para voltar à do sistema, basta tirar três coisas: ela, a margem de 32 px que o `ShellView` deixa para ela e, na `MainWindow`, o `ExtendClientAreaToDecorationsHint` com o `TitleBarDecorations` |
+| `MainWindow` | As teclas das telas, num lugar só. Q e E são dela mesma; as outras, cada tela diz em `Shortcuts`, e o rodapé mostra a mesma lista |
 | `ModsStatus` | O que o topo diz, a partir da mesma leitura da tela **Perfis** |
 
 O que saiu diferente dos protótipos, e por quê:
 
 - **O rodapé tem um fundo próprio**, escuro e translúcido. Ele fica em cima da borda do planeta.
-- **Uma tecla que não vale some**, em vez de ficar apagada: sem um mod aberto, não há F2.
-- **Em Mods, só o nome do mod e os botões dele ficam parados.** Com o topo e o rodapé, sobra menos altura, e em 960 px os avisos abertos empurravam **Gerar pacote** para fora da janela. Agora o arquivo, o efeito e os avisos rolam com o resto. Outro mod abre sempre do começo.
+- **Uma tecla que a tela aberta não tem some**, em vez de ficar apagada: sem um mod aberto, não há F2. As que ela tem continuam à vista quando não valem, como enquanto se digita num campo.
+- **Em Mods, só ficam parados o nome do mod e os botões dele, no alto, e o cartão de Gerar pacote, embaixo.** Com o topo e o rodapé, sobra menos altura, e em 960 px os avisos abertos empurravam esse cartão para fora da janela. Agora o arquivo, o efeito e os avisos rolam com o resto. Outro mod abre sempre do começo.
 - **Os títulos em laranja das telas ficam** até a etapa 3, que refaz cada uma.
 
 ## Etapas
@@ -181,7 +181,7 @@ No fim, a camada 3: a suíte completa e um roteiro curto na janela de verdade, n
 | Os testes do tema escuro perderem o sentido sem o claro | São adaptados, não apagados: passam a conferir o tema único, também com o Windows no claro |
 | Halos e fundo pesarem na janela | Fundo em imagem pronta e halo sem desfoque ao vivo. Se a lista de 144 mods rolar pior do que hoje, o halo fica só na seleção |
 | A roda ser pior que a lista com muitos conflitos | O maior caso real tem 8. Se aparecer um que passe de 5 rodas, parar e perguntar ao usuário sobre uma lista ao lado |
-| Um botão solto no fundo, que pode ficar bloqueado, ir para a direita ou para baixo na etapa 3 | Em cima da borda do planeta, o texto apagado dele ficaria em 3,79 para 1. Hoje os testes não medem esse caso, porque nenhum botão desses chega lá: medi-lo, ou pôr o botão num cartão. Os do rodapé têm o fundo dele, e uma tecla que não vale some |
+| Um botão solto no fundo, que pode ficar bloqueado, ir para a direita ou para baixo na etapa 3 | Em cima da borda do planeta, o texto apagado dele ficaria em 3,79 para 1. Hoje os testes não medem esse caso, porque nenhum botão desses chega lá: medi-lo, ou pôr o botão num cartão. Os do rodapé têm o fundo dele, e uma tecla que a tela aberta não tem some |
 | As imagens dos testes não mostrarem o que o Windows mostra | Publicar uma cópia de teste, quando o usuário pedir, ao fim das etapas 2 e 4 |
 
 ## Cenários

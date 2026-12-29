@@ -90,7 +90,7 @@
 
     <ScrollViewer Name="Scroll">
       <StackPanel Spacing="10">
-        <!-- Só o nome do mod e os botões ficam parados: o resto, em cima, empurraria os do pacote para fora de uma janela baixa. -->
+        <!-- Só ficam parados o nome do mod e os botões dele, no alto, e o cartão do pacote, embaixo: com mais coisa em cima, ele sairia de uma janela baixa. -->
         <StackPanel Spacing="4">
           <SelectableTextBlock Classes="muted small" Text="{Binding Item.FileName}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <v:RenameView DataContext="{Binding Rename}" />

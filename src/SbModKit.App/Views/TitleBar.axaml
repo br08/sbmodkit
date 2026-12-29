@@ -1,6 +1,7 @@
 <!--
   A barra de título. O ElementRole diz ao Windows o que cada parte é, e ele cuida do resto: arrastar, dois cliques, encaixar na
-  borda da tela e o menu do botão direito. Para voltar à barra do sistema, tire esta e o ExtendClientAreaToDecorationsHint da MainWindow.
+  borda da tela e o menu do botão direito. Para voltar à barra do sistema, tire esta, a margem de 32 que o
+  ShellView deixa para ela e, na MainWindow, o ExtendClientAreaToDecorationsHint com o TitleBarDecorations.
 -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
