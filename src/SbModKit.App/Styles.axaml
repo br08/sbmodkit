@@ -30,6 +30,11 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
+  <!-- O título do que abre e fecha passa à linha de baixo quando não cabe. -->
+  <Style Selector="Expander /template/ ToggleButton /template/ ContentPresenter">
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
   <Style Selector="Border.card">
     <Setter Property="Background" Value="{DynamicResource CardBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />

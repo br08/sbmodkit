@@ -18,6 +18,34 @@
         <Setter Property="Grid.ColumnSpan" Value="2" />
         <Setter Property="Margin" Value="0,6,0,2" />
       </Style>
+      <!-- E os avisos, mais altos, empurrariam os botões do pacote para fora da janela. -->
+      <Style Selector="ScrollViewer#Warnings">
+        <Setter Property="MaxHeight" Value="96" />
+      </Style>
+    </ContainerQuery>
+    <Style Selector="StackPanel#PackageActions">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Margin" Value="10,0,0,0" />
+    </Style>
+    <Style Selector="TextBlock#Count">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Margin" Value="12,3,10,0" />
+    </Style>
+    <!-- O mesmo com os botões do pacote e com a contagem de cada grupo. -->
+    <ContainerQuery Name="package" Query="max-width:500">
+      <Style Selector="StackPanel#PackageActions">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="3" />
+        <Setter Property="Margin" Value="0,10,0,0" />
+      </Style>
+    </ContainerQuery>
+    <ContainerQuery Name="group" Query="max-width:500">
+      <Style Selector="TextBlock#Count">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Margin" Value="0,4,0,0" />
+      </Style>
     </ContainerQuery>
   </UserControl.Styles>
   <DockPanel Margin="12,20,20,14">
@@ -41,27 +69,29 @@
         <Expander.Header>
           <TextBlock Text="{Binding WarningsHeader}" Foreground="{DynamicResource WarnTextBrush}" />
         </Expander.Header>
-        <ItemsControl ItemsSource="{Binding Warnings}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <SelectableTextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
+        <ScrollViewer Name="Warnings">
+          <ItemsControl ItemsSource="{Binding Warnings}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <SelectableTextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
       </Expander>
     </StackPanel>
 
     <Border DockPanel.Dock="Bottom" Classes="footer" IsVisible="{Binding CanEdit}">
-      <StackPanel Spacing="10">
+      <StackPanel Spacing="10" Container.Name="package" Container.Sizing="Width">
         <TextBlock Classes="wrap" Text="{Binding Summary}" />
         <StackPanel Spacing="4" IsVisible="{Binding HasClash}">
           <TextBlock Classes="warn wrap" Text="{Binding Clash}" />
           <CheckBox Content="{l:Tr 'Replace what\'s there'}" IsChecked="{Binding Replaces}" />
         </StackPanel>
-        <Grid ColumnDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
           <TextBlock Classes="muted" Text="{l:Tr 'Package name'}" VerticalAlignment="Center" Margin="0,0,10,0" />
           <TextBox Grid.Column="1" Text="{Binding PackageName}" ToolTip.Tip="{l:Tr 'The package and its folder get this name. The files also end in _P: without it, the game prefers the other mods.'}" AutomationProperties.Name="{l:Tr 'Package name'}" />
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
+          <StackPanel Name="PackageActions" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
             <Button Content="{l:Tr 'Undo everything'}" Command="{Binding UndoAllCommand}" />
             <Button Content="{l:Tr 'Build package'}" Classes="accent" Command="{Binding GenerateCommand}" />
           </StackPanel>
@@ -177,12 +207,12 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:GroupViewModel">
               <Border Classes="card" Margin="0,0,0,8" Padding="16,10" Opacity="{Binding Opacity}">
-                <StackPanel>
+                <StackPanel Container.Name="group" Container.Sizing="Width">
                   <Grid ColumnDefinitions="Auto,*">
                     <ToggleSwitch IsChecked="{Binding IsOn}" OnContent="{l:Tr 'On##switch'}" OffContent="{l:Tr 'Off##switch'}" VerticalAlignment="Top" Margin="0,-6,16,0" AutomationProperties.Name="{Binding Title}" />
                     <StackPanel Grid.Column="1" Spacing="4">
                       <ToggleButton Classes="header" IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{l:Tr 'See what this group does'}">
-                        <Grid ColumnDefinitions="*,Auto,Auto">
+                        <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
                           <WrapPanel ItemSpacing="10" LineSpacing="4">
                             <TextBlock Classes="subtitle" Text="{Binding Title}" />
                             <ItemsControl ItemsSource="{Binding Tags}" VerticalAlignment="Center">
@@ -196,7 +226,7 @@
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>
                           </WrapPanel>
-                          <TextBlock Grid.Column="1" Classes="muted small" Text="{Binding CountText}" Margin="12,3,10,0" />
+                          <TextBlock Name="Count" Classes="muted small" Text="{Binding CountText}" />
                           <PathIcon Grid.Column="2" Classes="arrow" Data="{StaticResource ChevronIcon}" VerticalAlignment="Top" Margin="0,6,0,0" />
                         </Grid>
                       </ToggleButton>
@@ -223,10 +253,10 @@
                                 <StackPanel Spacing="3">
                                   <v:OutlineView DataContext="{Binding Outline}" />
                                   <TextBlock Classes="warn small" Text="{Binding Suspicion}" IsVisible="{Binding Suspicion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="20,0,0,0" />
-                                  <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsEditing}" Margin="20,2,0,4">
+                                  <WrapPanel ItemSpacing="8" LineSpacing="6" IsVisible="{Binding IsEditing}" Margin="20,2,0,4">
                                     <TextBox Text="{Binding Text}" MinWidth="240" AutomationProperties.Name="{l:Tr 'Value in the package'}" />
                                     <Button Content="{l:Tr 'Back to the mod\'s value'}" Classes="quiet" Command="{Binding ResetCommand}" />
-                                  </StackPanel>
+                                  </WrapPanel>
                                 </StackPanel>
                                 <Button Content="{l:Tr 'Change value'}" Grid.Column="1" Classes="quiet" Command="{Binding EditCommand}" IsVisible="{Binding ShowEditButton}" VerticalAlignment="Top" Margin="12,0,0,2" Padding="8,1" />
                               </Grid>

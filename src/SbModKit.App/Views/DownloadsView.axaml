@@ -4,6 +4,33 @@
              xmlns:vm="using:SbModKit.App.ViewModels"
              x:Class="SbModKit.App.Views.DownloadsView"
              x:DataType="vm:DownloadsViewModel">
+  <UserControl.Styles>
+    <Style Selector="WrapPanel#Actions">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Margin" Value="12,0,0,0" />
+    </Style>
+    <Style Selector="WrapPanel#ModActions">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Margin" Value="12,0,0,0" />
+    </Style>
+    <!-- Numa janela estreita, os botões não cabem ao lado do nome e vão para baixo dele. -->
+    <ContainerQuery Name="download" Query="max-width:600">
+      <Style Selector="WrapPanel#Actions">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+        <Setter Property="Margin" Value="0,6,0,2" />
+      </Style>
+    </ContainerQuery>
+    <ContainerQuery Name="mod" Query="max-width:500">
+      <Style Selector="WrapPanel#ModActions">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="3" />
+        <Setter Property="Margin" Value="0,8,0,2" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
   <Panel>
     <StackPanel IsVisible="{Binding NeedsFolder}" Spacing="14" MaxWidth="520" HorizontalAlignment="Center" VerticalAlignment="Center">
       <TextBlock Classes="title" Text="{l:Tr 'Where are the mods you download?'}" />
@@ -48,11 +75,13 @@
         <ContentControl.ContentTemplate>
           <DataTemplate x:DataType="vm:DownloadDetailViewModel">
             <DockPanel Margin="12,20,20,14">
-              <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
-                <Grid ColumnDefinitions="*,Auto,Auto">
+              <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12" Container.Name="download" Container.Sizing="Width">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                   <SelectableTextBlock Text="{Binding Item.Title}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
-                  <Button Content="{l:Tr 'Open the folder'}" Grid.Column="1" Classes="quiet" Margin="12,0,0,0" VerticalAlignment="Top" Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).ShowFolderCommand}" />
-                  <Button Grid.Column="2" Classes="accent" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" Content="{Binding InstallText}" ToolTip.Tip="{l:Tr 'See what changes in the game before confirming'}" />
+                  <WrapPanel Name="Actions" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
+                    <Button Content="{l:Tr 'Open the folder'}" Classes="quiet" VerticalAlignment="Top" Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).ShowFolderCommand}" />
+                    <Button Classes="accent" VerticalAlignment="Top" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" Content="{Binding InstallText}" ToolTip.Tip="{l:Tr 'See what changes in the game before confirming'}" />
+                  </WrapPanel>
                 </Grid>
                 <SelectableTextBlock Text="{Binding Item.FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
                 <TextBlock Classes="muted wrap" Text="{Binding Facts}" />
@@ -73,8 +102,8 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:DownloadedModItem">
                         <Border Classes="card" Margin="0,0,0,10">
-                          <StackPanel Spacing="6">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
+                          <StackPanel Spacing="6" Container.Name="mod" Container.Sizing="Width">
+                            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
                               <Panel VerticalAlignment="Top" IsVisible="{Binding CanInstall}">
                                 <CheckBox IsChecked="{Binding IsChosen}" Margin="0,-5,8,0" MinWidth="0" IsVisible="{Binding $parent[ItemsControl].((vm:DownloadDetailViewModel)DataContext).Chooses}" AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{l:Tr 'Check to install'}" />
                               </Panel>
@@ -86,11 +115,11 @@
                                 <TextBlock Classes="muted small wrap" Text="{Binding Location}" IsVisible="{Binding Location, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 <TextBlock Classes="muted wrap" Text="{Binding Summary}" />
                               </StackPanel>
-                              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="12,0,0,0">
+                              <WrapPanel Name="ModActions" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
                                 <Button Content="{l:Tr 'Turn on…'}" Classes="quiet" Command="{Binding TurnOnCommand}" IsVisible="{Binding CanTurnOn}" ToolTip.Tip="{l:Tr 'It\'s already installed, but off'}" />
                                 <ToggleButton Classes="quiet" IsChecked="{Binding IsOpen}" ToolTip.Tip="{l:Tr 'See the files it has'}"><TextBlock Text="{Binding FilesHeader}" /></ToggleButton>
                                 <Button Content="{l:Tr 'See what it changes'}" Classes="quiet" Command="{Binding ShowCommand}" IsVisible="{Binding CanShow}" ToolTip.Tip="{l:Tr 'Compare it with the game on the Mods screen, where parts of it can also be turned off'}" />
-                              </StackPanel>
+                              </WrapPanel>
                             </Grid>
                             <TextBlock Classes="wrap" Text="{Binding Difference}" IsVisible="{Binding Difference, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Classes="wrap" Text="{Binding Obstacle}" IsVisible="{Binding Obstacle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
