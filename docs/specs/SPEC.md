@@ -239,7 +239,7 @@ Detalhes em [F9_DOWNLOADS.md](../tasks/F9_DOWNLOADS.md).
 
 ### Escolher o idioma
 
-Detalhes em [F10_IDIOMAS.md](../tasks/F10_IDIOMAS.md). O programa fala inglês e português do Brasil, e outros idiomas entram depois. Ficam de fora descobrir o idioma do sistema, traduzir a documentação e traduzir o que vem dos mods, como nomes de arquivo e comentários dos autores.
+Detalhes em [F10_IDIOMAS.md](../tasks/F10_IDIOMAS.md). O programa fala inglês e português do Brasil, e outros idiomas entram depois. Ficam de fora descobrir o idioma do sistema, traduzir a documentação e traduzir o que não é do programa: o que vem dos mods, como nomes de arquivo e comentários dos autores, e os erros do .NET, do Windows e das ferramentas.
 
 **Cenário: primeira vez**
 
@@ -259,7 +259,7 @@ Detalhes em [F10_IDIOMAS.md](../tasks/F10_IDIOMAS.md). O programa fala inglês e
 
 - Dado um `settings.json` que não dá para ler, ou a variável `SBMODKIT_LANGUAGE` com outro idioma
 - Quando o usuário escolhe um idioma na janela, tenha o jogo sido encontrado ou não
-- Então a janela passa a ele até fechar, e diz por que a escolha não vale para a próxima vez
+- Então a janela passa a ele até fechar, e diz que a escolha não vale para a próxima vez, por quê e o que fazer
 - Teste: `LanguageScreenTests.Se_a_escolha_nao_pode_ser_guardada_ela_vale_ate_fechar_e_o_motivo_e_dito`, `LanguageScreenTests.O_que_ha_de_errado_com_as_traducoes_e_dito_ao_abrir`, `LanguageScreenTests.Sem_o_jogo_o_motivo_de_a_escolha_nao_ser_guardada_tambem_e_dito` e `LanguageScreenTests.Sem_o_jogo_o_que_ha_de_errado_com_as_traducoes_tambem_e_dito`
 
 **Cenário: trocar de idioma na linha de comando**

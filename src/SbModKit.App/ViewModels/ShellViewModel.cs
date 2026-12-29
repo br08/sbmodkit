@@ -235,7 +235,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         Notice = null;
         LanguageChanged?.Invoke();
         string? warning = null;
-        await RunAsync(
+        var isSaved = await RunAsync(
             Tr("Saving the choice…"),
             _ =>
             {
@@ -243,6 +243,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
                 return Task.CompletedTask;
             },
             canCancel: false);
+        // A causa já está no alto. Falta o que ela muda para quem acabou de escolher.
+        if (!isSaved) TellAlso(Tr("The language you chose wasn't saved, and only lasts until you close this window. Fix this and choose it again."));
         if (StartError is not null)
         {
             // Não há telas, só o motivo de o jogo não ter aberto, que também sai no idioma novo.
@@ -271,7 +273,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         catch (Exception e)
         {
             // O cartão do motivo cobre o alto da janela: o que foi dito lá, como a escolha do idioma que não pôde ser guardada, vai junto.
-            StartError = string.Join("\n\n", new[] { e.IsForUser() ? e.Message : Describe(e), Notice?.Text }.OfType<string>().Concat(LanguageProblems).Distinct());
+            StartError = string.Join("\n\n", new[] { e.IsForUser() ? e.Message : Describe(e) }.Concat(Notice?.Text.Split('\n') ?? []).Concat(LanguageProblems).Distinct());
             return;
         }
         finally

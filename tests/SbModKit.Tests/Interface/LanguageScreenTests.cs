@@ -297,6 +297,7 @@ public sealed partial class LanguageScreenTests : IDisposable
         Assert.Equal("Arquivos em comum", Shell.Pages[2].Title);
         Assert.True(Shell.Notice!.IsError);
         Assert.Contains("não é um JSON válido", Shell.Notice.Text);
+        Assert.Contains("\nO idioma que você escolheu não foi guardado e só vale até você fechar a janela.", Shell.Notice.Text);
         // O recado da abertura, que também passa ao idioma novo, não cobre o motivo.
         Assert.Contains("\nO jogo foi atualizado", Shell.Notice.Text);
         // As outras configurações, que o usuário ainda pode consertar, continuam no arquivo.
@@ -347,8 +348,11 @@ public sealed partial class LanguageScreenTests : IDisposable
 
         await ChooseAsync("Português (Brasil)");
 
-        Assert.Contains("não é um JSON válido", Assert.Single(Shell.StartError!.Split("\n\n"), t => t != "Sem jogo."));
-        Assert.Equal(isSameReason, !Shell.StartError.StartsWith("Sem jogo.", StringComparison.Ordinal));
+        var said = Shell.StartError!.Split("\n\n");
+        Assert.Equal(isSameReason ? 2 : 3, said.Length);
+        Assert.Equal(!isSameReason, said[0] == "Sem jogo.");
+        Assert.Contains("não é um JSON válido", said[^2]);
+        Assert.StartsWith("O idioma que você escolheu não foi guardado e só vale até você fechar a janela.", said[^1]);
     }
 
     /// <summary>O recado não some atrás de outro, e o idioma pedido pela variável que não existe não é repetido depois de o usuário escolher.</summary>
@@ -399,10 +403,14 @@ public sealed partial class LanguageScreenTests : IDisposable
     public async Task Nenhum_texto_sai_cortado(string code)
     {
         File.WriteAllText(SettingsFile, $$"""{ "language": "{{code}}" }""");
+        await OpenAsync(LanguageCollection.All, open: _ => throw new WorkspaceException(Texts.Tr("Couldn't find Stellar Blade. Give its folder with --game or in the SBMODKIT_GAME variable.")));
+        Assert.Equal(code, Language.Current.Code);
+        Assert.NotNull(Shell.StartError);
+        Assert.Empty(Screen.All<TextBlock>(IsCut).Select(TextOf));
+        Screen.Dispose();
+
         await FillAsync();
         await OpenAsync(LanguageCollection.All);
-        Assert.Equal(code, Language.Current.Code);
-
         await VisitAllAsync(() => Screen.All<TextBlock>(IsCut).Select(TextOf));
     }
 
