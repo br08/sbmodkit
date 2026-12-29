@@ -197,7 +197,8 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         window.Close();
 
         // Com o pedaço mais claro da imagem atrás. O que rola fica num cartão, menos estas peças e alguns textos, como o de uma lista
-        // vazia. As abas e o menu nunca chegam lá, e o que fica solto só é bloqueado com a janela inteira, atrás de uma confirmação.
+        // vazia. As abas e o menu nunca chegam lá. O que fica solto é bloqueado com a janela inteira, atrás de uma confirmação, ou longe
+        // da borda, à esquerda ou no alto: por isso, bloqueado, ele só é medido com a imagem.
         var loose = new StackPanel
         {
             Spacing = 10,

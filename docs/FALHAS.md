@@ -4,33 +4,7 @@ Leia antes de escolher uma abordagem. O que está aqui já foi tentado, ou presu
 
 ## Tentativas em andamento
 
-### F11, etapa 1, tentativa 1: FALHOU
-- Mudança: o tema único, com as cores, as letras e o fundo (`2e8564c`), e os documentos (`8d52a7c`)
-- Resultado: a camada 1 passou, e o revisor reprovou os itens 2.1, 2.5 e 2.17
-- Causa: o teste das letras só resolve os recursos, e passaria com a janela ainda na Inter. O do contraste só mede os contornos de uma lista de nomes, em que faltava o título dos blocos que abrem e fecham, com 1,57 para 1, e não visita a tela "Não consegui abrir o jogo". O laranja e a letra dos números na árvore não têm teste. Os documentos dizem que toda cor está no `Palette.axaml`, e há cores nos estilos, na chave, no `App.axaml` e no `HaloTextBlock`
-- Não repetir: conferir o recurso em vez do que o controle usa de fato, e afirmar "todas" sem procurar as exceções
-- Próxima ideia: um teste que abre a janela e lê a letra de cada controle, medir o contorno que faltava e clareá-lo, visitar a tela que faltava e levar as cores para o `Palette.axaml`
-
-### F11, etapa 1, tentativa 2: FALHOU
-- Mudança: uma pasta por letra, o contorno dos blocos, as cores no `Palette.axaml` e os testes da letra, das cores e da árvore (`bf32401`, `b01ef29`)
-- Resultado: a camada 1 passou, com 1174 testes, e o revisor reprovou de novo os itens 2.1, 2.5 e 2.17, por pontos menores
-- Causa: o teste só trata como número o trecho que o código já marca como número, e por isso aceitou "-6" na Rajdhani, nas opções de um conflito. Dois lugares ficam fora da medida do contraste: Downloads sem pasta, e o nome aberto sobre o halo dele. O halo não tem teste. Os documentos dizem que todo aviso tem ícone, e nenhum tem, e resumem demais o laranja e o halo
-- Não repetir: usar no teste a mesma marca que o código põe, em vez de olhar o que está escrito; e corrigir só o que o revisor citou, sem conferir contra a folha de peças (`12-pecas.png`) o resto do que o documento promete
-- Próxima ideia: o triângulo nos avisos e a Saira nos valores dos conflitos, como na folha de peças; um teste que compara os pontos em volta de cada controle com e sem o halo; e reler frase por frase o que a F8 e a F11 dizem da aparência
-
-### F11, etapa 1, tentativa 3: FALHOU
-- Mudança: o triângulo nos avisos, a Saira nos valores dos conflitos, o halo sem recorte e os testes de cada um (`16b0626`, `c503f4a`)
-- Resultado: a camada 1 passou, com 1181 testes, e o revisor reprovou pela terceira vez os itens 2.1, 2.5 e 2.17. Pelo protocolo, a etapa parou à espera do usuário
-- Causa: pela conta do revisor, a contagem de um grupo desligado fica em 4,14 para 1 quando para em cima da borda do planeta, porque os 80% de opacidade valem também para o fundo do cartão. O teste mede cada tela numa posição só, com poucos grupos. Por isso também é falsa a frase da F11 que diz que esse texto passa no contraste. A imagem de fundo e o laranja dos títulos não têm teste
-- Não repetir: medir o contraste só onde a tela de teste põe cada texto
-- Próxima ideia: apagar só o que está escrito no grupo, e não o cartão; medir com grupos desligados em cima da borda; e um teste que falhe sem a imagem de fundo ou sem o laranja dos títulos
-
-### F11, etapa 1, tentativa 4: FALHOU
-- Mudança: a borda do planeta mais escura, o grupo desligado apagado pela cor do texto, os títulos sem franjas e os testes de cada um (`8069473`, `9de2a2a`). O usuário liberou esta tentativa
-- Resultado: a camada 1 passou, com 1196 testes, e o 2.17 também. O revisor reprovou os itens 2.1 e 2.5. A etapa parou de novo à espera do usuário, e só resta uma tentativa
-- Causa: o texto selecionado com o mouse guarda a cor dele sobre o azul da seleção, `#1F5FA8`, e nenhum teste seleciona um texto. Desenhado e medido depois da revisão: texto de apoio em 2,82 para 1, valor novo em laranja 2,92, recado de erro 4,14. Por isso é falsa a frase da F11 que diz que cada par de texto e fundo é medido. A da F8 sobre os seis tamanhos de janela também é: eles só servem para achar a cor mais clara da imagem, e as telas são medidas em 1280 de largura
-- Não repetir: tratar os estados dos controles como todos os estados do texto
-- Próxima ideia: texto selecionado em branco, que dá 6,44 para 1; um teste que selecione cada texto que se pode copiar, também na árvore, e o meça; e corrigir as duas frases
+Nenhuma.
 
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
@@ -95,6 +69,9 @@ Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas 
 - **Começar as partes da suíte no mesmo instante.** Cada processo abre o `StellarBlade.usmap` só para si, e outro cai com `is being used by another process`. *Hoje:* ela roda em partes simultâneas, com 3 segundos entre um início e outro. (skill `suite`)
 - **Conferir a volta do perfil comparando o plano dela com o da ida, nome por nome.** Um mod do perfil aparece com o nome de quando ele foi guardado: numa volta certa, 47 dos 68 nomes não batiam. *Hoje:* um `sbmod scan` depois da ida e outro antes da volta mostram se alguém mexeu nos mods. (skill `suite`)
 - **Conferir a saída do `sbmod` só neste computador.** No GitHub, o Spectre.Console liga as cores, e no Windows de lá a codificação do console (437) não tem o `ã`: 4 testes do idioma passavam aqui e falharam depois do merge. *Hoje:* os testes rodam o `sbmod` sem as cores, com a variável do GitHub ligada em um deles, e num console em UTF-8. (`LanguageCommandTests`)
+- **Conferir a aparência pela marca que o código põe.** O teste das letras passaria com a janela na letra errada, e o dos números não viu um "-6" fora da Saira, porque só olhava o que já estava marcado como número. *Hoje:* os testes leem o que saiu desenhado, e o que é um número eles decidem pelo que está escrito. (`ThemeTests` e `AppearanceTests`)
+- **Medir o contraste só onde a tela de teste põe cada texto.** Faltavam a borda do planeta, por onde um texto passa ao rolar e que clareia numa janela maior, o texto selecionado, que caía a 2,82 para 1, e o contorno do teclado, que cobria letras. Por isso a etapa 1 da F11 levou 5 tentativas: em cada revisão aparecia mais um caso. *Hoje:* cada um tem um teste. Numa peça nova, liste antes os estados e os lugares em que ela pode aparecer. (`ThemeTests`, [F8](tasks/F8_INTERFACE.md#como-foi-testado))
+- **Escrever "todo" ou "cada" num documento sem procurar a exceção.** O revisor reprovou o item 2.5 quatro vezes por frases assim, sobre as cores, os avisos e o contraste. *Hoje:* a F8 e a F11 dizem também o que fica de fora. ([F11](tasks/F11_VISUAL.md#as-peças))
 
 ## Ainda sem explicação
 

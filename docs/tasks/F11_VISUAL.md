@@ -1,6 +1,6 @@
 # F11: a interface com a cara do jogo
 
-**Situação: plano aprovado pelo usuário em 2026-12-29. Em andamento, na etapa 1, que ainda não passou na camada 2 da rubrica ([FALHAS.md](../FALHAS.md)).** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
+**Situação: plano aprovado pelo usuário em 2026-12-29. A etapa 1 está pronta, e a próxima é a 2, que espera o usuário pedir.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
 
 A janela passa a ter o visual do menu do Stellar Blade: fundo de espaço quase preto, abas no topo, seleção branca com halo azul, laranja no que merece atenção e a roda das Habilidades para decidir os conflitos de uma junção.
 
@@ -133,7 +133,7 @@ O que saiu diferente dos protótipos, e por quê:
 
 O que os protótipos não mostram, e como ficou:
 
-- **O texto selecionado é branco**, sobre o mesmo azul de antes: 6,44 para 1. Na cor dele, o texto de apoio ficava em 2,82. Na árvore de mudanças, trocar a cor pelo Avalonia refaria a linha no tamanho do texto, e os números encolheriam. Por isso o `OutlineTextBlock` a deixa como está e pinta por cima.
+- **O texto selecionado é branco**, sobre o azul `#1F5FA8`: 6,44 para 1. Na cor dele, o texto de apoio ficava em 2,82. Na árvore de mudanças, trocar a cor pelo Avalonia refaria a linha no tamanho do texto, e os números encolheriam. Por isso o `OutlineTextBlock` a deixa como está e pinta por cima.
 - **O contorno do teclado fica do lado de fora** dos textos que se copiam, das abas, das caixas de marcar, das opções, das chaves e das linhas que abrem um grupo ou as mudanças dele. Por dentro, como o Avalonia o põe, ele cobria o começo e o fim do que está escrito. É uma linha azul com uma escura encostada nela, e uma contrasta com a outra em qualquer fundo. Um campo e uma lista que abre têm a própria borda azul no lugar dele.
 - **A barra de rolagem é mais clara**, e o trilho da de andamento não deixa ver o fundo. Em cima da borda do planeta, as partes que andam caíam a 1,89 e a 2,27 para 1.
 
@@ -145,7 +145,7 @@ Uma branch só, `feat/f11-visual`. Ao fim de cada etapa, a janela funciona intei
 
 | Etapa | O que entra | Pronta quando |
 |---|---|---|
-| 1. Tema | Cores, letras, fundo e estilos; sai o tema claro | O contraste passa, e todas as telas de hoje aparecem no visual novo |
+| 1. Tema (pronta) | Cores, letras, fundo e estilos; sai o tema claro | O contraste passa, e todas as telas de hoje aparecem no visual novo |
 | 2. Estrutura | Abas, contagem, perfil, rodapé, teclas e barra de título | Tudo se alcança pelo topo e pelo teclado, em 1280 e em 960 px |
 | 3. Dia a dia | Mods, Scripts e plugins, Downloads, Arquivos em Comum, Pacotes e Perfis | Cada tela faz tudo o que fazia, e os textos não saem cortados |
 | 4. Juntar Mods | O diagrama, a roda e `moves.yaml` | Os três casos reais abaixo se resolvem só com o teclado e só com o mouse |
@@ -163,6 +163,7 @@ No fim, a camada 3: a suíte completa e um roteiro curto na janela de verdade, n
 | Os testes do tema escuro perderem o sentido sem o claro | São adaptados, não apagados: passam a conferir o tema único, também com o Windows no claro |
 | Halos e fundo pesarem na janela | Fundo em imagem pronta e halo sem desfoque ao vivo. Se a lista de 144 mods rolar pior do que hoje, o halo fica só na seleção |
 | A roda ser pior que a lista com muitos conflitos | O maior caso real tem 8. Se aparecer um que passe de 5 rodas, parar e perguntar ao usuário sobre uma lista ao lado |
+| Um botão solto no fundo, que pode ficar bloqueado, ir para a direita ou para baixo nas etapas 2 e 3 | Em cima da borda do planeta, o texto apagado dele ficaria em 3,79 para 1. Hoje os testes não medem esse caso, porque nenhum botão desses chega lá: medi-lo, ou pôr o botão num cartão |
 | As imagens dos testes não mostrarem o que o Windows mostra | Publicar uma cópia de teste, quando o usuário pedir, ao fim das etapas 2 e 4 |
 
 ## Cenários
