@@ -2,47 +2,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="SbModKit.App.App"
              Name="SBModKit"
-             RequestedThemeVariant="Default">
+             RequestedThemeVariant="Dark">
   <Application.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="WindowBrush" Color="#F3F5F6" />
-          <SolidColorBrush x:Key="SideBrush" Color="#E7EBED" />
-          <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="LineBrush" Color="#D8DEE1" />
-          <SolidColorBrush x:Key="TextBrush" Color="#1B2327" />
-          <SolidColorBrush x:Key="MutedBrush" Color="#56646B" />
-          <SolidColorBrush x:Key="TagBrush" Color="#E3EEF0" />
-          <SolidColorBrush x:Key="TagTextBrush" Color="#0A5260" />
-          <SolidColorBrush x:Key="WarnBrush" Color="#FDF1D8" />
-          <SolidColorBrush x:Key="WarnTextBrush" Color="#6E4A00" />
-          <SolidColorBrush x:Key="ErrorBrush" Color="#FBE3E1" />
-          <SolidColorBrush x:Key="ErrorTextBrush" Color="#8C1D18" />
-          <SolidColorBrush x:Key="AddedTextBrush" Color="#1B6E3C" />
-          <SolidColorBrush x:Key="InfoBrush" Color="#DDEFF2" />
-          <SolidColorBrush x:Key="InfoTextBrush" Color="#0A4753" />
-          <SolidColorBrush x:Key="ScrimBrush" Color="#99101619" />
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="WindowBrush" Color="#14191C" />
-          <SolidColorBrush x:Key="SideBrush" Color="#0E1214" />
-          <SolidColorBrush x:Key="CardBrush" Color="#1D2428" />
-          <SolidColorBrush x:Key="LineBrush" Color="#313B40" />
-          <SolidColorBrush x:Key="TextBrush" Color="#E8EDEF" />
-          <SolidColorBrush x:Key="MutedBrush" Color="#9DABB1" />
-          <SolidColorBrush x:Key="TagBrush" Color="#1F3A40" />
-          <SolidColorBrush x:Key="TagTextBrush" Color="#9ADBE4" />
-          <SolidColorBrush x:Key="WarnBrush" Color="#3A2E12" />
-          <SolidColorBrush x:Key="WarnTextBrush" Color="#F3CF85" />
-          <SolidColorBrush x:Key="ErrorBrush" Color="#40201E" />
-          <SolidColorBrush x:Key="ErrorTextBrush" Color="#FFB4AB" />
-          <SolidColorBrush x:Key="AddedTextBrush" Color="#8FDBA8" />
-          <SolidColorBrush x:Key="InfoBrush" Color="#17343A" />
-          <SolidColorBrush x:Key="InfoTextBrush" Color="#A9E2EA" />
-          <SolidColorBrush x:Key="ScrimBrush" Color="#B3000000" />
-        </ResourceDictionary>
-      </ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://SbModKit/Palette.axaml" />
+        <ResourceInclude Source="avares://SbModKit/Switch.axaml" />
+      </ResourceDictionary.MergedDictionaries>
 
       <StreamGeometry x:Key="ModsIcon">M3,4 H21 V8 H3 Z M3,10 H21 V14 H3 Z M3,16 H21 V20 H3 Z</StreamGeometry>
       <StreamGeometry x:Key="DownloadsIcon">M10.5,3 H13.5 V11 H18 L12,17 L6,11 H10.5 Z M4,18.5 H20 V21 H4 Z</StreamGeometry>
@@ -60,8 +26,12 @@
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Light" Accent="#0B7285" />
-        <ColorPaletteResources x:Key="Dark" Accent="#2B9DAE" />
+        <!-- Um tema só. O que os controles do Fluent não pegam daqui está em Palette.axaml. -->
+        <ColorPaletteResources x:Key="Dark" Accent="#4AA3FF" RegionColor="#04070B" ErrorText="#FFC0B8"
+                               BaseHigh="#E8EDF0" BaseMediumHigh="#C9D1D6" BaseMedium="#A3ADB4" BaseMediumLow="#98A2AA" BaseLow="#33FFFFFF"
+                               AltHigh="#04070B" AltMediumHigh="#CC04070B" AltMedium="#9904070B" AltMediumLow="#6604070B" AltLow="#3304070B"
+                               ChromeHigh="#6D7880" ChromeMedium="#0B131C" ChromeMediumLow="#0B131C" ChromeLow="#070C12"
+                               ListLow="#14FFFFFF" ListMedium="#24FFFFFF" />
       </FluentTheme.Palettes>
     </FluentTheme>
     <StyleInclude Source="avares://SbModKit/Styles.axaml" />

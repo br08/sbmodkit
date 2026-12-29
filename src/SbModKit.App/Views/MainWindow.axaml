@@ -1,7 +1,9 @@
+<!-- A imagem de fundo é quase toda desfocada: a média simples dos pontos basta, e sem placa de vídeo leva um terço do tempo. -->
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="SbModKit.App.Views.MainWindow"
         Title="SBModKit"
         Icon="/Assets/SBModKit.ico"
         Width="1280" Height="820" MinWidth="960" MinHeight="600"
-        WindowStartupLocation="CenterScreen" />
+        WindowStartupLocation="CenterScreen"
+        RenderOptions.BitmapInterpolationMode="LowQuality" />

@@ -50,7 +50,7 @@ public sealed partial class GroupViewModel(int number, ChangeGroup group, Action
     public partial bool IsOn { get; set; } = true;
 
     /// <summary>Um grupo desligado fica mais apagado.</summary>
-    public double Opacity => IsOn ? 1 : 0.6;
+    public double Opacity => IsOn ? 1 : 0.8;
 
     /// <summary>O cartão começa recolhido, só com o título: a lista de grupos cabe na tela.</summary>
     [ObservableProperty]

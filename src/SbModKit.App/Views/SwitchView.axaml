@@ -4,14 +4,14 @@
              xmlns:vm="using:SbModKit.App.ViewModels"
              x:Class="SbModKit.App.Views.SwitchView"
              x:DataType="vm:SwitchViewModel">
-  <Border Classes="card" Width="680" Margin="24" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+  <Border Classes="card dialog" Width="680" Margin="24" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Classes="title" Text="{Binding Title}" Margin="0,0,0,14" />
       <StackPanel DockPanel.Dock="Bottom" Spacing="14" Margin="0,16,0,0">
         <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="vm:Notice">
-              <Border Classes="notice" Classes.error="{Binding IsError}" CornerRadius="6" Padding="12,8">
+              <Border Classes="notice inside" Classes.error="{Binding IsError}">
                 <SelectableTextBlock Text="{Binding Text}" />
               </Border>
             </DataTemplate>
@@ -44,14 +44,14 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:SwitchGroup">
                 <StackPanel Spacing="2" Margin="0,0,0,10">
-                  <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Title}" FontWeight="Bold" />
                   <TextBlock Classes="wrap" Text="{Binding Mods}" />
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <Expander Header="{Binding FilesHeader}" HorizontalAlignment="Stretch">
-            <SelectableTextBlock Text="{Binding FilesText}" FontSize="12" TextWrapping="Wrap" />
+            <SelectableTextBlock Classes="small" Text="{Binding FilesText}" TextWrapping="Wrap" />
           </Expander>
           <TextBlock Classes="muted small wrap" Text="{Binding Promise}" />
         </StackPanel>

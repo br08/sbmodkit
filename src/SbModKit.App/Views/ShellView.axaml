@@ -15,15 +15,16 @@
   </UserControl.DataTemplates>
 
   <Panel>
+    <Image Classes="space" />
     <!-- Com algo por cima, o teclado também não alcança o que está atrás. -->
     <Grid ColumnDefinitions="220,*" IsEnabled="{Binding IsFree}">
       <Border Background="{DynamicResource SideBrush}" Padding="12,20">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Classes="title" Text="SBModKit" Margin="12,0,0,20" />
-          <TextBlock DockPanel.Dock="Bottom" Classes="muted small wrap" Text="{Binding GameText}" Margin="12,0" />
+          <TextBlock DockPanel.Dock="Top" Classes="name" Text="SBModKit" Margin="12,6,0,24" />
+          <TextBlock DockPanel.Dock="Bottom" Classes="name small wrap" Text="{Binding GameText}" Margin="12,0" />
           <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="12,12,0,12">
             <PathIcon Data="{StaticResource LanguageIcon}" Width="16" Height="16" Margin="0,0,12,0" />
-            <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name}" HorizontalAlignment="Stretch" FontSize="13" Padding="10,5,0,7" ToolTip.Tip="{l:Tr 'The language of this window and of sbmod'}" AutomationProperties.Name="{l:Tr 'Language'}" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name}" HorizontalAlignment="Stretch" FontSize="15" Padding="10,5,0,6" ToolTip.Tip="{l:Tr 'The language of this window and of sbmod'}" AutomationProperties.Name="{l:Tr 'Language'}" />
           </Grid>
           <ListBox Classes="nav" ItemsSource="{Binding Pages}" SelectedItem="{Binding Page}">
             <ListBox.DataTemplates>
@@ -79,7 +80,8 @@
     </Grid>
 
     <Panel Background="{DynamicResource WindowBrush}" IsVisible="{Binding StartError, Converter={x:Static ObjectConverters.IsNotNull}}">
-      <Border Classes="card" Padding="28" MaxWidth="560" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <Image Classes="space" />
+      <Border Classes="card dialog" Padding="28" MaxWidth="560" HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Spacing="14">
           <TextBlock Classes="title" Text="{l:Tr 'Couldn\'t open the game'}" />
           <SelectableTextBlock Text="{Binding StartError}" TextWrapping="Wrap" />
@@ -109,7 +111,7 @@
     </Panel>
 
     <Panel Background="{DynamicResource ScrimBrush}" IsVisible="{Binding IsBusy}">
-      <Border Classes="card" Padding="24" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <Border Classes="card dialog" Padding="24" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Spacing="14">
           <StackPanel Spacing="4">
             <TextBlock Classes="wrap" Text="{Binding BusyText}" />

@@ -5,7 +5,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Styling;
 using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
 using SbModKit.Core.Domain;
@@ -454,27 +453,22 @@ public class ScreenTests
     [AvaloniaFact]
     public async Task Tema_escuro()
     {
-        Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
-        try
-        {
-            var (screen, shell, kit) = await OpenAsync();
-            using var _ = screen;
-            var mods = (ModsViewModel)shell.Page!;
-            mods.Selected = mods.Items.Single(i => i.Mod.Id == Aio);
-            screen.Pump();
-            mods.Detail!.Groups[2].IsOn = false;
-            shell.Tell("ZZ_Merged_P foi instalado. Para voltar atrás, use Desfazer na tela Pacotes.");
-            screen.Save("9-escuro-mods");
-            kit.Mods.Add(Samples.Mod("Antigo/ZZ_Merged_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge, Enabled = false, EnabledSource = ModPackage.InDisabledFolder });
-            screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
-            screen.Save("9-escuro-juntar-escolha");
-            await shell.MergeAsync([mods.Items[0].Mod, mods.Items[1].Mod]);
-            screen.Save("9-escuro-juntar");
-            screen.AssertNoBindingErrors();
-        }
-        finally
-        {
-            Application.Current.RequestedThemeVariant = ThemeVariant.Default;
-        }
+        var (screen, shell, kit) = await OpenAsync();
+        using var _ = screen;
+        var mods = (ModsViewModel)shell.Page!;
+        mods.Selected = mods.Items.Single(i => i.Mod.Id == Aio);
+        screen.Pump();
+        mods.Detail!.Groups[2].IsOn = false;
+        shell.Tell("ZZ_Merged_P foi instalado. Para voltar atrás, use Desfazer na tela Pacotes.");
+        screen.Save("9-escuro-mods");
+        screen.AssertDark();
+        kit.Mods.Add(Samples.Mod("Antigo/ZZ_Merged_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge, Enabled = false, EnabledSource = ModPackage.InDisabledFolder });
+        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
+        screen.Save("9-escuro-juntar-escolha");
+        screen.AssertDark();
+        await shell.MergeAsync([mods.Items[0].Mod, mods.Items[1].Mod]);
+        screen.Save("9-escuro-juntar");
+        screen.AssertDark();
+        screen.AssertNoBindingErrors();
     }
 }

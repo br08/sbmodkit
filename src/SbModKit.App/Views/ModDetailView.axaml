@@ -20,7 +20,7 @@
       </Style>
       <!-- E os avisos, mais altos, empurrariam os botões do pacote para fora da janela. -->
       <Style Selector="ScrollViewer#Warnings">
-        <Setter Property="MaxHeight" Value="96" />
+        <Setter Property="MaxHeight" Value="76" />
       </Style>
     </ContainerQuery>
     <Style Selector="StackPanel#PackageActions">
@@ -52,7 +52,7 @@
     <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12" Container.Name="header" Container.Sizing="Width">
       <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
         <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. -->
-        <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Left" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="{l:Tr 'Double-click to rename'}" />
+        <v:HaloTextBlock Classes="title" Text="{Binding Item.Name}" HorizontalAlignment="Left" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="{l:Tr 'Double-click to rename'}" />
         <WrapPanel Name="Actions" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
           <Button Content="{l:Tr 'Open the folder'}" Command="{Binding ShowFolderCommand}" IsVisible="{Binding Item.HasFolder}" />
           <Button Content="{l:Tr 'Delete…'}" Command="{Binding DeleteCommand}" IsVisible="{Binding Item.CanDelete}" ToolTip.Tip="{l:Tr 'Take this mod\'s files out of the game for good, after confirming'}" />
@@ -61,7 +61,7 @@
           <Button Content="{l:Tr 'Remove from the list'}" Command="{Binding CloseCommand}" IsVisible="{Binding Item.IsLoose}" ToolTip.Tip="{l:Tr 'This mod isn\'t in the game: it was only opened to view. Its file stays where it is.'}" />
         </WrapPanel>
       </Grid>
-      <SelectableTextBlock Text="{Binding Item.FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <SelectableTextBlock Classes="muted small" Text="{Binding Item.FileName}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <v:RenameView DataContext="{Binding Rename}" />
       <TextBlock Classes="muted wrap" Text="{Binding Item.Subtitle}" />
       <TextBlock Classes="wrap" Classes.warn="{Binding Item.HasNoEffect}" Text="{Binding Item.Effect}" IsVisible="{Binding Item.Effect, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -73,7 +73,7 @@
           <ItemsControl ItemsSource="{Binding Warnings}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <SelectableTextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
+                <SelectableTextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,8" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -117,7 +117,7 @@
                           <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Spacing="1">
                               <SelectableTextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                              <SelectableTextBlock Text="{Binding FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                              <SelectableTextBlock Classes="muted small" Text="{Binding FileName}" TextWrapping="Wrap" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                               <TextBlock Classes="muted small wrap" Text="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             </StackPanel>
                             <Border Grid.Column="1" Classes="tag" Classes.off="{Binding IsOff}" Classes.attention="{Binding IsMissing}" VerticalAlignment="Top" Margin="12,0,0,0"><TextBlock Text="{Binding State}" /></Border>
@@ -183,9 +183,9 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <Border Classes="card" IsVisible="{Binding HasDependents}" Background="{DynamicResource WarnBrush}" BorderThickness="0">
+        <Border Classes="card attention" IsVisible="{Binding HasDependents}">
           <StackPanel Spacing="4">
-            <TextBlock Classes="subtitle" Foreground="{DynamicResource WarnTextBrush}" Text="{l:Tr 'This also undoes'}" />
+            <TextBlock Classes="subtitle" Text="{l:Tr 'This also undoes'}" />
             <TextBlock Classes="warn small" Text="{l:Tr 'These changes are still on, but can\'t stay without what you turned off. They don\'t go into the package.'}" />
             <ItemsControl ItemsSource="{Binding Dependents}">
               <ItemsControl.ItemTemplate>
@@ -240,7 +240,7 @@
                     <ToggleButton Classes="header" IsChecked="{Binding ShowsChanges}">
                       <StackPanel Orientation="Horizontal" Spacing="6" Margin="5,0,0,0">
                         <PathIcon Classes="arrow" Data="{StaticResource ChevronIcon}" />
-                        <TextBlock Text="{Binding ChangesHeader}" FontSize="13" />
+                        <TextBlock Text="{Binding ChangesHeader}" FontSize="15.5" />
                       </StackPanel>
                     </ToggleButton>
                     <StackPanel IsVisible="{Binding ShowsChanges}" Spacing="2" Margin="0,-6,0,0">
@@ -248,7 +248,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:ChangeViewModel">
                             <StackPanel>
-                              <SelectableTextBlock Text="{Binding Place}" IsVisible="{Binding Place, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,2" />
+                              <SelectableTextBlock Text="{Binding Place}" IsVisible="{Binding Place, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="15.5" FontWeight="Bold" TextWrapping="Wrap" Margin="0,8,0,2" />
                               <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Spacing="3">
                                   <v:OutlineView DataContext="{Binding Outline}" />
@@ -274,7 +274,7 @@
         </ItemsControl>
 
         <Expander Header="{Binding FilesHeader}" IsVisible="{Binding HasFiles}" HorizontalAlignment="Stretch">
-          <SelectableTextBlock Text="{Binding FilesText}" FontSize="12" TextWrapping="Wrap" />
+          <SelectableTextBlock Classes="small" Text="{Binding FilesText}" TextWrapping="Wrap" />
         </Expander>
       </StackPanel>
     </ScrollViewer>

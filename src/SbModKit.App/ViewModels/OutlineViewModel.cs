@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SbModKit.Core.Domain;
@@ -66,6 +67,12 @@ public sealed partial class OutlineRow(OutlineViewModel owner, OutlineNode node,
     public string Before => Node.Before is null ? "" : Node.Before + " → ";
 
     public string Value => Node.Value ?? "";
+
+    /// <summary>O valor é novo, no lugar do que o jogo tem.</summary>
+    public bool IsChange => Node.Before is not null;
+
+    /// <summary>Os números têm letra própria.</summary>
+    public bool IsNumber => double.TryParse(Value, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
 
     /// <summary>A nota do nó; num nó fechado que é só uma chave, quantos itens há dentro.</summary>
     public string Note => Node switch

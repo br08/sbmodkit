@@ -9,6 +9,12 @@
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/SBModKit.ico" />
+    <AvaloniaResource Include="Assets/Background.webp" />
+    <AvaloniaResource Include="Assets/Fonts/*.ttf" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- A licença das letras pede que o texto dela vá junto. -->
+    <None Include="Assets/Fonts/*-OFL.txt" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../SbModKit.Workspace/SbModKit.Workspace.csproj" />

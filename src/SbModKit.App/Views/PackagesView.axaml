@@ -27,7 +27,7 @@
                       <TextBlock Classes="subtitle" Text="{Binding Name}" ToolTip.Tip="{l:Tr 'Double-click to open on the Mods screen'}" />
                       <Border Classes="tag" Margin="0"><TextBlock Text="{Binding State}" /></Border>
                     </StackPanel>
-                    <SelectableTextBlock Text="{Binding FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <SelectableTextBlock Classes="muted small" Text="{Binding FileName}" TextWrapping="Wrap" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <TextBlock Classes="wrap" Text="{Binding Contents}" IsVisible="{Binding Contents, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <TextBlock Classes="muted small wrap" Text="{Binding Dates}" />
                     <TextBlock Classes="warn" Text="{Binding OutdatedText}" IsVisible="{Binding IsOutdated}" />

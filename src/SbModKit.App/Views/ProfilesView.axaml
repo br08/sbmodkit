@@ -39,7 +39,7 @@
         <Border Classes="card" IsVisible="{Binding HasLastSwitch}">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="2">
-              <TextBlock Text="{Binding LastSwitchTitle}" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding LastSwitchTitle}" FontWeight="Bold" />
               <TextBlock Classes="muted small wrap" Text="{Binding LastSwitchText}" />
             </StackPanel>
             <Button Content="{l:Tr 'Undo…'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />

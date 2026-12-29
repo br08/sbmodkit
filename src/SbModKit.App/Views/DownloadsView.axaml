@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.DownloadsView"
              x:DataType="vm:DownloadsViewModel">
   <UserControl.Styles>
@@ -58,12 +59,12 @@
                 <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}" />
                 <TextBlock Classes="muted small" Text="{Binding FileTitle}" TextTrimming="CharacterEllipsis" IsVisible="{Binding FileTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <TextBlock Classes="muted small" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
-                <StackPanel Orientation="Horizontal">
+                <WrapPanel>
                   <Border Classes="tag" IsVisible="{Binding State, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,2,6,0"><TextBlock Text="{Binding State}" /></Border>
                   <Border Classes="tag attention" IsVisible="{Binding HasRivals}" Margin="0,2,6,0"><TextBlock Text="{l:Tr 'files in common'}" /></Border>
                   <Border Classes="tag attention" IsVisible="{Binding HasSharedKeys}" Margin="0,2,6,0"><TextBlock Text="{l:Tr 'keys in common'}" /></Border>
                   <Border Classes="tag attention" IsVisible="{Binding IsUnreadable}" Margin="0,2,6,0"><TextBlock Text="{l:Tr 'couldn\'t be read'}" /></Border>
-                </StackPanel>
+                </WrapPanel>
               </StackPanel>
             </DataTemplate>
           </ListBox.ItemTemplate>
@@ -77,13 +78,13 @@
             <DockPanel Margin="12,20,20,14">
               <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12" Container.Name="download" Container.Sizing="Width">
                 <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-                  <SelectableTextBlock Text="{Binding Item.Title}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  <v:HaloTextBlock Classes="title" Text="{Binding Item.Title}" />
                   <WrapPanel Name="Actions" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
                     <Button Content="{l:Tr 'Open the folder'}" Classes="quiet" VerticalAlignment="Top" Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).ShowFolderCommand}" />
                     <Button Classes="accent" VerticalAlignment="Top" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" Content="{Binding InstallText}" ToolTip.Tip="{l:Tr 'See what changes in the game before confirming'}" />
                   </WrapPanel>
                 </Grid>
-                <SelectableTextBlock Text="{Binding Item.FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+                <SelectableTextBlock Classes="muted small" Text="{Binding Item.FileName}" TextWrapping="Wrap" />
                 <TextBlock Classes="muted wrap" Text="{Binding Facts}" />
                 <TextBlock Classes="wrap" Text="{Binding State}" IsVisible="{Binding State, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
@@ -127,9 +128,9 @@
                             <TextBlock Classes="wrap" Text="{Binding Keys}" IsVisible="{Binding Keys, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <TextBlock Classes="warn wrap" Text="{Binding SharedKeys}" IsVisible="{Binding SharedKeys, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             <ToggleButton Classes="quiet" HorizontalAlignment="Left" IsChecked="{Binding IsConfigOpen}" IsVisible="{Binding ConfigHeader, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="{l:Tr 'See the settings that the author lets you change'}"><TextBlock Text="{Binding ConfigHeader}" /></ToggleButton>
-                            <SelectableTextBlock Text="{Binding ConfigText}" IsVisible="{Binding IsConfigOpen}" FontSize="12" TextWrapping="Wrap" />
+                            <SelectableTextBlock Classes="small" Text="{Binding ConfigText}" IsVisible="{Binding IsConfigOpen}" TextWrapping="Wrap" />
                             <TextBlock Classes="muted small wrap" Text="{Binding Siblings}" IsVisible="{Binding Siblings, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                            <SelectableTextBlock Text="{Binding FilesText}" IsVisible="{Binding IsOpen}" FontSize="12" TextWrapping="Wrap" />
+                            <SelectableTextBlock Classes="small" Text="{Binding FilesText}" IsVisible="{Binding IsOpen}" TextWrapping="Wrap" />
                           </StackPanel>
                         </Border>
                       </DataTemplate>
@@ -137,7 +138,7 @@
                   </ItemsControl>
 
                   <Expander Header="{Binding OthersHeader}" IsVisible="{Binding HasOthers}" HorizontalAlignment="Stretch">
-                    <SelectableTextBlock Text="{Binding OthersText}" FontSize="12" TextWrapping="Wrap" />
+                    <SelectableTextBlock Classes="small" Text="{Binding OthersText}" TextWrapping="Wrap" />
                   </Expander>
                 </StackPanel>
               </ScrollViewer>

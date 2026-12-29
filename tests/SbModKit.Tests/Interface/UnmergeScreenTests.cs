@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
 using SbModKit.App.ViewModels;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
@@ -91,11 +90,12 @@ public sealed class UnmergeScreenTests : IDisposable
         Assert.Equal(("Golpes sem traje", "AllInOne_SemTraje_P"), (Merge.Mods[0].Name, Merge.Mods[0].FileName));
         Assert.Equal("Veio de Baixado-12-1-0.zip", Merge.Mods[2].Detail);
         Assert.Contains("Desfazer desliga este pacote e liga de volta os mods originais. 2 deles não estão mais no jogo e não voltam.", Texts());
-        Screen.Window.RequestedThemeVariant = ThemeVariant.Dark;
         Screen.Save("43-juncao-sem-dois-originais");
+        Screen.AssertDark();
         await ClickAsync("Desfazer a junção…");
         Assert.Equal(["2 mods não estão mais em ~mods nem em ~mods_disabled e não voltam: Golpes sem traje e Baixado_P. Sem o pacote, as mudanças deles deixam de valer."], _shell.SwitchDialog!.Notes);
         Screen.Save("44-desfazer-sem-dois-originais");
+        Screen.AssertDark();
         Screen.AssertNoBindingErrors();
     }
 

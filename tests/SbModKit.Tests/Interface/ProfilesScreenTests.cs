@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using SbModKit.App.ViewModels;
 using SbModKit.Install;
@@ -218,8 +217,8 @@ public sealed class ProfilesScreenTests : IDisposable
         Assert.Contains($"Azul_P só aparece compactado, em {Path.Combine("~mods", "Cabelo", "Azul_P.zip")}. A troca não extrai arquivos: se quiser o mod, extraia-o antes.", Texts());
         Assert.Contains("Dano_P não está mais em ~mods nem em ~mods_disabled. A troca é feita sem ele.", Texts());
         Assert.Contains("1 mod foi atualizado depois que o perfil foi guardado, e vale a versão de agora: Traje_P.", Texts());
-        Screen.Window.RequestedThemeVariant = ThemeVariant.Dark;
         Screen.Save("26-trocar-com-diferencas");
+        Screen.AssertDark();
         await ClickAsync("Trocar");
         Assert.True(Assert.Single(Page.Profiles).IsInUse);
         Assert.False(Page.Profiles[0].CanUse);

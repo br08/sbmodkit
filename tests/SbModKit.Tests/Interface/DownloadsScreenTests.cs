@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
 using SbModKit.App.ViewModels;
 using SbModKit.Core.Domain;
 
@@ -276,22 +275,15 @@ public class DownloadsScreenTests
     [AvaloniaFact]
     public async Task No_tema_escuro()
     {
-        Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
-        try
-        {
-            var shell = new ShellViewModel(new FakePlatform(_ => Kit()));
-            using var screen = new Screen(shell);
-            await shell.StartAsync();
-            var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
-            shell.Page = downloads;
-            screen.Pump();
-            downloads.Selected = downloads.Items[0];
-            screen.Save("9-escuro-downloads");
-            screen.AssertNoBindingErrors();
-        }
-        finally
-        {
-            Application.Current.RequestedThemeVariant = ThemeVariant.Default;
-        }
+        var shell = new ShellViewModel(new FakePlatform(_ => Kit()));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        screen.Pump();
+        downloads.Selected = downloads.Items[0];
+        screen.Save("9-escuro-downloads");
+        screen.AssertDark();
+        screen.AssertNoBindingErrors();
     }
 }

@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
@@ -129,8 +128,8 @@ public sealed class ToggleScreenTests : IDisposable
         await ClickAsync("Desligar");
         await FlipAsync(isOn: true);
         Assert.Equal(["O Curto_P usa arquivos do Pele_P, que está desligado. Ligue também o Pele_P, ou o Curto_P pode aparecer com defeito."], _shell.SwitchDialog!.Notes);
-        Screen.Window.RequestedThemeVariant = ThemeVariant.Dark;
         Screen.Save("33-ligar-com-aviso");
+        Screen.AssertDark();
         Screen.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         Screen.Pump();
         Assert.Null(_shell.SwitchDialog);

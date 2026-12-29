@@ -1,0 +1,216 @@
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
+using Avalonia.Data;
+using Avalonia.Headless;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+namespace SbModKit.Tests.Interface;
+
+/// <summary>
+/// O contraste do que se lê com o que está atrás, pela conta da WCAG: 4,5 para 1 no texto, 3 para 1 nos ícones e nos contornos.
+/// O fundo é o que a janela desenhou de fato, com a imagem, os cartões translúcidos e os halos: a tela é desenhada também sem os
+/// textos e os ícones, e a cor de cada um é comparada com os pontos que ficam embaixo dele.
+/// </summary>
+internal static class Contrast
+{
+    public const double Text = 4.5;
+    public const double Shape = 3;
+
+    /// <summary>O lado do quadrado em que o fundo é medido. Uma estrela de um ponto não esconde uma letra; uma faixa clara, sim.</summary>
+    private const int Block = 8;
+
+    /// <summary>As partes que desenham o contorno de cada controle.</summary>
+    private static readonly string[] Outlines = ["PART_ContentPresenter", "PART_BorderElement", "NormalRectangle", "OuterEllipse", "CheckOuterEllipse", "Background", "SwitchTrack", "SwitchKnob"];
+
+    /// <summary>O que fica abaixo do mínimo dentro de <paramref name="root"/>, com o texto, a medida e as cores.</summary>
+    public static (int Seen, IReadOnlyList<string> Problems) Measure(Visual root)
+    {
+        var window = TopLevel.GetTopLevel(root)!;
+        var visible = root.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
+        var inks = visible.SelectMany(c => InksOf(c, window)).ToList();
+        var outlined = visible.Where(HasOutline).Select(c => (Control: c, Area: AreaOf(c, window, c.Bounds.Size))).Where(o => o.Area.Height > 0).ToList();
+
+        var full = Picture.Of(window);
+        var hidden = visible.Where(c => c is TextBlock or TextPresenter or Avalonia.Controls.Shapes.Path).Select(c => c.SetValue(Visual.OpacityProperty, 0, BindingPriority.Animation)).ToList();
+        var behind = Picture.Of(window);
+        foreach (var opacity in hidden) opacity?.Dispose();
+        Draw();
+
+        var problems = new List<string>();
+        var seen = 0;
+        foreach (var ink in inks)
+        {
+            if (behind.Worst(ink.Area, ink.Color) is not { } worst) continue;
+            seen++;
+            if (worst.Ratio < ink.Minimum) problems.Add($"{ink.Name}: {worst.Ratio:0.00} para 1, com {ink.Color} sobre {worst.Behind}");
+        }
+        foreach (var (control, area) in outlined)
+        {
+            if (full.Edge(area) is not { } ratio) continue;
+            seen++;
+            if (ratio < Shape) problems.Add($"contorno de {control.TemplatedParent?.GetType().Name} \"{NameOf(control)}\": {ratio:0.00} para 1");
+        }
+        return (seen, problems);
+    }
+
+    /// <summary>Que parte da janela é escura: os pontos que texto branco deixaria ler, com folga.</summary>
+    public static double ShareOfDark(TopLevel window) => Picture.Of(window).ShareOf(color => Ratio(color, Colors.White) > 7);
+
+    public static double Ratio(Color a, Color b) => Ratio(Luminance(a), Luminance(b));
+
+    private static double Ratio(double a, double b) => (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+
+    public static double Luminance(Color color)
+    {
+        return (0.2126 * Linear(color.R)) + (0.7152 * Linear(color.G)) + (0.0722 * Linear(color.B));
+
+        static double Linear(byte channel) => channel / 255.0 is var c && c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    /// <summary>Cada cor com que um texto ou um ícone é escrito. Os trechos de um mesmo texto podem ter cores diferentes.</summary>
+    private static IEnumerable<Ink> InksOf(Control control, TopLevel window)
+    {
+        var opacity = control.GetSelfAndVisualAncestors().Aggregate(1.0, (total, v) => total * v.Opacity);
+        if (opacity == 0) return [];
+        return control switch
+        {
+            TextBlock { Inlines.Count: > 0 } block => block.Inlines.OfType<Run>().Where(r => !string.IsNullOrWhiteSpace(r.Text)).Select(r => Make($"\"{r.Text}\"", r.Foreground, TextArea(block), Text)),
+            TextBlock block when !string.IsNullOrWhiteSpace(block.Text) => [Make($"\"{block.Text}\"", block.Foreground, TextArea(block), Text)],
+            TextPresenter { Text.Length: > 0 } field => [Make($"campo \"{field.Text}\"", field.Foreground, AreaOf(field, window, field.TextLayout.Width is var width ? new Size(width, field.Bounds.Height) : default), Text)],
+            Avalonia.Controls.Shapes.Path path when path.Bounds.Width > 0 => [Make($"ícone de {NameOf(path)}", path.Stroke ?? path.Fill, AreaOf(path, window, path.Bounds.Size), Shape)],
+            _ => [],
+        };
+
+        Rect TextArea(TextBlock block) => AreaOf(block, window, block.TextAlignment is TextAlignment.Left or TextAlignment.Start ? new Size(Math.Min(block.TextLayout.Width + block.Padding.Left, block.Bounds.Width), block.Bounds.Height) : block.Bounds.Size);
+
+        Ink Make(string name, IBrush? brush, Rect area, double minimum) => brush is ISolidColorBrush { Color: var color } solid
+            ? new Ink(name, Color.FromArgb((byte)Math.Round(color.A * solid.Opacity * opacity), color.R, color.G, color.B), area, minimum)
+            : throw new InvalidOperationException($"{name} não tem uma cor só: {brush}");
+    }
+
+    /// <summary>Um botão só com um ícone ou uma seta não tem contorno: o que se vê é o ícone. O que está bloqueado não precisa de um.</summary>
+    private static bool HasOutline(Control control)
+    {
+        if (control.TemplatedParent is not (Button or TextBox or ComboBox) || control.Name is null || !Outlines.Contains(control.Name) || !control.IsEffectivelyEnabled || control.Opacity == 0) return false;
+        return control switch
+        {
+            Border { Name: "SwitchTrack" or "SwitchKnob" } part => IsSeen(part.Background),
+            Border border => border.BorderThickness != default && IsSeen(border.BorderBrush),
+            ContentPresenter presenter => presenter.BorderThickness != default && IsSeen(presenter.BorderBrush),
+            Shape shape => IsSeen(shape.Stroke) || IsSeen(shape.Fill),
+            _ => false,
+        };
+
+        static bool IsSeen(IBrush? brush) => brush is not null and not ISolidColorBrush { Color.A: 0 };
+    }
+
+    /// <summary>A parte do controle que aparece na janela, sem o que a rolagem corta.</summary>
+    private static Rect AreaOf(Control control, TopLevel window, Size size)
+    {
+        if (control.TransformToVisual(window) is not { } toWindow) return default;
+        var area = new Rect(size).TransformToAABB(toWindow).Intersect(new Rect(window.ClientSize));
+        foreach (var clip in control.GetVisualAncestors().OfType<Control>().Where(a => a.ClipToBounds))
+        {
+            if (clip.TransformToVisual(window) is { } clipToWindow) area = area.Intersect(new Rect(clip.Bounds.Size).TransformToAABB(clipToWindow));
+        }
+        return area;
+    }
+
+    private static string NameOf(Control control) => control.GetSelfAndVisualAncestors().OfType<Control>()
+        .Select(c => Avalonia.Automation.AutomationProperties.GetName(c) ?? (c as ContentControl)?.Content as string ?? (c is TemplatedControl and not PathIcon ? c.GetType().Name : null)).FirstOrDefault(n => n is not null) ?? "?";
+
+    private static void Draw()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+    }
+
+    private sealed record Ink(string Name, Color Color, Rect Area, double Minimum);
+
+    /// <summary>Os pontos de um quadro da janela.</summary>
+    private sealed class Picture(byte[] bytes, int width, int height, int stride, bool isRgb)
+    {
+        public static Picture Of(TopLevel window)
+        {
+            Draw();
+            using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("Nenhum quadro foi desenhado.");
+            using var pixels = frame.Lock();
+            var bytes = new byte[pixels.RowBytes * pixels.Size.Height];
+            Marshal.Copy(pixels.Address, bytes, 0, bytes.Length);
+            return new Picture(bytes, pixels.Size.Width, pixels.Size.Height, pixels.RowBytes, pixels.Format == Avalonia.Platform.PixelFormat.Rgba8888);
+        }
+
+        public Color At(int x, int y)
+        {
+            var i = (y * stride) + (x * 4);
+            return isRgb ? Color.FromRgb(bytes[i], bytes[i + 1], bytes[i + 2]) : Color.FromRgb(bytes[i + 2], bytes[i + 1], bytes[i]);
+        }
+
+        /// <summary>De quatro em quatro pontos, que basta para uma proporção.</summary>
+        public double ShareOf(Func<Color, bool> isCounted)
+        {
+            var points = Enumerable.Range(0, height / 4).SelectMany(y => Enumerable.Range(0, width / 4).Select(x => At(x * 4, y * 4))).ToList();
+            return (double)points.Count(isCounted) / points.Count;
+        }
+
+        /// <summary>O menor contraste da tinta com o fundo dentro da área; nulo se ela não aparece.</summary>
+        public (double Ratio, Color Behind)? Worst(Rect area, Color ink)
+        {
+            var (left, top) = ((int)Math.Ceiling(area.X), (int)Math.Ceiling(area.Y));
+            var (right, bottom) = (Math.Min((int)area.Right, width), Math.Min((int)area.Bottom, height));
+            // Uma linha que a rolagem deixou só com uma beirada à mostra não é para ler.
+            if (right - left < 2 || bottom - top < Block) return null;
+            (double Ratio, Color Behind)? worst = null;
+            for (var y = top; y < bottom; y += Block)
+            {
+                for (var x = left; x < right; x += Block)
+                {
+                    var behind = Average(x, y, Math.Min(x + Block, right), Math.Min(y + Block, bottom));
+                    var ratio = Contrast.Ratio(Over(ink, behind), behind);
+                    if (worst is null || ratio < worst.Value.Ratio) worst = (ratio, behind);
+                }
+            }
+            return worst;
+        }
+
+        /// <summary>O contraste da borda de cima com o que está fora dela, no meio do controle; nulo se ela não aparece.</summary>
+        public double? Edge(Rect area)
+        {
+            var (x, top) = ((int)area.Center.X, (int)Math.Round(area.Y));
+            if (top - 3 < 0 || top + 3 >= height || x < 0 || x >= width) return null;
+            var outside = At(x, top - 3);
+            return Enumerable.Range(top - 1, 4).Max(y => Contrast.Ratio(At(x, y), outside));
+        }
+
+        private Color Average(int left, int top, int right, int bottom)
+        {
+            var (r, g, b, count) = (0, 0, 0, 0);
+            for (var y = top; y < bottom; y++)
+            {
+                for (var x = left; x < right; x++, count++)
+                {
+                    var color = At(x, y);
+                    (r, g, b) = (r + color.R, g + color.G, b + color.B);
+                }
+            }
+            return Color.FromRgb((byte)(r / count), (byte)(g / count), (byte)(b / count));
+        }
+
+        private static Color Over(Color ink, Color behind)
+        {
+            return Color.FromRgb(Mix(ink.R, behind.R), Mix(ink.G, behind.G), Mix(ink.B, behind.B));
+
+            byte Mix(byte front, byte back) => (byte)Math.Round(((front * ink.A) + (back * (255 - ink.A))) / 255.0);
+        }
+    }
+}

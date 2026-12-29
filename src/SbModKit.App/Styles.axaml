@@ -3,82 +3,134 @@
   <Style Selector="Window">
     <Setter Property="Background" Value="{DynamicResource WindowBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <!-- O espaço, atrás de tudo. Num ImageBrush, a imagem inteira seria refeita a cada quadro, e não só o pedaço que mudou. -->
+  <Style Selector="Image.space">
+    <Setter Property="Source" Value="avares://SbModKit/Assets/Background.webp" />
+    <Setter Property="Stretch" Value="UniformToFill" />
+  </Style>
+  <!-- As listas abertas, as dicas e os menus ficam em janelas próprias. -->
+  <Style Selector="Window, PopupRoot, OverlayPopupHost">
+    <Setter Property="FontWeight" Value="Medium" />
   </Style>
 
   <Style Selector="TextBlock.title">
-    <Setter Property="FontSize" Value="22" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="30" />
+    <Setter Property="FontWeight" Value="Light" />
+    <Setter Property="Foreground" Value="{DynamicResource HighlightBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- O nome do que está aberto ao lado de uma lista. -->
+  <Style Selector="SelectableTextBlock.title">
+    <Setter Property="FontSize" Value="27" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="TextBlock.subtitle">
-    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontSize" Value="18" />
     <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style Selector="TextBlock.muted">
+  <Style Selector=":is(TextBlock).muted">
     <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
   </Style>
-  <Style Selector="TextBlock.small">
-    <Setter Property="FontSize" Value="12" />
+  <Style Selector=":is(TextBlock).small">
+    <Setter Property="FontSize" Value="14.5" />
   </Style>
-  <Style Selector="TextBlock.wrap">
+  <Style Selector=":is(TextBlock).wrap">
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
-  <Style Selector="TextBlock.warn">
+  <Style Selector=":is(TextBlock).warn">
     <Setter Property="Foreground" Value="{DynamicResource WarnTextBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <!-- O nome da janela e a versão do jogo, na letra dos aparelhos do jogo. -->
+  <Style Selector="TextBlock.name">
+    <Setter Property="FontFamily" Value="{DynamicResource NameFont}" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
+  </Style>
+  <Style Selector="TextBlock.name.small">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="LineHeight" Value="16" />
+    <Setter Property="Foreground" Value="{DynamicResource OffTextBrush}" />
   </Style>
 
   <!-- O título do que abre e fecha passa à linha de baixo quando não cabe. -->
   <Style Selector="Expander /template/ ToggleButton /template/ ContentPresenter">
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <Style Selector="Expander /template/ ToggleButton">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
 
   <Style Selector="Border.card">
     <Setter Property="Background" Value="{DynamicResource CardBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="5" />
     <Setter Property="Padding" Value="16,12" />
   </Style>
+  <!-- O que abre por cima da tela: quase opaco, para o que está atrás não se misturar. -->
+  <Style Selector="Border.card.dialog">
+    <Setter Property="Background" Value="{DynamicResource DialogBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ControlLineBrush}" />
+  </Style>
+  <Style Selector="Border.card.attention">
+    <Setter Property="Background" Value="{DynamicResource WarnBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WarnLineBrush}" />
+  </Style>
+  <Style Selector="Border.card.attention TextBlock.subtitle">
+    <Setter Property="Foreground" Value="{DynamicResource WarnTextBrush}" />
+  </Style>
+
   <Style Selector="Border.tag">
-    <Setter Property="Background" Value="{DynamicResource TagBrush}" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Padding" Value="7,2" />
+    <Setter Property="BorderBrush" Value="{DynamicResource TagLineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="Padding" Value="6,0,6,1" />
     <Setter Property="Margin" Value="0,0,6,4" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Border.tag > TextBlock">
+  <Style Selector="Border.tag TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource TagTextBrush}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.tag PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource TagTextBrush}" />
   </Style>
   <Style Selector="Border.tag.attention">
-    <Setter Property="Background" Value="{DynamicResource WarnBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WarnLineBrush}" />
   </Style>
-  <Style Selector="Border.tag.attention > TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource WarnTextBrush}" />
+  <Style Selector="Border.tag.attention TextBlock">
+    <Setter Property="Foreground" Value="#FFC48C" />
   </Style>
   <Style Selector="Border.tag.off">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="BorderBrush" Value="#38FFFFFF" />
   </Style>
-  <Style Selector="Border.tag.off > TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  <Style Selector="Border.tag.off TextBlock">
+    <Setter Property="Foreground" Value="#AAB4BC" />
   </Style>
+
   <Style Selector="Border.warning">
     <Setter Property="Background" Value="{DynamicResource WarnBrush}" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WarnLineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="13,9" />
   </Style>
-  <Style Selector="Border.warning TextBlock">
+  <Style Selector="Border.warning > :is(TextBlock), Border.warning > StackPanel > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource WarnTextBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
   <Style Selector="Border.notice">
     <Setter Property="Background" Value="{DynamicResource InfoBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource InfoLineBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="20,10,10,10" />
   </Style>
   <Style Selector="Border.notice SelectableTextBlock">
@@ -86,40 +138,66 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- O mesmo recado dentro de uma confirmação, em vez de atravessar a janela. -->
+  <Style Selector="Border.notice.inside">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="13,9" />
+  </Style>
   <Style Selector="Border.notice.error">
     <Setter Property="Background" Value="{DynamicResource ErrorBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ErrorLineBrush}" />
   </Style>
   <Style Selector="Border.notice.error SelectableTextBlock">
     <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
   </Style>
   <Style Selector="Border.footer">
+    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="Padding" Value="0,14,0,0" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="14,10" />
+    <Setter Property="Margin" Value="0,8,0,0" />
   </Style>
 
+  <Style Selector="Button, ToggleButton.quiet">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Padding" Value="14,6" />
+  </Style>
+  <Style Selector="Button.accent">
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="Button.quiet, ToggleButton.quiet">
+    <Setter Property="Padding" Value="11,4" />
+    <Setter Property="FontSize" Value="15" />
+  </Style>
   <Style Selector="Button.icon">
     <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="8" />
   </Style>
   <Style Selector="Button.icon PathIcon">
     <Setter Property="Width" Value="14" />
     <Setter Property="Height" Value="14" />
   </Style>
-  <Style Selector="Button.quiet, ToggleButton.quiet">
-    <Setter Property="Padding" Value="10,4" />
-    <Setter Property="FontSize" Value="13" />
+  <Style Selector="CheckBox">
+    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <Style Selector="CheckBox:checked:not(:disabled) /template/ Border#NormalRectangle">
+    <Setter Property="BoxShadow" Value="{DynamicResource SmallHaloShadow}" />
   </Style>
 
   <!-- Uma seta que abre e fecha: aponta para o lado e, aberta, para baixo. O fundo fica o da linha em qualquer estado. -->
   <Style Selector="ToggleButton.chevron, ToggleButton.header">
     <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="ToggleButton.chevron">
     <Setter Property="Width" Value="20" />
-    <Setter Property="Height" Value="21" />
+    <Setter Property="Height" Value="23" />
   </Style>
   <Style Selector="ToggleButton.header">
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -142,14 +220,73 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="ListBox.nav > ListBoxItem">
-    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="Padding" Value="12,9" />
     <Setter Property="Margin" Value="0,0,0,2" />
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource TabTextBrush}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.nav > ListBoxItem:selected">
+    <Setter Property="BorderBrush" Value="{DynamicResource SelectedBrush}" />
+  </Style>
+  <Style Selector="ListBox.nav > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#1FFFFFFF" />
+    <Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
+  </Style>
+
+  <!-- A folga em volta dos itens é a do halo, que sairia cortado na borda da lista. -->
+  <Style Selector="ListBox.mods">
+    <Setter Property="Padding" Value="10" />
+    <Setter Property="Margin" Value="-10,-10,0,0" />
   </Style>
   <Style Selector="ListBox.mods > ListBoxItem">
-    <Setter Property="Padding" Value="10,7" />
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="Padding" Value="12,7" />
+    <Setter Property="Margin" Value="0,0,0,5" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
+  <Style Selector="ListBox.mods > ListBoxItem TextBlock.muted">
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="ListBox.mods > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CardOverBrush}" />
+  </Style>
+  <Style Selector="ListBox.mods > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HaloBrush}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource HaloShadow}" />
+  </Style>
+  <Style Selector="ListBox.mods > ListBoxItem:selected TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource SelectedMutedBrush}" />
+  </Style>
+  <Style Selector="ListBox.mods > ListBoxItem:selected TextBlock.warn">
+    <Setter Property="Foreground" Value="#8F4A08" />
+  </Style>
+  <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag">
+    <Setter Property="BorderBrush" Value="#8C2C5F96" />
+  </Style>
+  <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag TextBlock">
+    <Setter Property="Foreground" Value="#2C5F96" />
+  </Style>
+  <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag.attention">
+    <Setter Property="BorderBrush" Value="#99BE6414" />
+  </Style>
+  <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag.attention TextBlock">
+    <Setter Property="Foreground" Value="#A4560B" />
+  </Style>
+  <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag.off">
+    <Setter Property="BorderBrush" Value="#6628323C" />
+  </Style>
+  <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag.off TextBlock">
+    <Setter Property="Foreground" Value="#56616A" />
+  </Style>
+
   <!-- As abas de uma lista estreita: cada uma com a largura do nome, para caberem numa linha só. -->
   <Style Selector="TabStrip.lists">
     <Setter Property="ItemsPanel">
@@ -157,10 +294,11 @@
     </Setter>
   </Style>
   <Style Selector="TabStrip.lists > TabStripItem">
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="MinHeight" Value="34" />
-    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0,0,13,0" />
   </Style>
   <!--
     As barras de rolagem ficam sempre na espessura cheia. No tema, são um risco de 2 pontos até o mouse parar em cima delas.

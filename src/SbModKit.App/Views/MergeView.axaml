@@ -36,8 +36,8 @@
                     <Border Classes="tag" Classes.off="{Binding Item.IsOff}" Margin="0,0,6,0"><TextBlock Text="{Binding Item.State}" /></Border>
                     <Border Classes="tag" IsVisible="{Binding Item.IsMerge}" Margin="0" ToolTip.Tip="{l:Tr 'Package made here, by merging other mods'}">
                       <StackPanel Orientation="Horizontal" Spacing="5">
-                        <PathIcon Data="{StaticResource MergeIcon}" Width="11" Height="11" Foreground="{DynamicResource TagTextBrush}" />
-                        <TextBlock Text="{l:Tr 'merge result'}" FontSize="12" Foreground="{DynamicResource TagTextBrush}" />
+                        <PathIcon Data="{StaticResource MergeIcon}" Width="11" Height="11" />
+                        <TextBlock Text="{l:Tr 'merge result'}" />
                       </StackPanel>
                     </Border>
                   </WrapPanel>
@@ -81,7 +81,7 @@
         <ItemsControl ItemsSource="{Binding Warnings}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="x:String">
-              <SelectableTextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
+              <SelectableTextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,8" />
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -94,7 +94,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SharedFile">
                     <Grid ColumnDefinitions="260,*" Margin="0,2">
-                      <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                      <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" FontWeight="Bold" />
                       <TextBlock Grid.Column="1" Classes="muted wrap" Text="{Binding Summary}" />
                     </Grid>
                   </DataTemplate>
@@ -142,14 +142,14 @@
                 <DataTemplate x:DataType="vm:ConflictViewModel">
                   <Border Classes="card" Margin="0,0,0,8">
                     <StackPanel Spacing="6">
-                      <SelectableTextBlock Text="{Binding Address}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <SelectableTextBlock Text="{Binding Address}" FontWeight="Bold" TextWrapping="Wrap" />
                       <ItemsControl ItemsSource="{Binding Options}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:OptionViewModel">
                             <RadioButton IsChecked="{Binding IsChosen}" GroupName="{Binding Group}" Margin="0,2">
                               <StackPanel Spacing="2">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                  <TextBlock Text="{Binding Who}" FontWeight="SemiBold" />
+                                  <TextBlock Text="{Binding Who}" FontWeight="Bold" />
                                   <Border Classes="tag" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0"><TextBlock Text="{Binding Note}" /></Border>
                                 </StackPanel>
                                 <TextBlock Classes="wrap" Text="{Binding Text}" IsVisible="{Binding !IsTyped}" />

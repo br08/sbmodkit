@@ -33,7 +33,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:SharedFile">
                       <Grid ColumnDefinitions="260,*" Margin="0,2">
-                        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" FontWeight="Bold" />
                         <TextBlock Grid.Column="1" Classes="muted wrap" Text="{Binding Summary}" />
                       </Grid>
                     </DataTemplate>

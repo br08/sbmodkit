@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
 using SbModKit.App.ViewModels;
 using SbModKit.Core.Domain;
 using SbModKit.Tests.Support;
@@ -76,11 +75,12 @@ public sealed class DeleteScreenTests : IDisposable
     public async Task Guardar_uma_copia_antes_de_apagar()
     {
         await OpenAsync(width: 960, height: 600);
-        Screen.Window.RequestedThemeVariant = ThemeVariant.Dark;
         Select("Golpes_P");
         Screen.Save("49-mod-com-o-botao-apagar-escuro-estreito");
+        Screen.AssertDark();
         await ClickAsync("Apagar…");
         Screen.Save("50-apagar-sem-outra-copia-escuro-estreito");
+        Screen.AssertDark();
 
         // Sem escolher uma pasta, ou com uma dentro do jogo, a janela continua como estava e diz por quê.
         await ClickAsync("Guardar uma cópia em…");

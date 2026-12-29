@@ -16,9 +16,9 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:FixedCellItem">
                 <StackPanel Spacing="3" Margin="0,0,0,10">
-                  <SelectableTextBlock Text="{Binding Address}" Foreground="{DynamicResource MutedBrush}" FontSize="12" TextWrapping="Wrap" />
+                  <SelectableTextBlock Classes="muted small" Text="{Binding Address}" TextWrapping="Wrap" />
                   <v:OutlineView DataContext="{Binding Outline}" />
-                  <SelectableTextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding Outline, Converter={x:Static ObjectConverters.IsNull}}" />
+                  <SelectableTextBlock Text="{Binding Text}" FontSize="15.5" TextWrapping="Wrap" IsVisible="{Binding Outline, Converter={x:Static ObjectConverters.IsNull}}" />
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

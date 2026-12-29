@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Logging;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
@@ -37,6 +38,16 @@ internal sealed class Screen : IDisposable
 
     /// <summary>Falha listando os erros de binding, um por linha.</summary>
     public void AssertNoBindingErrors() => Assert.True(_errors.Messages.Count == 0, string.Join('\n', _errors.Messages.Distinct()));
+
+    /// <summary>
+    /// A janela está no tema escuro, sem que ninguém o peça a ela, e é escura no que desenha. Aqui o sistema está sempre no
+    /// claro, então seguir o tema dele também falha.
+    /// </summary>
+    public void AssertDark()
+    {
+        Assert.Equal((ThemeVariant.Dark, false), (Window.ActualThemeVariant, Window.IsSet(TopLevel.RequestedThemeVariantProperty)));
+        Assert.True(Contrast.ShareOfDark(Window) > 0.75, "A maior parte da janela não está escura.");
+    }
 
     /// <summary>Executa o que está na fila da interface e desenha um quadro.</summary>
     public void Pump()

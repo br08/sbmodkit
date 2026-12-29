@@ -36,7 +36,7 @@
               <TextBlock Classes="muted small" Text="{Binding FileName}" TextTrimming="CharacterEllipsis" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock Classes="muted small" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
               <WrapPanel>
-                <Border Classes="tag" IsVisible="{Binding IsTurnedOff}" Margin="0,2,6,0"><TextBlock Text="{l:Tr 'off'}" /></Border>
+                <Border Classes="tag off" IsVisible="{Binding IsTurnedOff}" Margin="0,2,6,0"><TextBlock Text="{l:Tr 'off'}" /></Border>
                 <Border Classes="tag" IsVisible="{Binding IsLoose}" Margin="0,2,6,0" ToolTip.Tip="{l:Tr 'Opened from a file, just to view it. It isn\'t in the game.'}"><TextBlock Text="{l:Tr 'not installed'}" /></Border>
                 <Border Classes="tag" IsVisible="{Binding IsMerge}" Margin="0,2,6,0" ToolTip.Tip="{Binding MergeText}"><TextBlock Text="{l:Tr 'merge result'}" /></Border>
                 <Border Classes="tag" IsVisible="{Binding Shared, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,2,6,0"><TextBlock Text="{Binding Shared}" /></Border>

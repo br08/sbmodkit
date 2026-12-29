@@ -5,14 +5,14 @@
              xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.InstallView"
              x:DataType="vm:InstallViewModel">
-  <Border Classes="card" Width="680" Margin="24" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+  <Border Classes="card dialog" Width="680" Margin="24" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Classes="title" Text="{Binding Title}" Margin="0,0,0,14" />
       <StackPanel DockPanel.Dock="Bottom" Spacing="14" Margin="0,16,0,0">
         <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="vm:Notice">
-              <Border Classes="notice" Classes.error="{Binding IsError}" CornerRadius="6" Padding="12,8">
+              <Border Classes="notice inside" Classes.error="{Binding IsError}">
                 <SelectableTextBlock Text="{Binding Text}" />
               </Border>
             </DataTemplate>
@@ -58,7 +58,7 @@
             <TextBlock Classes="wrap" VerticalAlignment="Center" Text="{Binding BackupOffer}" />
             <Button Content="{l:Tr 'Save a copy in…'}" Grid.Column="1" Classes="quiet" Margin="12,0,0,0" Command="{Binding ChooseBackupCommand}" />
           </Grid>
-          <Border Classes="notice" CornerRadius="6" Padding="12,8" IsVisible="{Binding HasBackup}">
+          <Border Classes="notice inside" IsVisible="{Binding HasBackup}">
             <Grid ColumnDefinitions="*,Auto">
               <SelectableTextBlock Text="{Binding BackupText}" />
               <Button Content="{l:Tr 'Don\'t save'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}" />
@@ -90,14 +90,14 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:InstallLine">
                 <Grid ColumnDefinitions="24,*" Margin="0,3">
-                  <TextBlock Text="{Binding Sign}" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" />
-                  <TextBlock Grid.Column="1" Classes="wrap"><Run Text="{Binding Mod}" FontWeight="SemiBold" /><Run Text=" " /><Run Text="{Binding Text}" /></TextBlock>
+                  <TextBlock Text="{Binding Sign}" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" />
+                  <TextBlock Grid.Column="1" Classes="wrap"><Run Text="{Binding Mod}" FontWeight="Bold" /><Run Text=" " /><Run Text="{Binding Text}" /></TextBlock>
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <Expander Header="{Binding FilesHeader}" HorizontalAlignment="Stretch">
-            <SelectableTextBlock Text="{Binding FilesText}" FontSize="12" TextWrapping="Wrap" />
+            <SelectableTextBlock Classes="small" Text="{Binding FilesText}" TextWrapping="Wrap" />
           </Expander>
           <StackPanel Spacing="6" IsVisible="{Binding HasRivals}">
             <TextBlock Classes="wrap" Text="{Binding RivalsText}" />

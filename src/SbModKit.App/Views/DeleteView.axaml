@@ -4,14 +4,14 @@
              xmlns:vm="using:SbModKit.App.ViewModels"
              x:Class="SbModKit.App.Views.DeleteView"
              x:DataType="vm:DeleteViewModel">
-  <Border Classes="card" Width="680" Margin="24" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+  <Border Classes="card dialog" Width="680" Margin="24" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Classes="title wrap" Text="{Binding Title}" Margin="0,0,0,14" />
       <StackPanel DockPanel.Dock="Bottom" Spacing="14" Margin="0,16,0,0">
         <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="vm:Notice">
-              <Border Classes="notice" Classes.error="{Binding IsError}" CornerRadius="6" Padding="12,8">
+              <Border Classes="notice inside" Classes.error="{Binding IsError}">
                 <SelectableTextBlock Text="{Binding Text}" />
               </Border>
             </DataTemplate>
@@ -37,7 +37,7 @@
               </StackPanel>
             </StackPanel>
           </Border>
-          <Border Classes="notice" CornerRadius="6" Padding="12,8" IsVisible="{Binding CopyText, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Border Classes="notice inside" IsVisible="{Binding CopyText, Converter={x:Static ObjectConverters.IsNotNull}}">
             <Grid ColumnDefinitions="*,Auto">
               <SelectableTextBlock Text="{Binding CopyText}" TextWrapping="Wrap" />
               <Button Content="{l:Tr 'Don\'t save'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}" IsVisible="{Binding HasBackup}" />
@@ -51,7 +51,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <Expander Header="{Binding FilesHeader}" HorizontalAlignment="Stretch">
-            <SelectableTextBlock Text="{Binding FilesText}" FontSize="12" TextWrapping="Wrap" />
+            <SelectableTextBlock Classes="small" Text="{Binding FilesText}" TextWrapping="Wrap" />
           </Expander>
         </StackPanel>
       </ScrollViewer>
