@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:SbModKit.App.Views">
   <Style Selector="Window">
     <Setter Property="Background" Value="{DynamicResource WindowBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -19,6 +20,7 @@
     <Setter Property="FontWeight" Value="Light" />
     <Setter Property="Foreground" Value="{DynamicResource HighlightBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="v:Smoothing.IsPlain" Value="True" />
   </Style>
   <!-- O nome do que está aberto ao lado de uma lista. -->
   <Style Selector="SelectableTextBlock.title">

@@ -197,6 +197,9 @@ public abstract class AllScreens : IDisposable
                     Mods.Detail.Fixes!.IsOn = false;
                 }
                 Look($"o mod {id}");
+                if (id != Alfa) continue;
+                foreach (var group in Mods.Detail.Groups) group.IsOn = false;
+                Look($"o mod {id}, com todos os grupos desligados");
             }
         }
 

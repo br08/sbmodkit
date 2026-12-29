@@ -6,9 +6,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
@@ -36,6 +38,31 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         { "em foco", [":focus", ":focus-visible"] },
         { "bloqueado", [":disabled"] },
     };
+
+    /// <summary>
+    /// A borda do planeta fica embaixo e à direita, em qualquer tamanho da janela. A rolagem não muda um texto de coluna, e os destes
+    /// pontos da esquerda, onde estão o menu e as listas, nunca chegam a ela. Nem os do alto das telas, que não rolam.
+    /// </summary>
+    private const int LeftWidth = 600, HeaderHeight = 400;
+
+    /// <summary>
+    /// A cor do pedaço mais claro da imagem de fundo: em qualquer lugar da janela, e só onde a borda do planeta não chega. A imagem
+    /// cresce com a janela, e a borda clareia: por isso ela é olhada na menor, na de quando se abre, numa alta e nas que ocupam telas até 4K.
+    /// </summary>
+    private static readonly Lazy<(Color Anywhere, Color AwayFromEdge)> Lightest = new(() =>
+    {
+        var (anywhere, away) = (new List<Color>(), new List<Color>());
+        foreach (var size in new[] { new Size(960, 600), new Size(1280, 820), new Size(1280, 2000), new Size(1920, 1080), new Size(2560, 1440), new Size(3840, 2160) })
+        {
+            var window = new MainWindow { Width = size.Width, Height = size.Height, Content = new Image { Classes = { "space" } } };
+            window.Show();
+            anywhere.Add(Contrast.LightestBlock(window, new Rect(size)));
+            away.Add(Contrast.LightestBlock(window, new Rect(0, 0, LeftWidth, size.Height)));
+            away.Add(Contrast.LightestBlock(window, new Rect(0, 0, size.Width, HeaderHeight)));
+            window.Close();
+        }
+        return (anywhere.MaxBy(Contrast.Luminance), away.MaxBy(Contrast.Luminance));
+    });
 
     /// <summary>Sem uma janela de verdade, o Avalonia faz o papel de um Windows no tema claro.</summary>
     [AvaloniaFact(Timeout = 60000)]
@@ -77,25 +104,87 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         Assert.True(seen > 1000, $"Só {seen} textos, ícones e contornos foram medidos.");
     }
 
+    /// <summary>
+    /// A imagem de fundo fica parada, e o que rola passa por cima dela: um texto pode parar em qualquer lugar, também na borda do
+    /// planeta. Aqui, no lugar da imagem, fica a cor do pedaço mais claro dela, e o que dá para ler assim dá em qualquer posição.
+    /// </summary>
+    [AvaloniaFact(Timeout = 120000)]
+    public async Task Todo_texto_tem_contraste_em_qualquer_posicao_da_rolagem()
+    {
+        File.WriteAllText(SettingsFile, """{ "language": "pt-BR" }""");
+        await FillAsync();
+        await OpenAsync(LanguageCollection.All);
+        var (anywhere, awayFromEdge) = Lightest.Value;
+        var seen = 0;
+
+        await VisitAllAsync(() =>
+        {
+            // A janela cresce até nada sobrar para rolar: o que ficasse escondido não seria medido.
+            foreach (var scroll in Screen.All<ScrollViewer>().ToList()) scroll.SetValue(Layoutable.MaxHeightProperty, double.PositiveInfinity, BindingPriority.Animation);
+            SetHeight(820);
+            SetHeight(820 + Hidden());
+            Assert.True(Hidden() < 1, $"Ainda há {Hidden()} pontos para rolar.");
+
+            var layers = Screen.Find<ShellView>().GetVisualChildren().Single().GetVisualChildren().Single().GetVisualChildren();
+            var layer = layers.Last(l => l.IsVisible);
+            Paint(Screen.Window, anywhere);
+            var (count, problems) = Contrast.Measure(layer, c => !StaysAway(c));
+            Paint(Screen.Window, awayFromEdge);
+            var (countAway, problemsAway) = Contrast.Measure(layer, StaysAway);
+            seen += count + countAway;
+            return problems.Concat(problemsAway);
+        });
+
+        Assert.True(seen > 1000, $"Só {seen} textos, ícones e contornos foram medidos.");
+
+        double Hidden() => Math.Ceiling(Screen.All<ScrollViewer>().Max(s => Math.Max(0, s.Extent.Height - s.Viewport.Height)));
+
+        void SetHeight(double height)
+        {
+            Screen.Window.Height = height;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+
+        // O que não rola mas fica mais embaixo, como um rodapé, é medido como se pudesse estar em qualquer lugar.
+        bool StaysAway(Control control)
+        {
+            var end = control.TranslatePoint(new Point(control.Bounds.Width, control.Bounds.Height), Screen.Window)!.Value;
+            return end.X <= LeftWidth || (end.Y <= HeaderHeight && !control.GetVisualAncestors().OfType<ScrollViewer>().Any(s => s.TemplatedParent is not TextBox));
+        }
+    }
+
     [AvaloniaTheory(Timeout = 60000)]
     [MemberData(nameof(States))]
     public void Cada_peca_tem_contraste_em_cada_estado(string state, string[] marks)
     {
-        var window = new Window { Width = 900, Height = 1000, Content = new Panel { Children = { new Image { Classes = { "space" } }, Pieces() } } };
-        window.Show();
-        foreach (var control in window.GetVisualDescendants().OfType<Control>().Where(c => c is Button or TextBox or ComboBox or ListBoxItem or TabStripItem).ToList())
-        {
-            if (marks.Contains(":disabled")) control.IsEnabled = false;
-            foreach (var mark in marks) ((IPseudoClasses)control.Classes).Set(mark, true);
-        }
-
-        var (seen, problems) = Contrast.Measure(window);
+        var window = Show(Pieces());
         Directory.CreateDirectory(Screen.Folder);
         using (var frame = window.CaptureRenderedFrame()!) frame.Save(Path.Combine(Screen.Folder, $"0-pecas-{state.Replace(' ', '-')}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        var (seen, problems) = Contrast.Measure(window);
         window.Close();
 
-        Assert.True(seen > 40, $"Só {seen} textos, ícones e contornos foram medidos.");
-        Assert.True(problems.Count == 0, $"{state}:\n{string.Join('\n', problems)}");
+        // Com o pedaço mais claro da imagem atrás. O que rola fica num cartão, menos estas peças. As abas e o menu nunca chegam lá, e o
+        // que fica solto só é bloqueado com a janela inteira, atrás de uma confirmação.
+        var loose = new StackPanel { Spacing = 10, Children = { new Button { Content = "Discreto", Classes = { "quiet" } }, new CheckBox { Content = "Marcada", IsChecked = true }, new CheckBox { Content = "Desmarcada" }, new Expander { Header = "Ver cada arquivo" } } };
+        window = Show(new StackPanel { Children = { new Border { Classes = { "card" }, Child = Pieces() }, loose } });
+        Paint(window, Lightest.Value.Anywhere);
+        var (seenOnEdge, onEdge) = Contrast.Measure(window, c => !c.GetVisualAncestors().OfType<Control>().Any(a => a is TabStrip || a.Classes.Contains("nav") || (a == loose && marks.Contains(":disabled"))));
+        window.Close();
+
+        Assert.True(seen > 40 && seenOnEdge > 40, $"Só {seen} e {seenOnEdge} textos, ícones e contornos foram medidos.");
+        Assert.True(problems.Count + onEdge.Count == 0, $"{state}:\n{string.Join('\n', problems.Concat(onEdge.Select(p => $"na parte mais clara: {p}")))}");
+
+        Window Show(Control pieces)
+        {
+            var window = new Window { Width = 900, Height = 1200, Content = new Panel { Children = { new Image { Classes = { "space" } }, pieces } } };
+            window.Show();
+            foreach (var control in window.GetVisualDescendants().OfType<Control>().Where(c => c is Button or TextBox or ComboBox or ListBoxItem or TabStripItem).ToList())
+            {
+                if (marks.Contains(":disabled")) control.IsEnabled = false;
+                foreach (var mark in marks) ((IPseudoClasses)control.Classes).Set(mark, true);
+            }
+            return window;
+        }
     }
 
     /// <summary>A lista aberta, a dica e o menu do botão direito ficam em janelas próprias, com o fundo do tema.</summary>
@@ -266,9 +355,11 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
     /// <summary>
     /// O halo como sai na tela, logo fora de cada controle, comparado com o mesmo lugar sem a escolha. O pedido de um halo não basta: quem
     /// recorta o que sai dele, ou está dentro de algo que recorta, o perde. O do nome sai das letras, e só à esquerda passa do texto.
+    /// O que está dentro do halo é branco, onde não há nada escrito, menos num nome, que é só o texto.
     /// </summary>
     [AvaloniaTheory(Timeout = 60000)]
-    [InlineData("o item da lista")]
+    [InlineData("o mod da lista")]
+    [InlineData("o download da lista")]
     [InlineData("a caixa")]
     [InlineData("a chave")]
     [InlineData("o nome do mod")]
@@ -278,7 +369,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         await FillAsync();
         await OpenAsync(LanguageCollection.All);
         var downloads = PageOf<DownloadsViewModel>();
-        await ShowAsync(what switch { "a caixa" => Merge, "o nome do download" => downloads, _ => Mods });
+        await ShowAsync(what switch { "a caixa" => Merge, "o download da lista" or "o nome do download" => downloads, _ => Mods });
         if (what == "a chave")
         {
             Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
@@ -288,14 +379,18 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         await ChooseAsync(true);
         var control = what switch
         {
-            "o item da lista" => Screen.Find<ListBoxItem>(i => i.IsSelected && i.DataContext is ModItem),
+            "o mod da lista" or "o download da lista" => Screen.Find<ListBoxItem>(i => i.IsSelected && i.DataContext is ModItem or DownloadItem),
             "a caixa" => Part(Screen.Find<CheckBox>(c => c.IsChecked == true), "NormalRectangle"),
             "a chave" => Part(Screen.Find<ToggleSwitch>(s => s.DataContext == Mods.Detail!.Groups[0]), "SwitchKnob"),
             _ => (Control)Screen.Find<HaloTextBlock>(),
         };
-        var around = PointsAround(new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(Screen.Window)!.Value));
+        var area = new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(Screen.Window)!.Value);
+        var around = PointsAround(area);
         var chosen = around.Select(side => Contrast.ColorsAt(Screen.Window, side.Points)).ToList();
+        Point[] inside = control is HaloTextBlock ? [] : [new(area.X + 4, area.Y + 4), new(area.Right - 4, area.Y + 4), new(area.X + 4, area.Bottom - 4)];
+        Assert.All(Contrast.ColorsAt(Screen.Window, inside), color => Assert.Equal(Colors.White, color));
         await ChooseAsync(false);
+        Assert.DoesNotContain(Colors.White, Contrast.ColorsAt(Screen.Window, inside));
         var plain = around.Select(side => Contrast.ColorsAt(Screen.Window, side.Points)).ToList();
 
         // Quanto o lugar ficou mais azul, e não só mais claro: a linha da chave, que é branca, não conta.
@@ -306,7 +401,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         {
             if (what == "a caixa") Merge.ShowAll = isChosen;
             else if (what == "a chave") Mods.Detail!.Groups[0].IsOn = isChosen;
-            else if (what == "o nome do download") downloads.Selected = isChosen ? downloads.Items[0] : null;
+            else if (what is "o download da lista" or "o nome do download") downloads.Selected = isChosen ? downloads.Items[0] : null;
             else Mods.Selected = isChosen ? Mods.Items[0] : null;
             // Tirar a escolha da lista não fecha o que está aberto ao lado.
             if (!isChosen && what.StartsWith("o nome", StringComparison.Ordinal)) (Mods.Detail, downloads.Detail) = (null, null);
@@ -341,14 +436,26 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
 
         await VisitAllAsync(() =>
         {
+            // O halo diz o que está escolhido, e só existe nestes quatro lugares, sem desfoque, que seria refeito a cada quadro.
+            var loose = Screen.All<Control>(c => HaloOf(c) is { Count: > 0 } halo && (!IsChosen(c) || Enumerable.Range(0, halo.Count).Any(i => halo[i].Blur > 0)))
+                .Concat(Screen.All<HaloTextBlock>(t => t.DataContext is not (ModDetailViewModel or DownloadDetailViewModel))).Select(c => $"um halo em {c.TemplatedParent?.GetType().Name ?? c.GetType().Name}");
             var checks = Screen.All<Border>(b => b.Name == "NormalRectangle" && b.TemplatedParent is CheckBox).ToList();
             var mods = Screen.All<ListBoxItem>(i => i.FindAncestorOfType<ListBox>()?.Classes.Contains("mods") == true).ToList();
             (boxes, items) = (boxes + checks.Count, items + mods.Count);
             return checks.Where(c => IsCut(c, small)).Select(c => $"o halo de uma caixa em {c.FindAncestorOfType<UserControl>()!.GetType().Name}")
-                .Concat(mods.Where(m => IsCut(m, large)).Select(m => $"o halo de um item em {m.FindAncestorOfType<UserControl>()!.GetType().Name}"));
+                .Concat(mods.Where(m => IsCut(m, large)).Select(m => $"o halo de um item em {m.FindAncestorOfType<UserControl>()!.GetType().Name}")).Concat(loose);
         });
 
         Assert.True(boxes > 20 && items > 20, $"Só {boxes} caixas e {items} itens foram vistos.");
+
+        static BoxShadows HaloOf(Control control) => control switch { Border border => border.BoxShadow, ContentPresenter presenter => presenter.BoxShadow, _ => default };
+
+        static bool IsChosen(Control control) => control.TemplatedParent switch
+        {
+            ListBoxItem { IsSelected: true, DataContext: ModItem or DownloadItem } or CheckBox { IsChecked: true } => true,
+            ToggleSwitch { IsChecked: true } => control.Name == "SwitchKnob",
+            _ => false,
+        };
 
         static double ReachOf(string halo) => ((BoxShadows)Application.Current!.FindResource(halo)!) is var rings ? Enumerable.Range(0, rings.Count).Max(i => rings[i].Spread) : 0;
 
@@ -388,9 +495,9 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         static string Missing(GlyphTypeface typeface, IEnumerable<char> used) => string.Concat(used.Where(c => !typeface.CharacterToGlyphMap.ContainsGlyph(c)).Order());
     }
 
-    /// <summary>Uma cor escrita em outro lugar não mudaria junto com as da paleta, e nada diria que ela existe.</summary>
+    /// <summary>Uma cor ou uma letra escrita em outro lugar não mudaria junto com as da paleta, e nada diria que ela existe.</summary>
     [Fact]
-    public void Toda_cor_fica_na_paleta()
+    public void Toda_cor_e_toda_letra_ficam_na_paleta()
     {
         var folder = Path.Combine(fixture.RepositoryRoot, "src", "SbModKit.App");
         Assert.SkipUnless(Directory.Exists(folder), "O código da janela não está junto dos testes.");
@@ -402,15 +509,28 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         var loose = colors.Where(c => c.File != "Palette.axaml").Select(c => $"{c.File}: {c.Color}").ToList();
         Assert.True(loose.Count == 0, string.Join('\n', loose));
 
-        // Num layout, qualquer valor que o Avalonia leria como cor: "#FFC48C", "Red" ou a de uma sombra.
+        // Num layout, qualquer valor que o Avalonia leria como cor: "#FFC48C", "Red" ou a de uma sombra. De uma letra, o que não é o
+        // nome de uma da paleta.
         static IEnumerable<string> ColorsIn(string file) => Path.GetExtension(file) == ".cs"
             ? ColorInCode().Matches(File.ReadAllText(file)).Select(m => m.Value)
             : XDocument.Load(file).Descendants().SelectMany(e => e.Attributes().Select(a => a.Value).Concat(e.Nodes().OfType<XText>().Select(t => t.Value)))
-                .SelectMany(v => v.Split([' ', ',', '\n'], StringSplitOptions.RemoveEmptyEntries)).Where(v => v != "Transparent" && Color.TryParse(v, out _));
+                .SelectMany(v => v.Split([' ', ',', '\n'], StringSplitOptions.RemoveEmptyEntries)).Where(v => v != "Transparent" && Color.TryParse(v, out _))
+                .Concat(XDocument.Load(file).Descendants().Select(e => (e.Attribute("Property")?.Value.EndsWith("FontFamily", StringComparison.Ordinal) == true ? e.Attribute("Value") : e.Attribute("FontFamily"))?.Value ?? "{").Where(v => !v.StartsWith('{')));
     }
 
-    [GeneratedRegex(@"\bColor\.(From|Parse|TryParse)\w*|\b(Colors|Brushes)\.(?!Transparent\b)\w+|""#[0-9A-Fa-f]{3,8}""")]
+    [GeneratedRegex(@"\bColor\.(From|Parse|TryParse)\w*|\b(Colors|Brushes)\.(?!Transparent\b)\w+|""#[0-9A-Fa-f]{3,8}""|\bnew FontFamily\(|\bFontFamily\.Parse")]
     private static partial Regex ColorInCode();
+
+    /// <summary>Põe uma cor só no lugar da imagem de fundo.</summary>
+    private static void Paint(TopLevel window, Color color)
+    {
+        var images = window.GetVisualDescendants().OfType<Image>().Where(i => i.Classes.Contains("space")).ToList();
+        Assert.NotEmpty(images);
+        foreach (var image in images)
+        {
+            image.Source = new DrawingImage { Drawing = new GeometryDrawing { Brush = new SolidColorBrush(color), Geometry = new RectangleGeometry(new Rect(0, 0, 8, 8)) } };
+        }
+    }
 
     /// <summary>Cada tipo de controle e de texto que as telas usam, com as classes delas.</summary>
     private static StackPanel Pieces()

@@ -28,12 +28,14 @@ internal static class Contrast
     private const int Block = 8;
 
     /// <summary>O que fica abaixo do mínimo dentro de <paramref name="root"/>, com o texto, a medida e as cores.</summary>
-    public static (int Seen, IReadOnlyList<string> Problems) Measure(Visual root)
+    /// <param name="where">Só isto é medido; nulo para tudo.</param>
+    public static (int Seen, IReadOnlyList<string> Problems) Measure(Visual root, Func<Control, bool>? where = null)
     {
         var window = TopLevel.GetTopLevel(root)!;
         var visible = root.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
-        var inks = visible.SelectMany(c => InksOf(c, window)).ToList();
-        var outlined = visible.Where(HasOutline).Select(c => (Control: c, Area: AreaOf(c, window, c.Bounds.Size))).Where(o => o.Area.Height > 0).ToList();
+        var measured = visible.Where(c => where?.Invoke(c) ?? true).ToList();
+        var inks = measured.SelectMany(c => InksOf(c, window)).ToList();
+        var outlined = measured.Where(HasOutline).Select(c => (Control: c, Area: AreaOf(c, window, c.Bounds.Size))).Where(o => o.Area.Height > 0).ToList();
 
         var full = Picture.Of(window);
         // O halo de um nome é desenhado por ele, junto das letras: só elas saem, porque é sobre o halo que elas são lidas.
@@ -41,7 +43,6 @@ internal static class Contrast
             .Select(c => c is HaloTextBlock ? c.SetValue(TextBlock.ForegroundProperty, Brushes.Transparent, BindingPriority.Animation) : c.SetValue(Visual.OpacityProperty, 0, BindingPriority.Animation)).ToList();
         var behind = Picture.Of(window);
         foreach (var change in hidden) change?.Dispose();
-        Draw();
 
         var problems = new List<string>();
         var seen = 0;
@@ -69,6 +70,37 @@ internal static class Contrast
         var picture = Picture.Of(window);
         return [.. points.Select(p => picture.At((int)p.X, (int)p.Y))];
     }
+
+    /// <summary>
+    /// Um texto comparado com a mistura da tinta com o que está atrás dele: em quantos pontos há mais tinta que fundo, e quanto o ponto
+    /// mais estranho se afasta, em algum canal, da mistura mais parecida com ele.
+    /// </summary>
+    public static (int Inked, int Farthest) MixOf(TextBlock text, Color ink)
+    {
+        var window = TopLevel.GetTopLevel(text)!;
+        var area = AreaOf(text, window, text.Bounds.Size);
+        var full = Picture.Of(window);
+        var hidden = text.SetValue(Visual.OpacityProperty, 0, BindingPriority.Animation);
+        var behind = Picture.Of(window);
+        hidden?.Dispose();
+
+        var (inked, farthest) = (0, 0.0);
+        for (var y = (int)area.Y; y < (int)area.Bottom; y++)
+        {
+            for (var x = (int)area.X; x < (int)area.Right; x++)
+            {
+                var (drawn, back) = (full.At(x, y), behind.At(x, y));
+                (double Drawn, double Ink)[] channels = [(drawn.R - back.R, ink.R - back.R), (drawn.G - back.G, ink.G - back.G), (drawn.B - back.B, ink.B - back.B)];
+                var share = Math.Clamp(channels.Sum(c => c.Drawn * c.Ink) / channels.Sum(c => c.Ink * c.Ink), 0, 1);
+                if (share > 0.5) inked++;
+                farthest = Math.Max(farthest, channels.Max(c => Math.Abs(c.Drawn - (share * c.Ink))));
+            }
+        }
+        return (inked, (int)Math.Round(farthest));
+    }
+
+    /// <summary>A cor do bloco mais claro nesta parte da janela, comece ele onde começar.</summary>
+    public static Color LightestBlock(TopLevel window, Rect area) => Picture.Of(window).Lightest(area);
 
     public static double Ratio(Color a, Color b) => Ratio(Luminance(a), Luminance(b));
 
@@ -192,6 +224,36 @@ internal static class Contrast
                 }
             }
             return worst;
+        }
+
+        /// <summary>A cor do bloco mais claro da área, comece ele onde começar: cada soma sai da do ponto anterior.</summary>
+        public Color Lightest(Rect area)
+        {
+            var (left, top, right, bottom) = ((int)area.X, (int)area.Y, Math.Min((int)area.Right, width), Math.Min((int)area.Bottom, height));
+            // As somas dos oito pontos de cada coluna que terminam na linha atual.
+            var columns = new int[right, 3];
+            var lightest = Colors.Black;
+            for (var y = top; y < bottom; y++)
+            {
+                var (r, g, b) = (0, 0, 0);
+                for (var x = left; x < right; x++)
+                {
+                    Add(x, y, 1);
+                    if (y - Block >= top) Add(x, y - Block, -1);
+                    (r, g, b) = (r + columns[x, 0], g + columns[x, 1], b + columns[x, 2]);
+                    if (x - Block >= left) (r, g, b) = (r - columns[x - Block, 0], g - columns[x - Block, 1], b - columns[x - Block, 2]);
+                    if (y - top < Block - 1 || x - left < Block - 1) continue;
+                    var color = Color.FromRgb((byte)(r / (Block * Block)), (byte)(g / (Block * Block)), (byte)(b / (Block * Block)));
+                    if (Luminance(color) > Luminance(lightest)) lightest = color;
+                }
+            }
+            return lightest;
+
+            void Add(int x, int y, int sign)
+            {
+                var color = At(x, y);
+                (columns[x, 0], columns[x, 1], columns[x, 2]) = (columns[x, 0] + (sign * color.R), columns[x, 1] + (sign * color.G), columns[x, 2] + (sign * color.B));
+            }
         }
 
         /// <summary>O contraste da borda de cima com o que está fora dela, no meio do controle; nulo se ela não aparece.</summary>

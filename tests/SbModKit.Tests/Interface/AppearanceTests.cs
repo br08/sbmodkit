@@ -1,0 +1,294 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
+using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.VisualTree;
+using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
+using SbModKit.Tests.Localization;
+
+namespace SbModKit.Tests.Interface;
+
+/// <summary>
+/// O que o F8_INTERFACE.md diz da aparência, frase por frase, nos pontos que a janela desenha. As cores escritas aqui são as que ele e
+/// o F11_VISUAL.md descrevem, e não as da paleta: trocada nela, uma cor também aparece.
+/// </summary>
+[Collection(LanguageCollection.Name)]
+public sealed class AppearanceTests : AllScreens
+{
+    private static readonly Color Orange = Color.Parse("#F39A3F");
+
+    /// <summary>A imagem é comparada com a do arquivo, onde nada foi escrito por cima.</summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData("na janela")]
+    [InlineData("quando o jogo não abre")]
+    public async Task O_espaco_fica_atras_de_tudo(string where)
+    {
+        await StartAsync();
+        if (where == "quando o jogo não abre") Shell.StartError = "MOTIVO";
+        var points = Enumerable.Range(0, 11).SelectMany(x => Enumerable.Range(0, 11).Select(y => new Point(950 + (x * 30), 480 + (y * 30)))).ToList();
+        Screen.Pump();
+        var drawn = Contrast.ColorsAt(Screen.Window, points);
+        var alone = new MainWindow { Width = 1280, Height = 820, Content = new Image { Source = new Bitmap(AssetLoader.Open(new Uri("avares://SbModKit/Assets/Background.webp"))), Stretch = Stretch.UniformToFill } };
+        alone.Show();
+        var image = Contrast.ColorsAt(alone, points);
+        alone.Close();
+
+        // A borda do planeta passa por aqui: uma cor só não seria a imagem.
+        Assert.True(image.Max(Contrast.Luminance) > 10 * image.Min(Contrast.Luminance), "A imagem é quase toda igual neste pedaço.");
+        var (here, there) = drawn.Zip(image).MaxBy(pair => Distance(pair.First, pair.Second));
+        Assert.True(Distance(here, there) <= 3, $"Num ponto está {here}, e na imagem, {there}.");
+    }
+
+    /// <summary>
+    /// Os títulos têm traços finos, em que a suavização de sempre, que usa os três pontos de cor da tela, aparece como franjas: verde
+    /// de um lado, vermelho do outro. Sem elas, cada ponto fica entre a cor do fundo e o laranja.
+    /// </summary>
+    [AvaloniaFact(Timeout = 120000)]
+    public async Task Todo_titulo_e_laranja_e_sem_franjas()
+    {
+        await StartAsync();
+        var seen = new HashSet<string>();
+
+        await VisitAllAsync(() =>
+        {
+            if (TitleNow() is not { } title) return [];
+            seen.Add(title);
+            // O menu também tem o nome de cada tela.
+            var text = Screen.All<TextBlock>(t => t.Text == title && t.FindAncestorOfType<ListBox>() is null).Last();
+            var (inked, farthest) = Contrast.MixOf(text, Orange);
+            return inked < 20 ? [$"o título \"{title}\" não é laranja"] : farthest > 4 ? [$"o título \"{title}\" tem um ponto a {farthest} da mistura do laranja com o fundo"] : [];
+        });
+
+        Assert.True(seen.Count >= 19, $"Só {seen.Count} títulos foram vistos: {string.Join("; ", seen)}");
+
+        string? TitleNow() => Shell switch
+        {
+            { IsBusy: true } => null,
+            { StartError: not null } => Texts.Tr("Couldn't open the game"),
+            { Dialog: { } install } => install.Title,
+            { SwitchDialog: { } change } => change.Title,
+            { MissingDialog: { } missing } => missing.Title,
+            { DeleteDialog: { } delete } => delete.Title,
+            { Page: DownloadsViewModel { NeedsFolder: true } } => Texts.Tr("Where are the mods you download?"),
+            { Page: MergeViewModel { IsReviewing: true } merge } => merge.Heading,
+            _ => Shell.Page!.Title,
+        };
+    }
+
+    /// <summary>Uma etiqueta, uma linha solta, o título de um bloco e o texto de uma caixa, nas telas que têm algo assim.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_que_pede_atencao_sai_num_laranja_mais_claro()
+    {
+        await StartAsync();
+        Screen.Window.Height = 2000;
+        var downloads = PageOf<DownloadsViewModel>();
+        PageOf<ProfilesViewModel>().NewName = "UM";
+        var alerts = new Dictionary<PageViewModel, string[]>
+        {
+            [Mods] = ["com aviso", "sem efeito hoje", "5 mods estão em pastas com outro nome."],
+            [downloads] = ["arquivos em comum", "teclas em comum", "não deu para ler"],
+            [PageOf<PackagesViewModel>()] = ["Feito para a versão do jogo de 01/06/2025. Refaça-o para a atual."],
+            [PageOf<ProfilesViewModel>()] = ["Já existe um perfil chamado UM.", "Falta 1 mod: SAIU_P."],
+        };
+        foreach (var (page, texts) in alerts)
+        {
+            await ShowAsync(page);
+            AssertLightOrange(texts);
+        }
+
+        await ShowAsync(downloads);
+        downloads.Selected = downloads.Items.Single(i => i.FileName == "RUIM.rar");
+        Screen.Pump();
+        AssertLightOrange(["Não deu para ler: está protegido por senha."]);
+        await ShowAsync(Mods);
+        foreach (var (id, texts) in new Dictionary<string, string[]>
+        {
+            [Alfa] = ["4 avisos sobre os arquivos do mod", "Parece ser só tabela velha, e não intenção do autor. Desligue para ficar com o conteúdo atual do jogo."],
+            [Beta] = ["Hoje não tem efeito: no único arquivo dele, vale o 00_DELTA_P."],
+            [Delta] = ["não está mais no jogo"],
+        })
+        {
+            Mods.Selected = Mods.Items.Single(i => i.Mod.Id == id);
+            await Screen.WaitAsync();
+            AssertLightOrange(texts);
+        }
+
+        // O item escolhido é branco, e nele o laranja é escuro.
+        Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Beta);
+        await Screen.WaitAsync();
+        var onWhite = Screen.Drawn(Screen.Find<TextBlock>(t => t.Text == "sem efeito hoje" && t.FindAncestorOfType<ListBoxItem>()!.IsSelected)).Single().Color;
+        Assert.True(HueOf(onWhite) is > 20 and < 40 && Contrast.Luminance(onWhite) < Contrast.Luminance(Orange), $"No item escolhido, \"sem efeito hoje\" saiu em {onWhite}.");
+
+        void AssertLightOrange(string[] texts) => Assert.All(texts, wanted =>
+        {
+            var colors = Screen.All<TextBlock>(t => TextOf(t) == wanted && t.FindAncestorOfType<ListBoxItem>()?.IsSelected != true).SelectMany(Screen.Drawn).Select(run => run.Color).Distinct().ToList();
+            Assert.True(colors.Count > 0 && colors.TrueForAll(IsLightOrange), $"\"{wanted}\" saiu em {(colors.Count == 0 ? "lugar nenhum" : string.Join(", ", colors))}.");
+        });
+    }
+
+    /// <summary>Entre o amarelo e o vermelho, e com mais luz que a cor de destaque.</summary>
+    private static bool IsLightOrange(Color color) => HueOf(color) is > 20 and < 40 && Contrast.Luminance(color) > Contrast.Luminance(Orange);
+
+    /// <summary>As marcas das escolhas que não têm halo: o mesmo lugar é olhado no que está escolhido e num vizinho dele.</summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData("a tela aberta, no menu")]
+    [InlineData("a aba")]
+    [InlineData("a opção")]
+    [InlineData("o item de uma lista que abre")]
+    public async Task Cada_outra_escolha_tem_uma_marca_branca(string what)
+    {
+        await StartAsync();
+        Screen.Window.Height = 1600;
+        if (what == "a opção")
+        {
+            await ShowAsync(Merge);
+            await Shell.MergeAsync([.. _kit.Mods.Where(m => m.Id is Alfa or Beta)]);
+            Merge.Conflicts[0].Options[0].IsChosen = true;
+        }
+        if (what == "o item de uma lista que abre") Screen.Find<ComboBox>().IsDropDownOpen = true;
+        await Screen.WaitAsync();
+
+        var (chosen, other) = what switch
+        {
+            "a tela aberta, no menu" => Pick<ListBoxItem>(i => i.DataContext is PageViewModel, i => i.IsSelected),
+            "a aba" => Pick<TabStripItem>(_ => true, i => i.IsSelected),
+            "a opção" => Pick<RadioButton>(_ => true, r => r.IsChecked == true),
+            _ => Pick<ComboBoxItem>(_ => true, i => i.IsSelected),
+        };
+
+        Assert.True(ShareOfWhite(chosen) > 0.9, $"Só {ShareOfWhite(chosen):0%} da marca é branca.");
+        Assert.True(ShareOfWhite(other) == 0, $"{ShareOfWhite(other):0%} do lugar da marca é branco sem a escolha.");
+        // Só a lista que abre tem um item branco inteiro, como as de mods e de downloads. Em volta dele não há o azul do halo.
+        if (chosen is ComboBoxItem && AreaOf(chosen) is var item)
+        {
+            var bluest = Contrast.ColorsAt(Screen.Window, PointsIn(new Rect(item.X, item.Y - 2, item.Width, 1)).Concat(PointsIn(new Rect(item.X, item.Bottom + 1, item.Width, 1)))).MaxBy(c => c.B - c.R);
+            Assert.True(bluest.B - bluest.R < 25, $"Em volta do item há {bluest}.");
+        }
+
+        (Control Chosen, Control Other) Pick<T>(Func<T, bool> where, Func<T, bool> isChosen)
+            where T : Control => Screen.All(where).ToList() is var all ? (all.First(isChosen), all.First(c => !isChosen(c))) : default;
+
+        double ShareOfWhite(Control control)
+        {
+            var colors = Contrast.ColorsAt(Screen.Window, PointsIn(MarkOf(control)));
+            return (double)colors.Count(c => Distance(c, Colors.White) <= 3) / colors.Count;
+        }
+
+        Rect MarkOf(Control control) => control switch
+        {
+            // O traço de baixo, o miolo do ponto, o lado do item em que não há nada escrito e o traço à esquerda.
+            TabStripItem => AreaOf(control) is var area ? new Rect(area.X + 2, area.Bottom - 4, area.Width - 4, 2) : default,
+            RadioButton => AreaOf(control.GetVisualDescendants().OfType<Ellipse>().First()).Center is var center ? new Rect(center.X - 2, center.Y - 2, 4, 4) : default,
+            ComboBoxItem => AreaOf(control) is var area ? new Rect(area.Right - 12, area.Y + 4, 8, area.Height - 8) : default,
+            _ => AreaOf(control) is var area ? new Rect(area.X, area.Y + 2, 2, area.Height - 4) : default,
+        };
+    }
+
+    /// <summary>Cinza: cada canal anda a mesma parte do caminho até o branco. Translúcido: é uma parte pequena, e o espaço continua atrás.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task A_tela_aberta_fica_no_menu_num_cinza_translucido()
+    {
+        await StartAsync();
+        var item = Screen.Find<ListBoxItem>(i => i.DataContext == Mods);
+        var points = AreaOf(item) is var area ? PointsIn(new Rect(area.Right - 10, area.Y + 4, 8, area.Height - 8)) : [];
+        var open = Contrast.ColorsAt(Screen.Window, points);
+        await ShowAsync(Merge);
+        var closed = Contrast.ColorsAt(Screen.Window, points);
+
+        var parts = open.Zip(closed).SelectMany(pair => new[] { Part(pair.First.R, pair.Second.R), Part(pair.First.G, pair.Second.G), Part(pair.First.B, pair.Second.B) }).ToList();
+        Assert.True(parts.Min() > 0.08 && parts.Max() < 0.25 && parts.Max() - parts.Min() < 0.02, $"Os canais andam de {parts.Min():0%} a {parts.Max():0%}: de {closed[0]} a {open[0]}.");
+
+        static double Part(byte with, byte without) => (with - without) / (255.0 - without);
+    }
+
+    /// <summary>A cor da caixa é a que ela soma ao que está atrás: o fundo é azulado, e a caixa, translúcida.</summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData("aviso", 20, 40)]
+    [InlineData("erro", -20, 20)]
+    [InlineData("recado", 200, 220)]
+    public async Task Cada_caixa_de_recado_tem_a_cor_dela(string kind, int from, int to)
+    {
+        await StartAsync();
+        if (kind != "aviso") Shell.Notice = new Notice("RECADO", IsError: kind == "erro");
+        Screen.Pump();
+        var text = Screen.Find<TextBlock>(t => t.Text == (kind == "aviso" ? Mods.FoldersText : "RECADO"));
+        var box = text.FindAncestorOfType<ContentControl>()!;
+        var points = AreaOf(box) is var area ? PointsIn(new Rect(area.X + 3, area.Y + 6, 6, area.Height - 12)) : [];
+        var with = Contrast.ColorsAt(Screen.Window, points);
+        box.Opacity = 0;
+        var without = Contrast.ColorsAt(Screen.Window, points);
+
+        Assert.InRange(TurnOf(Screen.Drawn(text).First().Color), from, to);
+        var turns = with.Zip(without).Select(pair => TurnOf(Color.FromRgb(More(pair.First.R, pair.Second.R), More(pair.First.G, pair.Second.G), More(pair.First.B, pair.Second.B)))).ToList();
+        Assert.True(turns.Min() >= from && turns.Max() <= to, $"A caixa soma cores de {turns.Min():0}° a {turns.Max():0}°, como {with[0]} no lugar de {without[0]}.");
+
+        static byte More(byte with, byte without) => (byte)Math.Max(0, with - without);
+
+        // O vermelho fica dos dois lados do zero.
+        static double TurnOf(Color color) => HueOf(color) is var hue && hue > 300 ? hue - 360 : hue;
+    }
+
+    /// <summary>
+    /// O grupo desligado fica apagado só no que está escrito. Com o cartão inteiro mais transparente, a borda do planeta aparecia mais
+    /// atrás dele, e o texto deixava de dar para ler.
+    /// </summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Num_grupo_desligado_o_texto_fica_mais_apagado_e_o_cartao_igual()
+    {
+        await StartAsync();
+        Screen.Window.Height = 1600;
+        Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
+        await Screen.WaitAsync();
+        var group = Mods.Detail!.Groups.Single(g => g.Group.Changes.Contains(Execution));
+        (group.IsOpen, group.ShowsChanges) = (true, true);
+        Screen.Pump();
+        var card = Screen.All<Border>(b => b.DataContext == group && b.Classes.Contains("card")).Single();
+
+        var (textsOn, cardOn) = await LookAsync(true);
+        var (textsOff, cardOff) = await LookAsync(false);
+
+        var (before, after) = cardOn.Zip(cardOff).MaxBy(pair => Distance(pair.First, pair.Second));
+        Assert.True(Distance(before, after) <= 1, $"O cartão passou de {before} a {after}.");
+        Assert.Equal(textsOn.Select(t => t.Text), textsOff.Select(t => t.Text));
+        Assert.True(textsOn.Count > 8, $"Só {textsOn.Count} textos foram vistos.");
+        Assert.All(textsOn.Zip(textsOff), pair =>
+        {
+            var ((text, on), (_, off)) = pair;
+            // O que já era da cor do texto de apoio não tem como ficar mais apagado e ainda dar para ler.
+            Assert.True(on < 0.5 ? off <= on + 0.01 : off < 0.7 * on, $"\"{text}\" passou de {on:0.00} a {off:0.00} de luz");
+        });
+
+        // De cada texto, a luz do ponto mais claro. O da chave muda junto com ela, e os botões e os campos continuam a funcionar.
+        async Task<(List<(string Text, double Light)> Texts, IReadOnlyList<Color> Card)> LookAsync(bool isOn)
+        {
+            group.IsOn = isOn;
+            await Screen.WaitAsync();
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+            Screen.Pump();
+            var texts = card.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Bounds.Width > 0 && TextOf(t) != "" && t.FindAncestorOfType<TextBox>() is null && t.FindAncestorOfType<Button>() is null or (ToggleButton and not ToggleSwitch)).ToList();
+            return ([.. texts.Select(t => (TextOf(t), Contrast.ColorsAt(Screen.Window, PointsIn(AreaOf(t))).Max(Contrast.Luminance)))], Contrast.ColorsAt(Screen.Window, AreaOf(card) is var area ? PointsIn(new Rect(area.X + 3, area.Y + 4, 6, area.Height - 8)) : []));
+        }
+    }
+
+    private async Task StartAsync()
+    {
+        System.IO.File.WriteAllText(SettingsFile, """{ "language": "pt-BR" }""");
+        await FillAsync();
+        await OpenAsync(LanguageCollection.All);
+    }
+
+    private Rect AreaOf(Control control) => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(Screen.Window)!.Value);
+
+    private static List<Point> PointsIn(Rect area) =>
+        [.. Enumerable.Range((int)Math.Round(area.Y), (int)Math.Round(area.Height)).SelectMany(y => Enumerable.Range((int)Math.Round(area.X), (int)Math.Round(area.Width)).Select(x => new Point(x, y)))];
+
+    private static double HueOf(Color color) => color.ToHsv().H;
+
+    /// <summary>A maior diferença entre duas cores num dos três canais.</summary>
+    private static int Distance(Color a, Color b) => Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B)));
+}

@@ -47,6 +47,17 @@
         <Setter Property="Margin" Value="0,4,0,0" />
       </Style>
     </ContainerQuery>
+    <!--
+      Num grupo desligado, o que está escrito passa para a cor do texto de apoio, também na árvore (OutlineView). O cartão fica igual:
+      mais transparente, ele mostraria mais a borda do planeta, e o texto não daria para ler em cima dela. Os botões e os campos
+      continuam a funcionar, e por isso não mudam.
+    -->
+    <Style Selector="Border.card.off ToggleSwitch, Border.card.off ToggleButton.header TextBlock, Border.card.off TextBlock.warn, Border.card.off SelectableTextBlock">
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedBrush}" />
+    </Style>
+    <Style Selector="Border.card.off Border.tag">
+      <Setter Property="BorderBrush" Value="{DynamicResource OffTagLineBrush}" />
+    </Style>
   </UserControl.Styles>
   <DockPanel Margin="12,20,20,14">
     <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12" Container.Name="header" Container.Sizing="Width">
@@ -206,7 +217,7 @@
         <ItemsControl ItemsSource="{Binding Groups}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:GroupViewModel">
-              <Border Classes="card" Margin="0,0,0,8" Padding="16,10" Opacity="{Binding Opacity}">
+              <Border Classes="card" Classes.off="{Binding !IsOn}" Margin="0,0,0,8" Padding="16,10">
                 <StackPanel Container.Name="group" Container.Sizing="Width">
                   <Grid ColumnDefinitions="Auto,*">
                     <ToggleSwitch IsChecked="{Binding IsOn}" OnContent="{l:Tr 'On##switch'}" OffContent="{l:Tr 'Off##switch'}" VerticalAlignment="Top" Margin="0,-6,16,0" AutomationProperties.Name="{Binding Title}" />

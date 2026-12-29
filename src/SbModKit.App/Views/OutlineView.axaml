@@ -5,11 +5,24 @@
              x:Class="SbModKit.App.Views.OutlineView"
              x:DataType="vm:OutlineViewModel">
   <UserControl.Styles>
-    <Style Selector="Run.value">
+    <Style Selector="Run.added, Run.removed, Run.value">
       <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Run.added">
+      <Setter Property="Foreground" Value="{DynamicResource AddedTextBrush}" />
+    </Style>
+    <Style Selector="Run.removed">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}" />
+    </Style>
+    <Style Selector="Run.key">
+      <Setter Property="Foreground" Value="{DynamicResource TagTextBrush}" />
     </Style>
     <Style Selector="Run.changed">
       <Setter Property="Foreground" Value="{DynamicResource HighlightBrush}" />
+    </Style>
+    <!-- O valor de antes, as contagens e tudo o que é de um grupo desligado. -->
+    <Style Selector="Run.quiet, Border.card.off Run">
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
     </Style>
   </UserControl.Styles>
   <ItemsControl ItemsSource="{Binding Rows}">
@@ -18,7 +31,7 @@
         <Grid ColumnDefinitions="20,*" Margin="{Binding Margin}" Background="Transparent" Tapped="OnRowTapped" ToolTip.Tip="{Binding MarkTip}">
           <ToggleButton Classes="chevron" IsChecked="{Binding IsOpen}" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Node}"><PathIcon Data="{StaticResource ChevronIcon}" /></ToggleButton>
           <!-- Numa linha só: um espaço entre os trechos apareceria no texto. -->
-          <SelectableTextBlock Grid.Column="1" TextWrapping="Wrap" FontSize="15.5" LineHeight="23"><Run Text="{Binding Added}" Foreground="{DynamicResource AddedTextBrush}" FontWeight="Bold" /><Run Text="{Binding Removed}" Foreground="{DynamicResource ErrorTextBrush}" FontWeight="Bold" /><Run Text="{Binding Key}" Foreground="{DynamicResource TagTextBrush}" /><Run Text="{Binding Before}" Classes.number="{Binding Node.Before, Converter={x:Static v:Numbers.IsNumber}}" Foreground="{DynamicResource MutedBrush}" /><Run Text="{Binding Value}" Classes="value" Classes.changed="{Binding IsChange}" Classes.number="{Binding Value, Converter={x:Static v:Numbers.IsNumber}}" /><Run Text="{Binding Note}" Foreground="{DynamicResource MutedBrush}" /></SelectableTextBlock>
+          <SelectableTextBlock Grid.Column="1" TextWrapping="Wrap" FontSize="15.5" LineHeight="23"><Run Text="{Binding Added}" Classes="added" /><Run Text="{Binding Removed}" Classes="removed" /><Run Text="{Binding Key}" Classes="key" /><Run Text="{Binding Before}" Classes="quiet" Classes.number="{Binding Node.Before, Converter={x:Static v:Numbers.IsNumber}}" /><Run Text="{Binding Value}" Classes="value" Classes.changed="{Binding IsChange}" Classes.number="{Binding Value, Converter={x:Static v:Numbers.IsNumber}}" /><Run Text="{Binding Note}" Classes="quiet" /></SelectableTextBlock>
         </Grid>
       </DataTemplate>
     </ItemsControl.ItemTemplate>
