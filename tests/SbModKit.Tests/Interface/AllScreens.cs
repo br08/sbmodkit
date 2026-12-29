@@ -214,6 +214,13 @@ public abstract class AllScreens : IDisposable
             foreach (var mod in downloads.Detail!.Mods) mod.IsOpen = mod.IsConfigOpen = true;
             Look($"o download {name}");
         }
+        var folder = _kit.DownloadsFolder;
+        _kit.DownloadsFolder = null;
+        await downloads.ReloadCommand.ExecuteAsync(null);
+        Assert.True(downloads.NeedsFolder);
+        Look("a tela Downloads, sem a pasta escolhida");
+        _kit.DownloadsFolder = folder;
+        await downloads.ReloadCommand.ExecuteAsync(null);
         var profiles = PageOf<ProfilesViewModel>();
         await ShowAsync(profiles);
         profiles.NewName = "UM";
@@ -240,6 +247,11 @@ public abstract class AllScreens : IDisposable
         await LookAtDialogAsync("desfazer uma instalação", Shell.RollbackAsync((await _kit.FindInstallationsAsync(CancellationToken.None))[0].Path));
         await LookAtDialogAsync("instalar um download", Shell.InstallDownloadAsync(_kit.Downloads[0].File, ["AZUL/AZUL_P", "ROSA/ROSA_P"]));
 
+        // O último erro das janelas continua no alto: com uma linha e, depois, com outra embaixo.
+        Look("um erro no alto da janela");
+        Shell.Notice = new Notice($"{Shell.Notice!.Text}\n{Shell.Notice.Text}", IsError: true);
+        Look("dois erros no alto da janela");
+
         var gate = new TaskCompletionSource();
         var busy = Shell.RunAsync("…", _ => gate.Task);
         Look("a espera");
@@ -265,6 +277,9 @@ public abstract class AllScreens : IDisposable
             await opening;
             await Screen.WaitAsync();
             Assert.False(Shell.IsFree, $"A janela para {what} não abriu: {Shell.Notice?.Text}");
+            // Ela mostra um erro acima dos botões, como quando o jogo está aberto na hora de confirmar.
+            Shell.Notice = null;
+            Shell.Notice = new Notice(Texts.Tr("Stellar Blade is open, and nothing was changed. Close the game and confirm again."), IsError: true);
             Look($"a janela para {what}");
             Shell.Closed();
             Shell.SwitchDialog = null;

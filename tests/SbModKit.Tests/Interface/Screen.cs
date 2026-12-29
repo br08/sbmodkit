@@ -110,6 +110,9 @@ internal sealed class Screen : IDisposable
         }
     }
 
+    /// <summary>Uma cor da paleta, pelo nome.</summary>
+    public static Color ColorOf(string brush) => ((ISolidColorBrush)Application.Current!.FindResource(brush)!).Color;
+
     /// <summary>O nome da letra, sem o peso, que algumas põem junto.</summary>
     public static string FontOf(GlyphTypeface typeface) => typeface.TypographicFamilyName is { Length: > 0 } name ? name : typeface.FamilyName;
 

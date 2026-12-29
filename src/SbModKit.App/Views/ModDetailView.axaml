@@ -141,9 +141,9 @@
           <TextBlock Classes="muted" Text="{l:Tr 'Comparing with the game…'}" />
           <ProgressBar IsIndeterminate="{Binding IsLoading}" />
         </StackPanel>
-        <Border Classes="warning" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ContentControl Classes="warning" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
           <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap" />
-        </Border>
+        </ContentControl>
         <TextBlock Classes="wrap" Text="{Binding Summary}" IsVisible="{Binding !CanEdit}" />
 
         <Border Classes="card" IsVisible="{Binding KeysText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -183,7 +183,7 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <Border Classes="card attention" IsVisible="{Binding HasDependents}">
+        <ContentControl Classes="warning" Padding="16,12" IsVisible="{Binding HasDependents}">
           <StackPanel Spacing="4">
             <TextBlock Classes="subtitle" Text="{l:Tr 'This also undoes'}" />
             <TextBlock Classes="warn small" Text="{l:Tr 'These changes are still on, but can\'t stay without what you turned off. They don\'t go into the package.'}" />
@@ -195,7 +195,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-        </Border>
+        </ContentControl>
 
         <ContentControl Content="{Binding Fixes}" IsVisible="{Binding Fixes, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.DataTemplates>

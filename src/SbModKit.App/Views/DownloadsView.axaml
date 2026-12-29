@@ -89,13 +89,13 @@
                 <TextBlock Classes="wrap" Text="{Binding State}" IsVisible="{Binding State, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
 
-              <ScrollViewer>
+              <ScrollViewer Classes="checks">
                 <StackPanel Spacing="10">
-                  <Border Classes="warning" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Problem}" /></Border>
+                  <ContentControl Classes="warning" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Problem}" /></ContentControl>
                   <TextBlock Classes="wrap" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   <TextBlock Classes="muted small wrap" Text="{Binding Destinations}" IsVisible="{Binding Destinations, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                   <TextBlock Classes="muted small wrap" Text="{Binding RivalsNote}" IsVisible="{Binding RivalsNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  <Border Classes="warning" IsVisible="{Binding Inner, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Inner}" /></Border>
+                  <ContentControl Classes="warning" IsVisible="{Binding Inner, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Inner}" /></ContentControl>
 
                   <CheckBox Content="{l:Tr 'Check all the ones that aren\'t installed'}" IsChecked="{Binding ChoosesAll}" IsVisible="{Binding Chooses}" />
 

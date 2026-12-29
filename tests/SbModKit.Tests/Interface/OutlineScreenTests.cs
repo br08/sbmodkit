@@ -103,6 +103,7 @@ public class OutlineScreenTests
                 new OutlineNode { Key = "intensidade", Before = "100", Value = "150" },
                 new OutlineNode { Key = "reação", Before = "nenhuma", Value = "queda" },
                 new OutlineNode { Key = "duração", Value = "2.5" },
+                new OutlineNode { Key = "limite", Before = "vazio", Value = "3" },
                 new OutlineNode { Key = "alvo", Value = "inimigo" },
             ],
         });
@@ -116,11 +117,14 @@ public class OutlineScreenTests
 
         screen.Click(screen.Find<ToggleButton>(t => t is not ToggleSwitch && AutomationProperties.GetName(t) == "Dano das execuções"));
 
-        var (changed, same) = (ColorOf("HighlightBrush"), ColorOf("TextBrush"));
-        var values = screen.All<SelectableTextBlock>(t => t.DataContext is OutlineRow).Select(t => Screen.Drawn(t).Last()).Select(run => (run.Text, run.Font, run.Color));
-        Assert.Equal([("150", "Saira ExtraCondensed", changed), ("queda", "Rajdhani", changed), ("2.5", "Saira ExtraCondensed", same), ("inimigo", "Rajdhani", same)], values);
+        var (changed, same) = (Screen.ColorOf("HighlightBrush"), Screen.ColorOf("TextBrush"));
+        var rows = screen.All<SelectableTextBlock>(t => t.DataContext is OutlineRow).Select(t => Screen.Drawn(t).ToList()).ToList();
+        Assert.Equal(
+            [("150", "Saira ExtraCondensed", changed), ("queda", "Rajdhani", changed), ("2.5", "Saira ExtraCondensed", same), ("3", "Saira ExtraCondensed", changed), ("inimigo", "Rajdhani", same)],
+            rows.Select(r => (r[^1].Text, r[^1].Font, r[^1].Color)));
+        // O valor de antes é julgado à parte: um deles pode ser um número e o outro, não.
+        Assert.Contains(rows[0], run => run.Text.StartsWith("100", StringComparison.Ordinal) && run.Font == "Saira ExtraCondensed");
+        Assert.Contains(rows[3], run => run.Text.StartsWith("vazio", StringComparison.Ordinal) && run.Font == "Rajdhani");
         screen.AssertNoBindingErrors();
-
-        static Color ColorOf(string brush) => ((ISolidColorBrush)Application.Current!.FindResource(brush)!).Color;
     }
 }

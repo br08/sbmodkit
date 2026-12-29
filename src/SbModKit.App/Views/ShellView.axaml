@@ -55,12 +55,10 @@
         <ContentControl DockPanel.Dock="Top" Content="{Binding Notice}">
           <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="vm:Notice">
-              <Border Classes="notice" Classes.error="{Binding IsError}">
-                <Grid ColumnDefinitions="*,Auto">
-                  <SelectableTextBlock Text="{Binding Text}" />
-                  <Button Grid.Column="1" Classes="icon" Command="{Binding $parent[v:ShellView].((vm:ShellViewModel)DataContext).CloseNoticeCommand}" AutomationProperties.Name="{l:Tr 'Close the message'}"><PathIcon Data="{StaticResource CloseIcon}" /></Button>
-                </Grid>
-              </Border>
+              <Panel>
+                <ContentControl Classes="notice strip" Classes.error="{Binding IsError}"><SelectableTextBlock Text="{Binding Text}" /></ContentControl>
+                <Button Classes="icon" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,1" Command="{Binding $parent[v:ShellView].((vm:ShellViewModel)DataContext).CloseNoticeCommand}" AutomationProperties.Name="{l:Tr 'Close the message'}"><PathIcon Data="{StaticResource CloseIcon}" /></Button>
+              </Panel>
             </DataTemplate>
           </ContentControl.ContentTemplate>
         </ContentControl>

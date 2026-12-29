@@ -17,7 +17,7 @@
         <ItemsControl ItemsSource="{Binding Problems}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="x:String">
-              <Border Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></Border>
+              <ContentControl Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></ContentControl>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

@@ -113,6 +113,7 @@ public sealed class ReinstallScreenTests : IDisposable
     {
         await OpenWithAsync("v1");
         await _shell.InstallAsync(_kit.Generate(Output, Package, "v2"));
+        Screen.Pump();
         Screen.Click(Screen.Find<CheckBox>(c => c.Content is TextBlock { Text: "Instalar sem guardar" }));
         _platform.PickedFolder = Output;
         await ClickAsync("Guardar uma cópia em…");
@@ -158,6 +159,7 @@ public sealed class ReinstallScreenTests : IDisposable
     {
         await OpenWithAsync("v1");
         await _shell.InstallAsync(_kit.Generate(Output, Package, "v2"));
+        Screen.Pump();
         Screen.Click(Screen.Find<CheckBox>(c => c.Content is TextBlock { Text: "Instalar sem guardar" }));
         await ClickAsync("Instalar");
 

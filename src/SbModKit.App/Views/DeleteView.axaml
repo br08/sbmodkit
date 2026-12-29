@@ -11,9 +11,9 @@
         <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="vm:Notice">
-              <Border Classes="notice inside" Classes.error="{Binding IsError}">
+              <ContentControl Classes="notice" Classes.error="{Binding IsError}">
                 <SelectableTextBlock Text="{Binding Text}" />
-              </Border>
+              </ContentControl>
             </DataTemplate>
           </ContentControl.ContentTemplate>
         </ContentControl>
@@ -28,7 +28,7 @@
       <ScrollViewer MaxHeight="460">
         <StackPanel Spacing="12">
           <TextBlock Classes="wrap" Text="{Binding Text}" />
-          <Border Classes="warning" IsVisible="{Binding WarnsLoss}">
+          <ContentControl Classes="warning" IsVisible="{Binding WarnsLoss}">
             <StackPanel Spacing="8">
               <TextBlock Classes="wrap" Text="{l:Tr 'Couldn\'t find another identical copy of this mod, in the downloads folder or in the packages folder. Deleted without saving a copy, it may be lost for good.'}" />
               <StackPanel Orientation="Horizontal" Spacing="16">
@@ -36,17 +36,17 @@
                 <CheckBox Content="{l:Tr 'Delete without saving a copy'}" IsChecked="{Binding AcceptsLoss}" />
               </StackPanel>
             </StackPanel>
-          </Border>
-          <Border Classes="notice inside" IsVisible="{Binding CopyText, Converter={x:Static ObjectConverters.IsNotNull}}">
+          </ContentControl>
+          <ContentControl Classes="notice" IsVisible="{Binding CopyText, Converter={x:Static ObjectConverters.IsNotNull}}">
             <Grid ColumnDefinitions="*,Auto">
               <SelectableTextBlock Text="{Binding CopyText}" TextWrapping="Wrap" />
               <Button Content="{l:Tr 'Don\'t save'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}" IsVisible="{Binding HasBackup}" />
             </Grid>
-          </Border>
+          </ContentControl>
           <ItemsControl ItemsSource="{Binding Notes}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <Border Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></Border>
+                <ContentControl Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></ContentControl>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

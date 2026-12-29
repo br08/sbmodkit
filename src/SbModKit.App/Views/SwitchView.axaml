@@ -11,9 +11,9 @@
         <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="vm:Notice">
-              <Border Classes="notice inside" Classes.error="{Binding IsError}">
+              <ContentControl Classes="notice" Classes.error="{Binding IsError}">
                 <SelectableTextBlock Text="{Binding Text}" />
-              </Border>
+              </ContentControl>
             </DataTemplate>
           </ContentControl.ContentTemplate>
         </ContentControl>
@@ -24,7 +24,7 @@
       </StackPanel>
       <ScrollViewer MaxHeight="460">
         <StackPanel Spacing="12">
-          <Border Classes="warning" IsVisible="{Binding OffersSave}">
+          <ContentControl Classes="warning" IsVisible="{Binding OffersSave}">
             <StackPanel Spacing="8">
               <TextBlock Text="{l:Tr 'The current set isn\'t saved in any profile. This switch can be undone, but only until the next one. To be able to return to it whenever you want, save it:'}" />
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -32,11 +32,11 @@
                 <Button Content="{l:Tr 'Save first'}" Command="{Binding SaveCommand}" />
               </StackPanel>
             </StackPanel>
-          </Border>
+          </ContentControl>
           <ItemsControl ItemsSource="{Binding Notes}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <Border Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></Border>
+                <ContentControl Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></ContentControl>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

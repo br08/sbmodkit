@@ -12,9 +12,9 @@
         <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="vm:Notice">
-              <Border Classes="notice inside" Classes.error="{Binding IsError}">
+              <ContentControl Classes="notice" Classes.error="{Binding IsError}">
                 <SelectableTextBlock Text="{Binding Text}" />
-              </Border>
+              </ContentControl>
             </DataTemplate>
           </ContentControl.ContentTemplate>
         </ContentControl>
@@ -38,14 +38,14 @@
           <ItemsControl ItemsSource="{Binding Notes}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <Border Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></Border>
+                <ContentControl Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></ContentControl>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <Border Classes="warning" IsVisible="{Binding WarnsMissing}">
+          <ContentControl Classes="warning" IsVisible="{Binding WarnsMissing}">
             <TextBlock Classes="wrap" Text="{Binding MissingText}" />
-          </Border>
-          <Border Classes="warning" IsVisible="{Binding WarnsLoss}">
+          </ContentControl>
+          <ContentControl Classes="warning" IsVisible="{Binding WarnsLoss}">
             <StackPanel Spacing="8">
               <TextBlock Classes="wrap" Text="{Binding BackupOffer}" />
               <StackPanel Orientation="Horizontal" Spacing="16">
@@ -53,17 +53,17 @@
                 <CheckBox IsChecked="{Binding AcceptsLoss}"><TextBlock Text="{Binding LossText}" /></CheckBox>
               </StackPanel>
             </StackPanel>
-          </Border>
+          </ContentControl>
           <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding OffersQuietly}">
             <TextBlock Classes="wrap" VerticalAlignment="Center" Text="{Binding BackupOffer}" />
             <Button Content="{l:Tr 'Save a copy in…'}" Grid.Column="1" Classes="quiet" Margin="12,0,0,0" Command="{Binding ChooseBackupCommand}" />
           </Grid>
-          <Border Classes="notice inside" IsVisible="{Binding HasBackup}">
+          <ContentControl Classes="notice" IsVisible="{Binding HasBackup}">
             <Grid ColumnDefinitions="*,Auto">
               <SelectableTextBlock Text="{Binding BackupText}" />
               <Button Content="{l:Tr 'Don\'t save'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}" />
             </Grid>
-          </Border>
+          </ContentControl>
           <StackPanel Spacing="6" IsVisible="{Binding ShowsMethods}">
             <TextBlock Classes="wrap" Text="{l:Tr 'How the mods are taken out:'}" />
             <RadioButton GroupName="metodo" IsChecked="{Binding IsMove}" AutomationProperties.Name="{l:Tr 'Move to ~mods_disabled'}">

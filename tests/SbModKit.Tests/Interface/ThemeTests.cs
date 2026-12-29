@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
@@ -12,6 +13,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using SbModKit.App.ViewModels;
 using SbModKit.App.Views;
 using SbModKit.Tests.Localization;
 using SbModKit.Tests.Support;
@@ -159,7 +161,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         HashSet<string> places = [nameof(Button), nameof(ToggleButton), nameof(CheckBox), nameof(RadioButton), nameof(ToggleSwitch), nameof(TextBox), nameof(ComboBox), nameof(ComboBoxItem), nameof(ListBoxItem), nameof(TabStripItem), nameof(Expander)];
         places.ExceptWith(seen.Where(s => s.Font == Letters).Select(s => s.Place));
         Assert.Empty(places);
-        Assert.All([("SBModKit", Names), (Shell.GameText, Names), ("150", Numbers), ("~", "Inter")], s => Assert.Contains(s, seen));
+        Assert.All([("SBModKit", Names), (Shell.GameText, Names), ("150", Numbers), ("-6", Numbers), ("~", "Inter")], s => Assert.Contains(s, seen));
 
         List<string> FindWrong()
         {
@@ -186,13 +188,15 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
             return owner.GetType().Name;
         }
 
-        // A árvore marca os trechos que são números.
+        // O que está escrito é um número e mais nada: um valor sozinho, como "-6", ou o trecho dele numa linha da árvore. Uma
+        // contagem no meio de uma frase não é, nem o que se digita num campo.
         static bool IsNumber(Control control, int start)
         {
-            foreach (var part in (control as TextBlock)?.Inlines?.OfType<Run>() ?? [])
+            if (control is not TextBlock block) return false;
+            foreach (var part in block.Inlines is { Count: > 0 } inlines ? inlines.OfType<Run>().Select(r => r.Text ?? "") : [block.Text ?? ""])
             {
-                if (start < part.Text?.Length) return part.Classes.Contains("number");
-                start -= part.Text?.Length ?? 0;
+                if (start < part.Length) return NumberAlone().IsMatch(part);
+                start -= part.Length;
             }
             return false;
         }
@@ -202,6 +206,154 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
             Assert.True(FontManager.Current.TryGetGlyphTypeface(new Typeface($"avares://SbModKit/Assets/Fonts/{font.Replace(" ", "")}#{font}"), out var typeface));
             return typeface.CharacterToGlyphMap.ContainsGlyph(sign);
         }
+    }
+
+    /// <summary>O valor de antes leva a seta para o novo.</summary>
+    [GeneratedRegex(@"^[+−-]?\d+(\.\d+)?([eE][+-]?\d+)?( → )?$")]
+    private static partial Regex NumberAlone();
+
+    /// <summary>
+    /// As caixas são reconhecidas pela cor do fundo, como por quem olha a tela, e não pelo nome que o código lhes dá: uma caixa
+    /// laranja feita de outro jeito também precisa do triângulo.
+    /// </summary>
+    [AvaloniaFact(Timeout = 120000)]
+    public async Task Toda_caixa_de_aviso_ou_de_erro_tem_o_triangulo_na_primeira_linha()
+    {
+        File.WriteAllText(SettingsFile, """{ "language": "pt-BR" }""");
+        await FillAsync();
+        await OpenAsync(LanguageCollection.All);
+        var drawing = Application.Current!.FindResource("AlertIcon");
+        var kinds = new Dictionary<Color, string> { [Screen.ColorOf("WarnBrush")] = "laranja", [Screen.ColorOf("ErrorBrush")] = "vermelha", [Screen.ColorOf("InfoBrush")] = "azul" };
+        var seen = new HashSet<string>();
+
+        await VisitAllAsync(() =>
+        {
+            var wrong = new List<string>();
+            var icons = Screen.All<Avalonia.Controls.Shapes.Path>(p => p.Data is not null && p.Data == drawing).ToList();
+            foreach (var box in Screen.All<Border>(b => b.Background is ISolidColorBrush { Color: var color } && kinds.ContainsKey(color)))
+            {
+                var kind = kinds[((ISolidColorBrush)box.Background!).Color];
+                var text = box.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible);
+                var inside = icons.Where(box.IsVisualAncestorOf).ToList();
+                icons.RemoveAll(inside.Contains);
+                seen.Add(kind);
+                wrong.AddRange((kind, inside) switch
+                {
+                    ("azul", []) => [],
+                    (not "azul", [var icon]) => ProblemsOf(icon, text),
+                    _ => [$"{inside.Count} triângulos"],
+                } is var problems ? problems.Select(p => $"{p} na caixa {kind} \"{TextOf(text)}\"") : []);
+            }
+            // As etiquetas e as linhas soltas não têm.
+            wrong.AddRange(icons.Select(_ => "um triângulo fora das caixas"));
+            return wrong;
+        });
+
+        Assert.Equal(["azul", "laranja", "vermelha"], seen.Order());
+
+        IEnumerable<string> ProblemsOf(Avalonia.Controls.Shapes.Path icon, TextBlock text)
+        {
+            if ((icon.Stroke as ISolidColorBrush)?.Color is var color && color != Screen.Drawn(text).First().Color) yield return $"triângulo em {color}, e não na cor do texto,";
+            var (place, line) = (icon.TranslatePoint(new Point(icon.Bounds.Width, icon.Bounds.Height / 2), Screen.Window)!.Value, text.TranslatePoint(new Point(0, text.TextLayout.TextLines[0].Height / 2), Screen.Window)!.Value);
+            if (place.X > line.X) yield return "triângulo por cima do texto";
+            if (Math.Abs(place.Y - line.Y) > 2) yield return $"triângulo {place.Y - line.Y:0.0} pontos abaixo do meio da primeira linha";
+            // O texto já diz tudo: para um leitor de tela, o triângulo não existe.
+            var peer = ControlAutomationPeer.CreatePeerForElement(icon);
+            if (peer.IsControlElement() || peer.IsContentElement() || !string.IsNullOrEmpty(peer.GetName())) yield return "triângulo que o leitor de tela diz";
+        }
+    }
+
+    /// <summary>
+    /// O halo como sai na tela, logo fora de cada controle, comparado com o mesmo lugar sem a escolha. O pedido de um halo não basta: quem
+    /// recorta o que sai dele, ou está dentro de algo que recorta, o perde. O do nome sai das letras, e só à esquerda passa do texto.
+    /// </summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData("o item da lista")]
+    [InlineData("a caixa")]
+    [InlineData("a chave")]
+    [InlineData("o nome do mod")]
+    [InlineData("o nome do download")]
+    public async Task O_que_esta_escolhido_tem_um_halo_azul_em_volta(string what)
+    {
+        await FillAsync();
+        await OpenAsync(LanguageCollection.All);
+        var downloads = PageOf<DownloadsViewModel>();
+        await ShowAsync(what switch { "a caixa" => Merge, "o nome do download" => downloads, _ => Mods });
+        if (what == "a chave")
+        {
+            Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
+            await Screen.WaitAsync();
+        }
+
+        await ChooseAsync(true);
+        var control = what switch
+        {
+            "o item da lista" => Screen.Find<ListBoxItem>(i => i.IsSelected && i.DataContext is ModItem),
+            "a caixa" => Part(Screen.Find<CheckBox>(c => c.IsChecked == true), "NormalRectangle"),
+            "a chave" => Part(Screen.Find<ToggleSwitch>(s => s.DataContext == Mods.Detail!.Groups[0]), "SwitchKnob"),
+            _ => (Control)Screen.Find<HaloTextBlock>(),
+        };
+        var around = PointsAround(new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(Screen.Window)!.Value));
+        var chosen = around.Select(side => Contrast.ColorsAt(Screen.Window, side.Points)).ToList();
+        await ChooseAsync(false);
+        var plain = around.Select(side => Contrast.ColorsAt(Screen.Window, side.Points)).ToList();
+
+        // Quanto o lugar ficou mais azul, e não só mais claro: a linha da chave, que é branca, não conta.
+        var gains = around.Select((side, i) => (side.Name, Blue: chosen[i].Zip(plain[i], (with, without) => with.B - with.R - (without.B - without.R)).Max())).ToList();
+        Assert.True(gains.TrueForAll(g => g.Blue >= 20), $"Falta o halo: {string.Join(", ", gains.Select(g => $"{g.Name}, {g.Blue} a mais de azul"))}.");
+
+        async Task ChooseAsync(bool isChosen)
+        {
+            if (what == "a caixa") Merge.ShowAll = isChosen;
+            else if (what == "a chave") Mods.Detail!.Groups[0].IsOn = isChosen;
+            else if (what == "o nome do download") downloads.Selected = isChosen ? downloads.Items[0] : null;
+            else Mods.Selected = isChosen ? Mods.Items[0] : null;
+            // Tirar a escolha da lista não fecha o que está aberto ao lado.
+            if (!isChosen && what.StartsWith("o nome", StringComparison.Ordinal)) (Mods.Detail, downloads.Detail) = (null, null);
+            await Screen.WaitAsync();
+            // O bloco da chave leva um instante para chegar à outra ponta.
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+            Screen.Pump();
+        }
+
+        List<(string Name, Point[] Points)> PointsAround(Rect area)
+        {
+            var (left, top, right, bottom) = ((int)Math.Floor(area.Left), (int)Math.Floor(area.Top), (int)Math.Ceiling(area.Right), (int)Math.Ceiling(area.Bottom));
+            Point[] Column(int x) => [.. Enumerable.Range(top, bottom - top).Select(y => new Point(x, y))];
+            Point[] Row(int y) => [.. Enumerable.Range(left, right - left).Select(x => new Point(x, y))];
+            return control is HaloTextBlock ? [("à esquerda", Column(left - 2))] : [("à esquerda", Column(left - 2)), ("à direita", Column(right + 1)), ("em cima", Row(top - 2)), ("embaixo", Row(bottom + 1))];
+        }
+
+        static Border Part(Control owner, string name) => owner.GetVisualDescendants().OfType<Border>().Single(b => b.Name == name);
+    }
+
+    /// <summary>
+    /// Uma caixa encostada na beirada de uma rolagem perde um lado do halo, e o teste acima só olha uma de cada. Vale também para o
+    /// que não está escolhido, porque pode vir a estar. Em cima e embaixo, é a rolagem que corta, e ela anda.
+    /// </summary>
+    [AvaloniaFact(Timeout = 120000)]
+    public async Task Todo_halo_cabe_dos_lados()
+    {
+        await FillAsync();
+        await OpenAsync(LanguageCollection.All);
+        var (small, large) = (ReachOf("SmallHaloShadow"), ReachOf("HaloShadow"));
+        var (boxes, items) = (0, 0);
+
+        await VisitAllAsync(() =>
+        {
+            var checks = Screen.All<Border>(b => b.Name == "NormalRectangle" && b.TemplatedParent is CheckBox).ToList();
+            var mods = Screen.All<ListBoxItem>(i => i.FindAncestorOfType<ListBox>()?.Classes.Contains("mods") == true).ToList();
+            (boxes, items) = (boxes + checks.Count, items + mods.Count);
+            return checks.Where(c => IsCut(c, small)).Select(c => $"o halo de uma caixa em {c.FindAncestorOfType<UserControl>()!.GetType().Name}")
+                .Concat(mods.Where(m => IsCut(m, large)).Select(m => $"o halo de um item em {m.FindAncestorOfType<UserControl>()!.GetType().Name}"));
+        });
+
+        Assert.True(boxes > 20 && items > 20, $"Só {boxes} caixas e {items} itens foram vistos.");
+
+        static double ReachOf(string halo) => ((BoxShadows)Application.Current!.FindResource(halo)!) is var rings ? Enumerable.Range(0, rings.Count).Max(i => rings[i].Spread) : 0;
+
+        static bool IsCut(Control control, double reach) => control.GetVisualAncestors().OfType<Control>().Where(a => a.ClipToBounds).Any(clip =>
+            new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(clip)!.Value) is var area && (area.Left < reach || area.Right > clip.Bounds.Width - reach));
     }
 
     /// <summary>A letra pedida é a que vem no executável, tem tudo o que os textos usam, e a licença dela vai junto na pasta.</summary>
@@ -279,9 +431,9 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
                 new ListBox { Classes = { "mods" }, ItemsSource = new[] { Item(), Item() }, SelectedIndex = 0 },
                 new Expander { Header = "Ver cada arquivo", IsExpanded = true, Content = new TextBlock { Text = "SB/Content/Paks" } },
                 new Border { Classes = { "card" }, Child = Item() },
-                new Border { Classes = { "warning" }, Child = new TextBlock { Text = "Feito para outra versão do jogo." } },
-                new Border { Classes = { "notice" }, Child = new SelectableTextBlock { Text = "O pacote foi instalado." } },
-                new Border { Classes = { "notice", "error" }, Child = new SelectableTextBlock { Text = "O Stellar Blade está aberto." } },
+                new ContentControl { Classes = { "warning" }, Content = new TextBlock { Text = "Feito para outra versão do jogo." } },
+                new ContentControl { Classes = { "notice" }, Content = new SelectableTextBlock { Text = "O pacote foi instalado." } },
+                new ContentControl { Classes = { "notice", "error" }, Content = new SelectableTextBlock { Text = "O Stellar Blade está aberto." } },
             },
         };
 

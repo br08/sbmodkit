@@ -10,6 +10,7 @@ using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using SbModKit.App.Views;
 
 namespace SbModKit.Tests.Interface;
 
@@ -35,9 +36,11 @@ internal static class Contrast
         var outlined = visible.Where(HasOutline).Select(c => (Control: c, Area: AreaOf(c, window, c.Bounds.Size))).Where(o => o.Area.Height > 0).ToList();
 
         var full = Picture.Of(window);
-        var hidden = visible.Where(c => c is TextBlock or TextPresenter or Avalonia.Controls.Shapes.Path).Select(c => c.SetValue(Visual.OpacityProperty, 0, BindingPriority.Animation)).ToList();
+        // O halo de um nome é desenhado por ele, junto das letras: só elas saem, porque é sobre o halo que elas são lidas.
+        var hidden = visible.Where(c => c is TextBlock or TextPresenter or Avalonia.Controls.Shapes.Path)
+            .Select(c => c is HaloTextBlock ? c.SetValue(TextBlock.ForegroundProperty, Brushes.Transparent, BindingPriority.Animation) : c.SetValue(Visual.OpacityProperty, 0, BindingPriority.Animation)).ToList();
         var behind = Picture.Of(window);
-        foreach (var opacity in hidden) opacity?.Dispose();
+        foreach (var change in hidden) change?.Dispose();
         Draw();
 
         var problems = new List<string>();
@@ -59,6 +62,13 @@ internal static class Contrast
 
     /// <summary>Que parte da janela é escura: os pontos que texto branco deixaria ler, com folga.</summary>
     public static double ShareOfDark(TopLevel window) => Picture.Of(window).ShareOf(color => Ratio(color, Colors.White) > 7);
+
+    /// <summary>A cor de cada um destes pontos da janela, como foi desenhado.</summary>
+    public static IReadOnlyList<Color> ColorsAt(TopLevel window, IEnumerable<Point> points)
+    {
+        var picture = Picture.Of(window);
+        return [.. points.Select(p => picture.At((int)p.X, (int)p.Y))];
+    }
 
     public static double Ratio(Color a, Color b) => Ratio(Luminance(a), Luminance(b));
 

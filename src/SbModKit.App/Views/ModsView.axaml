@@ -16,12 +16,12 @@
         <TextBox Name="Search" PlaceholderText="{l:Tr 'Search by mod or file name'}" Text="{Binding Query}" />
         <ComboBox ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter}" HorizontalAlignment="Stretch" />
         <TextBlock Classes="muted small wrap" Text="{Binding Summary}" />
-        <Border Classes="warning" IsVisible="{Binding FoldersText, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ContentControl Classes="warning" IsVisible="{Binding FoldersText, Converter={x:Static ObjectConverters.IsNotNull}}">
           <StackPanel Spacing="8">
             <TextBlock Classes="wrap" Text="{Binding FoldersText}" />
             <Button Content="{l:Tr 'Name the folders after the mods…'}" Command="{Binding NameFoldersCommand}" ToolTip.Tip="{l:Tr 'Name each mod\'s folder in ~mods and ~mods_disabled after the mod'}" />
           </StackPanel>
-        </Border>
+        </ContentControl>
         <TabStrip Name="Tabs" Classes="lists" SelectedIndex="{Binding Tab}">
           <TabStripItem Content="{Binding PaksTab}" ToolTip.Tip="{l:Tr 'The pak mods, which go in the ~mods folder, on and off: the ones you can turn on, turn off, edit and merge'}" />
           <TabStripItem Content="{Binding LogicModsTab}" ToolTip.Tip="{l:Tr 'The Blueprints that go in the LogicMods folder and that UE4SS loads'}" />

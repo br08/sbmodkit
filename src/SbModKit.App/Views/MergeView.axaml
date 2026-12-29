@@ -25,7 +25,7 @@
           <Button Content="{l:Tr 'Compare'}" Grid.Column="1" Classes="accent" Command="{Binding CompareCommand}" />
         </Grid>
       </Border>
-      <ScrollViewer>
+      <ScrollViewer Classes="checks">
         <ItemsControl ItemsSource="{Binding Candidates}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:CandidateViewModel">
@@ -152,7 +152,7 @@
                                   <TextBlock Text="{Binding Who}" FontWeight="Bold" />
                                   <Border Classes="tag" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0"><TextBlock Text="{Binding Note}" /></Border>
                                 </StackPanel>
-                                <TextBlock Classes="wrap" Text="{Binding Text}" IsVisible="{Binding !IsTyped}" />
+                                <TextBlock Classes="wrap" Classes.number="{Binding Text, Converter={x:Static v:Numbers.IsNumber}}" Text="{Binding Text}" IsVisible="{Binding !IsTyped}" />
                                 <TextBox Text="{Binding Typed}" IsVisible="{Binding IsTyped}" PlaceholderText="{l:Tr 'Type the value'}" MinWidth="240" HorizontalAlignment="Left" />
                               </StackPanel>
                             </RadioButton>

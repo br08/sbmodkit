@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.OutlineView"
              x:DataType="vm:OutlineViewModel">
   <UserControl.Styles>
@@ -10,11 +11,6 @@
     <Style Selector="Run.changed">
       <Setter Property="Foreground" Value="{DynamicResource HighlightBrush}" />
     </Style>
-    <Style Selector="Run.number">
-      <Setter Property="FontFamily" Value="{DynamicResource NumberFont}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="FontSize" Value="18" />
-    </Style>
   </UserControl.Styles>
   <ItemsControl ItemsSource="{Binding Rows}">
     <ItemsControl.ItemTemplate>
@@ -22,7 +18,7 @@
         <Grid ColumnDefinitions="20,*" Margin="{Binding Margin}" Background="Transparent" Tapped="OnRowTapped" ToolTip.Tip="{Binding MarkTip}">
           <ToggleButton Classes="chevron" IsChecked="{Binding IsOpen}" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Node}"><PathIcon Data="{StaticResource ChevronIcon}" /></ToggleButton>
           <!-- Numa linha só: um espaço entre os trechos apareceria no texto. -->
-          <SelectableTextBlock Grid.Column="1" TextWrapping="Wrap" FontSize="15.5" LineHeight="23"><Run Text="{Binding Added}" Foreground="{DynamicResource AddedTextBrush}" FontWeight="Bold" /><Run Text="{Binding Removed}" Foreground="{DynamicResource ErrorTextBrush}" FontWeight="Bold" /><Run Text="{Binding Key}" Foreground="{DynamicResource TagTextBrush}" /><Run Text="{Binding Before}" Classes.number="{Binding IsNumber}" Foreground="{DynamicResource MutedBrush}" /><Run Text="{Binding Value}" Classes="value" Classes.changed="{Binding IsChange}" Classes.number="{Binding IsNumber}" /><Run Text="{Binding Note}" Foreground="{DynamicResource MutedBrush}" /></SelectableTextBlock>
+          <SelectableTextBlock Grid.Column="1" TextWrapping="Wrap" FontSize="15.5" LineHeight="23"><Run Text="{Binding Added}" Foreground="{DynamicResource AddedTextBrush}" FontWeight="Bold" /><Run Text="{Binding Removed}" Foreground="{DynamicResource ErrorTextBrush}" FontWeight="Bold" /><Run Text="{Binding Key}" Foreground="{DynamicResource TagTextBrush}" /><Run Text="{Binding Before}" Classes.number="{Binding Node.Before, Converter={x:Static v:Numbers.IsNumber}}" Foreground="{DynamicResource MutedBrush}" /><Run Text="{Binding Value}" Classes="value" Classes.changed="{Binding IsChange}" Classes.number="{Binding Value, Converter={x:Static v:Numbers.IsNumber}}" /><Run Text="{Binding Note}" Foreground="{DynamicResource MutedBrush}" /></SelectableTextBlock>
         </Grid>
       </DataTemplate>
     </ItemsControl.ItemTemplate>
