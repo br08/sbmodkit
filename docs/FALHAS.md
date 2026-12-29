@@ -58,6 +58,7 @@ Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas 
 - **Procurar o que falta traduzir só no que passa pelas funções de tradução.** Os motivos do recado acima foram escritos direto no erro: saíam em inglês no meio da frase em português, com todos os testes passando. *Hoje:* um teste acusa qualquer frase do código fora da tradução. (`TranslationTests`)
 - **Mandar o usuário fazer algo que ninguém experimentou.** Quando a escolha do idioma não era guardada, a janela dizia "escolha de novo". O idioma já estava em uso, e escolher o mesmo na lista não faz nada. *Hoje:* ela manda escolher na próxima vez que for aberta, e o teste segue o conselho até a escolha ficar guardada. (`LanguageScreenTests`, [F10](tasks/F10_IDIOMAS.md))
 - **Escrever o `--json` na codificação do console do Windows.** Caracteres viravam `??`. *Hoje:* o que não é ASCII sai como `\uXXXX`. (`d9fb612`)
+- **Conferir as telas só na largura em que a janela abre.** Com 960 px, que ela aceita, os botões de Mods e Downloads saíam cortados ou deixavam uma letra por linha para o nome do mod. *Hoje:* eles passam para baixo do nome, e o teste usa as duas larguras. (`LanguageScreenTests`)
 
 ## Testes
 

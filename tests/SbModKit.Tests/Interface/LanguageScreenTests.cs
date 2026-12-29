@@ -446,22 +446,23 @@ public sealed partial class LanguageScreenTests : IDisposable
         Assert.Null(Shell.Notice);
     }
 
-    public static TheoryData<string> Codes => [.. LanguageCollection.All.All.Select(l => l.Code)];
+    /// <summary>Cada idioma na largura em que a janela abre e na menor que ela aceita.</summary>
+    public static TheoryData<string, int> Widths => new(LanguageCollection.All.All.SelectMany(l => new[] { (l.Code, 1280), (l.Code, 960) }));
 
     /// <summary>Um texto que cabe num idioma pode não caber em outro. O que pode terminar em reticências diz isso no layout.</summary>
     [AvaloniaTheory(Timeout = 120000)]
-    [MemberData(nameof(Codes))]
-    public async Task Nenhum_texto_sai_cortado(string code)
+    [MemberData(nameof(Widths))]
+    public async Task Nenhum_texto_sai_cortado(string code, int width)
     {
         File.WriteAllText(SettingsFile, $$"""{ "language": "{{code}}" }""");
-        await OpenAsync(LanguageCollection.All, open: _ => throw new WorkspaceException(Texts.Tr("Couldn't find Stellar Blade. Give its folder with --game or in the SBMODKIT_GAME variable.")));
+        await OpenAsync(LanguageCollection.All, open: _ => throw new WorkspaceException(Texts.Tr("Couldn't find Stellar Blade. Give its folder with --game or in the SBMODKIT_GAME variable.")), width: width);
         Assert.Equal(code, Language.Current.Code);
         Assert.NotNull(Shell.StartError);
         Assert.Empty(Screen.All<TextBlock>(IsCut).Select(TextOf));
         Screen.Dispose();
 
         await FillAsync();
-        await OpenAsync(LanguageCollection.All);
+        await OpenAsync(LanguageCollection.All, width: width);
         await VisitAllAsync(() => Screen.All<TextBlock>(IsCut).Select(TextOf));
     }
 
@@ -554,13 +555,13 @@ public sealed partial class LanguageScreenTests : IDisposable
 
     /// <param name="variable">O que há em <c>SBMODKIT_LANGUAGE</c>.</param>
     /// <param name="open">Como o jogo abre; nulo para abrir com os dados do teste.</param>
-    private async Task OpenAsync(Languages languages, string? variable = null, Func<string?, IModKit>? open = null)
+    private async Task OpenAsync(Languages languages, string? variable = null, Func<string?, IModKit>? open = null, int width = 1280)
     {
         var setting = LanguageSetting.Load(languages, variable, () => SettingsFile);
         // Como o App.axaml.cs, antes de a janela existir.
         Language.Current = setting.Chosen;
         _shell = new ShellViewModel(new FakePlatform(open ?? (_ => _kit)) { Languages = setting });
-        _screen = new Screen(_shell);
+        _screen = new Screen(_shell, width);
         await _shell.StartAsync();
         _screen.Pump();
     }
@@ -753,14 +754,29 @@ public sealed partial class LanguageScreenTests : IDisposable
 
     private static string TextOf(TextBlock block) => (block.Inlines is { Count: > 0 } inlines ? inlines.Text : block.Text) ?? "";
 
-    /// <summary>O texto é maior que o lugar dele, ou sai do painel em que está.</summary>
+    /// <summary>O texto é maior que o lugar dele, sai do painel em que está ou quebra uma palavra no meio.</summary>
     private static bool IsCut(TextBlock block)
     {
         if (block.TextTrimming != TextTrimming.None) return false;
         var text = block.TextLayout;
         return text.Width > block.Bounds.Width + 1 || text.Height > block.Bounds.Height + 1
+            || text.TextLines.Skip(1).Any(line => BreaksWord(TextOf(block), line.FirstTextSourceIndex))
             || block.GetVisualAncestors().OfType<Control>().TakeWhile(p => p is not ScrollContentPresenter { CanHorizontallyScroll: true })
-                .Any(p => block.TranslatePoint(new Point(text.Width, 0), p)?.X > p.Bounds.Width + 1);
+                .Any(p => block.TranslatePoint(new Point(text.Width, 0), p)?.X > p.Bounds.Width + 1)
+            // Para baixo, o que está numa área com rolagem não conta.
+            || block.GetVisualAncestors().OfType<Control>().TakeWhile(p => p is not ScrollContentPresenter)
+                .Any(p => block.TranslatePoint(new Point(0, text.Height), p)?.Y > p.Bounds.Height + 1);
+    }
+
+    /// <summary>Um código do jogo ou um caminho não conta: sem espaços, ele às vezes só cabe quebrado.</summary>
+    private static bool BreaksWord(string text, int at)
+    {
+        if (at <= 0 || at >= text.Length || !char.IsLetter(text[at - 1]) || !char.IsLetter(text[at])) return false;
+        var start = at;
+        while (start > 0 && !char.IsWhiteSpace(text[start - 1])) start--;
+        var end = at;
+        while (end < text.Length && !char.IsWhiteSpace(text[end])) end++;
+        return !DataRegex().IsMatch(text[start..end]);
     }
 
     /// <summary>O que fica fora das marcas, sem o que não se traduz: caminhos, nomes de arquivo e códigos do jogo.</summary>

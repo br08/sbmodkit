@@ -58,7 +58,7 @@ O que costuma dar errado:
 - **Um valor constante no meio.** Se todos os valores de `$"…{x}…"` são `const`, o compilador junta tudo num texto só, e a chave passa a ter o valor. O teste acusa como tradução que falta.
 - **Um singular com valores a mais.** O singular só pode usar os `{n}` que o plural tem. Se os dois precisam de valores diferentes, são dois textos.
 - **Duas palavras iguais em inglês e diferentes em outro idioma.** `Tr("Off##filter")` e `Tr("{0} off##changes")` dizem o sentido. O que vem depois de `##` não aparece.
-- **Um texto que não cabe.** A mesma frase pode ser bem mais comprida em outro idioma. Dê a ela a classe `wrap` no layout, para passar à linha de baixo, ou encurte a tradução. O `LanguageScreenTests` acusa.
+- **Um texto que não cabe.** A mesma frase pode ser bem mais comprida em outro idioma. Dê a ela a classe `wrap` no layout, para passar à linha de baixo, ou encurte a tradução. O `LanguageScreenTests` acusa, na largura em que a janela abre e na menor que ela aceita.
 - **Uma frase montada de pedaços.** Em outro idioma, a ordem é outra. A frase inteira é um texto só, com os valores no meio.
 
 ## Como funciona

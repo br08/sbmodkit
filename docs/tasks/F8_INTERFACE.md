@@ -28,6 +28,8 @@ A primeira abertura numa versão nova do jogo demora alguns minutos: o programa 
 
 ## As telas
 
+A janela abre com 1280 px de largura e aceita até 960. Quando falta espaço ao lado de um nome, os botões passam para baixo dele, por um `ContainerQuery` no layout da tela. O `LanguageScreenTests` confere as duas larguras: nenhum texto sai cortado nem com uma palavra quebrada no meio.
+
 ### Mods
 
 À esquerda, os mods instalados, em três abas: **Mods**, com os mods em pak, que vão em `~mods`, ligados e desligados; **Logical Mods**, com os Blueprints da pasta `LogicMods`, que o UE4SS carrega; e **Scripts e plugins**, com os scripts do UE4SS, os plugins do CPS e as DLLs. A busca e os filtros valem para todas, e o número em cada aba diz quantos mods dela passam por eles. Abrir um mod a partir de outra tela muda para a aba dele.
