@@ -436,6 +436,32 @@ public sealed class NavigationScreenTests : AllScreens
         bool IsShown(string name) => Screen.All<Control>(c => c.Name == name).Any();
     }
 
+    /// <summary>
+    /// Ao apertar um botão, o Avalonia prende o mouse à janela, e o Windows então conta o soltar como um clique dentro dela. O menu da
+    /// janela só abre se o soltar for contado na barra de título.
+    /// </summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_botao_direito_na_barra_de_titulo_nao_prende_o_mouse()
+    {
+        await FillAsync();
+        await OpenAsync();
+        IPointer? pointer = null;
+        Screen.Window.AddHandler(InputElement.PointerPressedEvent, (_, e) => pointer = e.Pointer, RoutingStrategies.Tunnel);
+
+        Assert.True(IsHeldAt(new Point(300, 400)));
+        Assert.False(IsHeldAt(new Point(300, 10)));
+        Assert.False(IsHeldAt(AreaOf(Screen.Find<TextBlock>(t => t.Text == "SBModKit")).Center));
+
+        bool IsHeldAt(Point point)
+        {
+            Screen.Window.MouseDown(point, MouseButton.Right);
+            var isHeld = pointer!.Captured is not null;
+            Screen.Window.MouseUp(point, MouseButton.Right);
+            Screen.Pump();
+            return isHeld;
+        }
+    }
+
     [AvaloniaFact(Timeout = 60000)]
     public async Task A_barra_de_titulo_e_da_janela_e_fica_por_cima_de_tudo()
     {
