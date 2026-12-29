@@ -354,7 +354,7 @@ Cada fase só termina quando os critérios de aceite passam.
 - [ ] 6. Jogo. Verificação: camada 3, com um roteiro na janela de verdade, no Windows
 - Medida: quantas tentativas, quanto tempo e o que o revisor reprovou
   - Etapa 1: 5 tentativas, em umas 4 horas e meia de 2026-12-29, com as esperas. O revisor reprovou os itens 2.1 e 2.5 quatro vezes, e o 2.17, três
-  - Etapa 2: 2 tentativas, em cerca de uma hora e meia de 2026-12-29, com as esperas. O revisor reprovou os itens 2.2 e 2.5 na 1ª e aprovou a 2ª
+  - Etapa 2: 2 tentativas, em cerca de uma hora e meia de 2026-12-29, com as esperas. O revisor reprovou os itens 2.2 e 2.5 na 1ª e aprovou a 2ª. O teste do usuário numa cópia no Windows achou dois problemas, corrigidos no mesmo dia: sair de um campo de texto e o menu da barra de título
 
 ### Pendências
 

@@ -354,6 +354,13 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então a letra vai para o campo, e nada mais acontece. Numa confirmação, Esc é o **Agora não**
 - Teste: `NavigationScreenTests.As_teclas_nao_valem_onde_atrapalham`
 
+**Cenário: sair de um campo de texto**
+
+- Dado um campo de texto em uso, como a busca
+- Quando o usuário clica em outro lugar da janela, mesmo vazio, ou na barra de título com o botão direito, ou aperta Esc
+- Então o cursor sai do campo, e Q e E voltam a trocar de aba. Um clique dentro do campo ou no menu dele, como em **Colar**, não o tira dali. Na revisão de uma junção, só o Esc seguinte volta à escolha dos mods
+- Teste: `NavigationScreenTests.Sai_se_do_campo_com_um_clique_fora_dele_ou_com_Esc`
+
 **Cenário: as teclas da tela aberta**
 
 - Dado cada tela, e a revisão de uma junção
@@ -416,3 +423,10 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando o usuário usa a barra de título
 - Então minimizar, maximizar, restaurar e fechar funcionam, e o Windows reconhece onde se arrasta. Com arquivos sendo movidos, fechar não fecha
 - Teste: `NavigationScreenTests.A_barra_de_titulo_e_da_janela_e_fica_por_cima_de_tudo`
+
+**Cenário: o menu da barra de título**
+
+- Dado a janela aberta
+- Quando o usuário clica uma vez com o botão direito na barra de título
+- Então o Windows abre o menu da janela, com **Mover** e **Fechar**
+- Teste: `NavigationScreenTests.O_botao_direito_na_barra_de_titulo_nao_prende_o_mouse`, que confere o que faltava para o menu abrir. O menu em si só se vê no Windows

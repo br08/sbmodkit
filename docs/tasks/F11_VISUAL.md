@@ -65,12 +65,12 @@ Nada disso pede um pacote NuGet novo.
 | **Q** e **E** | Todas as telas | Aba anterior e seguinte |
 | **F5** | Todas as telas, menos a revisão da junção | Lê de novo |
 | **F2** | Mods; na etapa 3, também Pacotes e Perfis | Muda o nome |
-| **Esc** | Confirmações e revisão da junção | Agora não, ou voltar |
+| **Esc** | Confirmações, campos de texto e revisão da junção | Agora não, sair do campo ou voltar |
 | **A** e **D** | Roda | Roda anterior e seguinte |
 | Setas, **N** | Roda | Outro conflito, ou o próximo sem decisão |
 | **1** a **9** | Roda | Escolhe uma das opções |
 
-Elas só valem quando não atrapalham: num campo de texto, a letra é digitada, e nenhuma tecla vale; com uma confirmação aberta, só valem as dela; com algo em andamento, nenhuma vale. Tudo o que uma tecla faz também dá para fazer com o mouse.
+Elas só valem quando não atrapalham: num campo de texto, a letra é digitada, e só vale o Esc, que sai dele, como um clique fora dele; com uma confirmação aberta, só valem as dela; com algo em andamento, nenhuma vale. Tudo o que uma tecla faz também dá para fazer com o mouse.
 
 ## A roda
 
@@ -146,8 +146,8 @@ O menu lateral saiu. Em volta das telas há agora o topo, com as abas, a contage
 | Onde | O que tem |
 |---|---|
 | `ShellView` | O topo e o rodapé. Quando falta largura ao lado das abas, um `ContainerQuery` tira o perfil e depois a barrinha, pelo espaço que sobra, e não pela largura da janela: num idioma com nomes mais compridos, eles saem antes |
-| `TitleBar` | A barra de título. Cada parte diz ao Windows o que é, pelo `ElementRole` do Avalonia. Para voltar à do sistema, basta tirar três coisas: ela, a margem de 32 px que o `ShellView` deixa para ela e, na `MainWindow`, o `ExtendClientAreaToDecorationsHint` com o `TitleBarDecorations` |
-| `MainWindow` | As teclas das telas, num lugar só. Q e E são dela mesma; as outras, cada tela diz em `Shortcuts`, e o rodapé mostra a mesma lista |
+| `TitleBar` | A barra de título. Cada parte diz ao Windows o que é, pelo `ElementRole` do Avalonia. No botão direito, ela solta o mouse que o Avalonia prende à janela: sem isso, o menu dela só abriria com dois cliques. Para voltar à do sistema, basta tirar três coisas: ela, a margem de 32 px que o `ShellView` deixa para ela e, na `MainWindow`, o `ExtendClientAreaToDecorationsHint` com o `TitleBarDecorations` |
+| `MainWindow` | As teclas das telas, num lugar só. Q e E são dela mesma; as outras, cada tela diz em `Shortcuts`, e o rodapé mostra a mesma lista. É também ela que tira o cursor de um campo, com um clique fora dele ou com Esc |
 | `ModsStatus` | O que o topo diz, a partir da mesma leitura da tela **Perfis** |
 
 O que saiu diferente dos protótipos, e por quê:
