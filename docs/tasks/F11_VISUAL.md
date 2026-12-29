@@ -30,7 +30,15 @@ As imagens mostram algumas coisas que a janela não teria como fazer, ou que atr
 
 ## As peças
 
-**Cores.** São as da folha de peças: fundo `#04070B`, azul do espaço `#0A1A2A`, seleção `#FFFFFF`, halo `#4AA3FF`, destaque `#F39A3F`, texto de apoio `#A3ADB4`, sem volta `#E86056`. Esta última, por enquanto, só está no contorno das caixas de erro; os botões sem volta chegam na etapa 5. Um teste mede o contraste de cada par de texto e fundo: 4,5 para 1 no texto, 3 para 1 em ícones e contornos. O contorno que conta é o do que se pode usar, como um botão, um campo ou o título de um bloco que abre e fecha. A linha em volta de um cartão é enfeite, também na lista de mods, em que o texto já diz onde clicar, e o que está bloqueado não precisa de contorno.
+**Cores.** São as da folha de peças: fundo `#04070B`, azul do espaço `#0A1A2A`, seleção `#FFFFFF`, halo `#4AA3FF`, destaque `#F39A3F`, texto de apoio `#A3ADB4`, sem volta `#E86056`. Esta última, por enquanto, só está no contorno das caixas de erro; os botões sem volta chegam na etapa 5. O texto precisa de 4,5 para 1 de contraste com o que está atrás, também selecionado e no que está bloqueado. Ícones, contornos, a parte que anda das barras e o contorno do teclado precisam de 3 para 1. O que os testes medem, e com que fundo, está na [F8](F8_INTERFACE.md#como-foi-testado).
+
+O contorno que conta é o do que se pode usar, como um botão, um campo ou o título de um bloco que abre e fecha. Ficam de fora, de propósito:
+
+- as linhas em volta de um cartão, também na lista de mods, em que o texto já diz onde clicar, e as das caixas de recado, das etiquetas, das dicas, dos menus e das listas abertas: são enfeite;
+- o contorno do que está bloqueado e a barra de rolagem bloqueada, que fica atrás de uma confirmação ou da espera;
+- a faixa azul da seleção, porque o que se lê é o texto em cima dela;
+- o cursor de digitar, que é quase branco num campo escuro, e as alças que o toque põe numa seleção;
+- a barra de título, que por enquanto é a do sistema.
 
 **Cor nunca é o único sinal.** Toda caixa de aviso, laranja, ou de erro, vermelha, tem um triângulo com "!" à esquerda do texto, na cor dele e na altura da primeira linha. É enfeite para o leitor de tela, porque o texto já diz tudo. As caixas azuis, as etiquetas e as linhas soltas de texto ficam sem ele. Na etapa 4, um conflito decidido também muda de forma na roda, e o selecionado também tem um anel.
 
@@ -38,7 +46,7 @@ As imagens mostram algumas coisas que a janela não teria como fazer, ou que atr
 
 **Fundo.** Um desenho próprio, feito para os protótipos. Nada é extraído do jogo.
 
-**Movimento.** Das peças novas, só o anel do "Segure para…", na etapa 5, e a passagem de uma roda a outra, na 4. Hoje se mexem o bloco da chave, que desliza ao ligar e desligar, a barra de andamento e o que já é dos controles do Avalonia, como a dica, que aparece aos poucos. Nada se mexe com a janela parada.
+**Movimento.** Das peças novas, só o anel do "Segure para…", na etapa 5, e a passagem de uma roda a outra, na 4. Hoje se mexem o bloco da chave, que desliza ao ligar e desligar, a barra de andamento e o que já é dos controles do Avalonia, como a dica, que aparece aos poucos. Com a janela parada, só o cursor de digitar pisca.
 
 Nada disso pede um pacote NuGet novo.
 
@@ -110,8 +118,9 @@ A janela tem um tema só, com as cores, as letras e o fundo dos protótipos. O m
 | Onde | O que tem |
 |---|---|
 | `Palette.axaml` | Todas as cores e as letras, inclusive as que os controles do Avalonia leem e a paleta que o `App.axaml` entrega ao tema deles. O `ThemeTests` acusa uma cor ou uma letra escrita em outro arquivo da janela |
-| `Styles.axaml` | As classes de texto, cartão, etiqueta, caixa de recado, botão e lista. O triângulo faz parte do desenho das caixas de aviso e de erro, e nenhuma tela precisa pedi-lo |
+| `Styles.axaml` | As classes de texto, cartão, etiqueta, caixa de recado, botão e lista, a cor do texto selecionado e o contorno do teclado. O triângulo faz parte do desenho das caixas de aviso e de erro, e nenhuma tela precisa pedi-lo |
 | `Switch.axaml` | O desenho da chave **Ligado**/**Desligado** |
+| `HaloTextBlock` e `OutlineTextBlock` | O nome aberto, com o halo, e a linha da árvore de mudanças, que pinta de novo só o pedaço selecionado |
 | `Assets/Background.svg` | O fundo. A janela usa o `Background.webp`, feito dele |
 
 O que saiu diferente dos protótipos, e por quê:
@@ -121,6 +130,12 @@ O que saiu diferente dos protótipos, e por quê:
 - **O halo é feito de anéis**, sem desfoque, e só existe em quatro lugares: no item escolhido das listas de mods e de downloads, na caixa marcada, na chave ligada e no nome do mod ou do download aberto.
 - **Num grupo desligado, só o que está escrito fica mais apagado**, na cor do texto de apoio, e a chave aparece desligada. O cartão, os botões e os campos ficam iguais aos de um ligado. Antes, o grupo inteiro ficava mais transparente: a borda do planeta aparecia mais atrás dele, e o texto não passava no contraste.
 - **Os títulos em laranja têm a suavização em tons da própria cor.** A de sempre, que usa os três pontos de cor da tela, deixava franjas verdes e vermelhas nos traços finos. O resto do texto continua com ela.
+
+O que os protótipos não mostram, e como ficou:
+
+- **O texto selecionado é branco**, sobre o mesmo azul de antes: 6,44 para 1. Na cor dele, o texto de apoio ficava em 2,82. Na árvore de mudanças, trocar a cor pelo Avalonia refaria a linha no tamanho do texto, e os números encolheriam. Por isso o `OutlineTextBlock` a deixa como está e pinta por cima.
+- **O contorno do teclado fica do lado de fora** dos textos que se copiam, das abas, das caixas de marcar, das opções, das chaves e das linhas que abrem um grupo ou as mudanças dele. Por dentro, como o Avalonia o põe, ele cobria o começo e o fim do que está escrito. É uma linha azul com uma escura encostada nela, e uma contrasta com a outra em qualquer fundo. Um campo e uma lista que abre têm a própria borda azul no lugar dele.
+- **A barra de rolagem é mais clara**, e o trilho da de andamento não deixa ver o fundo. Em cima da borda do planeta, as partes que andam caíam a 1,89 e a 2,27 para 1.
 
 Rolar a lista com 144 mods, no pior caso, sem placa de vídeo, passou de 12 para 13,6 ms por quadro. O limite de uma tela de 60 Hz é 16,7 ms: antes, 95% dos quadros levavam até 15,5 ms, e agora, até 17,9. No Windows, com a placa de vídeo, isso ainda não foi medido.
 
