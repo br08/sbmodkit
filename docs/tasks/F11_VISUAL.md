@@ -1,6 +1,6 @@
 # F11: a interface com a cara do jogo
 
-**Situação: plano aprovado pelo usuário em 2026-12-29. As etapas 1 e 2 estão prontas. A próxima é a 3, que espera o usuário pedir.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
+**Situação: plano aprovado pelo usuário em 2026-12-29. As etapas 1 a 3 estão prontas. A próxima é a 4, que espera o usuário pedir.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
 
 A janela passa a ter o visual do menu do Stellar Blade: fundo de espaço quase preto, abas no topo, seleção branca com halo azul, laranja no que merece atenção e a roda das Habilidades para decidir os conflitos de uma junção.
 
@@ -42,7 +42,7 @@ O contorno que conta é o do que se pode usar, como um botão, um campo ou o tí
 
 **Cor nunca é o único sinal.** Toda caixa de aviso, laranja, ou de erro, vermelha, tem um triângulo com "!" à esquerda do texto, na cor dele e na altura da primeira linha. É enfeite para o leitor de tela, porque o texto já diz tudo. As caixas azuis, as etiquetas e as linhas soltas de texto ficam sem ele. Na etapa 4, um conflito decidido também muda de forma na roda, e o selecionado também tem um anel.
 
-**Letras.** Rajdhani no texto, Saira Extra Condensed SemiBold nos números e Michroma no nome da janela e na versão do jogo, embutidas no executável. Número é quantos mods estão ligados, no topo, quantas mudanças um grupo tem, na linha dele, e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
+**Letras.** Rajdhani no texto, Saira Extra Condensed SemiBold nos números e Michroma no nome da janela e na versão do jogo, embutidas no executável. Número é uma contagem ou uma data que aparece sozinha (quantos mods estão ligados, no topo; quantas mudanças um grupo tem; quantos downloads há em cada filtro; quantos arquivos um conjunto tem em comum; os números de um pacote, com a versão do jogo; e quantos mods um perfil tem) e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
 
 **Fundo.** Um desenho próprio, feito para os protótipos. Nada é extraído do jogo.
 
@@ -64,7 +64,7 @@ Nada disso pede um pacote NuGet novo.
 |---|---|---|
 | **Q** e **E** | Todas as telas | Aba anterior e seguinte |
 | **F5** | Todas as telas, menos a revisão da junção | Lê de novo |
-| **F2** | Mods; na etapa 3, também Pacotes e Perfis | Muda o nome |
+| **F2** | Mods, Pacotes e Perfis | Muda o nome |
 | **Esc** | Confirmações, campos de texto e revisão da junção | Agora não, sair do campo ou voltar |
 | **A** e **D** | Roda | Roda anterior e seguinte |
 | Setas, **N** | Roda | Outro conflito, ou o próximo sem decisão |
@@ -127,7 +127,7 @@ O que saiu diferente dos protótipos, e por quê:
 
 - **A borda do planeta é mais escura**, e os cartões escurecem o que está atrás. Ao rolar, um texto pode parar em cima dela, e com o brilho do protótipo o contraste caía a 1,5 para 1. O tom foi escolhido para a janela em 4K, em que ela fica mais clara.
 - **O til sai na Inter.** O da Rajdhani é quase reto, e `~mods` parecia "−mods". Ele foi tirado do arquivo da letra, o que a licença dela permite. Cada letra tem uma pasta em `Assets/Fonts`: com as três juntas, o Avalonia pegava o til e as setas de uma das outras duas.
-- **O halo é feito de anéis**, sem desfoque, e só existe em quatro lugares: no item escolhido das listas de mods e de downloads, na caixa marcada, na chave ligada e no nome do mod ou do download aberto.
+- **O halo é feito de anéis**, sem desfoque, e só existe em quatro lugares: no item escolhido da lista de cada tela, na caixa marcada, na chave ligada e no nome do que está aberto.
 - **Num grupo desligado, só o que está escrito fica mais apagado**, na cor do texto de apoio, e a chave aparece desligada. O cartão, os botões e os campos ficam iguais aos de um ligado. Antes, o grupo inteiro ficava mais transparente: a borda do planeta aparecia mais atrás dele, e o texto não passava no contraste.
 - **Os títulos em laranja têm a suavização em tons da própria cor.** A de sempre, que usa os três pontos de cor da tela, deixava franjas verdes e vermelhas nos traços finos. O resto do texto continua com ela.
 
@@ -155,7 +155,32 @@ O que saiu diferente dos protótipos, e por quê:
 - **O rodapé tem um fundo próprio**, escuro e translúcido. Ele fica em cima da borda do planeta.
 - **Uma tecla que a tela aberta não tem some**, em vez de ficar apagada: sem um mod aberto, não há F2. As que ela tem continuam à vista quando não valem, como enquanto se digita num campo.
 - **Em Mods, só ficam parados o nome do mod e os botões dele, no alto, e o cartão de Gerar pacote, embaixo.** Com o topo e o rodapé, sobra menos altura, e em 960 px os avisos abertos empurravam esse cartão para fora da janela. Agora o arquivo, o efeito e os avisos rolam com o resto. Outro mod abre sempre do começo.
-- **Os títulos em laranja das telas ficam** até a etapa 3, que refaz cada uma.
+- **Os títulos em laranja das telas ficaram** até a etapa 3. Agora a aba diz o nome da tela, e em laranja fica o título do que está aberto nela. Só **Downloads** ainda repete o nome, em cima dos filtros, como no protótipo.
+
+## O que a etapa 3 fez
+
+As seis telas do dia a dia têm o mesmo desenho: a lista à esquerda, o que está escolhido à direita e, embaixo dele, um cartão parado com os botões que mudam a pasta do jogo. O que cada uma mostra está na [F8](F8_INTERFACE.md#as-telas).
+
+| Onde | O que tem |
+|---|---|
+| `ModDetailView` e `GroupView` | O mod aberto e o que um grupo faz. O mesmo `GroupView` serve ao lado da lista, numa janela larga, e dentro dela, numa estreita |
+| `KeyboardView` e `KeyboardViewModel` | O teclado, em três partes que passam para baixo quando falta largura, e a lista de teclas. O lugar de cada tecla está no `KeyboardLayout` |
+| `Diagram`, `DiagramView`, `DiagramPanel` e `DiagramLines` | O desenho de **Arquivos em Comum**: o que há nele, as peças, o lugar de cada uma e as linhas. A etapa 4 usa o mesmo em **Juntar Mods** |
+| `DownloadsView` | Os filtros numa coluna, com a contagem de cada um, ou numa lista que abre |
+| `PackagesView` | O pacote escolhido: os números, de que ele é feito e o que desfazer faria |
+| `ProfilesView` | O perfil escolhido: quantos mods ficariam ligados e o que muda na troca |
+| `MergedModsView` | Os mods de que um pacote é feito, igual em **Mods** e em **Pacotes** |
+| `HexIcon` e `SectionTitle` | O hexágono com o tipo do mod e o título de uma parte da tela |
+
+O que saiu diferente dos protótipos, e por quê:
+
+- **Em todas:** não há o botão redondo de ler de novo, porque **F5** está no rodapé, que também é um botão. No rodapé só aparecem as teclas que existem: o **Enter** dos protótipos ficou de fora.
+- **Teclado:** as teclas têm um tamanho só, que cabe na menor janela, e não têm halo. A disputada também tem um ponto no canto, para não depender só da cor.
+- **Arquivos em Comum:** o nome de cada peça do desenho fica embaixo do hexágono, porque ao lado ele não caberia com seis arquivos. As partes da lista não se recolhem.
+- **Pacotes:** os números são até quatro, com o dos arquivos copiados inteiros. Um mod que volta diz "volta ao jogo", e não a pasta. O que já não existe, ou já está ligado, também é dito, em vez de aparecer como se fosse voltar. Num pacote desligado, a tela não diz o que desfazer faria, porque é preciso ligá-lo antes. Um download não muda de nome.
+- **Perfis:** há uma coluna para os mods que mudam de lugar e outra para os atualizados. Cada uma mostra até sete nomes. Quantos mods faltam aparece já na lista.
+
+O que os testes de tela conferiam continua conferido. Só mudou como eles chegam lá: escolhem o pacote ou o perfil antes de olhar.
 
 ## Etapas
 
@@ -165,7 +190,7 @@ Uma branch só, `feat/f11-visual`. Ao fim de cada etapa, a janela funciona intei
 |---|---|---|
 | 1. Tema (pronta) | Cores, letras, fundo e estilos; sai o tema claro | O contraste passa, e todas as telas de hoje aparecem no visual novo |
 | 2. Estrutura (pronta) | Abas, contagem, perfil, rodapé, teclas e barra de título | Tudo se alcança pelo topo e pelo teclado, em 1280 e em 960 px |
-| 3. Dia a dia | Mods, Scripts e plugins, Downloads, Arquivos em Comum, Pacotes e Perfis | Cada tela faz tudo o que fazia, e os textos não saem cortados |
+| 3. Dia a dia (pronta) | Mods, Scripts e plugins, Downloads, Arquivos em Comum, Pacotes e Perfis | Cada tela faz tudo o que fazia, e os textos não saem cortados |
 | 4. Juntar Mods | O diagrama, a roda e `moves.yaml` | Os três casos reais abaixo se resolvem só com o teclado e só com o mouse |
 | 5. Confirmações | "Segure para…" e a dica ao apagar | Nenhum caminho muda a pasta do jogo com um clique |
 
@@ -181,7 +206,7 @@ No fim, a camada 3: a suíte completa e um roteiro curto na janela de verdade, n
 | Os testes do tema escuro perderem o sentido sem o claro | São adaptados, não apagados: passam a conferir o tema único, também com o Windows no claro |
 | Halos e fundo pesarem na janela | Fundo em imagem pronta e halo sem desfoque ao vivo. Se a lista de 144 mods rolar pior do que hoje, o halo fica só na seleção |
 | A roda ser pior que a lista com muitos conflitos | O maior caso real tem 8. Se aparecer um que passe de 5 rodas, parar e perguntar ao usuário sobre uma lista ao lado |
-| Um botão solto no fundo, que pode ficar bloqueado, ir para a direita ou para baixo na etapa 3 | Em cima da borda do planeta, o texto apagado dele ficaria em 3,79 para 1. Hoje os testes não medem esse caso, porque nenhum botão desses chega lá: medi-lo, ou pôr o botão num cartão. Os do rodapé têm o fundo dele, e uma tecla que a tela aberta não tem some |
+| Um botão solto no fundo, que pode ficar bloqueado, ir para a direita ou para baixo na etapa 3 | Em cima da borda do planeta, o texto apagado dele ficaria em 3,79 para 1. Na etapa 3, todos os que foram para baixo estão num cartão, que é medido com a cor da borda; a etapa 4 faz o mesmo. Os do rodapé têm o fundo dele, e uma tecla que a tela aberta não tem some |
 | As imagens dos testes não mostrarem o que o Windows mostra | Publicar uma cópia de teste, quando o usuário pedir, ao fim das etapas 2 e 4 |
 
 ## Cenários

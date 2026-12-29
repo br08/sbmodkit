@@ -337,7 +337,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado um computador sem as letras instaladas
 - Quando a janela abre em português
-- Então ela usa as que vêm no executável, com todos os acentos: Rajdhani no texto, Michroma no nome da janela e na versão do jogo e Saira Extra Condensed SemiBold nos números. Número é quantos mods estão ligados, no topo, quantas mudanças um grupo tem, na linha dele, e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença de cada uma está na pasta publicada
+- Então ela usa as que vêm no executável, com todos os acentos: Rajdhani no texto, Michroma no nome da janela e na versão do jogo e Saira Extra Condensed SemiBold nos números. Número é uma contagem ou uma data que aparece sozinha (quantos mods estão ligados, no topo; quantas mudanças um grupo tem; quantos downloads há em cada filtro; quantos arquivos um conjunto tem em comum; os números de um pacote, com a versão do jogo; e quantos mods um perfil tem) e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença de cada uma está na pasta publicada
 - Teste: `ThemeTests.Cada_texto_sai_na_letra_do_lugar_dele` e `ThemeTests.As_letras_vem_na_janela_com_a_licenca`
 
 **Cenário: passar de aba pelo teclado**

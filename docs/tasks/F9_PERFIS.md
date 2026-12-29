@@ -8,9 +8,9 @@ Um perfil guarda que mods de `~mods` estão ligados e onde fica cada um, para tr
 
 Na janela, tela **Perfis**:
 
-1. Dê um nome ao conjunto que está ligado e use **Guardar o conjunto de agora**.
-2. Monte outro conjunto, ligando e desligando mods na tela **Mods** ([F9_LIGAR.md](F9_LIGAR.md)) ou à mão, e guarde-o com outro nome. Se mexer à mão, para o programa ler a pasta de novo, use o botão de recarregar.
-3. Daí em diante, **Trocar…** leva de um para o outro. A janela mostra o que entra e o que sai, e só troca depois de você confirmar, com o jogo fechado. Se ele estiver aberto, a janela avisa e nada muda.
+1. Dê um nome ao conjunto que está ligado e use **Guardar**, ao lado do campo.
+2. Monte outro conjunto, ligando e desligando mods na tela **Mods** ([F9_LIGAR.md](F9_LIGAR.md)) ou à mão, e guarde-o com outro nome. Se mexer à mão, aperte **F5** para a janela ler a pasta de novo.
+3. Daí em diante, escolha um perfil na lista, e a tela diz o que a troca faria. **Trocar…** leva de um para o outro: a confirmação mostra o que entra e o que sai, e só troca depois de você confirmar, com o jogo fechado. Se ele estiver aberto, a janela avisa e nada muda.
 
 Se faltam no jogo mods do perfil, **Trocar…** pergunta antes se é para procurá-los na pasta de downloads, a mesma da tela **Downloads**:
 

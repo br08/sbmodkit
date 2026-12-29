@@ -53,7 +53,7 @@ Os outros 9 mods que vêm com o UE4SS não têm configuração.
 5. **Onde aparece.**
    - `sbmod scan` e `--json`: embaixo de cada mod do UE4SS, as configurações e as teclas. No fim, as teclas disputadas, como os arquivos em comum.
    - `sbmod downloads`: as teclas que cada mod disputaria e, no lugar de "instalado com outro conteúdo", os valores diferentes, quando só a configuração muda.
-   - Tela **Mods**: as configurações e as teclas no painel do mod, com as teclas que outro mod ligado também usa. Tela **Downloads**: a marca "teclas em comum" na lista e, no mod, a mesma frase do `sbmod downloads`, as teclas e as configurações.
+   - Tela **Mods**: as configurações e as teclas no painel do mod, num teclado desenhado e numa lista, com as teclas que outro mod ligado também usa. Tela **Downloads**: a marca "teclas em comum" na lista e, no mod, a mesma frase do `sbmod downloads`, as teclas e as configurações.
 
 ## O que foi descartado
 
