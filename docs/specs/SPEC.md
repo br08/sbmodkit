@@ -458,3 +458,31 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando o usuário o escolhe
 - Então o teclado não aparece
 - Teste: `KeyboardScreenTests.Sem_teclas_nao_ha_teclado`
+
+**Cenário: quem vale hoje, no desenho**
+
+- Dado três mods que trazem os mesmos dois arquivos
+- Quando o usuário escolhe o conjunto em **Arquivos em Comum**
+- Então o que vale hoje aparece no alto, ligado aos dois arquivos, e os outros aparecem como "não vale". Ao lado, a tela diz qual passa a valer se ele for desligado
+- Teste: `SharedScreenTests.O_desenho_mostra_quem_vale`
+
+**Cenário: não dá para saber quem vale**
+
+- Dado dois mods com o mesmo arquivo e nomes que nenhum teste no jogo comparou
+- Quando o usuário escolhe o conjunto
+- Então nenhum fica no alto, e os dois aparecem como "não dá para saber"
+- Teste: `SharedScreenTests.Sem_saber_quem_vale_o_desenho_nao_escolhe_um`
+
+**Cenário: mais do que cabe no desenho**
+
+- Dado nove mods que trazem os mesmos oito arquivos
+- Quando o usuário escolhe o conjunto
+- Então o desenho mostra seis de cada, diz "e mais 3 mods" e "e mais 2 arquivos", e nada fica em cima de nada
+- Teste: `SharedScreenTests.O_que_nao_cabe_no_desenho_vira_uma_contagem`
+
+**Cenário: os conjuntos em partes**
+
+- Dado conjuntos que dá para juntar, outros só com mods de uma página do Nexus e outros com mods de páginas diferentes
+- Quando a tela abre
+- Então a lista tem uma parte para cada caso, nessa ordem, com o primeiro conjunto já aberto. Lida de novo, ela continua no mesmo
+- Teste: `SharedScreenTests.A_lista_junta_os_conjuntos_da_mesma_pagina`

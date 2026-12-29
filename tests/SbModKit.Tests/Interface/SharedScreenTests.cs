@@ -1,7 +1,13 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
 using SbModKit.Core.Domain;
 using SbModKit.Merge;
 using SbModKit.Workspace;
@@ -121,6 +127,155 @@ public class SharedScreenTests
         // Há um botão para o que a frase manda fazer, e só quando ela diz qual mod desligar.
         Assert.Equal(["Desligar o Suit_P…", "Desligar o MR09G_P…"], shared.Groups.Where(x => x.CanTurnOff).Select(x => x.TurnOffText).OrderDescending());
         Assert.False(unsure.TurnOffCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_desenho_mostra_quem_vale()
+    {
+        const string ribbon = "/Game/Art/2B/Ribbon_Inst";
+        const string small = "/Game/Art/2B/Ribbon_Small_Inst";
+        string[] ids = ["2B/HideRibbon_P", "2B/HideSkirt_P", "2B/Materials_P"];
+        var kit = new FakeKit();
+        kit.Mods.AddRange(ids.Select(id => Blueprints(Samples.Mod(id), [ribbon, small])));
+        kit.Shared = new ConflictReport(
+            [.. kit.Mods],
+            [
+                new SharedAsset(ribbon, ids, ContentComparer.OutcomeOf(ribbon, inGame: true, [.. ids.Select(id => (id, "de " + id))])),
+                new SharedAsset(small, ids, ContentComparer.OutcomeOf(small, inGame: true, [.. ids.Select(id => (id, "igual"))])),
+            ]);
+        var (screen, shared) = await OpenAsync(kit);
+        using var _ = screen;
+
+        // Já aberto no primeiro conjunto, sem precisar escolher.
+        var group = Assert.Single(shared.Groups);
+        Assert.Same(group, shared.Selected);
+        Assert.Equal(["HideRibbon_P", "Ribbon_Inst", "Ribbon_Small_Inst", "HideSkirt_P", "Materials_P"], group.Diagram.Nodes.Select(n => n.Title));
+        Assert.Equal([null, "cada um tem a sua", "idêntico", "não vale", "não vale"], group.Diagram.Nodes.Select(n => n.Note));
+
+        // De cima para baixo: o que vale hoje, os arquivos e os que não valem.
+        var (top, files, bottom) = (HexOf("HideRibbon_P"), new[] { HexOf("Ribbon_Inst"), HexOf("Ribbon_Small_Inst") }, new[] { HexOf("HideSkirt_P"), HexOf("Materials_P") });
+        Assert.True(files.All(f => f.Top > top.Bottom && bottom.All(b => b.Top > f.Bottom)), $"{top}, {string.Join(", ", files)}, {string.Join(", ", bottom)}");
+        Assert.Equal(files[0].Top, files[1].Top, 1.0);
+        Assert.Equal(bottom[0].Top, bottom[1].Top, 1.0);
+        screen.Find<TextBlock>(t => t.Text == "Vale hoje");
+        Assert.Equal(2, screen.All<TextBlock>(t => t.Text == "não vale").Count());
+
+        screen.Save("2c-arquivos-em-comum-desenho");
+        // Só as linhas do que vale são cheias, e chegam aos dois arquivos.
+        Assert.Equal([("HideRibbon_P", "Ribbon_Inst"), ("HideRibbon_P", "Ribbon_Small_Inst")], group.Diagram.Links.Where(l => l.IsStrong).Select(l => (l.From.Title, l.To.Title)));
+        Assert.Equal(4, group.Diagram.Links.Count(l => !l.IsStrong));
+        foreach (var file in files)
+        {
+            var middle = Contrast.ColorsAt(screen.Window, [new Point((top.Center.X + file.Center.X) / 2, (top.Center.Y + file.Center.Y) / 2)]).Single();
+            Assert.True(Contrast.Luminance(middle) > 0.8, $"No meio do caminho até {file}, a cor é {middle}.");
+        }
+
+        // O que acontece ao desligar o que vale.
+        Assert.Equal("HideSkirt_P", group.Next?.Title);
+        screen.Find<TextBlock>(t => t.Text == "passa a valer nos 2 arquivos");
+        screen.Find<TextBlock>(t => t.Text == "Desligar o HideRibbon_P…");
+        screen.Save("2c-arquivos-em-comum-desenho");
+        screen.Window.Width = 960;
+        screen.Window.Height = 600;
+        screen.Save("2d-arquivos-em-comum-estreita");
+        var room = AreaOf(screen.Find<ScrollViewer>(s => s.Name == "Scroll"));
+        Assert.All(screen.All<HexIcon>(h => h.DataContext is DiagramNode), h => Assert.InRange(AreaOf(h).Center.X, room.X, room.Right));
+        screen.AssertNoBindingErrors();
+
+        Rect HexOf(string title) => AreaOf(screen.Find<HexIcon>(h => h.DataContext is DiagramNode node && node.Title == title));
+
+        Rect AreaOf(Control control) => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(screen.Window)!.Value);
+    }
+
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_que_nao_cabe_no_desenho_vira_uma_contagem()
+    {
+        var ids = Enumerable.Range(1, 9).Select(i => $"Mod{i}/Mod{i}_P").ToArray();
+        var paths = Enumerable.Range(1, 8).Select(i => $"/Game/Art/Arquivo{i}").ToArray();
+        var kit = new FakeKit();
+        kit.Mods.AddRange(ids.Select(id => Blueprints(Samples.Mod(id), paths)));
+        kit.Shared = new ConflictReport([.. kit.Mods], [.. paths.Select(p => new SharedAsset(p, ids, ContentComparer.OutcomeOf(p, inGame: true, [.. ids.Select(id => (id, id))])))]);
+        var (screen, shared) = await OpenAsync(kit);
+        using var _ = screen;
+
+        var nodes = shared.Selected!.Diagram.Nodes;
+        Assert.Equal(["Arquivo1", "Arquivo2", "Arquivo3", "Arquivo4", "Arquivo5", "Arquivo6", "e mais 2 arquivos"], nodes.Where(n => n.Row == 1).Select(n => n.Title));
+        Assert.Equal(["Mod2_P", "Mod3_P", "Mod4_P", "Mod5_P", "Mod6_P", "e mais 3 mods"], nodes.Where(n => n.Row == 2).Select(n => n.Title));
+        Assert.All(nodes, n => screen.Find<TextBlock>(t => n.Equals(t.DataContext) && t.Text == n.Title));
+
+        // Nada fica em cima de nada.
+        var areas = screen.All<ContentPresenter>(p => p.DataContext is DiagramNode && p.GetVisualParent() is DiagramPanel).Select(p => p.Bounds).ToList();
+        Assert.Equal(nodes.Count, areas.Count);
+        Assert.All(areas, a => Assert.DoesNotContain(areas, b => a != b && a.Intersects(b)));
+        screen.Save("2e-arquivos-em-comum-muitos");
+        screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Sem saber qual vale, nenhum fica no alto, e nenhuma linha é cheia.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Sem_saber_quem_vale_o_desenho_nao_escolhe_um()
+    {
+        string[] ids = ["Eva/イ_P", "Eva/ヴ_P"];
+        var kit = new FakeKit();
+        kit.Mods.AddRange(ids.Select(id => Blueprints(Samples.Mod(id), ["/Game/Art/Y"])));
+        kit.Shared = new ConflictReport([.. kit.Mods], [new SharedAsset("/Game/Art/Y", ids, ContentComparer.OutcomeOf("/Game/Art/Y", inGame: true, [(ids[0], "a"), (ids[1], "b")]))]);
+        var (screen, shared) = await OpenAsync(kit);
+        using var _ = screen;
+
+        var group = shared.Selected!;
+        Assert.Equal([("Y", 1, "cada um tem a sua"), ("イ_P", 2, "não dá para saber"), ("ヴ_P", 2, "não dá para saber")], group.Diagram.Nodes.Select(n => (n.Title, n.Row, n.Note)));
+        Assert.DoesNotContain(group.Diagram.Links, l => l.IsStrong);
+        Assert.Null(group.Next);
+        Assert.Empty(screen.All<TextBlock>(t => t.Text is "Vale hoje" or "não vale"));
+        screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Os da mesma página do Nexus ficam juntos, com o nome dela; antes de todos, os que dá para juntar.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task A_lista_junta_os_conjuntos_da_mesma_pagina()
+    {
+        var kit = new FakeKit();
+        kit.Mods.AddRange([Of("2B/Leotard_P", "YoRHa"), Of("2B/Ribbon_P", "YoRHa"), Of("2B/Skirt_P", "YoRHa"), Of("Dress/Dress_P", "Dress"), Samples.Mod(Aio, Samples.Skills), Samples.Mod(Med, Samples.Skills)]);
+        var parry = Samples.Set(Samples.Skills, "P_Eve_Parry", "CalculationValue", -1, -2);
+        kit.Shared = new ConflictReport(
+            [.. kit.Mods],
+            [
+                Asset("/Game/Art/A", "2B/Leotard_P", "Dress/Dress_P"), Asset("/Game/Art/B", "2B/Leotard_P", "2B/Ribbon_P"), Asset("/Game/Art/C", "2B/Ribbon_P", "2B/Skirt_P"),
+                new SharedAsset(Samples.Skills, [Aio, Med], new MergeOutcome([], [Samples.Conflict(parry, Aio, parry with { Value = Samples.Node(-6) }, Med)])),
+            ]);
+        var (screen, shared) = await OpenAsync(kit);
+        using var _ = screen;
+
+        Assert.Equal(["Dá para juntar", "Eve-All-in-One-Mod_P", "YoRHa", "Leotard_P", "Ribbon_P", "Outros conjuntos", "YoRHa (Leotard_P)"], shared.Rows.Select(r => r is SharedGroup g ? g.Name : ((SharedHeading)r).Text));
+        Assert.True(shared.Selected!.CanMerge);
+
+        // Um título não se escolhe, e as setas passam por cima dele.
+        var list = screen.Find<ListBox>(l => l.DataContext == shared);
+        Assert.All(shared.Rows, r => Assert.Equal(r is SharedGroup, list.ContainerFromItem(r)!.IsEnabled));
+        list.ContainerFromItem(shared.Selected)!.Focus();
+        screen.Window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+        screen.Pump();
+        Assert.Equal("Leotard_P", shared.Selected!.Name);
+
+        // Lido de novo, o mesmo conjunto continua escolhido.
+        await shared.ReloadCommand.ExecuteAsync(null);
+        Assert.Equal("Leotard_P", shared.Selected!.Name);
+        screen.Save("2f-arquivos-em-comum-paginas");
+        screen.AssertNoBindingErrors();
+
+        ModPackage Of(string id, string page) => Blueprints(Samples.Costume(id), ["/Game/Art/A", "/Game/Art/B", "/Game/Art/C"]) with { Archive = new SourceArchive(page + ".zip", null, 7) { PageName = page } };
+
+        SharedAsset Asset(string path, params string[] mods) => new(path, mods, ContentComparer.OutcomeOf(path, inGame: true, [.. mods.Select(m => (m, m))]));
+    }
+
+    private static async Task<(Screen Screen, SharedViewModel Shared)> OpenAsync(FakeKit kit)
+    {
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        var screen = new Screen(shell);
+        await shell.StartAsync();
+        shell.Page = shell.Pages.OfType<SharedViewModel>().Single();
+        await screen.WaitAsync();
+        return (screen, (SharedViewModel)shell.Page);
     }
 
     private static ModPackage Blueprints(ModPackage mod, IEnumerable<string> paths) =>

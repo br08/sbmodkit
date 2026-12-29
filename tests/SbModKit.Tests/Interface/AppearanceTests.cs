@@ -79,6 +79,8 @@ public sealed class AppearanceTests : AllScreens
             { Page: MergeViewModel { IsReviewing: true } merge } => merge.Heading,
             // Em Mods, o título é o do grupo aberto ao lado; o de um desligado fica apagado, como o resto dele.
             { Page: ModsViewModel mods } => mods.Detail?.Shown is { IsOn: true } group ? group.Title : null,
+            // Em Arquivos em Comum, é o caso do conjunto escolhido.
+            { Page: SharedViewModel shared } => shared.Selected?.Headline,
             _ => Shell.Page!.Title,
         };
     }

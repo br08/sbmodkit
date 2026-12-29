@@ -52,6 +52,12 @@
   <SolidColorBrush x:Key="OffHexLineBrush" Color="#8D3A3A" />
   <SolidColorBrush x:Key="OffHexIconBrush" Color="#D36A63" />
   <SolidColorBrush x:Key="SelectedHexBrush" Color="#1F262C" />
+  <!-- Os desenhos com mods e arquivos: os hexágonos, o brilho da linha do mod que vale, os círculos do fundo e o que fica atrás dos nomes. -->
+  <SolidColorBrush x:Key="FileHexBrush" Color="#0B1B2D" />
+  <SolidColorBrush x:Key="LoserHexBrush" Color="#1B2127" />
+  <SolidColorBrush x:Key="LinkHaloBrush" Color="#594AA3FF" />
+  <SolidColorBrush x:Key="RingBrush" Color="#597DA9CF" />
+  <SolidColorBrush x:Key="PlateBrush" Color="#F204070B" />
   <!-- O que se clica sem parecer um botão, com o mouse em cima e apertado. Mais claro, o cinza e o laranja de dentro não dariam para ler. -->
   <SolidColorBrush x:Key="PlainOverBrush" Color="#14FFFFFF" />
   <SolidColorBrush x:Key="PlainPressedBrush" Color="#1FFFFFFF" />

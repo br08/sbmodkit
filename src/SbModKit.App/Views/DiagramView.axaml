@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
+             x:Class="SbModKit.App.Views.DiagramView"
+             x:DataType="vm:Diagram"
+             ClipToBounds="False">
+  <ItemsControl ItemsSource="{Binding Nodes}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate><v:DiagramPanel /></ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="vm:DiagramNode">
+        <!-- O fundo escuro atrás do que está escrito interrompe as linhas que passam ali. -->
+        <StackPanel Spacing="5" Margin="4,0" ToolTip.Tip="{Binding Tip}">
+          <Border Classes="tag attention" HorizontalAlignment="Center" Margin="0" IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Badge}" /></Border>
+          <Border Classes="plate" IsVisible="{Binding IsWinner}"><TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource StrongTextBrush}" TextTrimming="CharacterEllipsis" /></Border>
+          <v:HexIcon Classes.wins="{Binding IsWinner}" Classes.loses="{Binding IsLoser}" Classes.file="{Binding !IsLoser}" IsVisible="{Binding HasIcon}" Data="{Binding Icon, Converter={x:Static v:HexIcon.ByName}}" />
+          <Border Classes="plate" IsVisible="{Binding !IsWinner}">
+            <StackPanel>
+              <TextBlock Classes.muted="{Binding IsLoser}" Text="{Binding Title}" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="muted small" Classes.warn="{Binding IsDisputed}" Text="{Binding Note}" TextAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

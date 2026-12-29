@@ -278,12 +278,44 @@
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     <Setter Property="Template">
       <ControlTemplate>
-        <Panel>
+        <Viewbox><Panel Width="34" Height="34">
           <Polygon Points="17,1.7 30.25,9.35 30.25,24.65 17,32.3 3.75,24.65 3.75,9.35" Fill="{TemplateBinding Background}" Stroke="{TemplateBinding BorderBrush}" StrokeThickness="1.2" />
           <Panel Width="24" Height="24" RenderTransform="scale(0.79)"><Path Data="{TemplateBinding Data}" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.8" StrokeJoin="Round" StrokeLineCap="Round" /></Panel>
-        </Panel>
+        </Panel></Viewbox>
       </ControlTemplate>
     </Setter>
+  </Style>
+  <!-- Num desenho (DiagramView): o mod que vale, um arquivo e um mod que não vale. -->
+  <Style Selector="v|HexIcon.file">
+    <Setter Property="Width" Value="46" />
+    <Setter Property="Height" Value="46" />
+    <Setter Property="Background" Value="{DynamicResource FileHexBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HaloBrush}" />
+  </Style>
+  <Style Selector="v|HexIcon.loses">
+    <Setter Property="Width" Value="46" />
+    <Setter Property="Height" Value="46" />
+    <Setter Property="Background" Value="{DynamicResource LoserHexBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <Style Selector="v|HexIcon.wins">
+    <Setter Property="Width" Value="54" />
+    <Setter Property="Height" Value="54" />
+    <Setter Property="Margin" Value="0,7" />
+    <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource SelectedHexBrush}" />
+  </Style>
+  <Style Selector="v|DiagramLines">
+    <Setter Property="StrongBrush" Value="{DynamicResource StrongTextBrush}" />
+    <Setter Property="HaloBrush" Value="{DynamicResource LinkHaloBrush}" />
+    <Setter Property="LinkBrush" Value="{DynamicResource HexLineBrush}" />
+    <Setter Property="RingBrush" Value="{DynamicResource RingBrush}" />
+  </Style>
+  <Style Selector="Border.plate">
+    <Setter Property="Background" Value="{DynamicResource PlateBrush}" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="6,0,6,1" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
   <Style Selector="v|HexIcon.off">
     <Setter Property="Background" Value="{DynamicResource OffHexBrush}" />

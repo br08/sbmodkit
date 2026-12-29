@@ -188,16 +188,7 @@ No fim, a camada 3: a suíte completa e um roteiro curto na janela de verdade, n
 
 Ficam aqui enquanto os testes não existem, porque o `DocumentationTests` só aceita na [SPEC.md](../specs/SPEC.md) um cenário que cite um teste de verdade. Cada etapa começa passando os dela para lá, junto com os testes, que no começo falham. Os nomes abaixo são os previstos.
 
-Os das etapas 1 e 2 já estão na [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo).
-
-### Etapa 3
-
-**Cenário: quem vale hoje, no desenho**
-
-- Dado três mods que trazem os mesmos dois arquivos
-- Quando o usuário escolhe o conjunto em **Arquivos em Comum**
-- Então o que vale hoje aparece no alto, ligado aos dois arquivos, e os outros aparecem como "não vale"
-- Teste: `SharedScreenTests.O_desenho_mostra_quem_vale`
+Os das etapas 1 a 3 já estão na [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo).
 
 ### Etapa 4
 

@@ -1790,6 +1790,24 @@
     "{0} from {1}": "{0} do {1}",
     "disputed: none": "disputada: nenhuma",
     "disputed: {0}": "disputada: {0}",
-    "Not on the drawing: {1}.": { "one": "Não está no desenho: {1}.", "other": "Não estão no desenho: {1}." }
+    "Not on the drawing: {1}.": { "one": "Não está no desenho: {1}.", "other": "Não estão no desenho: {1}." },
+    "Mods that share files": "Mods com arquivos em comum",
+    "If you turn this mod off": "Se você desligar este mod",
+    "Nothing is deleted: you can turn it back on in Mods.": "Nada é apagado: dá para ligá-lo de novo em Mods.",
+    "The files": "Os arquivos",
+    "identical": "idêntico",
+    "each has its own": "cada um tem a sua",
+    "couldn't compare": "não deu para comparar",
+    "Wins now": "Vale hoje",
+    "doesn't win": "não vale",
+    "no way to know": "não dá para saber",
+    "They can be merged": "Dá para juntar",
+    "Can be merged": "Dá para juntar",
+    "It's the same content": "O conteúdo é o mesmo",
+    "Only one of them appears in the game": "Só um deles aparece no jogo",
+    "Other sets": "Outros conjuntos",
+    "{0} sets": { "one": "{0} conjunto", "other": "{0} conjuntos" },
+    "and {0} more mods": { "one": "e mais {0} mod", "other": "e mais {0} mods" },
+    "starts to win for {0} files": { "one": "passa a valer no arquivo", "other": "passa a valer nos {0} arquivos" }
   }
 }

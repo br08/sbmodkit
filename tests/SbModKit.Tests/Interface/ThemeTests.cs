@@ -653,7 +653,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
 
         static bool IsChosen(Control control) => control.TemplatedParent switch
         {
-            ListBoxItem { IsSelected: true, DataContext: ModItem or DownloadItem } or CheckBox { IsChecked: true } => true,
+            ListBoxItem { IsSelected: true, DataContext: ModItem or DownloadItem or SharedGroup } or CheckBox { IsChecked: true } => true,
             ToggleSwitch { IsChecked: true } => control.Name == "SwitchKnob",
             _ => false,
         };

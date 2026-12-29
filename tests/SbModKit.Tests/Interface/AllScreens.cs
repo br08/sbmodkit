@@ -212,6 +212,13 @@ public abstract class AllScreens : IDisposable
             await ShowAsync(page);
             Look($"a tela {page.GetType().Name}");
         }
+        var shared = PageOf<SharedViewModel>();
+        await ShowAsync(shared);
+        foreach (var group in shared.Groups)
+        {
+            shared.Selected = group;
+            Look($"os arquivos em comum de {group.Title}");
+        }
         var downloads = PageOf<DownloadsViewModel>();
         await ShowAsync(downloads);
         foreach (var name in downloads.Items.Select(i => i.FileName).ToList())
