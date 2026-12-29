@@ -243,18 +243,20 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
                 return Task.CompletedTask;
             },
             canCancel: false);
-        // A causa já está no alto. Falta o que ela muda para quem acabou de escolher.
-        if (!isSaved) TellAlso(Tr("The language you chose wasn't saved, and only lasts until you close this window. Fix this and choose it again."));
+        // A causa já está no alto. Falta o que ela muda para quem acabou de escolher. Com esta janela aberta, escolher de novo
+        // não adianta: o idioma já está em uso, e a lista nem avisa que clicaram nele.
+        if (!isSaved) TellAlso(Tr("The language you chose wasn't saved, and only lasts until you close this window. Fix this and choose it again the next time you open the window."));
+        if (warning is not null) TellAlso(warning);
         if (StartError is not null)
         {
             // Não há telas, só o motivo de o jogo não ter aberto, que também sai no idioma novo.
-            if (warning is not null) TellAlso(warning);
             await StartAsync(_folder);
             return;
         }
+        var before = Notice;
         Refresh();
         if (Page is not null) await Page.ShowAsync();
-        if (warning is not null) TellAlso(warning);
+        TellAgain(before);
         if (hasNews) TellNews();
     }
 
@@ -287,11 +289,14 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         Pages.Add(new MergeViewModel(this, _kit));
         Pages.Add(new PackagesViewModel(this, _kit));
         Pages.Add(new ProfilesViewModel(this, _kit));
+        // Antes de a primeira tela aparecer, porque é aí que ela começa a ser lida.
+        var before = Notice;
         Page = Pages[0];
         await Pages[0].ShowAsync();
         await RunAsync(
             Tr("Reading the packages…"),
             async cancellation => _outdated = (await _kit.FindPackagesAsync(cancellation)).Where(p => !p.IsCurrent).Select(p => p.Manifest.Package).Distinct().Count());
+        TellAgain(before);
         TellNews();
     }
 
@@ -402,7 +407,16 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public void Tell(string text) => Notice = new Notice(text, IsError: false);
 
     /// <summary>Diz mais uma coisa junto com o que já está no alto, sem deixar um erro parecer um aviso.</summary>
-    private void TellAlso(string text) => Notice = Notice is { } said ? said with { Text = $"{said.Text}\n{text}" } : new Notice(text, IsError: false);
+    private void TellAlso(string text, bool isError = false) => Notice = Notice is { } said ? new Notice($"{said.Text}\n{text}", said.IsError || isError) : new Notice(text, isError);
+
+    /// <summary>
+    /// Diz de novo o que estava no alto antes de as telas serem lidas, como o que houve com a escolha do idioma. Uma leitura
+    /// cancelada ou com erro põe o recado dela no lugar, e os dois precisam aparecer.
+    /// </summary>
+    private void TellAgain(Notice? before)
+    {
+        if (before is not null && before != Notice) TellAlso(before.Text, before.IsError);
+    }
 
     public void Fail(Exception error) => Notice = new Notice(Describe(error), IsError: true);
 

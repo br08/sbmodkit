@@ -259,8 +259,8 @@ Detalhes em [F10_IDIOMAS.md](../tasks/F10_IDIOMAS.md). O programa fala inglês e
 
 - Dado um `settings.json` que não dá para ler, ou a variável `SBMODKIT_LANGUAGE` com outro idioma
 - Quando o usuário escolhe um idioma na janela, tenha o jogo sido encontrado ou não
-- Então a janela passa a ele até fechar, e diz que a escolha não vale para a próxima vez, por quê e o que fazer
-- Teste: `LanguageScreenTests.Se_a_escolha_nao_pode_ser_guardada_ela_vale_ate_fechar_e_o_motivo_e_dito`, `LanguageScreenTests.O_que_ha_de_errado_com_as_traducoes_e_dito_ao_abrir`, `LanguageScreenTests.Sem_o_jogo_o_motivo_de_a_escolha_nao_ser_guardada_tambem_e_dito` e `LanguageScreenTests.Sem_o_jogo_o_que_ha_de_errado_com_as_traducoes_tambem_e_dito`
+- Então a janela passa a ele até fechar, e diz que a escolha não vale para a próxima vez, por quê e o que fazer. Se ela não pôde ser guardada, isso continua no recado mesmo que a releitura das telas seja cancelada ou dê erro
+- Teste: `LanguageScreenTests.Se_a_escolha_nao_pode_ser_guardada_ela_vale_ate_fechar_e_o_motivo_e_dito`, `LanguageScreenTests.O_motivo_de_a_escolha_nao_ser_guardada_continua_se_a_releitura_para_no_meio`, `LanguageScreenTests.O_que_ha_de_errado_com_as_traducoes_e_dito_ao_abrir`, `LanguageScreenTests.Sem_o_jogo_o_motivo_de_a_escolha_nao_ser_guardada_tambem_e_dito` e `LanguageScreenTests.Sem_o_jogo_o_que_ha_de_errado_com_as_traducoes_tambem_e_dito`
 
 **Cenário: trocar de idioma na linha de comando**
 

@@ -297,7 +297,7 @@
     "Wait for it to finish: closing now would leave the mods folder half changed.": "Espere terminar: fechar agora deixaria a pasta de mods pela metade.",
     "Stellar Blade is open, and nothing was changed. Close the game and confirm again.": "O Stellar Blade está aberto, e nada foi mudado. Feche o jogo e confirme de novo.",
     "Saving the choice…": "Guardando a escolha…",
-    "The language you chose wasn't saved, and only lasts until you close this window. Fix this and choose it again.": "O idioma que você escolheu não foi guardado e só vale até você fechar a janela. Resolva isso e escolha de novo.",
+    "The language you chose wasn't saved, and only lasts until you close this window. Fix this and choose it again the next time you open the window.": "O idioma que você escolheu não foi guardado e só vale até você fechar a janela. Resolva isso e escolha-o de novo na próxima vez em que abrir a janela.",
     "Looking for the game…": "Procurando o jogo…",
     "The game was updated, and {0} packages were made for an earlier version. Rebuild those packages on the Packages screen.": { "one": "O jogo foi atualizado, e {0} pacote foi feito para uma versão anterior. Refaça esse pacote na tela Pacotes.", "other": "O jogo foi atualizado, e {0} pacotes foram feitos para uma versão anterior. Refaça esses pacotes na tela Pacotes." },
     "Choose where to save the packages you build": "Escolha onde gravar os pacotes gerados",

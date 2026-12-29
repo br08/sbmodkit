@@ -37,6 +37,14 @@ public sealed partial class LanguageScreenTests : IDisposable
     private const string Beta = "ZZ_BETA_P/ZZ_BETA_P";
     private const string Delta = "00_DELTA_P/00_DELTA_P";
 
+    /// <summary>Um <c>settings.json</c> que não dá para ler, e em que por isso não dá para guardar a escolha.</summary>
+    private const string Broken = "{ isto não é JSON";
+
+    /// <summary>O que a janela diz logo depois da causa, se a escolha não pôde ser guardada.</summary>
+    private const string Unsaved = "O idioma que você escolheu não foi guardado e só vale até você fechar a janela. Resolva isso e escolha-o de novo na próxima vez em que abrir a janela.";
+
+    private const string OldPackage = "O jogo foi atualizado, e 1 pacote foi feito para uma versão anterior. Refaça esse pacote na tela Pacotes.";
+
     private static readonly Change Execution = Samples.Set(Samples.Skills, "P_Eve_Sword_Execution1_Hit1", "ResultTargetCommonEffect[Alias=SkillDamage_Eve].CalculationValue", 100, 150);
     private static readonly Change Parry = Samples.Set(Samples.Skills, "P_Eve_Sword_Normal_Guard2_1_JustParry1", "ResultTargetCommonEffect[Alias=P_Eve_SkillTree_JustParry_StaminaDamage].CalculationValue", -1, -2) with
     {
@@ -274,7 +282,7 @@ public sealed partial class LanguageScreenTests : IDisposable
 
         Assert.Same(before, Mods.Detail);
         Assert.False(off.IsOn);
-        Assert.Equal(["Cancelado.", "O jogo foi atualizado, e 1 pacote foi feito para uma versão anterior. Refaça esse pacote na tela Pacotes."], Shell.Notice!.Text.Split('\n'));
+        Assert.Equal(["Cancelado.", OldPackage], Shell.Notice!.Text.Split('\n'));
 
         _kit.Compare = compare;
         await Mods.ShowAsync();
@@ -287,21 +295,63 @@ public sealed partial class LanguageScreenTests : IDisposable
     [AvaloniaFact(Timeout = 60000)]
     public async Task Se_a_escolha_nao_pode_ser_guardada_ela_vale_ate_fechar_e_o_motivo_e_dito()
     {
-        const string broken = "{ isto não é JSON";
         await FillAsync();
         await OpenAsync(LanguageCollection.All);
-        File.WriteAllText(SettingsFile, broken);
+        File.WriteAllText(SettingsFile, Broken);
 
         await ChooseAsync("Português (Brasil)");
 
         Assert.Equal("Arquivos em comum", Shell.Pages[2].Title);
         Assert.True(Shell.Notice!.IsError);
-        Assert.Contains("não é um JSON válido", Shell.Notice.Text);
-        Assert.Contains("\nO idioma que você escolheu não foi guardado e só vale até você fechar a janela.", Shell.Notice.Text);
+        var said = Shell.Notice.Text.Split('\n');
+        Assert.StartsWith($"{SettingsFile} não é um JSON válido: ", said[0]);
         // O recado da abertura, que também passa ao idioma novo, não cobre o motivo.
-        Assert.Contains("\nO jogo foi atualizado", Shell.Notice.Text);
+        Assert.Equal([Unsaved, OldPackage], said[1..]);
+        Assert.Contains(Shell.Notice.Text, TextsOf(Screen));
         // As outras configurações, que o usuário ainda pode consertar, continuam no arquivo.
-        Assert.Equal(broken, File.ReadAllText(SettingsFile));
+        Assert.Equal(Broken, File.ReadAllText(SettingsFile));
+
+        // O que o recado manda fazer dá certo: com o arquivo consertado, a mesma escolha é guardada quando a janela abre de novo.
+        File.WriteAllText(SettingsFile, "{}");
+        Screen.Dispose();
+        await OpenAsync(LanguageCollection.All);
+        Assert.Same(Language.English, Language.Current);
+        await ChooseAsync("Português (Brasil)");
+        Assert.Equal(new Notice(OldPackage, IsError: false), Shell.Notice);
+        Assert.Equal("pt-BR", LanguageSetting.Load(LanguageCollection.All, null, () => SettingsFile).Chosen.Code);
+    }
+
+    /// <summary>
+    /// A releitura que vem depois da escolha também fala no alto da janela, e não pode cobrir o motivo. O mesmo vale para a
+    /// primeira leitura das telas, se o jogo só abre na hora da escolha.
+    /// </summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task O_motivo_de_a_escolha_nao_ser_guardada_continua_se_a_releitura_para_no_meio(bool wasOpen, bool isCanceled)
+    {
+        var hasGame = wasOpen;
+        await FillAsync();
+        await OpenAsync(LanguageCollection.All, open: _ => hasGame ? _kit : throw new WorkspaceException("Sem jogo."));
+        Assert.Equal(wasOpen, Shell.StartError is null);
+        hasGame = true;
+        File.WriteAllText(SettingsFile, Broken);
+        _kit.Gate = new TaskCompletionSource();
+        if (!isCanceled) _kit.Gate.SetException(new WorkspaceException("Falta a pasta dos mods."));
+
+        var choosing = ChooseAsync("Português (Brasil)");
+        if (isCanceled) Shell.CancelRunningCommand.Execute(null);
+        await choosing;
+
+        var said = Shell.Notice!.Text.Split('\n');
+        Assert.Equal(isCanceled ? "Cancelado." : "Falta a pasta dos mods.", said[0]);
+        Assert.StartsWith($"{SettingsFile} não é um JSON válido: ", said[1]);
+        Assert.Equal([Unsaved, OldPackage], said[2..]);
+        Assert.Contains(Shell.Notice.Text, TextsOf(Screen));
+        // Cancelar não é um erro, mas a escolha que não foi guardada é.
+        Assert.True(Shell.Notice.IsError);
     }
 
     [AvaloniaFact(Timeout = 60000)]
@@ -339,7 +389,7 @@ public sealed partial class LanguageScreenTests : IDisposable
     [InlineData(true)]
     public async Task Sem_o_jogo_o_motivo_de_a_escolha_nao_ser_guardada_tambem_e_dito(bool isSameReason)
     {
-        File.WriteAllText(SettingsFile, "{ isto não é JSON");
+        File.WriteAllText(SettingsFile, Broken);
         await OpenAsync(LanguageCollection.All, open: _ =>
         {
             if (isSameReason) WorkspaceOptions.ReadSettings(SettingsFile);
@@ -352,7 +402,8 @@ public sealed partial class LanguageScreenTests : IDisposable
         Assert.Equal(isSameReason ? 2 : 3, said.Length);
         Assert.Equal(!isSameReason, said[0] == "Sem jogo.");
         Assert.Contains("não é um JSON válido", said[^2]);
-        Assert.StartsWith("O idioma que você escolheu não foi guardado e só vale até você fechar a janela.", said[^1]);
+        Assert.Equal(Unsaved, said[^1]);
+        Assert.Contains(Shell.StartError, TextsOf(Screen));
     }
 
     /// <summary>O recado não some atrás de outro, e o idioma pedido pela variável que não existe não é repetido depois de o usuário escolher.</summary>

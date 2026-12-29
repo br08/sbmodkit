@@ -12,7 +12,9 @@ A janela e o `sbmod` falam inglês e português do Brasil. O inglês é o idioma
 
 A escolha fica em `language`, no `settings.json`, e é a mesma para os dois. O idioma do sistema não é consultado.
 
-Se o idioma pedido não está em `translations/`, ou se o arquivo dele não pode ser lido, tudo aparece em inglês, e o motivo é dito: na janela, num recado ao abrir, ou junto do erro quando o jogo não é encontrado; no terminal, por `sbmod language`. Um arquivo estragado não atrapalha os outros idiomas. Se a escolha não pode ser guardada, a janela muda de idioma mesmo assim, até fechar, e diz por quê, com o jogo encontrado ou não.
+Se o idioma pedido não está em `translations/`, ou se o arquivo dele não pode ser lido, tudo aparece em inglês, e o motivo é dito: na janela, num recado ao abrir, ou junto do erro quando o jogo não é encontrado; no terminal, por `sbmod language`. Um arquivo estragado não atrapalha os outros idiomas.
+
+Se a escolha não pode ser guardada, como com um `settings.json` estragado, a janela muda de idioma mesmo assim, até fechar. Ela diz isso, a causa e o que fazer: resolver a causa e escolher o idioma de novo na próxima vez em que a janela for aberta. Antes de fechá-la não adianta, porque o idioma já está em uso, e clicar nele na lista não faz nada. Com o jogo encontrado, isso aparece no recado do alto; sem ele, no cartão, junto do motivo de o jogo não ter aberto. Se a releitura das telas é cancelada ou dá erro, o recado traz primeiro o que ela disse e, logo depois, a causa e o que fazer.
 
 ## Acrescentar um idioma
 
@@ -91,4 +93,4 @@ O que está gravado em disco continua com o nome que tinha, em português: as pa
 - **Os textos**, um a um, no programa já compilado (`TranslationTests`): todos têm tradução, nenhuma sobra, nenhuma frase fica de fora, e cada tradução traz os mesmos valores, cores e pontuação do fim.
 - **O `sbmod`** de verdade, num processo à parte, nos dois idiomas (`LanguageCommandTests`), e a descrição de cada comando e opção.
 - **O jogo:** os nomes de um mod real nos dois idiomas, "Skin Suit" e "Traje de Pele" (`GameTextLanguageTests`).
-- **Os próprios testes:** 47 quebras de propósito, como uma tradução a menos, uma frase fora da tradução ou uma edição que se perde na troca. Os testes acusaram 46. A outra tirava uma proteção contra a lista mandar um idioma vazio, o que ela nunca faz.
+- **Os próprios testes:** 54 quebras de propósito, como uma tradução a menos, uma frase fora da tradução ou uma edição que se perde na troca. Os testes acusaram 53. A outra tirava uma proteção contra a lista mandar um idioma vazio, o que ela nunca faz.
