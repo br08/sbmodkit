@@ -64,6 +64,7 @@ Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas 
 - **Escrever o roteiro de um golpe sem conferir que comando o aciona.** O teste 6 mandava fazer o Reflexo, e as células testadas eram as do Reflexo Encadeado: a sessão de jogo não respondeu nada. *Hoje:* a skill `roteiro-de-teste` confere golpe, inimigo e zona nas tabelas.
 - **Começar as partes da suíte no mesmo instante.** Cada processo abre o `StellarBlade.usmap` só para si, e outro cai com `is being used by another process`. *Hoje:* ela roda em partes simultâneas, com 3 segundos entre um início e outro. (skill `suite`)
 - **Conferir a volta do perfil comparando o plano dela com o da ida, nome por nome.** Um mod do perfil aparece com o nome de quando ele foi guardado: numa volta certa, 47 dos 68 nomes não batiam. *Hoje:* um `sbmod scan` depois da ida e outro antes da volta mostram se alguém mexeu nos mods. (skill `suite`)
+- **Conferir a saída do `sbmod` só neste computador.** No GitHub, o Spectre.Console liga as cores, e no Windows de lá a codificação do console (437) não tem o `ã`: 4 testes do idioma passavam aqui e falharam depois do merge. *Hoje:* os testes rodam o `sbmod` sem as cores, com a variável do GitHub ligada em um deles, e num console em UTF-8. (`LanguageCommandTests`)
 
 ## Ainda sem explicação
 
