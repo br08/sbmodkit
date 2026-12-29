@@ -25,6 +25,13 @@ Leia antes de escolher uma abordagem. O que está aqui já foi tentado, ou presu
 - Não repetir: medir o contraste só onde a tela de teste põe cada texto
 - Próxima ideia: apagar só o que está escrito no grupo, e não o cartão; medir com grupos desligados em cima da borda; e um teste que falhe sem a imagem de fundo ou sem o laranja dos títulos
 
+### F11, etapa 1, tentativa 4: FALHOU
+- Mudança: a borda do planeta mais escura, o grupo desligado apagado pela cor do texto, os títulos sem franjas e os testes de cada um (`8069473`, `9de2a2a`). O usuário liberou esta tentativa
+- Resultado: a camada 1 passou, com 1196 testes, e o 2.17 também. O revisor reprovou os itens 2.1 e 2.5. A etapa parou de novo à espera do usuário, e só resta uma tentativa
+- Causa: o texto selecionado com o mouse guarda a cor dele sobre o azul da seleção, `#1F5FA8`, e nenhum teste seleciona um texto. Desenhado e medido depois da revisão: texto de apoio em 2,82 para 1, valor novo em laranja 2,92, recado de erro 4,14. Por isso é falsa a frase da F11 que diz que cada par de texto e fundo é medido. A da F8 sobre os seis tamanhos de janela também é: eles só servem para achar a cor mais clara da imagem, e as telas são medidas em 1280 de largura
+- Não repetir: tratar os estados dos controles como todos os estados do texto
+- Próxima ideia: texto selecionado em branco, que dá 6,44 para 1; um teste que selecione cada texto que se pode copiar, também na árvore, e o meça; e corrigir as duas frases
+
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
 ```markdown
