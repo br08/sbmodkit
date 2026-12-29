@@ -235,6 +235,14 @@ public abstract class AllScreens : IDisposable
         Look("a tela Downloads, sem a pasta escolhida");
         _kit.DownloadsFolder = folder;
         await downloads.ReloadCommand.ExecuteAsync(null);
+        var packages = PageOf<PackagesViewModel>();
+        await ShowAsync(packages);
+        foreach (var package in packages.Packages.ToList())
+        {
+            packages.Selected = package;
+            package.Rename?.StartCommand.Execute(null);
+            Look($"o pacote {package.Name}");
+        }
         var profiles = PageOf<ProfilesViewModel>();
         await ShowAsync(profiles);
         profiles.NewName = "UM";

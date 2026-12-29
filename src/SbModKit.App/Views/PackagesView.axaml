@@ -2,58 +2,201 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.PackagesView"
              x:DataType="vm:PackagesViewModel">
-  <DockPanel Margin="20,20,20,12">
-    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,14">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-        <TextBlock Classes="title" Text="{Binding Title}" />
-        <Button Content="{l:Tr 'Open the folder'}" Grid.Column="1" Classes="quiet" Command="{Binding ShowFolderCommand}" />
-        <Button Content="{l:Tr 'Change the folder…'}" Grid.Column="2" Classes="quiet" Margin="4,0,0,0" Command="{Binding ChangeFolderCommand}" ToolTip.Tip="{l:Tr 'Choose another folder for the packages you build'}" />
-        <Button Grid.Column="3" Classes="icon" Margin="4,0,0,0" Command="{Binding ReloadCommand}" ToolTip.Tip="{l:Tr 'Read again'}" AutomationProperties.Name="{l:Tr 'Read again'}"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
-      </Grid>
-      <TextBlock Classes="muted wrap" Text="{Binding FolderText}" />
-    </StackPanel>
-    <ScrollViewer x:Name="Scroller">
-      <StackPanel Spacing="10">
-        <TextBlock Classes="wrap" IsVisible="{Binding IsEmpty}" Text="{l:Tr 'Nothing here yet. Turn off parts of a mod on the Mods screen, merge mods on the Merge Mods screen or install a mod from the Downloads screen.'}" />
-        <ItemsControl ItemsSource="{Binding Packages}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:PackageItem">
-              <Border Classes="card" Margin="0,0,0,10" DoubleTapped="OnItemDoubleTapped">
-                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-                  <StackPanel Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                      <TextBlock Classes="subtitle" Text="{Binding Name}" ToolTip.Tip="{l:Tr 'Double-click to open on the Mods screen'}" />
-                      <Border Classes="tag" Margin="0"><TextBlock Text="{Binding State}" /></Border>
-                    </StackPanel>
-                    <SelectableTextBlock Classes="muted small" Text="{Binding FileName}" TextWrapping="Wrap" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <TextBlock Classes="wrap" Text="{Binding Contents}" IsVisible="{Binding Contents, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <TextBlock Classes="muted small wrap" Text="{Binding Dates}" />
-                    <TextBlock Classes="warn" Text="{Binding OutdatedText}" IsVisible="{Binding IsOutdated}" />
+  <UserControl.Styles>
+    <!-- Numa janela estreita, a etiqueta fica embaixo do nome. Numa larga, à direita dele. -->
+    <Style Selector="DockPanel#Side">
+      <Setter Property="Width" Value="350" />
+    </Style>
+    <Style Selector="StackPanel#Words">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="WrapPanel#Tags">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+    <ContainerQuery Name="page" Query="min-width:1140">
+      <Style Selector="DockPanel#Side">
+        <Setter Property="Width" Value="440" />
+      </Style>
+      <Style Selector="StackPanel#Words">
+        <Setter Property="Grid.ColumnSpan" Value="1" />
+      </Style>
+      <Style Selector="WrapPanel#Tags">
+        <Setter Property="Grid.Row" Value="0" />
+        <Setter Property="Grid.Column" Value="2" />
+        <Setter Property="Grid.ColumnSpan" Value="1" />
+        <Setter Property="Margin" Value="12,0,0,0" />
+        <Setter Property="MaxWidth" Value="170" />
+      </Style>
+    </ContainerQuery>
+
+    <Style Selector="ItemsControl#Figures UniformGrid">
+      <Setter Property="Columns" Value="2" />
+    </Style>
+    <Style Selector="StackPanel#Undo">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Margin" Value="0,18,0,0" />
+    </Style>
+    <Style Selector="StackPanel#Sources">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <ContainerQuery Name="package" Query="min-width:680">
+      <Style Selector="ItemsControl#Figures UniformGrid">
+        <Setter Property="Columns" Value="0" />
+        <Setter Property="Rows" Value="1" />
+      </Style>
+      <Style Selector="StackPanel#Sources">
+        <Setter Property="Grid.ColumnSpan" Value="1" />
+        <Setter Property="Margin" Value="0,0,16,0" />
+      </Style>
+      <Style Selector="StackPanel#Undo">
+        <Setter Property="Grid.Row" Value="0" />
+        <Setter Property="Grid.Column" Value="1" />
+        <Setter Property="Grid.ColumnSpan" Value="1" />
+        <Setter Property="Margin" Value="16,0,0,0" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+  <Panel Container.Name="page" Container.Sizing="Width">
+    <Grid ColumnDefinitions="Auto,*">
+      <DockPanel Name="Side" Margin="20,16,0,12">
+        <v:SectionTitle DockPanel.Dock="Top" Text="{l:Tr 'Packages and installations'}" Note="{l:Tr 'the latest first'}" Margin="0,0,0,12" />
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
+          <TextBlock Classes="muted small wrap" Text="{Binding FolderText}" />
+          <WrapPanel ItemSpacing="8" LineSpacing="6">
+            <Button Content="{l:Tr 'Open the folder'}" Classes="folder" Command="{Binding ShowFolderCommand}" />
+            <Button Content="{l:Tr 'Change the folder…'}" Command="{Binding ChangeFolderCommand}" ToolTip.Tip="{l:Tr 'Choose another folder for the packages you build'}" />
+          </WrapPanel>
+        </StackPanel>
+        <Panel>
+          <TextBlock Classes="wrap" IsVisible="{Binding IsEmpty}" Text="{l:Tr 'Nothing here yet. Turn off parts of a mod on the Mods screen, merge mods on the Merge Mods screen or install a mod from the Downloads screen.'}" />
+          <ListBox Name="List" Classes="mods" ItemsSource="{Binding Packages}" SelectedItem="{Binding Selected}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:PackageItem">
+                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Background="Transparent" DoubleTapped="OnItemDoubleTapped" ToolTip.Tip="{l:Tr 'Double-click to open on the Mods screen'}">
+                  <v:HexIcon Grid.RowSpan="2" Data="{Binding Icon, Converter={x:Static v:HexIcon.ByName}}" Margin="0,0,12,0" />
+                  <StackPanel Name="Words" Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                    <TextBlock Classes.off="{Binding IsIdle}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted small" Text="{Binding Line}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Contents}" />
                   </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="12,0,0,0">
-                    <Button Content="{l:Tr 'Open the folder'}" Classes="quiet" Command="{Binding ShowFolderCommand}" IsVisible="{Binding HasFolder}" />
-                    <Button Content="{l:Tr 'Undo…'}" Classes="quiet" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" ToolTip.Tip="{l:Tr 'Take it out of the game and bring back the mods that the installation took out'}" />
-                    <Button Content="{l:Tr 'Rebuild'}" Classes="accent" Command="{Binding RebaseCommand}" IsVisible="{Binding IsOutdated}" />
-                    <Button Content="{l:Tr 'Install…'}" Classes="accent" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" />
-                  </StackPanel>
-                  <ItemsControl Grid.Row="1" Grid.ColumnSpan="2" ItemsSource="{Binding Older}" IsVisible="{Binding Older.Count}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:InstallationItem">
-                        <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
-                          <TextBlock Classes="muted small wrap" Text="{Binding Text}" VerticalAlignment="Center" />
-                          <Button Content="{l:Tr 'Undo…'}" Grid.Column="1" Classes="quiet" Margin="12,0,0,0" Command="{Binding UndoCommand}" ToolTip.Tip="{l:Tr 'Undo only this installation, which came before the last one'}" />
-                        </Grid>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
+                  <WrapPanel Name="Tags" ItemSpacing="6" LineSpacing="3" VerticalAlignment="Center">
+                    <Border Classes="tag" Classes.off="{Binding IsIdle}" Classes.attention="{Binding IsInterrupted}" Margin="0"><TextBlock Text="{Binding ShortState}" /></Border>
+                    <Border Classes="tag attention" IsVisible="{Binding IsOutdated}" Margin="0"><TextBlock Text="{l:Tr 'for another game version'}" /></Border>
+                    <Border Classes="tag attention" IsVisible="{Binding HasUpdate}" Margin="0"><TextBlock Text="{l:Tr 'newer version ready'}" /></Border>
+                  </WrapPanel>
                 </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </ScrollViewer>
-  </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Panel>
+      </DockPanel>
+
+      <ContentControl Grid.Column="1" Content="{Binding Selected}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:PackageItem">
+            <Panel Margin="28,16,20,12" Container.Name="package" Container.Sizing="Width">
+              <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                  <Grid ColumnDefinitions="Auto,Auto" HorizontalAlignment="Left">
+                    <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. -->
+                    <v:HaloTextBlock Classes="title" Text="{Binding Name}" DoubleTapped="OnNameDoubleTapped" />
+                    <Button Grid.Column="1" Classes="icon" Margin="8,1,0,0" VerticalAlignment="Top" DataContext="{Binding Rename}" Command="{Binding StartCommand}" IsVisible="{Binding !IsOpen, FallbackValue=False}" ToolTip.Tip="{l:Tr 'Rename'}" AutomationProperties.Name="{l:Tr 'Rename'}"><Path Classes="glyph" Data="{StaticResource EditIcon}" /></Button>
+                  </Grid>
+                  <Button Grid.Column="1" Content="{l:Tr 'Open the folder'}" Classes="folder" VerticalAlignment="Top" Margin="12,2,0,0" Command="{Binding ShowFolderCommand}" IsVisible="{Binding HasFolder}" />
+                </Grid>
+
+                <!-- Num cartão: bloqueado e solto, o texto apagado do botão não daria para ler em cima da borda do planeta. -->
+                <Border DockPanel.Dock="Bottom" Classes="footer">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="1" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding State}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Classes="muted small wrap" Text="{l:Tr 'Nothing changes in the game until you see each file and confirm.'}" IsVisible="{Binding HasActions}" />
+                    </StackPanel>
+                    <WrapPanel Grid.Column="1" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Center" Margin="16,0,0,0">
+                      <Button Content="{l:Tr 'Undo…'}" Classes="undo" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" ToolTip.Tip="{l:Tr 'Take it out of the game and bring back the mods that the installation took out'}" />
+                      <Button Content="{l:Tr 'Rebuild'}" Classes="accent" Command="{Binding RebaseCommand}" IsVisible="{Binding IsOutdated}" />
+                      <Button Content="{l:Tr 'Install…'}" Classes="accent" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}" />
+                    </WrapPanel>
+                  </Grid>
+                </Border>
+
+                <ScrollViewer Name="Scroll">
+                  <StackPanel Spacing="16">
+                    <StackPanel Spacing="4">
+                      <SelectableTextBlock Classes="muted small" Text="{Binding FileName}" TextWrapping="Wrap" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <Panel IsVisible="{Binding Rename, Converter={x:Static ObjectConverters.IsNotNull}}"><v:RenameView DataContext="{Binding Rename}" /></Panel>
+                      <TextBlock Classes="muted wrap" Text="{Binding Dates}" />
+                      <TextBlock Classes="warn" Text="{Binding OutdatedText}" IsVisible="{Binding IsOutdated}" />
+                    </StackPanel>
+
+                    <ItemsControl Name="Figures" ItemsSource="{Binding Figures}" IsVisible="{Binding Figures.Count}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid ColumnSpacing="12" RowSpacing="12" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PackageFigure">
+                          <Border Classes="card">
+                            <StackPanel>
+                              <TextBlock Classes="number figure" Classes.main="{Binding IsMain}" Text="{Binding Number}" />
+                              <TextBlock Classes="muted small wrap" Text="{Binding Text}" Margin="0,5,0,0" />
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                      <StackPanel Name="Sources" Spacing="8" IsVisible="{Binding Sources.Count}">
+                        <v:SectionTitle Text="{Binding SourcesTitle}" />
+                        <v:MergedModsView Mods="{Binding Sources}" Command="{Binding ShowSourceCommand}" />
+                      </StackPanel>
+                      <StackPanel Name="Undo" Spacing="8" IsVisible="{Binding HasUndo}">
+                        <v:SectionTitle Text="{l:Tr 'If you undo the installation'}" />
+                        <ItemsControl ItemsSource="{Binding Undone}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:UndoneMod">
+                              <Border Classes="row">
+                                <Grid ColumnDefinitions="20,*,Auto">
+                                  <Path Classes="leaves" Classes.enters="{Binding IsBack}" IsVisible="{Binding Changes}" />
+                                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="Wrap" />
+                                  <TextBlock Grid.Column="2" Classes="muted small wrap" Text="{Binding Text}" MaxWidth="170" Margin="12,1,0,0" />
+                                </Grid>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Classes="muted small wrap" Text="{Binding UndoNote}" IsVisible="{Binding UndoNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="8" IsVisible="{Binding Older.Count}">
+                      <v:SectionTitle Text="{l:Tr 'Earlier installations'}" />
+                      <ItemsControl ItemsSource="{Binding Older}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:InstallationItem">
+                            <Border Classes="card" Margin="0,0,0,6" Padding="14,8">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="muted small wrap" Text="{Binding Text}" VerticalAlignment="Center" />
+                                <Button Content="{l:Tr 'Undo…'}" Grid.Column="1" Classes="quiet" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding UndoCommand}" ToolTip.Tip="{l:Tr 'Undo only this installation, which came before the last one'}" />
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
+              </DockPanel>
+            </Panel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </Grid>
+  </Panel>
 </UserControl>

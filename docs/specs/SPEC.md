@@ -493,3 +493,24 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando o usuário abre **Downloads** numa janela larga
 - Então cada filtro aparece ao lado da lista, com quantos downloads ele deixa, e um clique o escolhe. Numa janela estreita, eles ficam numa lista que abre
 - Teste: `DownloadsScreenTests.Cada_filtro_diz_quantos_downloads_deixa`
+
+**Cenário: o pacote escolhido**
+
+- Dado um pacote instalado no lugar de dois mods, um que continua desligado e outro que foi apagado depois
+- Quando o usuário abre **Pacotes**
+- Então o pacote que mudou por último aparece ao lado da lista, com quantas mudanças ele traz, quantas suspeitas foram ignoradas, a versão do jogo e como está cada mod de que é feito. Lida de novo, a tela continua no mesmo pacote
+- Teste: `PackagesScreenTests.O_pacote_escolhido_diz_de_que_e_feito_e_o_que_desfazer_faria`
+
+**Cenário: o que desfazer uma instalação faria**
+
+- Dado um pacote instalado
+- Quando o usuário o escolhe
+- Então a tela diz o que sai do jogo e o que volta a ele, pelo registro da instalação, sem prometer a volta de um mod que já não existe. De um pacote desligado, diz que é preciso ligá-lo antes. O plano exato continua sendo o da confirmação
+- Teste: `PackagesScreenTests.O_que_desfazer_faria_depende_de_como_o_pacote_esta`
+
+**Cenário: o nome de um pacote, na própria tela**
+
+- Dado um pacote escolhido em **Pacotes**
+- Quando o usuário aperta F2 e escreve outro nome
+- Então ele passa a aparecer com esse nome, e o do arquivo não muda. Um download não tem essa tecla
+- Teste: `PackagesScreenTests.F2_muda_o_nome_do_pacote_escolhido_e_um_download_nao_tem_essa_tecla`

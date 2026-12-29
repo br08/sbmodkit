@@ -9,6 +9,27 @@ using SbModKit.Workspace;
 
 namespace SbModKit.App.ViewModels;
 
+/// <summary>Um número do pacote, em destaque, com o que ele conta.</summary>
+/// <param name="IsMain">É o que o pacote traz, e sai na cor dos títulos.</param>
+public sealed record PackageFigure(string Number, string Text, bool IsMain = false);
+
+public enum UndoneKind
+{
+    Leaves,
+    Returns,
+    /// <summary>A instalação o tirou, mas ele já voltou, ou não está mais lá para voltar.</summary>
+    Stays,
+}
+
+/// <summary>Um mod que sai do jogo ou volta a ele ao desfazer uma instalação.</summary>
+/// <param name="Text">O que acontece com ele.</param>
+public sealed record UndoneMod(string Name, string Text, UndoneKind Kind)
+{
+    public bool Changes => Kind != UndoneKind.Stays;
+
+    public bool IsBack => Kind == UndoneKind.Returns;
+}
+
 /// <summary>Um pacote gerado pelo programa, com a instalação dele, se há uma, ou um arquivo baixado que o programa instalou.</summary>
 public sealed partial class PackageItem : ObservableObject
 {
@@ -34,7 +55,17 @@ public sealed partial class PackageItem : ObservableObject
         _installation = installations.FirstOrDefault();
         Older = [.. installations.Skip(1)];
         _found = [.. FindIn(mods)];
+        if (!IsDownload) Rename = new RenameViewModel(shell, File, Name, kit.Names.GivenTo(File));
+        Sources = FindSources(mods);
+        Figures = [.. CountFigures()];
+        Undone = [.. FindUndone(mods)];
     }
+
+    /// <summary>O que o identifica ao ler a tela de novo.</summary>
+    internal string Key => IsDownload ? _installation!.RecordPath : File;
+
+    /// <summary>A troca do nome; nula num download, que tem o do arquivo baixado.</summary>
+    public RenameViewModel? Rename { get; }
 
     /// <summary>A cópia mais nova; nula num download, e num pacote de que só sobrou o registro da instalação.</summary>
     private GeneratedPackage? Latest => LatestOf(_ready, _installed);
@@ -73,11 +104,111 @@ public sealed partial class PackageItem : ObservableObject
         }
     }
 
+    /// <summary>O tipo dele, no desenho da lista.</summary>
+    public string Icon => Manifest is { } manifest ? manifest.Kind == PackageKind.Edit ? "EditIcon" : "JoinIcon" : IsDownload ? "DownIcon" : "BoxIcon";
+
+    /// <summary>O que ele é e a última vez em que mudou, numa linha só.</summary>
+    public string Line
+    {
+        get
+        {
+            var kind = Manifest is { } manifest ? manifest.Kind == PackageKind.Edit ? Tr("Edited version") : Plural(manifest.Inputs.Count, "Merge of {0} mod", "Merge of {0} mods")
+                : IsDownload ? Plural(Sources.Count, "Downloaded mod", "Downloaded mods") : Tr("Only the record");
+            return $"{kind} · {ChangedAt.ToLocalTime().ToString("g", Language.Current.Culture)}";
+        }
+    }
+
+    /// <summary>O título da lista de <see cref="Sources"/>.</summary>
+    public string SourcesTitle => IsDownload ? Tr("What came in it") : Manifest?.Kind == PackageKind.Edit ? Tr("Edited version of") : Tr("Merge of");
+
+    /// <summary>Os mods de que ele é feito, ou os que vieram no download, como estão agora. Vazia se só há o registro de um pacote.</summary>
+    public IReadOnlyList<MergedMod> Sources { get; }
+
+    /// <summary>Quanto ele muda no jogo, pelo manifesto. Vazia num download, que não tem um.</summary>
+    public IReadOnlyList<PackageFigure> Figures { get; }
+
+    /// <summary>
+    /// O que desfazer a última instalação faria, pelo registro dela, já lido. O plano exato, arquivo por arquivo, continua sendo o da
+    /// confirmação.
+    /// </summary>
+    public IReadOnlyList<UndoneMod> Undone { get; }
+
+    public string? UndoNote => !CanUndo ? null
+        : IsOff ? Tr("It's off. To undo the installation, turn it on first.")
+        : _installation!.ReplacedPackage ? Tr("The previous version only comes back if there's still a copy of it.")
+        : !IsDownload && _ready is not null ? Tr("The package stays in the packages folder and can be installed again.") : null;
+
+    public bool HasUndo => Undone.Count > 0 || UndoNote is not null;
+
+    /// <summary>Há um botão que muda o jogo ou refaz o pacote.</summary>
+    public bool HasActions => CanUndo || CanInstall || IsOutdated;
+
+    private IReadOnlyList<MergedMod> FindSources(IReadOnlyList<ModPackage> mods)
+    {
+        if (Manifest is { } manifest)
+        {
+            var sources = PackageSource.Find([.. manifest.Inputs.Select(i => new PackageInput(i.Mod, i.Fingerprint, i.Archive))], _found.SelectMany(m => m.Files), mods);
+            return MergeDescription.Describe(sources, mods, _kit.Names);
+        }
+        return IsDownload ? [.. _installation!.Mods.Select(Describe)] : [];
+
+        MergedMod Describe(string id)
+        {
+            var mod = _found.FirstOrDefault(m => m.Name.Equals(Path.GetFileName(id), StringComparison.OrdinalIgnoreCase));
+            if (mod is null) return new MergedMod(null, _kit.Names.Of(id), null, Tr("no longer in the game"), IsOff: false, null);
+            var item = new ModItem(mod);
+            return new MergedMod(mod, item.Name, item.FileName, item.State, item.IsOff, null);
+        }
+    }
+
+    private IEnumerable<PackageFigure> CountFigures()
+    {
+        if (Latest is not { Manifest: var manifest } latest) yield break;
+        var tables = manifest.Assets.Where(a => a is { Origin: AssetOrigin.Patched, Changes: > 0 }).ToList();
+        if (tables.Sum(a => a.Changes) is > 0 and var changes)
+        {
+            yield return new PackageFigure($"{changes}", tables.Count == 1 ? Plural(changes, "change in a table", "changes in a table") : Plural(tables.Count, "change in {0} table", "changes in {0} tables"), IsMain: true);
+        }
+        if (manifest.Assets.Count(a => a.Origin != AssetOrigin.Patched) is > 0 and var copied)
+        {
+            yield return new PackageFigure($"{copied}", Plural(copied, "whole file copied from a mod", "whole files copied from mods"), IsMain: tables.Count == 0);
+        }
+        if (manifest.Decisions.Count(d => d.Kind == DecisionKind.Stale) is > 0 and var ignored)
+        {
+            yield return new PackageFigure($"{ignored}", Plural(ignored, "suspicious change ignored", "suspicious changes ignored"));
+        }
+        yield return new PackageFigure(manifest.Game.CompiledAt.ToString("d", Language.Current.Culture), latest.IsCurrent ? Tr("game version, the current one") : Tr("game version, an earlier one"));
+    }
+
+    private IEnumerable<UndoneMod> FindUndone(IReadOnlyList<ModPackage> mods)
+    {
+        // Desligado, ele não pode ser desfeito, e a confirmação diz por quê.
+        if (_installation is null || IsOff) yield break;
+        // O que já não está no jogo não tem de onde sair.
+        if (_found.Count > 0 || _installed is not null || _installation.IsInterrupted)
+        {
+            if (_installation.ReplacedPackage) yield return new UndoneMod(Name, Tr("goes back to the previous version"), UndoneKind.Returns);
+            else foreach (var id in _installation.Mods) yield return new UndoneMod(IsDownload ? _kit.Names.Of(id) : Name, Tr("leaves the game"), UndoneKind.Leaves);
+        }
+        foreach (var id in _installation.Disabled) yield return Return(id);
+
+        UndoneMod Return(string id)
+        {
+            var name = _kit.Names.Of(id);
+            var isOtherVersion = _installation.IsOtherVersion(id);
+            var copies = mods.Where(m => m.Name.Equals(Path.GetFileName(id), StringComparison.OrdinalIgnoreCase)).ToList();
+            // Os que viraram zip não aparecem na leitura dos mods.
+            if (_installation.ZippedMods || copies.Any(m => !m.Enabled)) return new UndoneMod(name, isOtherVersion ? Tr("the other version comes back to the game") : Tr("comes back to the game"), UndoneKind.Returns);
+            // De outra versão, a cópia ligada é a que entrou no lugar dela.
+            return new UndoneMod(name, copies.Count > 0 && !isOtherVersion ? Tr("is already in the game") : Tr("is no longer there to come back"), UndoneKind.Stays);
+        }
+    }
+
     /// <summary>Quando foi feito e instalado, e o que a instalação tirou.</summary>
     public string Dates => string.Join(" · ", new[]
     {
         Manifest is { } manifest ? Tr($"made on {manifest.CreatedAt.ToLocalTime():g}") : null,
-        _installation is not null ? IsInPlaceOfInputs ? Plural(Manifest!.Inputs.Count, "{1}, in its place", "{1}, in their place", _installation.Done) : _installation.WithLeft(_installation.Done)
+        _installation is not null ? IsInPlaceOfInputs ? Plural(Manifest!.Inputs.Count, "{1}, in place of the original mod", "{1}, in place of the original mods", _installation.Done) : _installation.WithLeft(_installation.Done)
             : _installed is not null ? Tr("no record of the installation") : null,
     }.OfType<string>());
 
@@ -87,15 +218,30 @@ public sealed partial class PackageItem : ObservableObject
     /// <summary>A última vez em que ele foi feito ou instalado.</summary>
     public DateTimeOffset ChangedAt => new[] { _ready?.Manifest.CreatedAt, _installed?.Manifest.CreatedAt, _installation?.StartedAt }.Max()!.Value;
 
-    public string State => this switch
+    public string State => HasUpdate ? Tr("Installed, and there's a newer version to install") : ShortState;
+
+    /// <summary>A pasta dos pacotes tem uma versão dele mais nova do que a instalada.</summary>
+    public bool HasUpdate => _installation is not { IsInterrupted: true } && _installed is not null && HasNews;
+
+    public string ShortState => this switch
     {
-        { _installation.IsInterrupted: true } => Tr("Installation interrupted"),
-        { _installed: not null } => HasNews ? Tr("Installed, and there's a newer version to install") : Tr("Installed##package"),
-        _ when _found.Any(m => m.Enabled) => Tr("Installed##package"),
+        { IsInterrupted: true } => Tr("Installation interrupted"),
+        _ when IsInGame => Tr("Installed##package"),
         _ when _found.Count > 0 => Tr("Off##package"),
         { _installation: not null } => Tr("No longer in the game"),
         _ => Tr("Not installed##package"),
     };
+
+    public bool IsInterrupted => _installation is { IsInterrupted: true };
+
+    /// <summary>O jogo o carrega.</summary>
+    public bool IsInGame => _installed is not null || _found.Any(m => m.Enabled);
+
+    /// <summary>Está em <c>~mods_disabled</c>.</summary>
+    private bool IsOff => !IsInterrupted && !IsInGame && _found.Count > 0;
+
+    /// <summary>Não está no jogo, e aparece apagado na lista.</summary>
+    public bool IsIdle => !IsInGame && !IsInterrupted;
 
     private bool HasNews => _ready is not null && !Outputs(_ready).SetEquals(_installed is null ? [] : Outputs(_installed)) && _ready == Latest;
 
@@ -121,6 +267,10 @@ public sealed partial class PackageItem : ObservableObject
 
     [RelayCommand]
     private Task UndoAsync() => _installation!.UndoCommand.ExecuteAsync(null);
+
+    /// <summary>Abre na tela Mods um dos mods de que ele é feito.</summary>
+    [RelayCommand]
+    private Task ShowSourceAsync(ModPackage mod) => _shell.ShowModAsync(mod);
 
     /// <summary>
     /// Abre-o na tela Mods; de um download com vários mods, o primeiro da lista. Um pacote que não está no jogo entra na
@@ -181,6 +331,9 @@ public sealed partial class InstallationItem(IShell shell, IModKit kit, string p
     /// <summary>O nome dos arquivos do pacote, ou o do arquivo baixado.</summary>
     internal string File => record.Package;
 
+    /// <summary>Onde está o registro dela.</summary>
+    internal string RecordPath => path;
+
     internal bool IsDownload => record.Archive is not null;
 
     internal bool IsInterrupted => record.FinishedAt is null;
@@ -194,16 +347,23 @@ public sealed partial class InstallationItem(IShell shell, IModKit kit, string p
     /// <summary>Os mods que ela pôs no jogo.</summary>
     internal IEnumerable<string> Mods => Copies.Select(s => s.Mod).Distinct();
 
+    /// <summary>Já havia uma versão anterior do mesmo pacote no jogo.</summary>
+    internal bool ReplacedPackage => record.Steps.Any(s => s.Kind == StepKind.Delete);
+
+    /// <summary>Os mods que ela tirou viraram arquivos zip.</summary>
+    internal bool ZippedMods => record.Method == DisableMethod.Zip;
+
+    /// <summary>Um mod que ela tirou e que tem o mesmo arquivo de um dos que entraram é outra versão dele.</summary>
+    internal bool IsOtherVersion(string id) => Mods.Select(Path.GetFileName).Contains(Path.GetFileName(id), StringComparer.OrdinalIgnoreCase);
+
     internal string Done => IsInterrupted ? Tr($"the installation started on {record.StartedAt.ToLocalTime():g}") : Tr($"installed on {record.StartedAt.ToLocalTime():g}");
 
     /// <summary>
-    /// Junta ao texto o que ela tirou. Um mod com o mesmo arquivo de um dos que entraram é outra versão dele, e teria o mesmo
-    /// nome.
+    /// Junta ao texto o que ela tirou. Outra versão de um dos que entraram teria o mesmo nome dele.
     /// </summary>
     internal string WithLeft(string text)
     {
-        var files = Mods.Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var others = record.Disabled.Where(id => !files.Contains(Path.GetFileName(id))).ToList();
+        var others = record.Disabled.Where(id => !IsOtherVersion(id)).ToList();
         if (others.Count < record.Disabled.Count) text = Tr($"{text}, in place of another version");
         return others.Count == 0 ? text : Tr($"{text} · took out {string.Join(", ", kit.Names.ListOf(others))}");
     }
@@ -235,7 +395,21 @@ public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageV
 
     public ObservableCollection<PackageItem> Packages { get; } = [];
 
-    public string FolderText => Tr($"The packages you build are in {Kit.OutputFolder}. None of them goes into the game until you see what changes and confirm.");
+    /// <summary>O pacote que aparece ao lado da lista.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Shortcuts))]
+    public partial PackageItem? Selected { get; set; }
+
+    public override IReadOnlyList<Shortcut> Shortcuts => Selected?.Rename is null ? base.Shortcuts : [new("F2", Tr("Rename"), RenameCommand), .. base.Shortcuts];
+
+    /// <summary>Abre o campo do nome do pacote escolhido. Com ele já aberto, o que foi digitado continua.</summary>
+    [RelayCommand]
+    private void Rename()
+    {
+        if (Selected?.Rename is { IsOpen: false } rename) rename.StartCommand.Execute(null);
+    }
+
+    public string FolderText => Tr($"The packages you build are in {Kit.OutputFolder}.");
 
     [ObservableProperty]
     public partial bool IsEmpty { get; set; }
@@ -244,7 +418,11 @@ public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageV
     public event Action? NewestWanted;
 
     /// <summary>Mostra o pacote que acabou de ser instalado, ainda que a lista estivesse rolada.</summary>
-    public void ShowNewest() => NewestWanted?.Invoke();
+    public void ShowNewest()
+    {
+        Selected = Packages.FirstOrDefault();
+        NewestWanted?.Invoke();
+    }
 
     [RelayCommand]
     private Task ShowFolderAsync()
@@ -282,8 +460,11 @@ public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageV
             .Select(file => new PackageItem(Shell, Kit, packages[file].FirstOrDefault(p => !p.IsInstalled), packages[file].FirstOrDefault(p => p.IsInstalled), [.. ofPackages[file]], mods))
             .Concat(installations.Where(i => i.IsDownload).Select(i => new PackageItem(Shell, Kit, null, null, [i], mods)))
             .OrderByDescending(i => i.ChangedAt).ToList();
+        // A lista larga o escolhido ao ser esvaziada.
+        var before = Selected?.Key;
         Packages.Clear();
         foreach (var item in items) Packages.Add(item);
+        Selected = Packages.FirstOrDefault(p => p.Key == before) ?? Packages.FirstOrDefault();
         IsEmpty = Packages.Count == 0;
         // A pasta pode ter mudado desde a última leitura.
         OnPropertyChanged(nameof(FolderText));

@@ -325,7 +325,7 @@ public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : Page
             absent == 0 ? null : Plural(absent, "{0} not installed", "{0} not installed"),
             unreadable == 0 ? null : Plural(unreadable, "{0} couldn't be read", "{0} couldn't be read"),
         }.OfType<string>());
-        for (var i = 0; i < Filters.Count; i++) Filters[i].Count = $"{_all.Count(d => IsIn(d, i)):N0}";
+        for (var i = 0; i < Filters.Count; i++) Filters[i].Count = $"{_all.Count(d => IsIn(d, i))}";
         Ignored = report.Ignored.Count == 0 ? null : Tr($"Left out, because they aren't zip, 7z or rar: {string.Join(", ", report.Ignored)}");
         var before = Detail;
         var open = _all.Find(d => d.FileName == before?.Item.FileName);

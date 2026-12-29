@@ -80,6 +80,37 @@
     <Setter Property="TextElement.FontSize" Value="18" />
   </Style>
 
+  <!-- Um número em destaque, com o que ele conta embaixo. -->
+  <Style Selector="TextBlock.number.figure">
+    <Setter Property="FontSize" Value="31" />
+    <!-- A folga em volta dos números, em que só a barra de uma data desce, sai na margem. -->
+    <Setter Property="LineHeight" Value="42" />
+    <Setter Property="Margin" Value="0,-8,0,-4" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="v:Smoothing.IsPlain" Value="True" />
+  </Style>
+  <Style Selector="TextBlock.number.figure.main">
+    <Setter Property="Foreground" Value="{DynamicResource HighlightBrush}" />
+  </Style>
+  <!-- Uma linha de uma lista simples, separada da de cima, com o sinal do mod que sai do jogo ou entra nele. -->
+  <Style Selector="Border.row">
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="0,8" />
+  </Style>
+  <Style Selector="Path.leaves">
+    <Setter Property="Data" Value="M0,4 H8" />
+    <Setter Property="Stroke" Value="{DynamicResource DotBrush}" />
+    <Setter Property="StrokeThickness" Value="1.8" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="1,7,0,0" />
+  </Style>
+  <Style Selector="Path.leaves.enters">
+    <Setter Property="Data" Value="M0,4 H8 M4,0 V8" />
+    <Setter Property="Stroke" Value="{DynamicResource AddedTextBrush}" />
+  </Style>
+
   <!-- O título do que abre e fecha passa à linha de baixo quando não cabe. -->
   <Style Selector="Expander /template/ ToggleButton /template/ ContentPresenter">
     <Setter Property="TextWrapping" Value="Wrap" />

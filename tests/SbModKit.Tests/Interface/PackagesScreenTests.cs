@@ -1,6 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using SbModKit.App.ViewModels;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
@@ -8,7 +11,10 @@ using SbModKit.Workspace;
 
 namespace SbModKit.Tests.Interface;
 
-/// <summary>A tela Pacotes: uma lista só, com os pacotes gerados e o que foi instalado, e dois cliques que abrem o mod na tela Mods.</summary>
+/// <summary>
+/// A tela Pacotes: uma lista só, com os pacotes gerados e o que foi instalado, o escolhido ao lado, e dois cliques que abrem o mod na
+/// tela Mods.
+/// </summary>
 public sealed class PackagesScreenTests : IDisposable
 {
     private const string Merged = "00_Merged_P";
@@ -166,7 +172,7 @@ public sealed class PackagesScreenTests : IDisposable
         [
             ("Traje de Noite", "Instalado", "Mod baixado: Traje_P", $"instalado em {Text(Day(22))} · tirou D_P"),
             ("C_edited_P", "Desligado", null, $"instalado em {Text(Day(21))} · tirou C_P"),
-            (Merged, "Instalado", "Junção de A_P, B_P", $"feito em {Text(Created)} · instalado em {Text(Day(20))}, no lugar deles"),
+            (Merged, "Instalado", "Junção de A_P, B_P", $"feito em {Text(Created)} · instalado em {Text(Day(20))}, no lugar dos mods originais"),
             ("Sumiu_P", "Não está mais no jogo", null, $"instalado em {Text(Day(19))}"),
             ("Novo_P", "Não instalado", "Junção de A_P, B_P", $"feito em {Text(Created)}"),
             ("Copiado_P", "Instalado", "Junção de A_P, B_P", $"feito em {Text(Created)} · sem registro da instalação"),
@@ -178,6 +184,7 @@ public sealed class PackagesScreenTests : IDisposable
         Assert.Equal(["Abrir a pasta"], ButtonsOf("Copiado_P"));
         Assert.Empty(Screen.All<TextBlock>(t => t.Text == "Instalações"));
 
+        Screen.Click(Card(Merged));
         Screen.Click(Screen.All<Button>(b => b.Content is "Desfazer…" && b.DataContext is PackageItem { Name: Merged }).Single());
         Screen.Click(Screen.Button("Desfazer"));
         Assert.Equal(["/r/junto"], _kit.RolledBack);
@@ -275,8 +282,132 @@ public sealed class PackagesScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
-    /// <summary>Os botões à vista no cartão, fora os das instalações anteriores.</summary>
-    private IEnumerable<string?> ButtonsOf(string name) => Screen.All<Button>(b => b.DataContext is PackageItem item && item.Name == name).Select(b => b.Content as string);
+    /// <summary>O pacote escolhido na lista aparece ao lado, com o que o manifesto e o registro da instalação já dizem dele.</summary>
+    [AvaloniaFact]
+    public async Task O_pacote_escolhido_diz_de_que_e_feito_e_o_que_desfazer_faria()
+    {
+        var alone = Samples.Mod("A_P", Samples.Skills) with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder, CustomName = "Combate", IsOnlyOfName = true };
+        _kit.Given["A_P"] = "Combate";
+        _kit.Mods.AddRange([Samples.Mod(Merged, Samples.Skills), alone]);
+        var manifest = Samples.Manifest(Merged, PackageKind.Merge, Samples.Build, "A_P", "B_P") with
+        {
+            Assets =
+            [
+                new ManifestAsset(Samples.Skills, AssetOrigin.Patched, ["A_P", "B_P"], 1200), new ManifestAsset(Samples.Effects, AssetOrigin.Patched, ["A_P"], 34),
+                new ManifestAsset("/Game/Art/T_Eve", AssetOrigin.Copied, ["B_P"], 1),
+            ],
+            Decisions = [.. Enumerable.Range(1, 3).Select(i => new Decision(Samples.Set(Samples.Skills, $"Linha{i}", "Campo", 1, 2).Path, DecisionKind.Stale, "A_P"))],
+        };
+        _kit.Packages.AddRange([new GeneratedPackage($"/jogo/~mods/{Merged}", manifest, IsCurrent: true, IsInstalled: true), new GeneratedPackage($"/saida/{Merged}", manifest, IsCurrent: true, IsInstalled: false)]);
+        _kit.Packages.Add(Package("Novo_P", isInstalled: false));
+        _kit.Installations.Add(("/r/1", Record(Merged, Samples.Mod(Merged)) with { StartedAt = Day(1), Disabled = ["A_P", "B_P"] }));
+        await OpenAsync();
+        ShowPackages();
+        Screen.Save("83-pacote-escolhido");
+
+        // O que mudou por último já vem escolhido.
+        Assert.Equal((Merged, Packages.Packages[0]), (Packages.Selected?.Name, Packages.Selected));
+        Assert.Equal([("1234", "mudanças em 2 tabelas"), ("1", "arquivo copiado inteiro de um mod"), ("3", "mudanças suspeitas ignoradas"), ("12/09/2025", "versão do jogo, a atual")], Tiles());
+        Assert.Equal([("Combate", "A_P", "desligado"), ("B_P", null, "não está mais no jogo")], Sources());
+        Assert.Equal([(Merged, "sai do jogo"), ("Combate", "volta ao jogo"), ("B_P", "não está mais lá para voltar")], Undo());
+        Assert.Equal("O pacote continua na pasta dos pacotes, e dá para instalá-lo de novo.", Packages.Selected!.UndoNote);
+
+        // Numa janela estreita, o que desfazer faria passa para baixo, e o botão continua à vista.
+        (Screen.Window.Width, Screen.Window.Height) = (960, 600);
+        Screen.Pump();
+        Screen.Save("85-pacote-escolhido-janela-estreita");
+        Assert.True(TopOf<UndoneMod>() > TopOf<MergedMod>() + 60, $"{TopOf<UndoneMod>()} e {TopOf<MergedMod>()}");
+        var undo = Screen.All<Button>(b => b.Content is "Desfazer…" && b.DataContext is PackageItem).Single();
+        Assert.InRange(undo.TranslatePoint(new Point(undo.Bounds.Width, undo.Bounds.Height), Screen.Window)!.Value.Y, 0, 600);
+        (Screen.Window.Width, Screen.Window.Height) = (1280, 820);
+        Screen.Pump();
+        Assert.Equal(TopOf<UndoneMod>(), TopOf<MergedMod>());
+
+        // Um pacote que não está no jogo não tem o que desfazer, e o de cima deixa o lugar para ele.
+        Screen.Click(Card("Novo_P"));
+        Assert.Equal("Novo_P", Packages.Selected?.Name);
+        Assert.Empty(Undo());
+        Assert.Equal(["A_P", "B_P"], Sources().Select(s => s.File ?? s.Name));
+        Assert.Equal(["Abrir a pasta", "Instalar…"], ButtonsOf("Novo_P"));
+
+        // Lida de novo, a tela continua no mesmo pacote.
+        await Packages.ReloadCommand.ExecuteAsync(null);
+        Screen.Pump();
+        Assert.Equal("Novo_P", Packages.Selected?.Name);
+
+        // Dois cliques num dos mods o abrem na tela Mods.
+        Screen.DoubleClick(Screen.Find<TextBlock>(t => t.DataContext is MergedMod && t.Text == "Combate"));
+        AssertShown("A_P");
+        Screen.AssertNoBindingErrors();
+
+        double TopOf<T>() => Screen.All<Border>(b => b.DataContext is T).Min(b => b.TranslatePoint(default, Screen.Window)!.Value.Y);
+
+        IEnumerable<(string, string)> Tiles() => Screen.All<TextBlock>(t => t.DataContext is PackageFigure figure && t.Text == figure.Number).Select(t => (PackageFigure)t.DataContext!).Select(f => (f.Number, f.Text));
+
+        IEnumerable<(string Name, string? File, string State)> Sources() => Screen.All<TextBlock>(t => t.DataContext is MergedMod mod && t.Text == mod.State).Select(t => (MergedMod)t.DataContext!).Select(m => (m.Name, m.FileName, m.State));
+
+        IEnumerable<(string, string)> Undo() => Screen.All<TextBlock>(t => t.DataContext is UndoneMod mod && t.Text == mod.Text).Select(t => (UndoneMod)t.DataContext!).Select(m => (m.Name, m.Text));
+    }
+
+    /// <summary>Desfazer a instalação de um pacote reinstalado, desligado ou apagado não faz o mesmo que a de um que está no jogo.</summary>
+    [AvaloniaTheory]
+    [InlineData("reinstalado", "volta à versão anterior", "A versão anterior só volta se ainda há uma cópia dela.")]
+    [InlineData("desligado", null, "Está desligado. Para desfazer a instalação, ligue-o antes.")]
+    [InlineData("apagado", null, null)]
+    public async Task O_que_desfazer_faria_depende_de_como_o_pacote_esta(string state, string? package, string? note)
+    {
+        var mod = Samples.Mod(Merged, Samples.Skills);
+        if (state != "apagado") _kit.Mods.Add(state == "desligado" ? mod with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder } : mod);
+        // Dos que ela tirou, um continua desligado, um foi ligado depois e outro foi apagado.
+        _kit.Mods.AddRange([Samples.Mod("D_P") with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder }, Samples.Mod("E_P")]);
+        var record = Record(Merged, mod) with { Disabled = ["D_P", "E_P", "F_P"] };
+        if (state == "reinstalado") record = record with { Steps = [new InstallStep(StepKind.Delete, Merged, mod.Files[0], "/copia"), .. record.Steps] };
+        _kit.Installations.Add(("/r/1", record));
+        await OpenAsync();
+        ShowPackages();
+
+        var item = Packages.Selected!;
+        (string, string)[] others = [("D_P", "volta ao jogo"), ("E_P", "já está no jogo"), ("F_P", "não está mais lá para voltar")];
+        Assert.Equal(state == "desligado" ? [] : package is null ? others : [(Merged, package), .. others], item.Undone.Select(m => (m.Name, m.Text)));
+        Assert.Equal(note, item.UndoNote);
+        // O botão continua lá: é a confirmação que diz o que dá para fazer.
+        Assert.Equal(["Desfazer…"], ButtonsOf(Merged));
+        Screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact]
+    public async Task F2_muda_o_nome_do_pacote_escolhido_e_um_download_nao_tem_essa_tecla()
+    {
+        _kit.Mods.Add(Samples.Mod(Merged, Samples.Skills));
+        _kit.Packages.Add(Package(Merged, isInstalled: true));
+        _kit.Installations.Add(("/r/1", Record("Traje de Noite", Samples.Mod("Traje_P")) with { StartedAt = Day(3), Archive = "/baixados/Traje de Noite.zip" }));
+        await OpenAsync();
+        ShowPackages();
+        Assert.Equal(["F5"], Packages.Shortcuts.Select(s => s.Key));
+        Assert.Empty(Screen.All<TextBox>());
+
+        Screen.Click(Card(Merged));
+        Assert.Equal(["F2", "F5"], Packages.Shortcuts.Select(s => s.Key));
+        Screen.Window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+        Screen.Pump();
+        var field = Assert.IsType<TextBox>(Screen.Window.FocusManager!.GetFocusedElement());
+        Assert.Equal(Merged, field.Text);
+        Screen.Save("84-renomear-pacote");
+        field.Text = "Tudo junto";
+        Screen.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Screen.WaitAsync();
+
+        Assert.Equal("Tudo junto", _kit.Given[Merged]);
+        Assert.Equal(("Tudo junto", Merged), (Packages.Selected?.Name, Packages.Selected?.FileName));
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Os botões à vista no pacote, depois de escolhê-lo na lista, fora os das instalações anteriores.</summary>
+    private IEnumerable<string?> ButtonsOf(string name)
+    {
+        Screen.Click(Card(name));
+        return Screen.All<Button>(b => b.DataContext is PackageItem item && item.Name == name).Select(b => b.Content as string);
+    }
 
     private static DateTimeOffset Created => Package(Merged, isInstalled: false).Manifest.CreatedAt;
 

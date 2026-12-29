@@ -321,7 +321,7 @@ public class ScreenTests
         // A lista de pacotes ficou rolada até o fim.
         screen.Click(screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         var packages = Assert.IsType<PackagesViewModel>(shell.Page);
-        var list = screen.Find<ScrollViewer>(s => s.Name == "Scroller");
+        var list = Assert.IsType<ScrollViewer>(screen.Find<ListBox>().Scroll);
         list.ScrollToEnd();
         screen.Pump();
         Assert.True(list.Offset.Y > 0);

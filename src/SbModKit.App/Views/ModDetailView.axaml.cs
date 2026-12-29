@@ -31,10 +31,4 @@ public sealed partial class ModDetailView : UserControl
     {
         if (Side.IsVisible && sender is Control { DataContext: GroupViewModel group } && DataContext is ModDetailViewModel detail) detail.ShowOnly(group);
     }
-
-    /// <summary>Abre um dos mods que o pacote junta. O que não está mais no jogo não tem o que abrir.</summary>
-    private void OnMergedModDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if (sender is Control { DataContext: MergedMod { Mod: { } mod } } && DataContext is ModDetailViewModel detail) detail.ShowSourceCommand.Execute(mod);
-    }
 }

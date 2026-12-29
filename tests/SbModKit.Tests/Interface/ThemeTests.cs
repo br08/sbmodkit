@@ -498,8 +498,8 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         }
     }
 
-    /// <summary>O valor de antes leva a seta para o novo.</summary>
-    [GeneratedRegex(@"^[+−-]?\d+(\.\d+)?([eE][+-]?\d+)?( → )?$")]
+    /// <summary>O valor de antes leva a seta para o novo. Uma data sozinha também é um número.</summary>
+    [GeneratedRegex(@"^([+−-]?\d+(\.\d+)?([eE][+-]?\d+)?( → )?|\d\d/\d\d/\d{4}|\d{4}-\d\d-\d\d)$")]
     private static partial Regex NumberAlone();
 
     /// <summary>
@@ -639,7 +639,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         {
             // O halo diz o que está escolhido, e só existe nestes quatro lugares, sem desfoque, que seria refeito a cada quadro.
             var loose = Screen.All<Control>(c => HaloOf(c) is { Count: > 0 } halo && (!IsChosen(c) || Enumerable.Range(0, halo.Count).Any(i => halo[i].Blur > 0)))
-                .Concat(Screen.All<HaloTextBlock>(t => t.DataContext is not (ModDetailViewModel or DownloadDetailViewModel))).Select(c => $"um halo em {c.TemplatedParent?.GetType().Name ?? c.GetType().Name}");
+                .Concat(Screen.All<HaloTextBlock>(t => t.DataContext is not (ModDetailViewModel or DownloadDetailViewModel or PackageItem))).Select(c => $"um halo em {c.TemplatedParent?.GetType().Name ?? c.GetType().Name}");
             var checks = Screen.All<Border>(b => b.Name == "NormalRectangle" && b.TemplatedParent is CheckBox).ToList();
             var mods = Screen.All<ListBoxItem>(i => i.FindAncestorOfType<ListBox>()?.Classes.Contains("mods") == true).ToList();
             (boxes, items) = (boxes + checks.Count, items + mods.Count);
@@ -653,7 +653,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
 
         static bool IsChosen(Control control) => control.TemplatedParent switch
         {
-            ListBoxItem { IsSelected: true, DataContext: ModItem or DownloadItem or SharedGroup } or CheckBox { IsChecked: true } => true,
+            ListBoxItem { IsSelected: true, DataContext: ModItem or DownloadItem or SharedGroup or PackageItem } or CheckBox { IsChecked: true } => true,
             ToggleSwitch { IsChecked: true } => control.Name == "SwitchKnob",
             _ => false,
         };

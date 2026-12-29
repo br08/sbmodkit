@@ -80,7 +80,7 @@ public sealed partial class SharedGroup : ObservableObject
         Page = mods[0].PageName is { } page && mods.All(m => m.PageName == page) ? page : null;
         Files = [.. assets.Take(Visible).Select(a => new SharedFile(a))];
         More = assets.Count > Visible ? Plural(assets.Count - Visible, "and {0} more file", "and {0} more files") : null;
-        Count = $"{assets.Count:N0}";
+        Count = $"{assets.Count}";
         CountText = Plural(assets.Count, "{0} file in common", "{0} files in common");
         CanMerge = mods.All(m => m.IsMergeable)
             && assets.Any(a => a.Outcome.Accepted.Any(c => c.Change.Path.Export is not null) || a.Outcome.Conflicts.Any(c => c.Path.Export is not null));
