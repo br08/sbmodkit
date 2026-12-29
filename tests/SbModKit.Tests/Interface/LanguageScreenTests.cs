@@ -4,10 +4,13 @@ using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 using SbModKit.App.Services;
 using SbModKit.App.ViewModels;
 using SbModKit.App.Views;
@@ -77,7 +80,7 @@ public sealed partial class LanguageScreenTests : IDisposable
 
         Assert.Same(Language.English, Language.Current);
         Assert.Equal(["Mods", "Downloads", "Files in common", "Merge mods", "Packages", "Profiles"], Shell.Pages.Select(p => p.Title));
-        Assert.Equal("Game version from 2025-09-12", Shell.GameText);
+        Assert.Equal("Game version: 2025-09-12", Shell.GameText);
         // Uma frase é portuguesa se cabe numa das traduções, com qualquer coisa no lugar dos valores, e em nenhum texto em inglês.
         var texts = LanguageCollection.All.Find("pt-BR")!.Translations;
         var portuguese = texts.SelectMany(t => new[] { t.Value.One, t.Value.Other }).OfType<string>().Select(Shape).ToList();
@@ -271,7 +274,7 @@ public sealed partial class LanguageScreenTests : IDisposable
 
         Assert.Same(before, Mods.Detail);
         Assert.False(off.IsOn);
-        Assert.Equal("Cancelado.", Shell.Notice?.Text);
+        Assert.Equal(["Cancelado.", "O jogo foi atualizado, e 1 pacote foi feito para uma versão anterior. Refaça esse pacote na tela Pacotes."], Shell.Notice!.Text.Split('\n'));
 
         _kit.Compare = compare;
         await Mods.ShowAsync();
@@ -285,6 +288,7 @@ public sealed partial class LanguageScreenTests : IDisposable
     public async Task Se_a_escolha_nao_pode_ser_guardada_ela_vale_ate_fechar_e_o_motivo_e_dito()
     {
         const string broken = "{ isto não é JSON";
+        await FillAsync();
         await OpenAsync(LanguageCollection.All);
         File.WriteAllText(SettingsFile, broken);
 
@@ -293,6 +297,8 @@ public sealed partial class LanguageScreenTests : IDisposable
         Assert.Equal("Arquivos em comum", Shell.Pages[2].Title);
         Assert.True(Shell.Notice!.IsError);
         Assert.Contains("não é um JSON válido", Shell.Notice.Text);
+        // O recado da abertura, que também passa ao idioma novo, não cobre o motivo.
+        Assert.Contains("\nO jogo foi atualizado", Shell.Notice.Text);
         // As outras configurações, que o usuário ainda pode consertar, continuam no arquivo.
         Assert.Equal(broken, File.ReadAllText(SettingsFile));
     }
@@ -323,7 +329,26 @@ public sealed partial class LanguageScreenTests : IDisposable
 
         Assert.Contains(TextsOf(Screen), t => t.StartsWith("Sem jogo.\n\nThe variable SBMODKIT_LANGUAGE asks for the language zz", StringComparison.Ordinal));
         await ChooseAsync("Português (Brasil)");
-        Assert.Equal("Sem jogo.", Shell.StartError);
+        Assert.Equal("Sem jogo.\n\nA escolha foi guardada, mas a variável SBMODKIT_LANGUAGE pede zz e vem primeiro da próxima vez. Tire a variável para a escolha valer.", Shell.StartError);
+    }
+
+    /// <summary>O que impede de guardar a escolha pode ser o mesmo que impede de abrir o jogo, e aí é dito uma vez só.</summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Sem_o_jogo_o_motivo_de_a_escolha_nao_ser_guardada_tambem_e_dito(bool isSameReason)
+    {
+        File.WriteAllText(SettingsFile, "{ isto não é JSON");
+        await OpenAsync(LanguageCollection.All, open: _ =>
+        {
+            if (isSameReason) WorkspaceOptions.ReadSettings(SettingsFile);
+            throw new WorkspaceException("Sem jogo.");
+        });
+
+        await ChooseAsync("Português (Brasil)");
+
+        Assert.Contains("não é um JSON válido", Assert.Single(Shell.StartError!.Split("\n\n"), t => t != "Sem jogo."));
+        Assert.Equal(isSameReason, !Shell.StartError.StartsWith("Sem jogo.", StringComparison.Ordinal));
     }
 
     /// <summary>O recado não some atrás de outro, e o idioma pedido pela variável que não existe não é repetido depois de o usuário escolher.</summary>
@@ -345,6 +370,40 @@ public sealed partial class LanguageScreenTests : IDisposable
         // A escolha foi guardada, mas a variável vem antes dela na próxima vez.
         Assert.False(Shell.Notice!.IsError);
         Assert.StartsWith("A escolha foi guardada, mas a variável SBMODKIT_LANGUAGE pede zz", Shell.Notice.Text);
+        // O que continua errado também é dito, agora no idioma escolhido.
+        Assert.Contains("Não consegui ler o arquivo de tradução", Shell.Notice.Text);
+    }
+
+    /// <summary>Quem troca de idioma ao abrir a janela ainda não leu o que ela disse no alto.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_recado_da_abertura_passa_ao_idioma_escolhido()
+    {
+        await FillAsync();
+        await OpenAsync(LanguageCollection.All);
+        Assert.StartsWith("The game was updated, and 1 package was made", Shell.Notice?.Text);
+
+        await ChooseAsync("Português (Brasil)");
+        Assert.StartsWith("O jogo foi atualizado, e 1 pacote foi feito", Shell.Notice?.Text);
+
+        // Depois de fechado, ele não volta.
+        Shell.CloseNoticeCommand.Execute(null);
+        await ChooseAsync("English");
+        Assert.Null(Shell.Notice);
+    }
+
+    public static TheoryData<string> Codes => [.. LanguageCollection.All.All.Select(l => l.Code)];
+
+    /// <summary>Um texto que cabe num idioma pode não caber em outro. O que pode terminar em reticências diz isso no layout.</summary>
+    [AvaloniaTheory(Timeout = 120000)]
+    [MemberData(nameof(Codes))]
+    public async Task Nenhum_texto_sai_cortado(string code)
+    {
+        File.WriteAllText(SettingsFile, $$"""{ "language": "{{code}}" }""");
+        await FillAsync();
+        await OpenAsync(LanguageCollection.All);
+        Assert.Equal(code, Language.Current.Code);
+
+        await VisitAllAsync(() => Screen.All<TextBlock>(IsCut).Select(TextOf));
     }
 
     /// <summary>Os dados de todas as telas: mods de cada tipo e em cada situação, e o que há para juntar, instalar, trocar e desfazer.</summary>
@@ -501,8 +560,10 @@ public sealed partial class LanguageScreenTests : IDisposable
         await Screen.WaitAsync();
     }
 
-    /// <summary>Passa por todas as telas e janelas de confirmação, com tudo aberto, e junta os textos que não deveriam estar lá.</summary>
-    private async Task VisitAllAsync(Func<string, bool> isWrong)
+    private Task VisitAllAsync(Func<string, bool> isWrong) => VisitAllAsync(() => TextsOf(Screen).Where(isWrong));
+
+    /// <summary>Passa por todas as telas e janelas de confirmação, com tudo aberto, e junta os textos que estão errados em cada uma.</summary>
+    private async Task VisitAllAsync(Func<IEnumerable<string>> findWrong)
     {
         var wrong = new SortedSet<string>(StringComparer.Ordinal);
         var seen = 0;
@@ -582,11 +643,8 @@ public sealed partial class LanguageScreenTests : IDisposable
         void Look(string place)
         {
             OpenEverything();
-            foreach (var text in TextsOf(Screen).Where(t => !string.IsNullOrWhiteSpace(t)))
-            {
-                seen++;
-                if (isWrong(text)) wrong.Add($"{place}: {text}");
-            }
+            seen += TextsOf(Screen).Count();
+            wrong.UnionWith(findWrong().Select(text => $"{place}: {text}"));
         }
 
         async Task LookAtDialogAsync(string what, Task opening)
@@ -622,7 +680,7 @@ public sealed partial class LanguageScreenTests : IDisposable
     {
         foreach (var control in screen.All<Control>())
         {
-            if (control is TextBlock block && (block.Inlines is { Count: > 0 } inlines ? inlines.Text : block.Text) is { } text) yield return text;
+            if (control is TextBlock block && TextOf(block) is { } text && !string.IsNullOrWhiteSpace(text)) yield return text;
             if (ToolTip.GetTip(control) is string tip) yield return tip;
             // Os das partes de uma barra de rolagem são do tema, que não os deixa trocar.
             if (control.TemplatedParent is not ScrollBar && AutomationProperties.GetName(control) is { } name) yield return name;
@@ -632,6 +690,18 @@ public sealed partial class LanguageScreenTests : IDisposable
                 foreach (var option in options) yield return option;
             }
         }
+    }
+
+    private static string TextOf(TextBlock block) => (block.Inlines is { Count: > 0 } inlines ? inlines.Text : block.Text) ?? "";
+
+    /// <summary>O texto é maior que o lugar dele, ou sai do painel em que está.</summary>
+    private static bool IsCut(TextBlock block)
+    {
+        if (block.TextTrimming != TextTrimming.None) return false;
+        var text = block.TextLayout;
+        return text.Width > block.Bounds.Width + 1 || text.Height > block.Bounds.Height + 1
+            || block.GetVisualAncestors().OfType<Control>().TakeWhile(p => p is not ScrollContentPresenter { CanHorizontallyScroll: true })
+                .Any(p => block.TranslatePoint(new Point(text.Width, 0), p)?.X > p.Bounds.Width + 1);
     }
 
     /// <summary>O que fica fora das marcas, sem o que não se traduz: caminhos, nomes de arquivo e códigos do jogo.</summary>

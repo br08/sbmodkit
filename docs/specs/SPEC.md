@@ -252,8 +252,15 @@ Detalhes em [F10_IDIOMAS.md](../tasks/F10_IDIOMAS.md). O programa fala inglês e
 
 - Dado um mod aberto, com grupos desligados e um valor trocado, ou uma junção em revisão
 - Quando o usuário escolhe outro idioma
-- Então todas as telas passam a ele na hora, com o que estava aberto e escolhido, e a escolha vale também para a próxima vez e para o `sbmod`
-- Teste: `LanguageScreenTests.Trocar_de_idioma_muda_todas_as_telas_na_hora`, `LanguageScreenTests.Trocar_de_idioma_mantem_a_edicao_em_andamento`, `LanguageScreenTests.Trocar_de_idioma_mantem_a_juncao_em_revisao` e `LanguageSettingTests.A_escolha_fica_guardada_e_vale_para_a_janela_e_para_o_sbmod`
+- Então todas as telas passam a ele na hora, com o que estava aberto e escolhido, e o recado dado ao abrir a janela também, se ainda está no alto. A escolha vale para a próxima vez e para o `sbmod`
+- Teste: `LanguageScreenTests.Trocar_de_idioma_muda_todas_as_telas_na_hora`, `LanguageScreenTests.Trocar_de_idioma_mantem_a_edicao_em_andamento`, `LanguageScreenTests.Trocar_de_idioma_mantem_a_juncao_em_revisao`, `LanguageScreenTests.O_recado_da_abertura_passa_ao_idioma_escolhido` e `LanguageSettingTests.A_escolha_fica_guardada_e_vale_para_a_janela_e_para_o_sbmod`
+
+**Cenário: escolha que não dá para guardar**
+
+- Dado um `settings.json` que não dá para ler, ou a variável `SBMODKIT_LANGUAGE` com outro idioma
+- Quando o usuário escolhe um idioma na janela, tenha o jogo sido encontrado ou não
+- Então a janela passa a ele até fechar, e diz por que a escolha não vale para a próxima vez
+- Teste: `LanguageScreenTests.Se_a_escolha_nao_pode_ser_guardada_ela_vale_ate_fechar_e_o_motivo_e_dito`, `LanguageScreenTests.O_que_ha_de_errado_com_as_traducoes_e_dito_ao_abrir`, `LanguageScreenTests.Sem_o_jogo_o_motivo_de_a_escolha_nao_ser_guardada_tambem_e_dito` e `LanguageScreenTests.Sem_o_jogo_o_que_ha_de_errado_com_as_traducoes_tambem_e_dito`
 
 **Cenário: trocar de idioma na linha de comando**
 
@@ -283,12 +290,12 @@ Detalhes em [F10_IDIOMAS.md](../tasks/F10_IDIOMAS.md). O programa fala inglês e
 - Então ele abre, o que não dá para usar aparece em inglês, e o que há de errado é dito no idioma em uso
 - Teste: `LanguagesTests.Um_arquivo_estragado_nao_impede_de_abrir_e_o_motivo_e_dito`, `LanguagesTests.Um_texto_com_o_numero_errado_sai_em_ingles_e_o_motivo_e_dito`, `LanguagesTests.Um_texto_com_a_cor_errada_sai_em_ingles_e_o_motivo_e_dito`, `LanguageSettingTests.Um_idioma_que_nao_ha_mais_vira_ingles_e_o_motivo_e_dito_ate_escolher_outro` e `LanguageScreenTests.O_que_ha_de_errado_com_as_traducoes_e_dito_ao_abrir`
 
-**Cenário: texto esquecido**
+**Cenário: texto esquecido ou que não cabe**
 
-- Dado um texto novo no programa
-- Quando falta a tradução dele em um dos idiomas, ou quando é uma frase escrita fora das funções de tradução
+- Dado um texto novo no programa, ou uma tradução nova
+- Quando falta a tradução em um dos idiomas, quando uma frase é escrita fora das funções de tradução, ou quando o texto sai cortado numa tela, no tamanho em que a janela abre
 - Então um teste falha e diz qual é o texto e onde ele está
-- Teste: `TranslationTests.Todo_texto_tem_traducao_em_todos_os_idiomas` e `TranslationTests.Nenhuma_frase_do_codigo_fica_fora_da_traducao`
+- Teste: `TranslationTests.Todo_texto_tem_traducao_em_todos_os_idiomas`, `TranslationTests.Nenhuma_frase_do_codigo_fica_fora_da_traducao` e `LanguageScreenTests.Nenhum_texto_sai_cortado`
 
 ## Feature nova
 

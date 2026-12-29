@@ -29,6 +29,12 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     /// <summary>A pasta com que se tentou abrir o jogo por último; nula para detectar.</summary>
     private string? _folder;
 
+    /// <summary>Quantos pacotes, vistos ao abrir, são de antes da última atualização do jogo.</summary>
+    private int _outdated;
+
+    /// <summary>O recado da abertura, como ficou no alto da janela.</summary>
+    private Notice? _news;
+
     public ShellViewModel(IPlatform platform)
     {
         _platform = platform;
@@ -53,7 +59,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public bool IsFree => !IsBusy && Dialog is null && SwitchDialog is null && MissingDialog is null && DeleteDialog is null && StartError is null;
 
     /// <summary>A versão do jogo; vazio enquanto ele não abre.</summary>
-    public string GameText => _kit is null ? "" : Tr($"Game version from {_kit.GameDate:d}");
+    public string GameText => _kit is null ? "" : Tr($"Game version: {_kit.GameDate:d}");
 
     /// <summary>Os idiomas que há, cada um com o nome escrito nele mesmo.</summary>
     public IReadOnlyList<Language> Languages => _platform.Languages.All;
@@ -224,7 +230,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         // Quem chama é a lista de idiomas, que ainda está se fechando e vai sair junto com o resto do que está na janela.
         await Task.Yield();
         Language.Current = language;
-        // O recado que estava no alto ficaria no idioma anterior.
+        // O recado que estava no alto ficaria no idioma anterior. O da abertura, que talvez ainda não tenha sido lido, é dito de novo no fim.
+        var hasNews = Notice is not null && Notice == _news;
         Notice = null;
         LanguageChanged?.Invoke();
         string? warning = null;
@@ -239,12 +246,14 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         if (StartError is not null)
         {
             // Não há telas, só o motivo de o jogo não ter aberto, que também sai no idioma novo.
+            if (warning is not null) TellAlso(warning);
             await StartAsync(_folder);
             return;
         }
         Refresh();
         if (Page is not null) await Page.ShowAsync();
-        if (warning is not null) Tell(warning);
+        if (warning is not null) TellAlso(warning);
+        if (hasNews) TellNews();
     }
 
     /// <summary>Abre o jogo e mostra a primeira tela.</summary>
@@ -261,7 +270,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         }
         catch (Exception e)
         {
-            StartError = string.Join("\n\n", [e.IsForUser() ? e.Message : Describe(e), .. LanguageProblems]);
+            // O cartão do motivo cobre o alto da janela: o que foi dito lá, como a escolha do idioma que não pôde ser guardada, vai junto.
+            StartError = string.Join("\n\n", new[] { e.IsForUser() ? e.Message : Describe(e), Notice?.Text }.OfType<string>().Concat(LanguageProblems).Distinct());
             return;
         }
         finally
@@ -277,24 +287,26 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         Pages.Add(new ProfilesViewModel(this, _kit));
         Page = Pages[0];
         await Pages[0].ShowAsync();
-        await RunAsync(Tr("Reading the packages…"), async cancellation =>
+        await RunAsync(
+            Tr("Reading the packages…"),
+            async cancellation => _outdated = (await _kit.FindPackagesAsync(cancellation)).Where(p => !p.IsCurrent).Select(p => p.Manifest.Package).Distinct().Count());
+        TellNews();
+    }
+
+    /// <summary>Diz o que o usuário precisa saber ao abrir, junto com o que já foi dito.</summary>
+    private void TellNews()
+    {
+        if (_outdated > 0)
         {
-            var outdated = (await _kit.FindPackagesAsync(cancellation)).Where(p => !p.IsCurrent).Select(p => p.Manifest.Package).Distinct().Count();
-            if (outdated > 0)
-            {
-                Tell(Plural(outdated, "The game was updated, and {0} package was made for an earlier version. Rebuild that package on the Packages screen.",
-                    "The game was updated, and {0} packages were made for an earlier version. Rebuild those packages on the Packages screen."));
-            }
-        });
-        if (LanguageProblems is { Count: > 0 } problems)
-        {
-            // Junto com o que já foi dito, e sem deixar um erro parecer um aviso.
-            Notice = new Notice(string.Join('\n', new[] { Notice?.Text }.OfType<string>().Concat(problems)), Notice?.IsError == true);
+            TellAlso(Plural(_outdated, "The game was updated, and {0} package was made for an earlier version. Rebuild that package on the Packages screen.",
+                "The game was updated, and {0} packages were made for an earlier version. Rebuild those packages on the Packages screen."));
         }
+        foreach (var problem in LanguageProblems) TellAlso(problem);
+        _news = Notice;
     }
 
     /// <summary>O que há de errado com as traduções, para dizer ao abrir.</summary>
-    private IReadOnlyList<string> LanguageProblems => [.. _platform.Languages.Problems.Select(p => p.ToString())];
+    private IEnumerable<string> LanguageProblems => _platform.Languages.Problems.Select(p => p.ToString());
 
     public async Task ChangeOutputFolderAsync()
     {
@@ -386,6 +398,9 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     private void CloseNotice() => Notice = null;
 
     public void Tell(string text) => Notice = new Notice(text, IsError: false);
+
+    /// <summary>Diz mais uma coisa junto com o que já está no alto, sem deixar um erro parecer um aviso.</summary>
+    private void TellAlso(string text) => Notice = Notice is { } said ? said with { Text = $"{said.Text}\n{text}" } : new Notice(text, IsError: false);
 
     public void Fail(Exception error) => Notice = new Notice(Describe(error), IsError: true);
 

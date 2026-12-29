@@ -20,7 +20,7 @@
       <Border Background="{DynamicResource SideBrush}" Padding="12,20">
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Classes="title" Text="SBModKit" Margin="12,0,0,20" />
-          <TextBlock DockPanel.Dock="Bottom" Classes="muted small" Text="{Binding GameText}" Margin="12,0" />
+          <TextBlock DockPanel.Dock="Bottom" Classes="muted small wrap" Text="{Binding GameText}" Margin="12,0" />
           <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="12,12,0,12">
             <PathIcon Data="{StaticResource LanguageIcon}" Width="16" Height="16" Margin="0,0,12,0" />
             <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name}" HorizontalAlignment="Stretch" FontSize="13" Padding="10,5,0,7" ToolTip.Tip="{l:Tr 'The language of this window and of sbmod'}" AutomationProperties.Name="{l:Tr 'Language'}" />

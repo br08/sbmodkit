@@ -293,7 +293,7 @@
     "Comparing the mods that share files…": "Comparando os mods que trazem os mesmos arquivos…",
     "No file is in more than one active mod.": "Nenhum arquivo é trazido por mais de um mod ligado.",
     "{0} files are in more than one mod. For each of them, the game only uses the version from one of the mods and ignores the others: {1}.": { "one": "{0} arquivo é trazido por mais de um mod. Em cada um deles, o jogo usa só a versão de um dos mods e ignora as outras: {1}.", "other": "{0} arquivos são trazidos por mais de um mod. Em cada um deles, o jogo usa só a versão de um dos mods e ignora as outras: {1}." },
-    "Game version from {0}": "Jogo de {0}",
+    "Game version: {0}": "Jogo de {0}",
     "Wait for it to finish: closing now would leave the mods folder half changed.": "Espere terminar: fechar agora deixaria a pasta de mods pela metade.",
     "Stellar Blade is open, and nothing was changed. Close the game and confirm again.": "O Stellar Blade está aberto, e nada foi mudado. Feche o jogo e confirme de novo.",
     "Saving the choice…": "Guardando a escolha…",
