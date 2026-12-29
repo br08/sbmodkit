@@ -6,7 +6,18 @@ namespace SbModKit.App.Views;
 
 public sealed partial class ModDetailView : UserControl
 {
+    private string? _mod;
+
     public ModDetailView() => InitializeComponent();
+
+    /// <summary>A mesma tela serve para todos os mods: sem isto, um abriria já rolado até onde o outro estava. Lido de novo, o mesmo mod fica onde está.</summary>
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is not ModDetailViewModel { Item.Mod.Id: var mod } || mod == _mod) return;
+        _mod = mod;
+        Scroll.Offset = default;
+    }
 
     /// <summary>Abre o campo do nome. Com ele já aberto, o que foi digitado continua.</summary>
     private void OnNameDoubleTapped(object? sender, TappedEventArgs e)

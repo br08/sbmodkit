@@ -18,10 +18,6 @@
         <Setter Property="Grid.ColumnSpan" Value="2" />
         <Setter Property="Margin" Value="0,6,0,2" />
       </Style>
-      <!-- E os avisos, mais altos, empurrariam os botões do pacote para fora da janela. -->
-      <Style Selector="ScrollViewer#Warnings">
-        <Setter Property="MaxHeight" Value="76" />
-      </Style>
     </ContainerQuery>
     <Style Selector="StackPanel#PackageActions">
       <Setter Property="Grid.Column" Value="2" />
@@ -60,7 +56,7 @@
     </Style>
   </UserControl.Styles>
   <DockPanel Margin="12,20,20,14">
-    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12" Container.Name="header" Container.Sizing="Width">
+    <Panel DockPanel.Dock="Top" Margin="0,0,0,4" Container.Name="header" Container.Sizing="Width">
       <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
         <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. -->
         <v:HaloTextBlock Classes="title" Text="{Binding Item.Name}" HorizontalAlignment="Left" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="{l:Tr 'Double-click to rename'}" />
@@ -72,25 +68,7 @@
           <Button Content="{l:Tr 'Remove from the list'}" Command="{Binding CloseCommand}" IsVisible="{Binding Item.IsLoose}" ToolTip.Tip="{l:Tr 'This mod isn\'t in the game: it was only opened to view. Its file stays where it is.'}" />
         </WrapPanel>
       </Grid>
-      <SelectableTextBlock Classes="muted small" Text="{Binding Item.FileName}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      <v:RenameView DataContext="{Binding Rename}" />
-      <TextBlock Classes="muted wrap" Text="{Binding Item.Subtitle}" />
-      <TextBlock Classes="wrap" Classes.warn="{Binding Item.HasNoEffect}" Text="{Binding Item.Effect}" IsVisible="{Binding Item.Effect, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      <Expander IsVisible="{Binding HasWarnings}" HorizontalAlignment="Stretch" Margin="0,6,0,0">
-        <Expander.Header>
-          <TextBlock Text="{Binding WarningsHeader}" Foreground="{DynamicResource WarnTextBrush}" />
-        </Expander.Header>
-        <ScrollViewer Name="Warnings">
-          <ItemsControl ItemsSource="{Binding Warnings}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <SelectableTextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,8" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-      </Expander>
-    </StackPanel>
+    </Panel>
 
     <Border DockPanel.Dock="Bottom" Classes="footer" IsVisible="{Binding CanEdit}">
       <StackPanel Spacing="10" Container.Name="package" Container.Sizing="Width">
@@ -110,8 +88,27 @@
       </StackPanel>
     </Border>
 
-    <ScrollViewer>
+    <ScrollViewer Name="Scroll">
       <StackPanel Spacing="10">
+        <!-- Só o nome do mod e os botões ficam parados: o resto, em cima, empurraria os do pacote para fora de uma janela baixa. -->
+        <StackPanel Spacing="4">
+          <SelectableTextBlock Classes="muted small" Text="{Binding Item.FileName}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <v:RenameView DataContext="{Binding Rename}" />
+          <TextBlock Classes="muted wrap" Text="{Binding Item.Subtitle}" />
+          <TextBlock Classes="wrap" Classes.warn="{Binding Item.HasNoEffect}" Text="{Binding Item.Effect}" IsVisible="{Binding Item.Effect, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <Expander IsVisible="{Binding HasWarnings}" HorizontalAlignment="Stretch">
+          <Expander.Header>
+            <TextBlock Text="{Binding WarningsHeader}" Foreground="{DynamicResource WarnTextBrush}" />
+          </Expander.Header>
+          <ItemsControl ItemsSource="{Binding Warnings}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <SelectableTextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,8" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Expander>
         <ContentControl Content="{Binding Item.Merge}" IsVisible="{Binding Item.Merge, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="vm:MergeDescription">
