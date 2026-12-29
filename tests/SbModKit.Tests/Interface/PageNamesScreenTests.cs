@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using SbModKit.App.ViewModels;
 using SbModKit.Core;
@@ -62,7 +63,7 @@ public class PageNamesScreenTests
             Samples.Download("Solto.zip", 4, Samples.Mod("Solto_P", Samples.Skills)),
         ]));
         using var _ = screen;
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadsViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is DownloadsViewModel));
         var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
 
         Assert.Equal([(Colors, "Colors"), (Hair, "KH_v2"), ("Solto", null)], downloads.Items.Select(d => (d.Title, d.FileTitle)));
@@ -96,7 +97,7 @@ public class PageNamesScreenTests
             k.Plan = request => Samples.Plan(request, [], conflict);
         });
         using var _ = screen;
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is SharedViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is SharedViewModel));
         var shared = Assert.IsType<SharedViewModel>(shell.Page);
         var costume = shared.Groups.Single(g => !g.CanMerge);
         Assert.Equal($"{Colors} (Blue_P) × {Hair}", costume.Title);
@@ -157,7 +158,7 @@ public class PageNamesScreenTests
         screen.Save("66-nomes-instalar");
         shell.Dialog.CancelCommand.Execute(null);
 
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         var packages = Assert.IsType<PackagesViewModel>(shell.Page);
         var package = Assert.Single(packages.Packages);
         Assert.Equal($"Junção de {Colors} (Red_P, Blue_P), Eve All-in-One Mod", package.Contents);

@@ -279,7 +279,8 @@ public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : Page
         if (NeedsFolder)
         {
             Show(new DownloadReport("", [], []));
-            return Task.FromResult(true);
+            // Sem downloads para ler, o topo da janela ainda diz quantos mods estão ligados.
+            return refresh ? Shell.RunAsync(Tr("Reading the installed mods…"), cancellation => Kit.ScanAsync(true, cancellation)) : Task.FromResult(true);
         }
         return Shell.RunAsync(Tr("Looking inside the downloaded files…"), async cancellation => Show(await Kit.FindDownloadsAsync(refresh, cancellation)));
     }

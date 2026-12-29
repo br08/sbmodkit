@@ -8,7 +8,12 @@
 
   <!-- As cores. -->
   <SolidColorBrush x:Key="WindowBrush" Color="#04070B" />
-  <SolidColorBrush x:Key="SideBrush" Color="#66000000" />
+  <!-- O rodapé fica sempre em cima da borda do planeta, e as teclas dele são para ler. -->
+  <LinearGradientBrush x:Key="FootBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#66020509" />
+    <GradientStop Offset="0.4" Color="#B3020509" />
+    <GradientStop Offset="1" Color="#B3020509" />
+  </LinearGradientBrush>
   <!-- Os cartões deixam ver o fundo, mas o escurecem: rolando, um texto pode parar em cima da borda clara do planeta. -->
   <LinearGradientBrush x:Key="CardBrush" StartPoint="0%,0%" EndPoint="0%,100%">
     <GradientStop Offset="0" Color="#99282D32" />
@@ -31,12 +36,25 @@
   <SolidColorBrush x:Key="OffTextBrush" Color="#98A2AA" />
   <SolidColorBrush x:Key="HighlightBrush" Color="#F39A3F" />
   <SolidColorBrush x:Key="HaloBrush" Color="#4AA3FF" />
+  <!-- O ponto na aba que pede atenção, e a barrinha dos mods ligados. -->
+  <SolidColorBrush x:Key="DotBrush" Color="#FF7A45" />
+  <SolidColorBrush x:Key="CountBrush" Color="#D5DCE0" />
+  <SolidColorBrush x:Key="CountRestBrush" Color="#56606A" />
+  <!-- O desenho de uma tecla. -->
+  <SolidColorBrush x:Key="KeyBrush" Color="#EEF2F4" />
+  <SolidColorBrush x:Key="KeyTextBrush" Color="#12161A" />
+  <!-- O que se clica sem parecer um botão, com o mouse em cima e apertado. Mais claro, o cinza e o laranja de dentro não dariam para ler. -->
+  <SolidColorBrush x:Key="PlainOverBrush" Color="#14FFFFFF" />
+  <SolidColorBrush x:Key="PlainPressedBrush" Color="#1FFFFFFF" />
+  <!-- Os botões da barra de título. O de fechar fica vermelho com o mouse em cima, como no Windows. -->
+  <SolidColorBrush x:Key="WindowIconBrush" Color="#A3ADB4" />
+  <SolidColorBrush x:Key="CloseOverBrush" Color="#C42B1C" />
+  <SolidColorBrush x:Key="ClosePressedBrush" Color="#A32518" />
   <SolidColorBrush x:Key="MarkedBrush" Color="#292D78DC" />
   <SolidColorBrush x:Key="SelectedBrush" Color="#FFFFFF" />
   <SolidColorBrush x:Key="SelectedTextBrush" Color="#1D2226" />
   <SolidColorBrush x:Key="SelectedMutedBrush" Color="#4C565D" />
   <SolidColorBrush x:Key="SelectedWarnTextBrush" Color="#8F4A08" />
-  <SolidColorBrush x:Key="SelectedPageBrush" Color="#1FFFFFFF" />
   <SolidColorBrush x:Key="TagTextBrush" Color="#BCD9F7" />
   <SolidColorBrush x:Key="TagLineBrush" Color="#666EAFF5" />
   <SolidColorBrush x:Key="WarnTagTextBrush" Color="#FFC48C" />

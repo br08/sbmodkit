@@ -44,6 +44,7 @@ internal class FakeKit : IModKit
     public virtual Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation)
     {
         DownloadScans.Add(refresh);
+        CountReread(refresh);
         return Task.FromResult(new DownloadReport(DownloadsFolder!, DownloadReport.Compare(Downloads, Samples.Inventory([.. Mods])), [.. Ignored]));
     }
 
@@ -134,6 +135,14 @@ internal class FakeKit : IModKit
 
     public int Scans { get; private set; }
 
+    /// <summary>Quantas leituras foram pedidas com a pasta do jogo lida de novo.</summary>
+    public int Rereads { get; private set; }
+
+    /// <summary>Quantas vezes os perfis foram lidos. Cada leitura planeja uma troca para cada um.</summary>
+    public int ProfileReads { get; protected set; }
+
+    protected void CountReread(bool refresh) => Rereads += refresh ? 1 : 0;
+
     public RebasePlan? Rebase { get; set; }
 
     public ModPackage? Loose { get; set; }
@@ -144,6 +153,7 @@ internal class FakeKit : IModKit
     public virtual async Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation)
     {
         Scans++;
+        CountReread(refresh);
         if (Gate is not null) await Gate.Task.WaitAsync(cancellation);
         return new Inventory(new GameLayout("/jogo"), Samples.Build, [.. Mods], [.. Warnings]);
     }
@@ -315,9 +325,14 @@ internal class FakeKit : IModKit
     }
 
     /// <summary>O que a tela de perfis mostra; as operações sobre eles ficam no <see cref="DiskKit"/>.</summary>
-    public ProfileOverview Profiles { get; set; } = new([], 0, null, [], null);
+    public ProfileOverview Profiles => new([], Mods.Count(m => m.IsMergeable && m.Enabled), null, [], null) { ModsTotal = Mods.Count(m => m.IsMergeable) };
 
-    public virtual Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation) => Task.FromResult(Profiles);
+    public virtual Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation)
+    {
+        CountReread(refresh);
+        ProfileReads++;
+        return Task.FromResult(Profiles);
+    }
 
     public virtual string? FindProfileName(string name) => Profiles.Profiles.FirstOrDefault(p => p.Profile.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase))?.Profile.Name;
 
@@ -390,7 +405,10 @@ internal sealed class FakePlatform(Func<string?, IModKit> open) : IPlatform
 
     public bool IsGameRunning { get; set; }
 
-    public Task<bool> IsGameRunningAsync() => Task.FromResult(IsGameRunning);
+    /// <summary>A resposta que ainda não chegou; nula para responder na hora.</summary>
+    public Task<bool>? Running { get; set; }
+
+    public Task<bool> IsGameRunningAsync() => Running ?? Task.FromResult(IsGameRunning);
 
     public void SaveGameFolder(string folder) => Saved.Add(folder);
 

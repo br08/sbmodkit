@@ -99,4 +99,13 @@ public interface IShell
 
     /// <summary>Os arquivos da pasta de saída ou da pasta do jogo mudaram.</summary>
     void Refresh();
+
+    /// <summary>Um perfil foi guardado, mudou de nome ou foi apagado. A tela deles e o topo da janela são lidos de novo quando for a hora.</summary>
+    void ProfilesChanged();
+
+    /// <summary>Uma tela acabou de ser lida. O topo da janela, que fala dos mods e dos perfis, é lido também, se algo mudou desde a última vez.</summary>
+    /// <param name="isRead">Falso se a leitura falhou ou foi cancelada.</param>
+    /// <param name="isAgain">A pasta do jogo foi lida de novo, e pode estar diferente.</param>
+    /// <param name="profiles">Os perfis, se a tela já os leu.</param>
+    Task PageReadAsync(bool isRead, bool isAgain, ProfileOverview? profiles);
 }

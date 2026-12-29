@@ -10,6 +10,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using SbModKit.App.Services;
 using SbModKit.App.ViewModels;
@@ -404,23 +405,26 @@ public sealed partial class LanguageScreenTests : AllScreens
         Assert.Null(Shell.Notice);
     }
 
-    /// <summary>Cada idioma na largura em que a janela abre e na menor que ela aceita.</summary>
-    public static TheoryData<string, int> Widths => new(LanguageCollection.All.All.SelectMany(l => new[] { (l.Code, 1280), (l.Code, 960) }));
+    /// <summary>Cada idioma no tamanho em que a janela abre e no menor que ela aceita.</summary>
+    public static TheoryData<string, int, int> Sizes => new(LanguageCollection.All.All.SelectMany(l => new[] { (l.Code, 1280, 820), (l.Code, 960, 600) }));
 
     /// <summary>Um texto que cabe num idioma pode não caber em outro. O que pode terminar em reticências diz isso no layout.</summary>
     [AvaloniaTheory(Timeout = 120000)]
-    [MemberData(nameof(Widths))]
-    public async Task Nenhum_texto_sai_cortado(string code, int width)
+    [MemberData(nameof(Sizes))]
+    public async Task Nenhum_texto_sai_cortado(string code, int width, int height)
     {
         File.WriteAllText(SettingsFile, $$"""{ "language": "{{code}}" }""");
-        await OpenAsync(LanguageCollection.All, open: _ => throw new WorkspaceException(Texts.Tr("Couldn't find Stellar Blade. Give its folder with --game or in the SBMODKIT_GAME variable.")), width: width);
+        await OpenAsync(LanguageCollection.All, open: _ => throw new WorkspaceException(Texts.Tr("Couldn't find Stellar Blade. Give its folder with --game or in the SBMODKIT_GAME variable.")), width: width, height: height);
         Assert.Equal(code, Language.Current.Code);
         Assert.NotNull(Shell.StartError);
         Assert.Empty(Screen.All<TextBlock>(IsCut).Select(TextOf));
         Screen.Dispose();
 
         await FillAsync();
-        await OpenAsync(LanguageCollection.All, width: width);
+        await OpenAsync(LanguageCollection.All, width: width, height: height);
+        Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
+        await Screen.WaitAsync();
+        Screen.Save($"92-um-mod-{code}-{width}");
         await VisitAllAsync(() => Screen.All<TextBlock>(IsCut).Select(TextOf));
     }
 
@@ -476,13 +480,29 @@ public sealed partial class LanguageScreenTests : AllScreens
     {
         if (block.TextTrimming != TextTrimming.None) return false;
         var text = block.TextLayout;
-        return text.Width > block.Bounds.Width + 1 || text.Height > block.Bounds.Height + 1
+        return text.Width > block.Bounds.Width + 1 || text.Height > block.Bounds.Height + 1 || LettersLeave(block)
             || text.TextLines.Skip(1).Any(line => BreaksWord(TextOf(block), line.FirstTextSourceIndex))
             || block.GetVisualAncestors().OfType<Control>().TakeWhile(p => p is not ScrollContentPresenter { CanHorizontallyScroll: true })
                 .Any(p => block.TranslatePoint(new Point(text.Width, 0), p)?.X > p.Bounds.Width + 1)
             // Para baixo, o que está numa área com rolagem não conta.
             || block.GetVisualAncestors().OfType<Control>().TakeWhile(p => p is not ScrollContentPresenter)
                 .Any(p => block.TranslatePoint(new Point(0, text.Height), p)?.Y > p.Bounds.Height + 1);
+    }
+
+    /// <summary>Numa linha mais baixa que a letra, o que se desenha passa do lugar do texto, que o corta.</summary>
+    private static bool LettersLeave(TextBlock block)
+    {
+        var top = block.Padding.Top;
+        foreach (var line in block.TextLayout.TextLines)
+        {
+            foreach (var run in line.TextRuns.OfType<ShapedTextRun>().Where(r => !string.IsNullOrWhiteSpace(r.Text.ToString())))
+            {
+                var ink = run.GlyphRun.InkBounds.Translate(new Vector(0, top + line.Baseline - run.GlyphRun.BaselineOrigin.Y));
+                if (ink.Top < -1 || ink.Bottom > block.Bounds.Height + 1) return true;
+            }
+            top += line.Height;
+        }
+        return false;
     }
 
     /// <summary>Um código do jogo ou um caminho não conta: sem espaços, ele às vezes só cabe quebrado.</summary>
@@ -517,10 +537,10 @@ public sealed partial class LanguageScreenTests : AllScreens
     private static partial Regex AccentRegex();
 
     /// <summary>
-    /// Uma palavra com barra, ponto, sublinhado ou til, ou com maiúscula no meio, como <c>EffectTable</c> e <c>SBShow</c>, e os
-    /// campos das linhas dos testes.
+    /// Uma palavra com barra, ponto, sublinhado ou til, ou com maiúscula no meio, como <c>EffectTable</c> e <c>SBShow</c>, os
+    /// campos das linhas dos testes e o que está escrito na tecla Esc, igual em qualquer teclado.
     /// </summary>
-    [GeneratedRegex(@"\S*([/\\_~=]|\.\w|[a-z][A-Z]|[A-Z]{2}[a-z])\S*|\b(Alias|Valor)\b")]
+    [GeneratedRegex(@"\S*([/\\_~=]|\.\w|[a-z][A-Z]|[A-Z]{2}[a-z])\S*|\b(Alias|Valor|Esc)\b")]
     private static partial Regex DataRegex();
 
     [GeneratedRegex(@"\p{Ll}{2,}")]

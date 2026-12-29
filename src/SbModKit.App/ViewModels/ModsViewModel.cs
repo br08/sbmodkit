@@ -46,7 +46,17 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
 
     /// <summary>O mod aberto. Continua na tela quando um filtro o tira da lista, para não perder o que foi desligado nele.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Shortcuts))]
     public partial ModDetailViewModel? Detail { get; set; }
+
+    public override IReadOnlyList<Shortcut> Shortcuts => Detail is null ? base.Shortcuts : [new("F2", Tr("Rename"), RenameCommand), .. base.Shortcuts];
+
+    /// <summary>Abre o campo do nome do mod aberto. Com ele já aberto, o que foi digitado continua.</summary>
+    [RelayCommand]
+    private void Rename()
+    {
+        if (Detail is { Rename: { IsOpen: false } rename }) rename.StartCommand.Execute(null);
+    }
 
     [ObservableProperty]
     public partial string Summary { get; set; } = "";

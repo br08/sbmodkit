@@ -41,7 +41,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
 
     /// <summary>
     /// A borda do planeta fica embaixo e à direita, em qualquer tamanho da janela. A rolagem não muda um texto de coluna, e os destes
-    /// pontos da esquerda, onde estão o menu e as listas, nunca chegam a ela. Nem os do alto das telas, que não rolam.
+    /// pontos da esquerda, onde estão as listas, nunca chegam a ela. Nem os do alto, com as abas e o começo das telas, que não rolam.
     /// </summary>
     private const int LeftWidth = 600, HeaderHeight = 400;
 
@@ -94,7 +94,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
 
         await VisitAllAsync(() =>
         {
-            var (count, problems) = Contrast.Measure(TopLayer());
+            var (count, problems) = Contrast.Measure([TopLayer(), TitleBar]);
             seen += count;
             return problems;
         });
@@ -123,18 +123,19 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
             SetHeight(820 + Hidden());
             Assert.True(Hidden() < 1, $"Ainda há {Hidden()} pontos para rolar.");
 
-            var layer = TopLayer();
+            Visual[] parts = [TopLayer(), TitleBar];
             Paint(Screen.Window, anywhere);
-            var (count, problems) = Contrast.Measure(layer, c => !StaysAway(c));
+            var (count, problems) = Contrast.Measure(parts, c => !StaysAway(c));
             Paint(Screen.Window, awayFromEdge);
-            var (countAway, problemsAway) = Contrast.Measure(layer, StaysAway);
+            var (countAway, problemsAway) = Contrast.Measure(parts, StaysAway);
             seen += count + countAway;
             return problems.Concat(problemsAway);
         });
 
         Assert.True(seen > 1000, $"Só {seen} textos, ícones e contornos foram medidos.");
 
-        double Hidden() => Math.Ceiling(Screen.All<ScrollViewer>().Max(s => Math.Max(0, s.Extent.Height - s.Viewport.Height)));
+        // Sem a pasta dos downloads, a tela não tem nada que role.
+        double Hidden() => Math.Ceiling(Screen.All<ScrollViewer>().Select(s => s.Extent.Height - s.Viewport.Height).Append(0).Max());
 
         void SetHeight(double height)
         {
@@ -197,8 +198,8 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         window.Close();
 
         // Com o pedaço mais claro da imagem atrás. O que rola fica num cartão, menos estas peças e alguns textos, como o de uma lista
-        // vazia. As abas e o menu nunca chegam lá. O que fica solto é bloqueado com a janela inteira, atrás de uma confirmação, ou longe
-        // da borda, à esquerda ou no alto: por isso, bloqueado, ele só é medido com a imagem.
+        // vazia. O alto da janela, com as abas, a contagem e a barra de título, nunca chega lá. O que fica solto é bloqueado com a janela
+        // inteira, atrás de uma confirmação, ou longe da borda, à esquerda ou no alto: por isso, bloqueado, ele só é medido com a imagem.
         var loose = new StackPanel
         {
             Spacing = 10,
@@ -210,7 +211,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         };
         window = Show(new StackPanel { Children = { new Border { Classes = { "card" }, Child = Pieces() }, loose } });
         Paint(window, Lightest.Value.Anywhere);
-        var (seenOnEdge, onEdge) = Contrast.Measure(window, c => !c.GetVisualAncestors().OfType<Control>().Any(a => a is TabStrip || a.Classes.Contains("nav") || (a == loose && marks.Contains(":disabled"))));
+        var (seenOnEdge, onEdge) = Contrast.Measure(window, c => !c.GetVisualAncestors().OfType<Control>().Any(a => a is TabStrip || a.Classes.Contains("status") || a.Classes.Contains("window") || (a == loose && marks.Contains(":disabled"))));
         window.Close();
 
         Assert.True(seen > 40 && seenOnEdge > 40, $"Só {seen} e {seenOnEdge} textos, ícones e contornos foram medidos.");
@@ -719,8 +720,10 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
     [GeneratedRegex(@"\bColor\.(From|Parse|TryParse)\w*|\b(Colors|Brushes)\.(?!Transparent\b)\w+|""#[0-9A-Fa-f]{3,8}""|\bnew FontFamily\(|\bFontFamily\.Parse")]
     private static partial Regex ColorInCode();
 
-    /// <summary>O painel de cima. O que uma confirmação cobre não é para ler.</summary>
-    private Visual TopLayer() => Screen.Find<ShellView>().GetVisualChildren().Single().GetVisualChildren().Single().GetVisualChildren().Last(l => l.IsVisible);
+    /// <summary>O painel de cima. O que uma confirmação cobre não é para ler, menos a barra de título, que fica por cima dela.</summary>
+    private Visual TopLayer() => Screen.Find<Panel>(p => p.Name == "Layers").GetVisualChildren().Last(l => l.IsVisible);
+
+    private Visual TitleBar => Screen.Find<TitleBar>();
 
     /// <summary>Põe uma cor só no lugar da imagem de fundo.</summary>
     private static void Paint(TopLevel window, Color color)
@@ -736,7 +739,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
     /// <summary>Cada tipo de controle e de texto que as telas usam, com as classes delas.</summary>
     private static StackPanel Pieces()
     {
-        var (icon, arrow) = ((Geometry)Application.Current!.FindResource("ReloadIcon")!, (Geometry)Application.Current!.FindResource("ChevronIcon")!);
+        var (icon, arrow, dot, close) = (Icon("ReloadIcon"), Icon("ChevronIcon"), Icon("DotIcon"), Icon("CloseWindowIcon"));
         return new StackPanel
         {
             Margin = new Thickness(24),
@@ -749,7 +752,10 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
                 Row(new CheckBox { Content = "Marcada", IsChecked = true }, new CheckBox { Content = "Desmarcada" }, new RadioButton { Content = "Escolhida", IsChecked = true }, new RadioButton { Content = "Outra" }),
                 Row(new TextBox { Text = "00_Merged_P", Width = 200 }, new TextBox { PlaceholderText = "Buscar", Width = 200 }, new ComboBox { ItemsSource = new[] { "Todos" }, SelectedIndex = 0, Width = 160 }),
                 Row(new TabStrip { Classes = { "lists" }, ItemsSource = new[] { "Mods 144", "Logical Mods 2" }, SelectedIndex = 0 }),
-                new ListBox { Classes = { "nav" }, ItemsSource = new[] { new TextBlock { Text = "Mods" }, new TextBlock { Text = "Downloads" } }, SelectedIndex = 0 },
+                Row(new TabStrip { Classes = { "pages" }, ItemsSource = new[] { Row(new TextBlock { Text = "Mods" }), Row(new TextBlock { Text = "Pacotes" }, new PathIcon { Data = dot, Classes = { "dot" } }) }, SelectedIndex = 0 }),
+                Row(new Button { Classes = { "key" }, Content = Row(new Border { Classes = { "key" }, Child = new TextBlock { Text = "F5" } }, new TextBlock { Text = "Ler de novo" }) },
+                    new Button { Classes = { "status" }, Content = Row(new TextBlock { Text = "88", Classes = { "count" } }, new TextBlock { Text = "de 144 ligados", Classes = { "muted", "small" } }) }),
+                Row(new Button { Classes = { "window" }, Content = new Avalonia.Controls.Shapes.Path { Data = close } }, new Button { Classes = { "window", "close" }, Content = new Avalonia.Controls.Shapes.Path { Data = close } }),
                 new ListBox { Classes = { "mods" }, ItemsSource = new[] { Item(), Item() }, SelectedIndex = 0 },
                 new Expander { Header = "Ver cada arquivo", IsExpanded = true, Content = new TextBlock { Text = "SB/Content/Paks" } },
                 new Border { Classes = { "card" }, Child = Item() },
@@ -758,6 +764,8 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
                 new ContentControl { Classes = { "notice", "error" }, Content = new SelectableTextBlock { Text = "O Stellar Blade está aberto." } },
             },
         };
+
+        static Geometry Icon(string name) => (Geometry)Application.Current!.FindResource(name)!;
 
         static StackPanel Row(params Control[] controls)
         {

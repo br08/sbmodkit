@@ -31,7 +31,7 @@ public sealed class AppearanceTests : AllScreens
     {
         await StartAsync();
         if (where == "quando o jogo não abre") Shell.StartError = "MOTIVO";
-        var points = Enumerable.Range(0, 11).SelectMany(x => Enumerable.Range(0, 11).Select(y => new Point(950 + (x * 30), 480 + (y * 30)))).ToList();
+        var points = Enumerable.Range(0, 11).SelectMany(x => Enumerable.Range(0, 11).Select(y => new Point(950 + (x * 30), 480 + (y * 28)))).ToList();
         Screen.Pump();
         var drawn = Contrast.ColorsAt(Screen.Window, points);
         var alone = new MainWindow { Width = 1280, Height = 820, Content = new Image { Source = new Bitmap(AssetLoader.Open(new Uri("avares://SbModKit/Assets/Background.webp"))), Stretch = Stretch.UniformToFill } };
@@ -39,7 +39,7 @@ public sealed class AppearanceTests : AllScreens
         var image = Contrast.ColorsAt(alone, points);
         alone.Close();
 
-        // A borda do planeta passa por aqui: uma cor só não seria a imagem.
+        // A borda do planeta passa por aqui, logo acima do rodapé: uma cor só não seria a imagem.
         Assert.True(image.Max(Contrast.Luminance) > 10 * image.Min(Contrast.Luminance), "A imagem é quase toda igual neste pedaço.");
         var (here, there) = drawn.Zip(image).MaxBy(pair => Distance(pair.First, pair.Second));
         Assert.True(Distance(here, there) <= 3, $"Num ponto está {here}, e na imagem, {there}.");
@@ -59,8 +59,8 @@ public sealed class AppearanceTests : AllScreens
         {
             if (TitleNow() is not { } title) return [];
             seen.Add(title);
-            // O menu também tem o nome de cada tela.
-            var text = Screen.All<TextBlock>(t => t.Text == title && t.FindAncestorOfType<ListBox>() is null).Last();
+            // As abas também têm o nome de cada tela.
+            var text = Screen.All<TextBlock>(t => t.Text == title && t.FindAncestorOfType<TabStrip>() is null).Last();
             var (inked, farthest) = Contrast.MixOf(text, Orange);
             return inked < 20 ? [$"o título \"{title}\" não é laranja"] : farthest > 4 ? [$"o título \"{title}\" tem um ponto a {farthest} da mistura do laranja com o fundo"] : [];
         });
@@ -137,7 +137,7 @@ public sealed class AppearanceTests : AllScreens
 
     /// <summary>As marcas das escolhas que não têm halo: o mesmo lugar é olhado no que está escolhido e num vizinho dele.</summary>
     [AvaloniaTheory(Timeout = 60000)]
-    [InlineData("a tela aberta, no menu")]
+    [InlineData("a tela aberta, no topo")]
     [InlineData("a aba")]
     [InlineData("a opção")]
     [InlineData("o item de uma lista que abre")]
@@ -156,8 +156,8 @@ public sealed class AppearanceTests : AllScreens
 
         var (chosen, other) = what switch
         {
-            "a tela aberta, no menu" => Pick<ListBoxItem>(i => i.DataContext is PageViewModel, i => i.IsSelected),
-            "a aba" => Pick<TabStripItem>(_ => true, i => i.IsSelected),
+            "a tela aberta, no topo" => Pick<TabStripItem>(IsPage, i => i.IsSelected),
+            "a aba" => Pick<TabStripItem>(i => !IsPage(i), i => i.IsSelected),
             "a opção" => Pick<RadioButton>(_ => true, r => r.IsChecked == true),
             _ => Pick<ComboBoxItem>(_ => true, i => i.IsSelected),
         };
@@ -182,29 +182,36 @@ public sealed class AppearanceTests : AllScreens
 
         Rect MarkOf(Control control) => control switch
         {
-            // O traço de baixo, o miolo do ponto, o lado do item em que não há nada escrito e o traço à esquerda.
-            TabStripItem => AreaOf(control) is var area ? new Rect(area.X + 2, area.Bottom - 4, area.Width - 4, 2) : default,
+            // O traço de baixo, da largura do nome, o miolo do ponto e o lado do item em que não há nada escrito.
+            TabStripItem tab => AreaOf(tab).Deflate(new Thickness(tab.Padding.Left, 0, tab.Padding.Right, 0)) is var area ? new Rect(area.X + 2, area.Bottom - 4, area.Width - 4, 2) : default,
             RadioButton => AreaOf(control.GetVisualDescendants().OfType<Ellipse>().First()).Center is var center ? new Rect(center.X - 2, center.Y - 2, 4, 4) : default,
-            ComboBoxItem => AreaOf(control) is var area ? new Rect(area.Right - 12, area.Y + 4, 8, area.Height - 8) : default,
-            _ => AreaOf(control) is var area ? new Rect(area.X, area.Y + 2, 2, area.Height - 4) : default,
+            _ => AreaOf(control) is var area ? new Rect(area.Right - 12, area.Y + 4, 8, area.Height - 8) : default,
         };
     }
 
-    /// <summary>Cinza: cada canal anda a mesma parte do caminho até o branco. Translúcido: é uma parte pequena, e o espaço continua atrás.</summary>
+    private static bool IsPage(TabStripItem tab) => tab.FindAncestorOfType<TabStrip>()!.Classes.Contains("pages");
+
+    /// <summary>Além do traço, a tela aberta tem o nome em branco, e as outras, em cinza. O ponto e a contagem são o que há de laranja no topo.</summary>
     [AvaloniaFact(Timeout = 60000)]
-    public async Task A_tela_aberta_fica_no_menu_num_cinza_translucido()
+    public async Task O_topo_tem_a_tela_aberta_em_branco_e_a_atencao_em_laranja()
     {
         await StartAsync();
-        var item = Screen.Find<ListBoxItem>(i => i.DataContext == Mods);
-        var points = AreaOf(item) is var area ? PointsIn(new Rect(area.Right - 10, area.Y + 4, 8, area.Height - 8)) : [];
-        var open = Contrast.ColorsAt(Screen.Window, points);
-        await ShowAsync(Merge);
-        var closed = Contrast.ColorsAt(Screen.Window, points);
+        foreach (var page in new[] { Mods, Shell.Pages[^2] })
+        {
+            await ShowAsync(page);
+            var tabs = Screen.All<TabStripItem>(IsPage).ToList();
+            Assert.Equal(6, tabs.Count);
+            Assert.All(tabs, tab =>
+            {
+                var name = tab.GetVisualDescendants().OfType<TextBlock>().Single();
+                Assert.Equal(Screen.ColorOf(tab.DataContext == page ? "StrongTextBrush" : "TabTextBrush"), Assert.Single(Screen.Drawn(name)).Color);
+            });
+        }
 
-        var parts = open.Zip(closed).SelectMany(pair => new[] { Part(pair.First.R, pair.Second.R), Part(pair.First.G, pair.Second.G), Part(pair.First.B, pair.Second.B) }).ToList();
-        Assert.True(parts.Min() > 0.08 && parts.Max() < 0.25 && parts.Max() - parts.Min() < 0.02, $"Os canais andam de {parts.Min():0%} a {parts.Max():0%}: de {closed[0]} a {open[0]}.");
-
-        static double Part(byte with, byte without) => (with - without) / (255.0 - without);
+        var dot = Screen.Find<PathIcon>(i => i.Classes.Contains("dot"));
+        Assert.IsType<PackagesViewModel>(dot.DataContext);
+        Assert.InRange(HueOf(Contrast.ColorsAt(Screen.Window, [AreaOf(dot).Center]).Single()), 10, 40);
+        Assert.Equal(Orange, Assert.Single(Screen.Drawn(Screen.Find<TextBlock>(t => t.Classes.Contains("count")))).Color);
     }
 
     /// <summary>A cor da caixa é a que ela soma ao que está atrás: o fundo é azulado, e a caixa, translúcida.</summary>

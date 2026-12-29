@@ -67,7 +67,7 @@ public class DownloadsScreenTests
         // Só quem abre a tela espera pela leitura dos downloads.
         Assert.Empty(kit.DownloadScans);
 
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadsViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is DownloadsViewModel));
         var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
         Assert.Equal([false], kit.DownloadScans);
         Assert.Equal("6 arquivos em /baixados; 1 não instalado; 1 que não deu para ler", downloads.Summary);
@@ -78,6 +78,9 @@ public class DownloadsScreenTests
         Assert.True(blue.IsOpen);
         screen.Save("10-downloads");
 
+        // O último da lista só é desenhado depois de rolar até ele.
+        screen.Find<ListBox>(l => l.DataContext == downloads).ScrollIntoView(downloads.Items.Single(i => i.Title == "Cortado"));
+        screen.Pump();
         screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadItem { Title: "Cortado" }));
         screen.Save("10b-downloads-que-nao-deu-para-ler");
         screen.AssertNoBindingErrors();
@@ -100,7 +103,7 @@ public class DownloadsScreenTests
         using var screen = new Screen(shell);
         await shell.StartAsync();
         screen.Pump();
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadsViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is DownloadsViewModel));
         var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
 
         Assert.Equal([("UltraViolence-2.1.1", true), ("CharacterLightControl", false)], downloads.Items.Select(d => (d.Title, d.HasSharedKeys)));
@@ -243,7 +246,7 @@ public class DownloadsScreenTests
         using var screen = new Screen(shell);
         await shell.StartAsync();
         screen.Pump();
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadsViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is DownloadsViewModel));
         var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
         Assert.True(downloads.NeedsFolder);
         Assert.Empty(kit.DownloadScans);

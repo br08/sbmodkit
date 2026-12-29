@@ -174,7 +174,7 @@ internal sealed class DiskKit : FakeKit, IDisposable
         return Task.CompletedTask;
     }
 
-    public override Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) => Task.FromResult(_installer.Records());
+    public override Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<(string Path, InstallRecord Record)>>([.. _installer.Records(), .. Installations]);
 
     public override Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation) =>
         Task.FromResult(_installer.PlanRollback(record, deletePackage, backupFolder));
@@ -182,7 +182,17 @@ internal sealed class DiskKit : FakeKit, IDisposable
     public override Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed) =>
         Task.FromResult(_installer.Rollback(record, confirmed.Code, confirmed.PackageFiles.Count > 0, confirmed.BackupFolder));
 
-    public override Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation) => _profiles.ViewAsync(refresh, cancellation);
+    /// <summary>O que foi interrompido no meio, sem que nada disso esteja no disco; nulo se nada.</summary>
+    public string? Interruption { get; set; }
+
+    public override async Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation)
+    {
+        CountReread(refresh);
+        ProfileReads++;
+        var view = await _profiles.ViewAsync(refresh, cancellation);
+        // Como o workspace: nada se compara com os perfis antes de desfazer o que parou.
+        return Interruption is null ? view : view with { Interruption = Interruption, Profiles = [.. view.Profiles.Select(p => new ProfileState(p.Profile, Plan: null))] };
+    }
 
     public override string? FindProfileName(string name) => _profiles.FindName(name);
 

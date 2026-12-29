@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -178,7 +179,7 @@ public sealed class RenameScreenTests : IDisposable
         _kit.Packages.Add(Package(File, isInstalled: true, "EAIO_P"));
         _kit.Installations.Add(("/r/1", new InstallRecord { Package = File, StartedAt = DateTimeOffset.UnixEpoch, Steps = [], Disabled = [] }));
         await OpenAsync();
-        Screen.Click(Screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        Screen.Click(Screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
 
         // Dois cliques no cartão levam à tela Mods, esteja o pacote instalado ou não, e lá mais dois, no nome, o renomeiam.
         foreach (var (file, name) in ((string, string)[])[("ZZ_Solto_P", "Combate e trajes"), (File, "Tudo junto")])
@@ -189,7 +190,7 @@ public sealed class RenameScreenTests : IDisposable
             Screen.Save($"72-renomear-pacote-{file}");
             Screen.Window.KeyTextInput(name);
             Screen.Click(Screen.Button("Guardar o nome"));
-            Screen.Click(Screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+            Screen.Click(Screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         }
 
         Assert.Equal([("Combate e trajes", "ZZ_Solto_P"), ("Tudo junto", File)], Packages.Packages.Select(p => (p.Name, p.FileName)));

@@ -27,12 +27,15 @@ internal static class Contrast
     /// <summary>O lado do quadrado em que o fundo é medido. Uma estrela de um ponto não esconde uma letra; uma faixa clara, sim.</summary>
     private const int Block = 8;
 
-    /// <summary>O que fica abaixo do mínimo dentro de <paramref name="root"/>, com o texto, a medida e as cores.</summary>
+    /// <inheritdoc cref="Measure(IReadOnlyList{Visual}, Func{Control, bool}?)" />
+    public static (int Seen, IReadOnlyList<string> Problems) Measure(Visual root, Func<Control, bool>? where = null) => Measure([root], where);
+
+    /// <summary>O que fica abaixo do mínimo dentro destas partes de uma janela, com o texto, a medida e as cores.</summary>
     /// <param name="where">Só isto é medido; nulo para tudo.</param>
-    public static (int Seen, IReadOnlyList<string> Problems) Measure(Visual root, Func<Control, bool>? where = null)
+    public static (int Seen, IReadOnlyList<string> Problems) Measure(IReadOnlyList<Visual> roots, Func<Control, bool>? where = null)
     {
-        var window = TopLevel.GetTopLevel(root)!;
-        var visible = root.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
+        var window = TopLevel.GetTopLevel(roots[0])!;
+        var visible = roots.SelectMany(r => r.GetVisualDescendants()).OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
         var measured = visible.Where(c => where?.Invoke(c) ?? true).ToList();
         var inks = measured.SelectMany(c => InksOf(c, window)).ToList();
         var outlined = measured.Where(HasOutline).Select(c => (Control: c, Area: AreaOf(c, window, c.Bounds.Size))).Where(o => o.Area.Height > 0).ToList();

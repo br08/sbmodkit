@@ -108,7 +108,7 @@ public class ScreenTests
         screen.Save("6-instalar");
 
         // Com a confirmação aberta, o menu atrás não responde.
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         Assert.IsType<ModsViewModel>(shell.Page);
         screen.AssertNoBindingErrors();
     }
@@ -165,14 +165,15 @@ public class ScreenTests
         await shell.StartAsync();
         screen.Pump();
 
-        var tabs = screen.All<TabStripItem>().ToList();
+        var list = screen.Find<TabStrip>(t => t.Classes.Contains("lists"));
+        var tabs = list.GetVisualDescendants().OfType<TabStripItem>().ToList();
         Assert.Equal(["Mods (188)", "Logical Mods (28)", "Scripts e plugins (48)"], tabs.Select(t => t.Content));
         screen.Click(tabs[1]);
         Assert.Equal(28, ((ModsViewModel)shell.Page!).Items.Count);
         screen.Save("1d-mods-abas");
 
         // O que não cabe na linha desce para a de baixo.
-        var width = screen.Find<TabStrip>().Bounds.Width;
+        var width = list.Bounds.Width;
         Assert.True(tabs.All(t => t.Bounds.Y == tabs[0].Bounds.Y) && tabs.Sum(t => t.Bounds.Width) <= width, $"As abas têm {string.Join(" + ", tabs.Select(t => t.Bounds.Width))} de largura, e a lista, {width}.");
         screen.AssertNoBindingErrors();
     }
@@ -238,7 +239,7 @@ public class ScreenTests
     {
         var (screen, shell, _) = await OpenAsync();
         using var _ = screen;
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is SharedViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is SharedViewModel));
         Assert.IsType<SharedViewModel>(shell.Page);
         screen.Save("2-arquivos-em-comum");
 
@@ -253,7 +254,7 @@ public class ScreenTests
     {
         var (screen, shell, kit) = await OpenAsync();
         using var _ = screen;
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is MergeViewModel));
         var merge = Assert.IsType<MergeViewModel>(shell.Page);
         foreach (var candidate in merge.Candidates.Where(c => c.Item.Mod.Id is Aio or Med)) screen.Click(screen.Find<CheckBox>(b => b.DataContext == candidate));
         Assert.Equal(2, merge.Chosen);
@@ -288,7 +289,7 @@ public class ScreenTests
         using var screen = new Screen(shell);
         await shell.StartAsync();
         screen.Pump();
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is MergeViewModel));
         var merge = Assert.IsType<MergeViewModel>(shell.Page);
 
         Assert.Equal(["ligado", "resultado de junção"], TagsOf("Combate do meu jeito"));
@@ -318,7 +319,7 @@ public class ScreenTests
         await shell.StartAsync();
         screen.Pump();
         // A lista de pacotes ficou rolada até o fim.
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         var packages = Assert.IsType<PackagesViewModel>(shell.Page);
         var list = screen.Find<ScrollViewer>(s => s.Name == "Scroller");
         list.ScrollToEnd();
@@ -346,7 +347,7 @@ public class ScreenTests
 
         Assert.Null(shell.Dialog);
         Assert.Same(packages, shell.Page);
-        Assert.Same(packages, screen.Find<ListBox>(l => l.Classes.Contains("nav")).SelectedItem);
+        Assert.Same(packages, screen.Find<TabStrip>(l => l.Classes.Contains("pages")).SelectedItem);
         Assert.Equal(package, packages.Packages[0].Name);
         Assert.Equal(0, list.Offset.Y);
         Assert.StartsWith($"{package} foi instalado.", shell.Notice?.Text);
@@ -395,7 +396,7 @@ public class ScreenTests
     {
         var (screen, shell, kit) = await OpenAsync();
         using var _ = screen;
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         screen.Save("5-pacotes");
 
         screen.Click(screen.Button("Desfazer…"));
@@ -463,7 +464,7 @@ public class ScreenTests
         screen.Save("9-escuro-mods");
         screen.AssertDark();
         kit.Mods.Add(Samples.Mod("Antigo/ZZ_Merged_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge, Enabled = false, EnabledSource = ModPackage.InDisabledFolder });
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is MergeViewModel));
         screen.Save("9-escuro-juntar-escolha");
         screen.AssertDark();
         await shell.MergeAsync([mods.Items[0].Mod, mods.Items[1].Mod]);

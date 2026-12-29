@@ -104,6 +104,8 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
 /// <summary>Os conjuntos de mods guardados, e a troca de um para outro.</summary>
 public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
 {
+    private ProfileOverview? _view;
+
     public override string Title => Tr("Profiles");
 
     public ObservableCollection<ProfileItem> Profiles { get; } = [];
@@ -171,17 +173,19 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
 
     private Task ReadAgainAsync()
     {
-        Invalidate();
+        Shell.ProfilesChanged();
         return ShowAsync();
     }
 
+    protected override ProfileOverview? LastRead => _view;
+
     protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync(Tr("Reading the profiles…"), async cancellation =>
     {
-        var view = await Kit.FindProfilesAsync(refresh, cancellation);
+        var view = _view = await Kit.FindProfilesAsync(refresh, cancellation);
         Profiles.Clear();
         foreach (var state in view.Profiles) Profiles.Add(new ProfileItem(Shell, Kit, state, ReadAgainAsync));
         Problems.Clear();
-        foreach (var problem in new[] { view.Interruption }.OfType<string>().Concat(StillLoaded(view.StillLoaded, Kit.Names)).Concat(view.Unreadable)) Problems.Add(problem);
+        foreach (var problem in ProblemsOf(view, Kit.Names)) Problems.Add(problem);
         IsEmpty = Profiles.Count == 0;
         CurrentText = TextOf(view);
         LastSwitchText = view.LastSwitch is not { } last ? null
@@ -192,6 +196,9 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
         // Um perfil pode ter sido apagado ou mudado de nome desde que o nome foi digitado.
         CheckClash();
     });
+
+    /// <summary>O que a tela diz no alto, e o que põe um ponto na aba dela.</summary>
+    public static IEnumerable<string> ProblemsOf(ProfileOverview view, ModNames names) => new[] { view.Interruption }.OfType<string>().Concat(StillLoaded(view.StillLoaded, names)).Concat(view.Unreadable);
 
     private static string TextOf(ProfileOverview view)
     {

@@ -44,6 +44,7 @@ public abstract class AllScreens : IDisposable
     private protected readonly DiskKit _kit = new();
     private protected Screen? _screen;
     private protected ShellViewModel? _shell;
+    private protected FakePlatform? _platform;
 
     private protected Screen Screen => _screen!;
 
@@ -152,13 +153,14 @@ public abstract class AllScreens : IDisposable
 
     /// <param name="variable">O que há em <c>SBMODKIT_LANGUAGE</c>.</param>
     /// <param name="open">Como o jogo abre; nulo para abrir com os dados do teste.</param>
-    private protected async Task OpenAsync(Languages languages, string? variable = null, Func<string?, IModKit>? open = null, int width = 1280)
+    private protected async Task OpenAsync(Languages languages, string? variable = null, Func<string?, IModKit>? open = null, int width = 1280, int height = 820)
     {
         var setting = LanguageSetting.Load(languages, variable, () => SettingsFile);
         // Como o App.axaml.cs, antes de a janela existir.
         Language.Current = setting.Chosen;
-        _shell = new ShellViewModel(new FakePlatform(open ?? (_ => _kit)) { Languages = setting });
-        _screen = new Screen(_shell, width);
+        _platform = new FakePlatform(open ?? (_ => _kit)) { Languages = setting };
+        _shell = new ShellViewModel(_platform);
+        _screen = new Screen(_shell, width, height);
         await _shell.StartAsync();
         _screen.Pump();
     }

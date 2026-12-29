@@ -37,7 +37,9 @@ public sealed partial class PackageItem : ObservableObject
     }
 
     /// <summary>A cópia mais nova; nula num download, e num pacote de que só sobrou o registro da instalação.</summary>
-    private GeneratedPackage? Latest => _ready is null || _installed?.Manifest.CreatedAt > _ready.Manifest.CreatedAt ? _installed : _ready;
+    private GeneratedPackage? Latest => LatestOf(_ready, _installed);
+
+    internal static GeneratedPackage? LatestOf(GeneratedPackage? ready, GeneratedPackage? installed) => ready is null || installed?.Manifest.CreatedAt > ready.Manifest.CreatedAt ? installed : ready;
 
     private BuildManifest? Manifest => Latest?.Manifest;
 
@@ -253,6 +255,21 @@ public sealed partial class PackagesViewModel(IShell shell, IModKit kit) : PageV
 
     [RelayCommand]
     private Task ChangeFolderAsync() => Shell.ChangeOutputFolderAsync();
+
+    /// <summary>Quantos pacotes a tela diz que é preciso refazer: os que, na cópia mais nova, são de outra versão do jogo.</summary>
+    public static int CountOutdated(IReadOnlyList<GeneratedPackage> packages) => packages.GroupBy(p => p.Manifest.Package, StringComparer.OrdinalIgnoreCase)
+        .Count(g => PackageItem.LatestOf(g.FirstOrDefault(p => !p.IsInstalled), g.FirstOrDefault(p => p.IsInstalled)) is { IsCurrent: false });
+
+    /// <summary>O que põe um ponto na aba da tela; nulo se nada nela pede atenção.</summary>
+    public static string? AttentionOf(int outdated, IEnumerable<InstallRecord> installations)
+    {
+        var text = new[]
+        {
+            outdated == 0 ? null : Plural(outdated, "{0} package was made for an earlier version of the game.", "{0} packages were made for an earlier version of the game."),
+            installations.Any(r => r is { FinishedAt: null, UndoneAt: null }) ? Tr("An installation stopped halfway.") : null,
+        }.OfType<string>().ToList();
+        return text.Count == 0 ? null : string.Join(' ', text);
+    }
 
     protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync(Tr("Reading the packages…"), async cancellation =>
     {

@@ -1,0 +1,19 @@
+<!--
+  A barra de título. O ElementRole diz ao Windows o que cada parte é, e ele cuida do resto: arrastar, dois cliques, encaixar na
+  borda da tela e o menu do botão direito. Para voltar à barra do sistema, tire esta e o ExtendClientAreaToDecorationsHint da MainWindow.
+-->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
+             x:Class="SbModKit.App.Views.TitleBar"
+             Background="Transparent"
+             WindowDecorationProperties.ElementRole="TitleBar">
+  <Grid ColumnDefinitions="*,Auto">
+    <TextBlock Classes="name bar" Text="SBModKit" VerticalAlignment="Center" Margin="40,0,0,0" />
+    <StackPanel Grid.Column="1" Orientation="Horizontal">
+      <Button Name="Minimize" Classes="window" Click="OnMinimize" WindowDecorationProperties.ElementRole="MinimizeButton" AutomationProperties.Name="{l:Tr 'Minimize'}"><Path Data="{StaticResource MinimizeIcon}" /></Button>
+      <Button Name="Maximize" Classes="window" Click="OnMaximize" WindowDecorationProperties.ElementRole="MaximizeButton"><Path Name="MaximizeShape" /></Button>
+      <Button Name="Close" Classes="window close" Click="OnClose" WindowDecorationProperties.ElementRole="CloseButton" AutomationProperties.Name="{l:Tr 'Close##window'}"><Path Data="{StaticResource CloseWindowIcon}" /></Button>
+    </StackPanel>
+  </Grid>
+</UserControl>

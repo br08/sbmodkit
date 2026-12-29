@@ -59,6 +59,10 @@
     <Setter Property="FontSize" Value="17" />
     <Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
   </Style>
+  <Style Selector="TextBlock.name.bar">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
   <Style Selector="TextBlock.name.small">
     <Setter Property="FontSize" Value="10" />
     <Setter Property="LineHeight" Value="16" />
@@ -262,22 +266,6 @@
   <Style Selector="ListBox">
     <Setter Property="Background" Value="Transparent" />
   </Style>
-  <Style Selector="ListBox.nav > ListBoxItem">
-    <Setter Property="Padding" Value="12,9" />
-    <Setter Property="Margin" Value="0,0,0,2" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource TabTextBrush}" />
-    <Setter Property="BorderThickness" Value="2,0,0,0" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-  </Style>
-  <Style Selector="ListBox.nav > ListBoxItem:selected">
-    <Setter Property="BorderBrush" Value="{DynamicResource SelectedBrush}" />
-  </Style>
-  <Style Selector="ListBox.nav > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SelectedPageBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
-  </Style>
-
   <!-- A folga em volta dos itens é a do halo, que sairia cortado na borda da lista. -->
   <Style Selector="ListBox.mods">
     <Setter Property="Padding" Value="11" />
@@ -337,6 +325,106 @@
   </Style>
   <Style Selector="ListBox.mods > ListBoxItem:selected Border.tag.off TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource SelectedOffTagTextBrush}" />
+  </Style>
+
+  <!-- As abas das telas, no topo da janela, e as teclas que passam de uma a outra. -->
+  <Style Selector="TabStrip.pages">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TabStrip.pages > TabStripItem">
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="9,0" />
+    <Setter Property="Margin" Value="6,0" />
+  </Style>
+  <Style Selector="PathIcon.dot">
+    <Setter Property="Width" Value="7" />
+    <Setter Property="Height" Value="7" />
+    <Setter Property="Foreground" Value="{DynamicResource DotBrush}" />
+  </Style>
+  <Style Selector="Border.key">
+    <Setter Property="Background" Value="{DynamicResource KeyBrush}" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="MinWidth" Value="20" />
+    <Setter Property="Padding" Value="6,1,6,2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.key TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KeyTextBrush}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <!-- O que se clica sem parecer um botão: uma tecla do rodapé e a contagem do topo. -->
+  <Style Selector="Button.key, Button.status">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="8,4" />
+  </Style>
+  <Style Selector="Button.key:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.status:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PlainOverBrush}" />
+  </Style>
+  <Style Selector="Button.key:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.status:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PlainPressedBrush}" />
+  </Style>
+  <!-- Quantos mods estão ligados: o número, e a barrinha de traços embaixo de "de 144 ligados". -->
+  <Style Selector="TextBlock.count">
+    <Setter Property="FontFamily" Value="{DynamicResource NumberFont}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="37" />
+    <!-- A linha vai do alto da letra até a base dos números, que não descem dela. A folga de cima, vazia, sai na margem. -->
+    <Setter Property="LineHeight" Value="43" />
+    <Setter Property="Margin" Value="0,-13,0,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource HighlightBrush}" />
+    <Setter Property="v:Smoothing.IsPlain" Value="True" />
+  </Style>
+  <Style Selector="ProgressBar.count">
+    <Setter Property="Width" Value="118" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Height" Value="3" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Template">
+      <ControlTemplate TargetType="ProgressBar">
+        <Panel>
+          <Line StartPoint="0,1.5" EndPoint="118,1.5" Stroke="{DynamicResource CountRestBrush}" StrokeThickness="3" StrokeDashArray="0.6667,0.6667" />
+          <Border Name="PART_Indicator" HorizontalAlignment="Left" ClipToBounds="True">
+            <Line StartPoint="0,1.5" EndPoint="118,1.5" Stroke="{DynamicResource CountBrush}" StrokeThickness="3" StrokeDashArray="0.6667,0.6667" />
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <!-- Os botões da barra de título. No teclado, o Windows já tem Alt+F4 e Alt+Espaço. -->
+  <Style Selector="Button.window">
+    <Setter Property="Width" Value="46" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Focusable" Value="False" />
+  </Style>
+  <Style Selector="Button.window Path">
+    <Setter Property="Stroke" Value="{DynamicResource WindowIconBrush}" />
+    <Setter Property="StrokeThickness" Value="1.1" />
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+  </Style>
+  <Style Selector="Button.window:pointerover Path">
+    <Setter Property="Stroke" Value="{DynamicResource StrongTextBrush}" />
+  </Style>
+  <Style Selector="Button.window.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource CloseOverBrush}" />
+  </Style>
+  <Style Selector="Button.window.close:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ClosePressedBrush}" />
   </Style>
 
   <!-- As abas de uma lista estreita: cada uma com a largura do nome, para caberem numa linha só. -->

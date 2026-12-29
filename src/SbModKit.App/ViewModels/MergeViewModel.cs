@@ -83,7 +83,11 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
 
     /// <summary>Verdadeiro no segundo passo, em que os mods já foram comparados.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Shortcuts))]
     public partial bool IsReviewing { get; set; }
+
+    /// <summary>Na revisão não há o que ler de novo: ela é dos mods como estavam ao serem comparados.</summary>
+    public override IReadOnlyList<Shortcut> Shortcuts => IsReviewing ? [new("Escape", Tr("Choose other mods"), BackCommand)] : base.Shortcuts;
 
     // Passo 1: escolher os mods
 

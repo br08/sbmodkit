@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using SbModKit.App.ViewModels;
 using SbModKit.Core.Domain;
@@ -265,7 +266,7 @@ public sealed class PackagesScreenTests : IDisposable
 
     private TextBlock Card(string name) => Screen.Find<TextBlock>(t => t.DataContext is PackageItem && t.Text == name);
 
-    private void ShowPackages() => Screen.Click(Screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+    private void ShowPackages() => Screen.Click(Screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
 
     private static GeneratedPackage Package(string name, bool isInstalled) =>
         new($"/saida/{name}", Samples.Manifest(name, PackageKind.Merge, Samples.Build, "A_P", "B_P"), IsCurrent: true, IsInstalled: isInstalled);

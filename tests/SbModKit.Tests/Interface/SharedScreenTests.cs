@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using SbModKit.App.ViewModels;
 using SbModKit.Core.Domain;
@@ -50,7 +51,7 @@ public class SharedScreenTests
         Assert.Equal(3, mods.Items.Single(i => i.Mod.Id == Sprint).SharedFiles);
         Assert.Equal(1, mods.Items.Single(i => i.Mod.Id == Hair).SharedFiles);
 
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is SharedViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is SharedViewModel));
         var shared = Assert.IsType<SharedViewModel>(shell.Page);
         Assert.Equal(3, shared.Groups.Count);
 
