@@ -35,6 +35,7 @@ public abstract class AllScreens : IDisposable
 
     protected static readonly Change Suit = Samples.AddRow(Samples.Effects, "BlockShieldRegenWhenShieldZero_PC");
     private static readonly Change UsesSuit = Samples.Set("/Game/Local/Data/CharacterTable", "PLAYER", "PassiveEffect", "NADA", "BlockShieldRegenWhenShieldZero_PC");
+    private static readonly Change Dropped = Samples.Remove(Samples.Skills, "P_Eve_Sword_Execution2_Hit1", "ResultTargetCommonEffect[Alias=SkillDamage_Eve]");
 
     private static readonly KnowledgeBase Knowledge = KnowledgeBase.Load();
 
@@ -112,7 +113,7 @@ public abstract class AllScreens : IDisposable
         _kit.Warnings.Add(new ScanWarning(Alfa, Message.Of("Incomplete trio: the .pak is missing. Without it the game doesn't mount the container.")));
 
         var (added, broken) = Samples.Fix("P_Eve_Sword_Normal_Attack1", 5);
-        _kit.Compare = mod => mod.Id != Alfa ? null : Group(Samples.WithFixes(Samples.Diff(mod, new ChangeGroup { Title = "", Changes = [Execution, Parry, Suit, UsesSuit, added] }).Diff, broken) is var diff
+        _kit.Compare = mod => mod.Id != Alfa ? null : Group(Samples.WithFixes(Samples.Diff(mod, new ChangeGroup { Title = "", Changes = [Execution, Parry, Suit, UsesSuit, Dropped, added] }).Diff, broken) is var diff
             ? diff with { Assets = [.. diff.Assets.Select(a => a with { Warnings = [Message.Of("The mod also changes the order of the game's rows. Edited or merged packages keep the game's order.")] })] }
             : throw new InvalidOperationException());
         _kit.Dependents = (accepted, rejected) => rejected.Contains(Suit) && accepted.Contains(UsesSuit) ? [new Dependent(UsesSuit, "MOTIVO")] : [];

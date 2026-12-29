@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Media.TextFormatting;
 
 namespace SbModKit.App.Views;
 
@@ -21,21 +20,11 @@ public sealed class HaloTextBlock : SelectableTextBlock
 
     protected override void RenderTextLayout(DrawingContext context, Point origin)
     {
-        var top = origin.Y;
-        foreach (var line in TextLayout.TextLines)
+        foreach (var (letters, place) in Letters.Of(TextLayout, origin))
         {
-            var left = origin.X + line.Start;
-            foreach (var run in line.TextRuns.OfType<DrawableTextRun>())
-            {
-                if (run is ShapedTextRun shaped)
-                {
-                    using var _ = context.PushTransform(Matrix.CreateTranslation(left, top + line.Baseline - run.Baseline));
-                    var letters = shaped.GlyphRun.BuildGeometry();
-                    foreach (var pen in Halo) context.DrawGeometry(null, pen, letters);
-                }
-                left += run.Size.Width;
-            }
-            top += line.Height;
+            using var _ = context.PushTransform(place);
+            var outline = letters.BuildGeometry();
+            foreach (var pen in Halo) context.DrawGeometry(null, pen, outline);
         }
         base.RenderTextLayout(context, origin);
     }

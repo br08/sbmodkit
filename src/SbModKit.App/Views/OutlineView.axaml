@@ -3,7 +3,8 @@
              xmlns:vm="using:SbModKit.App.ViewModels"
              xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.OutlineView"
-             x:DataType="vm:OutlineViewModel">
+             x:DataType="vm:OutlineViewModel"
+             ClipToBounds="False">
   <UserControl.Styles>
     <Style Selector="Run.added, Run.removed, Run.value">
       <Setter Property="FontWeight" Value="Bold" />
@@ -31,7 +32,7 @@
         <Grid ColumnDefinitions="20,*" Margin="{Binding Margin}" Background="Transparent" Tapped="OnRowTapped" ToolTip.Tip="{Binding MarkTip}">
           <ToggleButton Classes="chevron" IsChecked="{Binding IsOpen}" IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding Node}"><PathIcon Data="{StaticResource ChevronIcon}" /></ToggleButton>
           <!-- Numa linha só: um espaço entre os trechos apareceria no texto. -->
-          <SelectableTextBlock Grid.Column="1" TextWrapping="Wrap" FontSize="15.5" LineHeight="23"><Run Text="{Binding Added}" Classes="added" /><Run Text="{Binding Removed}" Classes="removed" /><Run Text="{Binding Key}" Classes="key" /><Run Text="{Binding Before}" Classes="quiet" Classes.number="{Binding Node.Before, Converter={x:Static v:Numbers.IsNumber}}" /><Run Text="{Binding Value}" Classes="value" Classes.changed="{Binding IsChange}" Classes.number="{Binding Value, Converter={x:Static v:Numbers.IsNumber}}" /><Run Text="{Binding Note}" Classes="quiet" /></SelectableTextBlock>
+          <v:OutlineTextBlock Grid.Column="1" TextWrapping="Wrap" FontSize="15.5" LineHeight="23"><Run Text="{Binding Added}" Classes="added" /><Run Text="{Binding Removed}" Classes="removed" /><Run Text="{Binding Key}" Classes="key" /><Run Text="{Binding Before}" Classes="quiet" Classes.number="{Binding Node.Before, Converter={x:Static v:Numbers.IsNumber}}" /><Run Text="{Binding Value}" Classes="value" Classes.changed="{Binding IsChange}" Classes.number="{Binding Value, Converter={x:Static v:Numbers.IsNumber}}" /><Run Text="{Binding Note}" Classes="quiet" /></v:OutlineTextBlock>
         </Grid>
       </DataTemplate>
     </ItemsControl.ItemTemplate>

@@ -94,9 +94,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
 
         await VisitAllAsync(() =>
         {
-            // O que uma confirmação cobre não é para ler: vale só o painel de cima.
-            var layers = Screen.Find<ShellView>().GetVisualChildren().Single().GetVisualChildren().Single().GetVisualChildren();
-            var (count, problems) = Contrast.Measure(layers.Last(l => l.IsVisible));
+            var (count, problems) = Contrast.Measure(TopLayer());
             seen += count;
             return problems;
         });
@@ -125,8 +123,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
             SetHeight(820 + Hidden());
             Assert.True(Hidden() < 1, $"Ainda há {Hidden()} pontos para rolar.");
 
-            var layers = Screen.Find<ShellView>().GetVisualChildren().Single().GetVisualChildren().Single().GetVisualChildren();
-            var layer = layers.Last(l => l.IsVisible);
+            var layer = TopLayer();
             Paint(Screen.Window, anywhere);
             var (count, problems) = Contrast.Measure(layer, c => !StaysAway(c));
             Paint(Screen.Window, awayFromEdge);
@@ -153,6 +150,42 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         }
     }
 
+    /// <summary>
+    /// O que se seleciona para copiar: em cada tela, todos os textos de uma vez e, um por um, os campos preenchidos. A cor da seleção é
+    /// opaca, e por isso tanto faz o que há atrás dela.
+    /// </summary>
+    [AvaloniaFact(Timeout = 120000)]
+    public async Task Todo_texto_selecionado_tem_contraste()
+    {
+        File.WriteAllText(SettingsFile, """{ "language": "pt-BR" }""");
+        await FillAsync();
+        await OpenAsync(LanguageCollection.All);
+        Screen.Window.Height = 2000;
+        var highlight = Screen.ColorOf("TextControlSelectionHighlightColor");
+        var fields = new HashSet<(Type? Place, string? Text)>();
+        var (seen, pieces) = (0, new HashSet<string>());
+
+        await VisitAllAsync(() =>
+        {
+            var shown = TopLayer().GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
+            var selected = Contrast.Select(Screen.Window, [.. shown.OfType<SelectableTextBlock>()]).ToList();
+            // Um campo perde a seleção quando o teclado vai para outro. O mesmo campo aparece em muitas telas.
+            foreach (var field in shown.OfType<TextPresenter>().Where(f => f.Text is { Length: > 0 } && f.IsEffectivelyEnabled && fields.Add((f.FindAncestorOfType<UserControl>()?.GetType(), f.Text))))
+            {
+                selected.AddRange(Contrast.Select(Screen.Window, [field]));
+            }
+            seen += selected.Count;
+            pieces.UnionWith(selected.Where(s => s.Run is not null).SelectMany(s => s.Run!.Classes));
+
+            return [.. selected.Where(s => s.Behind != highlight).Select(s => $"\"{s.Text}\" não ficou na cor da seleção, e sim em {s.Behind}"),
+                .. selected.Where(s => Contrast.Ratio(s.Ink, s.Behind) < Contrast.Text).Select(s => $"\"{s.Text}\", selecionado: {Contrast.Ratio(s.Ink, s.Behind):0.00} para 1, com {s.Ink} sobre {s.Behind}")];
+        });
+
+        Assert.True(seen > 300 && fields.Count > 5, $"Só {seen} trechos foram medidos, com {fields.Count} campos.");
+        // Os trechos da árvore de mudanças têm cor própria, e cada uma foi vista.
+        Assert.Superset(new HashSet<string> { "added", "removed", "key", "changed", "quiet", "number" }, pieces);
+    }
+
     [AvaloniaTheory(Timeout = 60000)]
     [MemberData(nameof(States))]
     public void Cada_peca_tem_contraste_em_cada_estado(string state, string[] marks)
@@ -163,9 +196,17 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         var (seen, problems) = Contrast.Measure(window);
         window.Close();
 
-        // Com o pedaço mais claro da imagem atrás. O que rola fica num cartão, menos estas peças. As abas e o menu nunca chegam lá, e o
-        // que fica solto só é bloqueado com a janela inteira, atrás de uma confirmação.
-        var loose = new StackPanel { Spacing = 10, Children = { new Button { Content = "Discreto", Classes = { "quiet" } }, new CheckBox { Content = "Marcada", IsChecked = true }, new CheckBox { Content = "Desmarcada" }, new Expander { Header = "Ver cada arquivo" } } };
+        // Com o pedaço mais claro da imagem atrás. O que rola fica num cartão, menos estas peças e alguns textos, como o de uma lista
+        // vazia. As abas e o menu nunca chegam lá, e o que fica solto só é bloqueado com a janela inteira, atrás de uma confirmação.
+        var loose = new StackPanel
+        {
+            Spacing = 10,
+            Children =
+            {
+                new Button { Content = "Discreto", Classes = { "quiet" } }, new CheckBox { Content = "Marcada", IsChecked = true }, new CheckBox { Content = "Desmarcada" }, new Expander { Header = "Ver cada arquivo" },
+                new TextBlock { Text = "Nada por aqui ainda." }, new TextBlock { Text = "Comparando com o jogo…", Classes = { "muted" } }, new TextBlock { Text = "Falta um mod.", Classes = { "warn" } },
+            },
+        };
         window = Show(new StackPanel { Children = { new Border { Classes = { "card" }, Child = Pieces() }, loose } });
         Paint(window, Lightest.Value.Anywhere);
         var (seenOnEdge, onEdge) = Contrast.Measure(window, c => !c.GetVisualAncestors().OfType<Control>().Any(a => a is TabStrip || a.Classes.Contains("nav") || (a == loose && marks.Contains(":disabled"))));
@@ -187,44 +228,200 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         }
     }
 
-    /// <summary>A lista aberta, a dica e o menu do botão direito ficam em janelas próprias, com o fundo do tema.</summary>
+    /// <summary>
+    /// O contorno que só o teclado mostra, com a tecla Tab de verdade, em tudo o que ela alcança. Ele é desenhado por cima, e não pode
+    /// esconder nada do que está escrito. Um campo e uma lista que abre mudam a própria borda, que o teste dos estados mede.
+    /// </summary>
+    [AvaloniaTheory(Timeout = 120000)]
+    [InlineData("as telas")]
+    [InlineData("a revisão de uma junção")]
+    [InlineData("a janela de instalar")]
+    public async Task O_contorno_do_teclado_aparece_e_nao_cobre_nada(string where)
+    {
+        File.WriteAllText(SettingsFile, """{ "language": "pt-BR" }""");
+        await FillAsync();
+        await OpenAsync(LanguageCollection.All);
+        Screen.Window.Height = 2000;
+        var (kinds, wrong) = (new HashSet<string>(), new List<string>());
+        if (where == "as telas")
+        {
+            foreach (var page in Shell.Pages)
+            {
+                await ShowAsync(page);
+                if (page == Mods)
+                {
+                    Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
+                    await Screen.WaitAsync();
+                    foreach (var group in Mods.Detail!.Groups) (group.IsOpen, group.ShowsChanges) = (true, true);
+                }
+                GoAround();
+            }
+        }
+        else
+        {
+            if (where == "a revisão de uma junção") await Shell.MergeAsync([.. _kit.Mods.Where(m => m.Id is Alfa or Beta)]);
+            else await Shell.InstallAsync(Path.Combine(_kit.OutputFolder, "OMEGA_P"), ["NOTA"]);
+            await Screen.WaitAsync();
+            GoAround();
+        }
+
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+        string[] expected = where switch
+        {
+            "as telas" => [nameof(Button), nameof(ToggleButton), nameof(ToggleSwitch), nameof(CheckBox), nameof(ListBoxItem), nameof(TabStripItem), nameof(SelectableTextBlock), nameof(OutlineTextBlock), nameof(HaloTextBlock), nameof(TextBox), nameof(ComboBox)],
+            "a revisão de uma junção" => [nameof(RadioButton)],
+            _ => [nameof(Button), nameof(ToggleButton)],
+        };
+        Assert.Superset(expected.ToHashSet(), kinds);
+
+        void GoAround()
+        {
+            Screen.Pump();
+            var seen = new HashSet<Control>();
+            while (true)
+            {
+                Screen.Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                Screen.Window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                Screen.Pump();
+                if (Screen.Window.FocusManager!.GetFocusedElement() is not Control focused || !seen.Add(focused)) return;
+                kinds.Add(focused.GetType().Name);
+                if (focused is TextBox or ComboBox) continue;
+                var name = $"{focused.GetType().Name} \"{(focused as ContentControl)?.Content as string ?? (focused as TextBlock)?.Text ?? (focused as TextBlock)?.Inlines?.Text ?? focused.DataContext}\"";
+                if (Screen.All<AdornerLayer>().SelectMany(l => l.Children).OfType<Border>().SingleOrDefault() is not { } outline)
+                {
+                    wrong.Add($"{name}: sem contorno");
+                    continue;
+                }
+                var (ratio, covered) = Contrast.MeasureFocus(outline, focused);
+                if (ratio < Contrast.Shape) wrong.Add($"{name}: o contorno tem {ratio:0.00} para 1");
+                if (covered > 0) wrong.Add($"{name}: o contorno cobre {covered} pontos do que está escrito");
+            }
+        }
+    }
+
+    /// <summary>
+    /// A parte que anda de uma barra de rolagem e de uma de andamento, e as setas da primeira. A barra de andamento fica aqui parada no
+    /// meio: a que vai e volta usa as mesmas cores.
+    /// </summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData("parada")]
+    [InlineData("com o mouse em cima", ":pointerover")]
+    [InlineData("apertada", ":pointerover", ":pressed")]
+    public void Toda_barra_tem_contraste(string state, params string[] marks)
+    {
+        var scroll = new ScrollViewer { Height = 300, Content = new Border { Height = 900 }, Margin = new Thickness(24) };
+        var progress = new[] { new ProgressBar { Value = 50 }, new ProgressBar { Value = 50 } };
+        var window = new Window
+        {
+            Width = 900,
+            Height = 600,
+            Content = new Panel { Children = { new Image { Classes = { "space" } }, new StackPanel { Children = { scroll, new Border { Padding = new Thickness(24), Child = progress[0] }, new Border { Classes = { "card", "dialog" }, Padding = new Thickness(24), Child = progress[1] } } } } },
+        };
+        window.Show();
+        scroll.Offset = new Vector(0, 300);
+        var bar = scroll.GetVisualDescendants().OfType<ScrollBar>().Single(b => b.IsEffectivelyVisible);
+        var thumb = bar.GetVisualDescendants().OfType<Thumb>().Single();
+        foreach (var part in bar.GetVisualDescendants().OfType<Control>().Where(c => c is Thumb or RepeatButton).ToList())
+        {
+            foreach (var mark in marks) ((IPseudoClasses)part.Classes).Set(mark, true);
+        }
+
+        var problems = Measure("na imagem");
+        Paint(window, Lightest.Value.Anywhere);
+        problems.AddRange(Measure("na parte mais clara"));
+        window.Close();
+        Assert.True(problems.Count == 0, $"{state}:\n{string.Join('\n', problems)}");
+
+        List<string> Measure(string where)
+        {
+            var (seen, found) = Contrast.Measure(bar);
+            Assert.Equal(2, seen);
+            var pieces = new List<(string Name, Control Piece)> { ("a barra de rolagem", thumb) };
+            if (marks.Length == 0) pieces.AddRange(progress.Select(p => ("a barra de andamento", (Control)p.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_Indicator"))));
+            return [.. found.Concat(pieces.Select(p => (p.Name, Ratio: Contrast.MeasurePiece(p.Piece))).Where(p => p.Ratio < Contrast.Shape).Select(p => $"{p.Name}: {p.Ratio:0.00} para 1")).Select(p => $"{where}, {p}")];
+        }
+    }
+
+    /// <summary>
+    /// A lista aberta, a dica e os menus do botão direito, de um campo, de um texto que se copia e de uma barra de rolagem, ficam em
+    /// janelas próprias, com o fundo do tema. Os itens são vistos em cada estado e, no fim, com o contorno que as setas do teclado põem neles.
+    /// </summary>
     [AvaloniaFact(Timeout = 60000)]
     public async Task O_que_abre_por_cima_tambem_tem_contraste()
     {
         var list = new ComboBox { ItemsSource = new[] { "Todos", "Desligados" }, SelectedIndex = 0 };
         var field = new TextBox { Text = "00_Merged_P" };
+        var text = new SelectableTextBlock { Text = "ESE-Shield_P" };
         var tip = new ToolTip { Content = "Lê o que há na pasta de novo" };
         var button = new Button { Content = "Comparar", [ToolTip.TipProperty] = tip };
-        var window = new Window { Width = 600, Height = 400, Content = new StackPanel { Children = { list, field, button } } };
+        var scroll = new ScrollViewer { Height = 100, Content = new Border { Height = 900 } };
+        var window = new Window { Width = 600, Height = 800, Content = new StackPanel { Children = { list, field, text, button, scroll } } };
         window.Show();
         var problems = new List<string>();
 
         list.IsDropDownOpen = true;
-        await MeasurePopupAsync(list.ContainerFromIndex(1)!);
+        await MeasurePopupAsync("a lista", [list.ContainerFromIndex(0)!, list.ContainerFromIndex(1)!]);
         list.IsDropDownOpen = false;
         ToolTip.SetIsOpen(button, true);
-        await MeasurePopupAsync(tip);
+        await MeasurePopupAsync("a dica", [tip]);
         ToolTip.SetIsOpen(button, false);
-        field.ContextFlyout!.ShowAt(field);
-        await MeasurePopupAsync(((MenuFlyout)field.ContextFlyout).Items.OfType<MenuItem>().First());
+        foreach (var owner in new Control[] { field, text, scroll.GetVisualDescendants().OfType<ScrollBar>().Single(b => b.IsEffectivelyVisible) })
+        {
+            var menu = (MenuFlyout)owner.ContextFlyout!;
+            menu.ShowAt(owner);
+            await MeasurePopupAsync($"o menu de {owner.GetType().Name}", [.. menu.Items.OfType<MenuItem>()]);
+            menu.Hide();
+        }
         window.Close();
 
         Assert.True(problems.Count == 0, string.Join('\n', problems));
 
         // Só o que abriu: ele cobre uma parte da janela, que não é para ler.
-        async Task MeasurePopupAsync(Control inside)
+        async Task MeasurePopupAsync(string what, IReadOnlyList<Control> inside)
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            var popup = inside.GetVisualAncestors().OfType<OverlayPopupHost>().First();
+            var popup = inside[0].GetVisualAncestors().OfType<OverlayPopupHost>().First();
             // A dica aparece aos poucos.
-            while (inside.GetSelfAndVisualAncestors().Any(v => v.Opacity < 1))
+            while (inside[0].GetSelfAndVisualAncestors().Any(v => v.Opacity < 1))
             {
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 await Task.Delay(10, TestContext.Current.CancellationToken);
             }
-            var (seen, found) = Contrast.Measure(popup);
-            Assert.True(seen > 0, $"Nada foi medido em {inside.GetType().Name}.");
-            problems.AddRange(found);
+            Add(Contrast.Measure(popup), "como abre");
+            if (inside is [ToolTip]) return;
+
+            foreach (var (state, marks) in States.Select(s => s.Data))
+            {
+                foreach (var item in inside) Mark(item, marks, true);
+                Add(Contrast.Measure(popup), state);
+                foreach (var item in inside) Mark(item, marks, false);
+            }
+
+            foreach (var item in inside)
+            {
+                // O que as setas do teclado fazem.
+                Assert.True(item.Focus(NavigationMethod.Directional));
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var outline = Assert.Single(window.GetVisualDescendants().OfType<AdornerLayer>().SelectMany(l => l.Children).OfType<Border>());
+                var (ratio, covered) = Contrast.MeasureFocus(outline, item);
+                if (ratio < Contrast.Shape || covered > 0) problems.Add($"{what}, no teclado: o contorno tem {ratio:0.00} para 1 e cobre {covered} pontos");
+            }
+
+            void Add((int Seen, IReadOnlyList<string> Problems) measure, string state)
+            {
+                Assert.True(measure.Seen >= inside.Count, $"Só {measure.Seen} textos foram medidos em {what}.");
+                problems.AddRange(measure.Problems.Select(p => $"{what}, {state}: {p}"));
+            }
+        }
+
+        // Num menu, o item com o mouse em cima é também o que está escolhido, e o tema olha a parte dele em que o mouse está.
+        static void Mark(Control item, string[] marks, bool isOn)
+        {
+            if (marks.Contains(":disabled")) item.IsEnabled = !isOn;
+            foreach (var mark in marks) ((IPseudoClasses)item.Classes).Set(mark, isOn);
+            if (item is not MenuItem || !marks.Contains(":pointerover")) return;
+            ((IPseudoClasses)item.Classes).Set(":selected", isOn);
+            ((IPseudoClasses)item.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_LayoutRoot").Classes).Set(":pointerover", isOn);
         }
     }
 
@@ -521,6 +718,9 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
     [GeneratedRegex(@"\bColor\.(From|Parse|TryParse)\w*|\b(Colors|Brushes)\.(?!Transparent\b)\w+|""#[0-9A-Fa-f]{3,8}""|\bnew FontFamily\(|\bFontFamily\.Parse")]
     private static partial Regex ColorInCode();
 
+    /// <summary>O painel de cima. O que uma confirmação cobre não é para ler.</summary>
+    private Visual TopLayer() => Screen.Find<ShellView>().GetVisualChildren().Single().GetVisualChildren().Single().GetVisualChildren().Last(l => l.IsVisible);
+
     /// <summary>Põe uma cor só no lugar da imagem de fundo.</summary>
     private static void Paint(TopLevel window, Color color)
     {
@@ -535,7 +735,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
     /// <summary>Cada tipo de controle e de texto que as telas usam, com as classes delas.</summary>
     private static StackPanel Pieces()
     {
-        var icon = (Geometry)Application.Current!.FindResource("ReloadIcon")!;
+        var (icon, arrow) = ((Geometry)Application.Current!.FindResource("ReloadIcon")!, (Geometry)Application.Current!.FindResource("ChevronIcon")!);
         return new StackPanel
         {
             Margin = new Thickness(24),
@@ -544,6 +744,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
             {
                 Row(new Button { Content = "Comum" }, new Button { Content = "Principal", Classes = { "accent" } }, new Button { Content = "Discreto", Classes = { "quiet" } }, new Button { Content = new PathIcon { Data = icon }, Classes = { "icon" } }),
                 Row(new ToggleButton { Content = "Fechado", Classes = { "quiet" } }, new ToggleButton { Content = "Aberto", Classes = { "quiet" }, IsChecked = true }, new ToggleSwitch { OnContent = "Ligado", OffContent = "Desligado", IsChecked = true }, new ToggleSwitch { OnContent = "Ligado", OffContent = "Desligado" }),
+                Row(Arrow("chevron", new PathIcon { Data = arrow }), Arrow("header", Row(new PathIcon { Data = arrow, Classes = { "arrow" } }, new TextBlock { Text = "Dano das habilidades" }))),
                 Row(new CheckBox { Content = "Marcada", IsChecked = true }, new CheckBox { Content = "Desmarcada" }, new RadioButton { Content = "Escolhida", IsChecked = true }, new RadioButton { Content = "Outra" }),
                 Row(new TextBox { Text = "00_Merged_P", Width = 200 }, new TextBox { PlaceholderText = "Buscar", Width = 200 }, new ComboBox { ItemsSource = new[] { "Todos" }, SelectedIndex = 0, Width = 160 }),
                 Row(new TabStrip { Classes = { "lists" }, ItemsSource = new[] { "Mods 144", "Logical Mods 2" }, SelectedIndex = 0 }),
@@ -563,6 +764,8 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
             row.Children.AddRange(controls);
             return row;
         }
+
+        static ToggleButton Arrow(string name, Control content) => new() { Classes = { name }, Content = content };
 
         static StackPanel Item() => new()
         {

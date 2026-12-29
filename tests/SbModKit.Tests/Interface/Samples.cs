@@ -84,6 +84,14 @@ internal static class Samples
         Value = new StructNode("Linha", [new Member("Valor", Node(1))]),
     };
 
+    /// <summary>Um item que o jogo tem numa lista e que o mod tira dela.</summary>
+    public static Change Remove(string table, string row, string item) => new()
+    {
+        Path = new EntryPath(table, EntryPath.TableExport, row, ValuePath.Parse(item)),
+        Kind = ChangeKind.Removed,
+        Vanilla = new StructNode("Item", [new Member("Valor", Node(1))]),
+    };
+
     public static ScalarNode Node(object value) => value switch
     {
         int i => new ScalarNode(ScalarType.Int, i.ToString(CultureInfo.InvariantCulture)),

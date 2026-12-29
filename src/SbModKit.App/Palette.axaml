@@ -64,6 +64,8 @@
   <StaticResource x:Key="SwitchKnobBrush" ResourceKey="MutedBrush" />
   <StaticResource x:Key="SwitchKnobOverBrush" ResourceKey="TextBrush" />
   <SolidColorBrush x:Key="SwitchDisabledBrush" Color="#59636C" />
+  <!-- O trilho da barra de andamento. O do Fluent deixa ver o fundo, e na borda do planeta a parte azul quase some nele. -->
+  <SolidColorBrush x:Key="ProgressTrackBrush" Color="#393F46" />
 
   <!-- O halo azul do que está escolhido: anéis cada vez mais fracos, sem desfoque, que custaria a cada quadro. -->
   <BoxShadows x:Key="HaloShadow">0 0 0 1 #8C4AA3FF, 0 0 0 2 #594AA3FF, 0 0 0 3 #333F97FF, 0 0 0 5 #263F97FF, 0 0 0 7 #1A3F97FF, 0 0 0 9 #123F97FF, 0 0 0 11 #0B3F97FF</BoxShadows>
@@ -214,6 +216,8 @@
   <StaticResource x:Key="TextControlPlaceholderForegroundDisabled" ResourceKey="OffTextBrush" />
   <x:Double x:Key="TextControlPlaceholderOpacity">1</x:Double>
   <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#1F5FA8" />
+  <!-- Esta não é do Fluent, que deixa o texto selecionado na cor dele. -->
+  <StaticResource x:Key="TextControlSelectionForeground" ResourceKey="StrongTextBrush" />
 
   <StaticResource x:Key="ComboBoxBackground" ResourceKey="FieldBrush" />
   <StaticResource x:Key="ComboBoxBackgroundPointerOver" ResourceKey="FieldOverBrush" />
@@ -287,9 +291,9 @@
 
   <SolidColorBrush x:Key="ScrollBarTrackFill" Color="Transparent" />
   <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver" Color="#14FFFFFF" />
-  <SolidColorBrush x:Key="ScrollBarThumbBackgroundColor" Color="#6D7880" />
-  <SolidColorBrush x:Key="ScrollBarPanningThumbBackground" Color="#6D7880" />
-  <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#9BA5AC" />
+  <SolidColorBrush x:Key="ScrollBarThumbBackgroundColor" Color="#9BA5AC" />
+  <SolidColorBrush x:Key="ScrollBarPanningThumbBackground" Color="#9BA5AC" />
+  <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#C9D1D6" />
   <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#FFFFFF" />
   <StaticResource x:Key="ScrollBarButtonArrowForeground" ResourceKey="MutedBrush" />
 </ResourceDictionary>

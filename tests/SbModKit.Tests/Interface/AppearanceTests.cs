@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
@@ -275,6 +276,65 @@ public sealed class AppearanceTests : AllScreens
         }
     }
 
+    /// <summary>
+    /// Selecionar só troca as cores. Para isso o Avalonia refaz cada trecho, e ele precisa voltar igual: na árvore, um número tem outra
+    /// letra e é maior, e um valor é em negrito. O que está escrito é comparado ponto por ponto, antes e depois.
+    /// </summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Selecionar_um_texto_nao_mexe_nas_letras()
+    {
+        await StartAsync();
+        Screen.Window.Height = 2000;
+        Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
+        await Screen.WaitAsync();
+        foreach (var group in Mods.Detail!.Groups) (group.IsOpen, group.ShowsChanges) = (true, true);
+        Shell.Notice = new Notice("RECADO", IsError: true);
+        Screen.Pump();
+        foreach (var arrow in Screen.All<ToggleButton>(b => b.Classes.Contains("chevron")).ToList()) arrow.IsChecked = true;
+        Screen.Pump();
+
+        var field = Screen.Find<TextPresenter>(f => f.Text == Mods.Detail.PackageName);
+        // Sem nada selecionado, o cursor aparece em cima da primeira letra.
+        field.CaretBrush = Brushes.Transparent;
+        var moved = LookAt([.. Screen.All<SelectableTextBlock>()]).Concat(LookAt([field])).ToList();
+        Screen.Window.Height = 1200;
+        foreach (var text in Screen.All<SelectableTextBlock>().ToList()) text.SelectAll();
+        Screen.Save("0-selecionado");
+
+        Assert.Superset(new HashSet<string> { "number", "key", "value" }, moved.Where(m => m.Part.Run is not null).SelectMany(m => m.Part.Run!.Classes).ToHashSet());
+        Assert.True(moved.TrueForAll(m => m.Share < 0.02), string.Join('\n', moved.Where(m => m.Share >= 0.02).Select(m => $"\"{m.Part.Text}\": {m.Share:0%} do que está escrito mudou de lugar")));
+
+        // Em que parte dos pontos bem cobertos de tinta, antes ou depois, não há quase nenhuma na outra vez.
+        List<(Contrast.Part Part, double Share)> LookAt(List<Control> texts)
+        {
+            foreach (var text in texts) Contrast.SetSelected(text, false);
+            Screen.Pump();
+            var parts = texts.SelectMany(t => Contrast.PartsOf(t, Screen.Window)).ToList();
+            var points = parts.SelectMany(p => p.Points).ToList();
+            var (plain, behind) = (Contrast.ColorsAt(Screen.Window, points), Contrast.ColorsBehind(Screen.Window, texts, points));
+            foreach (var text in texts) Contrast.SetSelected(text, true);
+            var selected = Contrast.ColorsAt(Screen.Window, points);
+            foreach (var text in texts) Contrast.SetSelected(text, false);
+
+            var highlight = Screen.ColorOf("TextControlSelectionHighlightColor");
+            var (found, start) = (new List<(Contrast.Part, double)>(), 0);
+            foreach (var part in parts)
+            {
+                var before = InkIn(i => Distance(plain[start + i], behind[start + i]), part.Points.Count);
+                var after = InkIn(i => Distance(selected[start + i], highlight), part.Points.Count);
+                found.Add((part, (double)before.Zip(after).Count(pair => pair is (> 0.7, < 0.2) or (< 0.2, > 0.7)) / before.Count(ink => ink > 0.7)));
+                start += part.Points.Count;
+            }
+            return found;
+        }
+
+        static List<double> InkIn(Func<int, int> distance, int count)
+        {
+            var distances = Enumerable.Range(0, count).Select(distance).ToList();
+            return [.. distances.Select(d => (double)d / distances.Max())];
+        }
+    }
+
     private async Task StartAsync()
     {
         System.IO.File.WriteAllText(SettingsFile, """{ "language": "pt-BR" }""");
@@ -289,6 +349,5 @@ public sealed class AppearanceTests : AllScreens
 
     private static double HueOf(Color color) => color.ToHsv().H;
 
-    /// <summary>A maior diferença entre duas cores num dos três canais.</summary>
-    private static int Distance(Color a, Color b) => Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B)));
+    private static int Distance(Color a, Color b) => Contrast.Distance(a, b);
 }

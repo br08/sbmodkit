@@ -48,6 +48,10 @@
     <Setter Property="Foreground" Value="{DynamicResource WarnTextBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <!-- O que está selecionado é branco: na cor de cada texto, sobre o azul da seleção, muitos não dariam para ler. -->
+  <Style Selector="SelectableTextBlock, TextBox">
+    <Setter Property="TextBox.SelectionForegroundBrush" Value="{DynamicResource TextControlSelectionForeground}" />
+  </Style>
   <!-- O nome da janela e a versão do jogo, na letra dos aparelhos do jogo. -->
   <Style Selector="TextBlock.name">
     <Setter Property="FontFamily" Value="{DynamicResource NameFont}" />
@@ -209,6 +213,24 @@
     <Setter Property="BoxShadow" Value="{DynamicResource SmallHaloShadow}" />
   </Style>
 
+  <!--
+    O contorno do que está em foco no teclado, nas peças sem folga em volta do que mostram: fica do lado de fora delas. No lugar de
+    sempre, por dentro, ele cobre o começo e o fim do que está escrito e o "_" dos nomes. Nas outras, ele cobre só a borda.
+  -->
+  <Style Selector="SelectableTextBlock, TabStripItem, CheckBox, RadioButton, ToggleSwitch, ToggleButton.header">
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="-4,-1,-4,-2" BorderThickness="2" BorderBrush="{DynamicResource SystemControlFocusVisualPrimaryBrush}">
+          <Border BorderThickness="1" BorderBrush="{DynamicResource SystemControlFocusVisualSecondaryBrush}" />
+        </Border>
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TabStrip">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+
   <!-- Uma seta que abre e fecha: aponta para o lado e, aberta, para baixo. O fundo fica o da linha em qualquer estado. -->
   <Style Selector="ToggleButton.chevron, ToggleButton.header">
     <Setter Property="Padding" Value="0" />
@@ -340,5 +362,8 @@
   <!-- A folga é da barra, e não do conteúdo: sem barra, o conteúdo vai até a borda. -->
   <Style Selector="ScrollViewer /template/ ScrollBar#PART_VerticalScrollBar">
     <Setter Property="Margin" Value="4,0,0,0" />
+  </Style>
+  <Style Selector="ProgressBar">
+    <Setter Property="Background" Value="{DynamicResource ProgressTrackBrush}" />
   </Style>
 </Styles>

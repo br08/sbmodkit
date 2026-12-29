@@ -38,17 +38,13 @@ internal static class Contrast
         var outlined = measured.Where(HasOutline).Select(c => (Control: c, Area: AreaOf(c, window, c.Bounds.Size))).Where(o => o.Area.Height > 0).ToList();
 
         var full = Picture.Of(window);
-        // O halo de um nome é desenhado por ele, junto das letras: só elas saem, porque é sobre o halo que elas são lidas.
-        var hidden = visible.Where(c => c is TextBlock or TextPresenter or Avalonia.Controls.Shapes.Path)
-            .Select(c => c is HaloTextBlock ? c.SetValue(TextBlock.ForegroundProperty, Brushes.Transparent, BindingPriority.Animation) : c.SetValue(Visual.OpacityProperty, 0, BindingPriority.Animation)).ToList();
-        var behind = Picture.Of(window);
-        foreach (var change in hidden) change?.Dispose();
+        var behind = Behind(window, visible.Where(c => c is TextBlock or TextPresenter or Avalonia.Controls.Shapes.Path));
 
         var problems = new List<string>();
         var seen = 0;
         foreach (var ink in inks)
         {
-            if (behind.Worst(ink.Area, ink.Color) is not { } worst) continue;
+            if (behind.Worst(ink) is not { } worst) continue;
             seen++;
             if (worst.Ratio < ink.Minimum) problems.Add($"{ink.Name}: {worst.Ratio:0.00} para 1, com {ink.Color} sobre {worst.Behind}");
         }
@@ -61,6 +57,41 @@ internal static class Contrast
         return (seen, problems);
     }
 
+    /// <summary>
+    /// O contorno que o teclado põe no que está em foco: o menor contraste das duas linhas dele, a azul e a escura, nos lados que a
+    /// rolagem não corta, e quantos pontos do que está escrito ou marcado ele cobre, no controle e nos vizinhos.
+    /// </summary>
+    public static (double Ratio, int Covered) MeasureFocus(Border outline, Control focused)
+    {
+        var window = TopLevel.GetTopLevel(focused)!;
+        var area = new Rect(outline.Bounds.Size).TransformToAABB(outline.TransformToVisual(window)!.Value);
+        var room = focused.GetVisualAncestors().OfType<ScrollContentPresenter>().Aggregate(new Rect(window.ClientSize), (rest, scroll) => rest.Intersect(new Rect(scroll.Bounds.Size).TransformToAABB(scroll.TransformToVisual(window)!.Value)));
+        var full = Picture.Of(window);
+        var hidden = outline.SetValue(Visual.OpacityProperty, 0, BindingPriority.Animation);
+        var plain = Picture.Of(window);
+        var behind = Behind(window, window.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible && c is TextBlock or TextPresenter or Avalonia.Controls.Shapes.Shape or Border { Name: "NormalRectangle" or "SwitchTrack" or "SwitchKnob" }));
+        hidden?.Dispose();
+
+        var (left, top, right, bottom) = ((int)Math.Round(area.X), (int)Math.Round(area.Y), (int)Math.Round(area.Right) - 1, (int)Math.Round(area.Bottom) - 1);
+        var (x, y) = ((left + right) / 2, (top + bottom) / 2);
+        var sides = new[] { (X: left, Y: y, Dx: 1, Dy: 0), (X: right, Y: y, Dx: -1, Dy: 0), (X: x, Y: top, Dx: 0, Dy: 1), (X: x, Y: bottom, Dx: 0, Dy: -1) }.Where(s => room.Contains(new Point(s.X, s.Y)));
+        // Da linha azul, que tem dois pontos, à escura, encostada nela por dentro.
+        var ratio = sides.Min(s => Ratio(full.At(s.X + s.Dx, s.Y + s.Dy), full.At(s.X + (2 * s.Dx), s.Y + (2 * s.Dy))));
+        var covered = Enumerable.Range(top, bottom - top + 1).SelectMany(row => Enumerable.Range(left, right - left + 1).Select(column => (X: column, Y: row))).Where(p => room.Contains(new Point(p.X, p.Y)))
+            .Count(p => Ratio(plain.At(p.X, p.Y), behind.At(p.X, p.Y)) > 2 && Distance(full.At(p.X, p.Y), plain.At(p.X, p.Y)) > 8);
+        return (ratio, covered);
+    }
+
+    /// <summary>O menor contraste de uma peça de uma cor só, como a parte que anda de uma barra, com o que está logo fora dela, de cada lado.</summary>
+    public static double MeasurePiece(Control piece)
+    {
+        var window = TopLevel.GetTopLevel(piece)!;
+        var area = AreaOf(piece, window, piece.Bounds.Size);
+        var (x, y) = ((int)area.Center.X, (int)area.Center.Y);
+        var picture = Picture.Of(window);
+        return new[] { ((int)area.X - 3, y), ((int)area.Right + 2, y), (x, (int)area.Y - 3), (x, (int)area.Bottom + 2) }.Min(p => Ratio(picture.At(x, y), picture.At(p.Item1, p.Item2)));
+    }
+
     /// <summary>Que parte da janela é escura: os pontos que texto branco deixaria ler, com folga.</summary>
     public static double ShareOfDark(TopLevel window) => Picture.Of(window).ShareOf(color => Ratio(color, Colors.White) > 7);
 
@@ -69,6 +100,22 @@ internal static class Contrast
     {
         var picture = Picture.Of(window);
         return [.. points.Select(p => picture.At((int)p.X, (int)p.Y))];
+    }
+
+    /// <summary>A cor do que há atrás destes textos em cada um destes pontos.</summary>
+    public static IReadOnlyList<Color> ColorsBehind(TopLevel window, IEnumerable<Control> texts, IEnumerable<Point> points)
+    {
+        var picture = Behind(window, texts);
+        return [.. points.Select(p => picture.At((int)p.X, (int)p.Y))];
+    }
+
+    /// <summary>A janela sem estes textos e ícones. O halo de um nome é desenhado por ele, e fica: é sobre o halo que as letras são lidas.</summary>
+    private static Picture Behind(TopLevel window, IEnumerable<Control> inks)
+    {
+        var hidden = inks.Select(c => c is HaloTextBlock ? c.SetValue(TextBlock.ForegroundProperty, Brushes.Transparent, BindingPriority.Animation) : c.SetValue(Visual.OpacityProperty, 0, BindingPriority.Animation)).ToList();
+        var picture = Picture.Of(window);
+        foreach (var change in hidden) change?.Dispose();
+        return picture;
     }
 
     /// <summary>
@@ -99,10 +146,72 @@ internal static class Contrast
         return (inked, (int)Math.Round(farthest));
     }
 
+    /// <summary>
+    /// Cada trecho destes textos depois de selecionado, com as cores que saem na tela: atrás, a que mais aparece no lugar dele, e na
+    /// tinta, a que mais contrasta com ela. A que o código pede não entra na conta, porque a seleção é pintada à parte. No fim, nada
+    /// fica selecionado.
+    /// </summary>
+    /// <param name="texts">Textos que se pode copiar, ou o texto de um campo.</param>
+    public static IReadOnlyList<Selection> Select(TopLevel window, IReadOnlyList<Control> texts)
+    {
+        var parts = texts.SelectMany(text => PartsOf(text, window)).ToList();
+        foreach (var text in texts) SetSelected(text, true);
+        var picture = Picture.Of(window);
+        foreach (var text in texts) SetSelected(text, false);
+
+        return [.. parts.Select(part =>
+        {
+            var colors = part.Points.Select(p => picture.At((int)p.X, (int)p.Y)).CountBy(c => c).ToList();
+            var behind = colors.MaxBy(c => c.Value).Key;
+            return new Selection(part.Owner, part.Run, part.Text, behind, colors.MaxBy(c => Ratio(c.Key, behind)).Key);
+        })];
+    }
+
+    /// <summary>Seleciona o texto inteiro, ou nada dele. O de um campo só aparece selecionado com o teclado no campo.</summary>
+    public static void SetSelected(Control text, bool isSelected)
+    {
+        switch (text)
+        {
+            case SelectableTextBlock block when isSelected: block.SelectAll(); break;
+            case SelectableTextBlock block: block.ClearSelection(); break;
+            case TextPresenter { TemplatedParent: TextBox field }:
+                field.Focus();
+                if (isSelected) field.SelectAll();
+                else field.ClearSelection();
+                break;
+            default: throw new InvalidOperationException($"{text.GetType().Name} não se seleciona.");
+        }
+    }
+
+    /// <summary>Os trechos de um texto que aparecem na janela, cada um com os pontos do lugar dele, sem as linhas cortadas pela rolagem.</summary>
+    public static IEnumerable<Part> PartsOf(Control text, TopLevel window)
+    {
+        var (layout, corner) = text is TextPresenter field ? (field.TextLayout, default) : ((TextBlock)text).TextLayout is var l && ((TextBlock)text).Padding is var padding ? (l, new Point(padding.Left, padding.Top)) : default;
+        IEnumerable<(Run? Run, string Text)> runs = text switch
+        {
+            TextBlock { Inlines: { Count: > 0 } inlines } => inlines.OfType<Run>().Select(r => ((Run?)r, r.Text ?? "")),
+            TextBlock block => [(null, block.Text ?? "")],
+            _ => [(null, ((TextPresenter)text).Text ?? "")],
+        };
+        var visible = AreaOf(text, window, text.Bounds.Size);
+        var toWindow = text.TransformToVisual(window)!.Value;
+        var start = 0;
+        foreach (var (run, written) in runs)
+        {
+            var points = string.IsNullOrWhiteSpace(written) ? [] : layout.HitTestTextRange(start, written.Length).Select(line => line.Translate(corner).TransformToAABB(toWindow).Intersect(visible)).Where(line => line.Height >= Block)
+                .SelectMany(line => Enumerable.Range((int)Math.Ceiling(line.Y), (int)line.Bottom - (int)Math.Ceiling(line.Y)).SelectMany(y => Enumerable.Range((int)Math.Ceiling(line.X), Math.Max(0, (int)line.Right - (int)Math.Ceiling(line.X))).Select(x => new Point(x, y)))).ToList();
+            start += written.Length;
+            if (points.Count > 0) yield return new Part(text, run, written, points);
+        }
+    }
+
     /// <summary>A cor do bloco mais claro nesta parte da janela, comece ele onde começar.</summary>
     public static Color LightestBlock(TopLevel window, Rect area) => Picture.Of(window).Lightest(area);
 
     public static double Ratio(Color a, Color b) => Ratio(Luminance(a), Luminance(b));
+
+    /// <summary>A maior diferença entre duas cores num dos três canais.</summary>
+    public static int Distance(Color a, Color b) => Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B)));
 
     private static double Ratio(double a, double b) => (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
 
@@ -178,6 +287,12 @@ internal static class Contrast
         }
     }
 
+    /// <summary>Um trecho de um texto: um pedaço com a cor dele, ou o texto inteiro.</summary>
+    public sealed record Part(Control Owner, Run? Run, string Text, IReadOnlyList<Point> Points);
+
+    /// <summary>As cores com que um trecho sai selecionado.</summary>
+    public sealed record Selection(Control Owner, Run? Run, string Text, Color Behind, Color Ink);
+
     private sealed record Ink(string Name, Color Color, Rect Area, double Minimum);
 
     /// <summary>Os pontos de um quadro da janela.</summary>
@@ -207,19 +322,20 @@ internal static class Contrast
         }
 
         /// <summary>O menor contraste da tinta com o fundo dentro da área; nulo se ela não aparece.</summary>
-        public (double Ratio, Color Behind)? Worst(Rect area, Color ink)
+        public (double Ratio, Color Behind)? Worst(Ink ink)
         {
+            var area = ink.Area;
             var (left, top) = ((int)Math.Ceiling(area.X), (int)Math.Ceiling(area.Y));
             var (right, bottom) = (Math.Min((int)area.Right, width), Math.Min((int)area.Bottom, height));
-            // Uma linha que a rolagem deixou só com uma beirada à mostra não é para ler.
-            if (right - left < 2 || bottom - top < Block) return null;
+            // Uma linha que a rolagem deixou só com uma beirada à mostra não é para ler. Um ícone, como a seta de uma barra, pode ser baixo assim.
+            if (right - left < 2 || bottom - top < (ink.Minimum == Text ? Block : 2)) return null;
             (double Ratio, Color Behind)? worst = null;
             for (var y = top; y < bottom; y += Block)
             {
                 for (var x = left; x < right; x += Block)
                 {
                     var behind = Average(x, y, Math.Min(x + Block, right), Math.Min(y + Block, bottom));
-                    var ratio = Contrast.Ratio(Over(ink, behind), behind);
+                    var ratio = Contrast.Ratio(Over(ink.Color, behind), behind);
                     if (worst is null || ratio < worst.Value.Ratio) worst = (ratio, behind);
                 }
             }
