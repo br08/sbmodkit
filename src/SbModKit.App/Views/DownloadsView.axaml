@@ -54,7 +54,7 @@
 
     <Grid ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding !NeedsFolder}">
       <DockPanel Name="Side" Width="190" Margin="20,16,4,12">
-        <TextBlock DockPanel.Dock="Top" Classes="title" Text="{Binding Title}" Margin="12,0,0,12" />
+        <TextBlock DockPanel.Dock="Top" Classes="title" FontSize="24" FontWeight="SemiBold" Text="{Binding Title}" Margin="12,0,0,12" />
         <Button DockPanel.Dock="Bottom" Content="{l:Tr 'Change the folder…'}" Classes="folder" Command="{Binding ChangeFolderCommand}" ToolTip.Tip="{l:Tr 'Look at the files in another folder'}" />
         <TabStrip Classes="filters" ItemsSource="{Binding Filters}" SelectedIndex="{Binding Filter}" VerticalAlignment="Top">
           <TabStrip.ItemTemplate>
