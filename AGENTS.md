@@ -40,7 +40,7 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 | Arquivo | Para quê |
 |---|---|
 | [docs/specs/SPEC.md](docs/specs/SPEC.md) | O que construir e por quê, com os cenários de aceite e o teste de cada um |
-| [docs/tasks/PLANO.md](docs/tasks/PLANO.md) | Como construir, em fases. Ao lado dele, um documento por parte, de `F0_…` a `F10_…` |
+| [docs/tasks/PLANO.md](docs/tasks/PLANO.md) | Como construir, em fases. Ao lado dele, um documento por parte, de `F0_…` a `F11_…` |
 | [docs/RUBRIC.md](docs/RUBRIC.md) | Critérios de aceite, em sim ou não |
 | [docs/FALHAS.md](docs/FALHAS.md) | Tentativas que falharam e por quê |
 | [docs/DECISOES.md](docs/DECISOES.md) | O que foi decidido e o que mudou em relação ao plano |

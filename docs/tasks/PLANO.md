@@ -342,6 +342,18 @@ Cada fase só termina quando os critérios de aceite passam.
 - [x] 3. Revisão e jogo. Verificação: camadas 2 e 3
 - Medida: 5 tentativas e cerca de 6 horas, em 28 e 29/12/2026. O revisor reprovou os itens 2.1, 2.6 e 2.12 na 1ª e o 2.1 na 2ª, e aprovou a 3ª. Um ajuste depois dela foi reprovado em 2.1, 2.5 e 2.6, e a 5ª passou. A suíte com o jogo passou de primeira: 1258 de 1258, nenhum pulado. Nada aqui depende do jogo aberto, e por isso não há roteiro
 
+### F11 — A interface com a cara do jogo
+- **Plano à espera da aprovação do usuário.** Nenhum código antes dela.
+- Spec: os cenários de [F11_VISUAL.md](F11_VISUAL.md#cenários), que passam à [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo) junto com os testes, no começo de cada etapa. O desenho está no mesmo documento.
+- Limites: só a aparência e a navegação. O merge, a edição de assets e o que se grava na pasta do jogo não mudam. Nenhum pacote NuGet novo, e nada extraído do jogo. A `main` só recebe a fase completa.
+- [ ] 1. Tema: um só, o escuro, com as cores, as letras e o fundo. Verificação: camadas 1 e 2, e as imagens de todas as telas
+- [ ] 2. Estrutura: abas no topo, contagem, perfil, teclas e barra de título. Verificação: a mesma, em 1280 e em 960 px
+- [ ] 3. Telas do dia a dia, com o teclado de **Scripts e plugins**. Verificação: a mesma, e nenhuma função de hoje a menos
+- [ ] 4. Juntar Mods: o diagrama, a roda e o nome dos golpes. Verificação: a mesma, com os três casos reais do documento
+- [ ] 5. Confirmações: "Segure para…" e a dica ao apagar. Verificação: a mesma, e um clique não muda nada na pasta do jogo
+- [ ] 6. Jogo. Verificação: camada 3, com um roteiro na janela de verdade, no Windows
+- Medida: quantas tentativas, quanto tempo e o que o revisor reprovou
+
 ### Pendências
 
 O que falta conferir, e só dá para fazer com o jogo:
@@ -355,7 +367,7 @@ O que falta conferir, e só dá para fazer com o jogo:
 Modelo para a próxima fase, que entra antes das pendências. Marque cada passo quando a verificação dele passar.
 
 ```markdown
-### F11 — Nome da fase
+### F12 — Nome da fase
 - Spec: os cenários de docs/specs/SPEC.md que a fase atende
 - Limites: só o que vale nesta fase e não está no AGENTS.md
 - [ ] 1. Cenários e testes. Verificação: os testes rodam e falham por falta da implementação

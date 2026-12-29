@@ -1,0 +1,319 @@
+# F11: a interface com a cara do jogo
+
+**Situação: plano, à espera da aprovação do usuário. Nada foi programado.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
+
+A janela passa a ter o visual do menu do Stellar Blade: fundo de espaço quase preto, abas no topo, seleção branca com halo azul, laranja no que merece atenção e a roda das Habilidades para decidir os conflitos de uma junção.
+
+É uma mudança de aparência e de navegação. O que se faz na janela, as regras do merge e tudo o que se grava na pasta do jogo continuam iguais.
+
+## O que o usuário decidiu
+
+Em 2026-12-29, com 12 protótipos em imagem:
+
+- A roda é a tela principal dos conflitos em **Juntar Mods**.
+- Um tema só, o escuro, como no jogo. O tema claro sai.
+- Entram quatro coisas que a janela não tinha: o teclado desenhado em **Scripts e plugins**, o diagrama dos mods escolhidos em **Juntar Mods**, o "Segure para…" nas confirmações e a dica "Quer só tirá-lo do jogo?" ao apagar.
+
+As imagens ficam em `out/prototipos-ui/`, e o que as gera, em `scratch/prototipos-ui/`. As duas pastas estão fora do git.
+
+## O que muda em relação aos protótipos
+
+As imagens mostram algumas coisas que a janela não teria como fazer, ou que atrapalhariam o uso:
+
+| No protótipo | No plano | Por quê |
+|---|---|---|
+| **Tab** vai ao próximo conflito | **N** vai ao próximo sem decisão | Tab já passa de um botão a outro em qualquer janela. |
+| Os conflitos têm nome de golpe, como "Bloqueio Perfeito", e uma frase que os explica | O nome vem de uma lista nova, `knowledge/moves.yaml`. A frase é o título que o grupo já tem hoje, como "Dano de equilíbrio das habilidades". Fora da lista, aparece o nome da linha | No protótipo, os nomes foram escritos à mão. Hoje um conflito só tem o endereço técnico. |
+| Um ponto na roda para cada mudança que se junta sozinha | Até 24 pontos; o número certo fica no centro | Uma tabela real tem 980. |
+| Letras e sinais nas teclas de pontuação | Essas teclas ficam sem nome no desenho, e a lista embaixo as identifica | O sinal muda entre o teclado brasileiro e o americano, e o UE4SS usa os nomes do americano. |
+| A tela **Pacotes** dizia "291 decisões suas" | "291 mudanças suspeitas ignoradas" | Erro do protótipo: nenhuma delas foi decidida pelo usuário. A imagem já foi corrigida. |
+
+## As peças
+
+**Cores.** São as da folha de peças: fundo `#04070B`, azul do espaço `#0A1A2A`, seleção `#FFFFFF`, halo `#4AA3FF`, destaque `#F39A3F`, texto de apoio `#A3ADB4`, sem volta `#E86056`. Um teste mede o contraste de cada par de texto e fundo: 4,5 para 1 no texto, 3 para 1 em ícones e contornos.
+
+**Cor nunca é o único sinal.** Um conflito decidido também muda de forma, o selecionado também tem um anel, e um aviso também tem o ícone.
+
+**Letras.** Rajdhani no texto, Saira Extra Condensed nos números e Michroma no nome e na versão do jogo, embutidas no executável. A licença delas (SIL OFL) vai junto, e a etapa 1 confere o texto de cada uma. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
+
+**Fundo.** Um desenho próprio, feito para os protótipos. Nada é extraído do jogo.
+
+**Movimento.** Só o anel do "Segure para…" e a passagem de uma roda a outra. Nada se mexe com a janela parada.
+
+Nada disso pede um pacote NuGet novo.
+
+## A estrutura da janela
+
+- **Abas no topo**, no lugar do menu lateral, na mesma ordem de hoje. Um ponto laranja diz que algo ali pede atenção, como um pacote feito para outra versão do jogo.
+- **À direita**, quantos mods em pak estão ligados, de quantos, e o nome do perfil em uso. Se o conjunto não está em nenhum perfil, aparece "conjunto não guardado". Um clique leva à tela **Perfis**.
+- **No rodapé**, a versão do jogo, o idioma e as teclas da tela aberta.
+- **Barra de título** desenhada pela janela, como no protótipo. Só dá para conferi-la no Windows. Se arrastar, maximizar com dois cliques ou encaixar na borda falhar, ela volta a ser a do sistema, no escuro.
+- **Em janela estreita** (até 960 × 600), o perfil sai primeiro, depois a barrinha da contagem. As seis abas ficam sempre à vista, sem texto cortado.
+
+### Teclas
+
+| Tecla | Onde | O que faz |
+|---|---|---|
+| **Q** e **E** | Todas as telas | Aba anterior e seguinte |
+| **F5** | Todas as telas | Lê de novo |
+| **F2** | Mods, Pacotes, Perfis | Muda o nome |
+| **Esc** | Confirmações e revisão da junção | Agora não, ou voltar |
+| **A** e **D** | Roda | Roda anterior e seguinte |
+| Setas, **N** | Roda | Outro conflito, ou o próximo sem decisão |
+| **1** a **9** | Roda | Escolhe uma das opções |
+
+Elas só valem quando não atrapalham: num campo de texto, a letra é digitada; com uma confirmação aberta, só valem as dela; com algo em andamento, nenhuma vale. Tudo o que uma tecla faz também tem um botão.
+
+## A roda
+
+Cada roda é uma tabela. No centro ficam o nome dela, quantas mudanças se juntam sozinhas e quantas são iguais nos mods. Em volta, um hexágono por conflito. À esquerda, o conflito escolhido, com as mesmas opções de hoje.
+
+| Caso | O que acontece |
+|---|---|
+| Uma tabela com mais de 12 conflitos | Vira mais de uma roda, "1 de 3", "2 de 3"… Golpes da mesma família ficam na mesma, se couberem |
+| Várias tabelas | Uma roda por tabela com conflito, e a próxima aparece na borda. As que se juntam sozinhas ficam numa lista recolhida |
+| Dois mods trocam o mesmo arquivo inteiro | Esses conflitos têm uma roda deles, "Arquivos inteiros" |
+| Nenhum conflito | A roda aparece só com os pontos, diz "Nenhum conflito", e já dá para gerar o pacote |
+| Uma lista ou estrutura em disputa | Como hoje, sem o campo para digitar outro valor |
+| Nomes que não cabem | Somem do desenho, menos o do conflito escolhido, que está sempre no título |
+| Janela pequena | A roda encolhe até 340 px; abaixo disso, a próxima roda some da borda, e ficam os botões das setas |
+
+**O que não se perde.** As decisões continuam ao trocar de roda, de tela ou de idioma, ao refazer a comparação e ao **Refazer** um pacote. Os botões para usar um mod em todos os que faltam, aceitar as sugestões, ignorar mudanças suspeitas e consertar células continuam na tela.
+
+**Sem o mouse.** Os hexágonos são itens de uma lista de verdade, arrumados em círculo. Por isso as setas, o foco e o leitor de tela funcionam, e os textos passam pela tradução como os outros.
+
+**O nome dos conflitos.** `knowledge/moves.yaml` liga um pedaço do nome da linha ao nome do golpe no jogo: `*JustParry*` é Bloqueio Perfeito. Só entra na lista um nome que esteja nos textos do jogo. O endereço técnico aparece sempre, embaixo do título.
+
+## As outras telas
+
+- **Diagrama de Juntar Mods.** Os mods marcados em cima, as tabelas em que mexem no meio, o pacote novo embaixo. Sai do inventário, sem comparar nada. Mostra até 6 mods e 6 arquivos, primeiro os que mais de um mod traz; o resto vira "e mais N".
+- **Arquivos em Comum.** O mesmo desenho, com o mod que vale hoje no alto e os que não valem embaixo.
+- **Teclado de Scripts e plugins.** Só aparece se o script tem teclas. Branco para as dele, contorno azul para as de outro mod ligado, laranja para as disputadas. Mouse, controle e teclas que não estão no desenho ficam na lista, que continua completa.
+- **Pacotes.** A lista fica à esquerda e o pacote escolhido à direita. O que aconteceria ao desfazer sai do registro já lido; o plano exato continua sendo o da confirmação.
+- **Ao apagar um mod ligado**, a dica ao lado oferece a chave **Ligado**. Usá-la fecha a janela de apagar e abre a confirmação de desligar.
+- **Telas sem protótipo**, feitas com as mesmas peças: o jogo não encontrado, o andamento com **Cancelar**, os recados, a pergunta sobre os mods que faltam num perfil, as listas vazias, a reinstalação com cópia, **Substituir o que está lá** e mudar o nome.
+
+## Segurar para confirmar
+
+Vale em toda confirmação que muda a pasta do jogo: instalar, desfazer, ligar, desligar, trocar de perfil, desfazer uma junção, mudar o nome das pastas e apagar. A pergunta sobre os mods que faltam não muda nada, e continua com um clique.
+
+- Segura-se por 1 segundo, com o mouse ou com Enter ou Espaço no botão. O anel mostra quanto falta.
+- Soltar antes, sair de cima do botão, trocar de janela ou mudar uma opção que refaz o plano cancela, e nada acontece.
+- O botão bloqueado continua bloqueado: segurar não dispensa escolher onde guardar a cópia.
+- O jogo aberto é conferido quando o anel se completa, como hoje no clique.
+- Um leitor de tela aciona o botão direto, porque não tem como segurar.
+
+## Etapas
+
+Uma branch só, `feat/f11-visual`. Ao fim de cada etapa, a janela funciona inteira, as camadas 1 e 2 da [rubrica](../RUBRIC.md) passaram, este documento e o da F8 dizem o que mudou, e o usuário recebe as imagens das telas. A `main` só recebe a fase completa, para não ficar com o visual pela metade; o que entrar nela no meio do caminho é trazido para a branch no começo de cada etapa.
+
+| Etapa | O que entra | Pronta quando |
+|---|---|---|
+| 1. Tema | Cores, letras, fundo e estilos em `App.axaml` e `Styles.axaml`; sai o tema claro | O contraste passa, e todas as telas de hoje aparecem no visual novo |
+| 2. Estrutura | Abas, contagem, perfil, rodapé, teclas e barra de título | Tudo se alcança pelo topo e pelo teclado, em 1280 e em 960 px |
+| 3. Dia a dia | Mods, Scripts e plugins, Downloads, Arquivos em Comum, Pacotes e Perfis | Cada tela faz tudo o que fazia, e os textos não saem cortados |
+| 4. Juntar Mods | O diagrama, a roda e `moves.yaml` | Os três casos reais abaixo se resolvem só com o teclado e só com o mouse |
+| 5. Confirmações | "Segure para…" e a dica ao apagar | Nenhum caminho muda a pasta do jogo com um clique |
+
+Casos reais para a etapa 4: All-in-One, ESE-Shield e Modified Execution Damage (8 conflitos em 2 tabelas); Black or White Kunoichi (3 arquivos inteiros); Sem Camera Lenta (nenhum conflito).
+
+No fim, a camada 3: a suíte completa e um roteiro curto na janela de verdade, no Windows, para a barra de título, o encaixe na borda, o "Segure para…" e a rapidez ao abrir.
+
+## Riscos
+
+| Risco | O que fazer |
+|---|---|
+| Uma função de hoje sumir na mudança de lugar | Os testes de tela que existem continuam com as mesmas conferências. Só muda como acham a aba e como confirmam |
+| Os testes do tema escuro perderem o sentido sem o claro | São adaptados, não apagados: passam a conferir o tema único, também com o Windows no claro |
+| Halos e fundo pesarem na janela | Fundo em imagem pronta e halo sem desfoque ao vivo. Se a lista de 144 mods rolar pior do que hoje, o halo fica só na seleção |
+| A roda ser pior que a lista com muitos conflitos | O maior caso real tem 8. Se aparecer um que passe de 5 rodas, parar e perguntar ao usuário sobre uma lista ao lado |
+| As imagens dos testes não mostrarem o que o Windows mostra | Publicar uma cópia de teste, quando o usuário pedir, ao fim das etapas 2 e 4 |
+
+## Cenários
+
+Ficam aqui enquanto os testes não existem, porque o `DocumentationTests` só aceita na [SPEC.md](../specs/SPEC.md) um cenário que cite um teste de verdade. Cada etapa começa passando os dela para lá, junto com os testes, que no começo falham. Os nomes abaixo são os previstos.
+
+### Etapa 1
+
+**Cenário: um tema só**
+
+- Dado o Windows no tema claro
+- Quando a janela abre
+- Então todas as telas aparecem no tema escuro
+- Teste: `ThemeTests.O_tema_e_sempre_o_escuro`
+
+**Cenário: dá para ler tudo**
+
+- Dado cada par de texto e fundo da interface
+- Quando o contraste é medido
+- Então nenhum fica abaixo de 4,5 para 1, nem de 3 para 1 em ícones e contornos
+- Teste: `ThemeTests.Todo_texto_tem_contraste_com_o_fundo`
+
+**Cenário: letras embutidas**
+
+- Dado um computador sem as letras instaladas
+- Quando a janela abre em português
+- Então ela usa as que vêm no executável, com todos os acentos, e a licença de cada uma está na pasta publicada
+- Teste: `ThemeTests.As_letras_vem_na_janela_com_a_licenca`
+
+### Etapa 2
+
+**Cenário: passar de aba pelo teclado**
+
+- Dado a tela **Mods** aberta
+- Quando o usuário aperta E e depois Q
+- Então a janela vai a **Downloads** e volta, com o mesmo mod escolhido
+- Teste: `NavigationScreenTests.Q_e_E_passam_de_aba`
+
+**Cenário: digitar não troca de aba**
+
+- Dado o campo de busca em uso, uma confirmação aberta ou algo em andamento
+- Quando o usuário aperta uma tecla de atalho
+- Então a letra vai para o campo, ou nada acontece
+- Teste: `NavigationScreenTests.As_teclas_nao_valem_onde_atrapalham`
+
+**Cenário: quantos mods estão ligados**
+
+- Dado 88 mods em pak ligados de 144, no conjunto de um perfil
+- Quando um deles é desligado
+- Então o topo passa a 87 de 144 e a "conjunto não guardado"
+- Teste: `NavigationScreenTests.O_topo_diz_quantos_estao_ligados_e_o_perfil`
+
+**Cenário: janela estreita**
+
+- Dado a janela com 960 px, em inglês ou em português
+- Quando cada tela é aberta
+- Então as seis abas aparecem inteiras, e nenhum texto sai cortado
+- Teste: `LanguageScreenTests.Nenhum_texto_sai_cortado`, que já existe e passa a cobrir o topo e o rodapé
+
+### Etapa 3
+
+**Cenário: as teclas de um script no desenho**
+
+- Dado um script ligado com três teclas, uma delas também usada por outro mod ligado
+- Quando o usuário o escolhe
+- Então o teclado marca as três, com a disputada em laranja, e a lista embaixo diz de quem é cada uma
+- Teste: `KeyboardScreenTests.O_teclado_mostra_as_teclas_e_a_disputada`
+
+**Cenário: tecla que não está no desenho**
+
+- Dado um script que usa um botão do mouse
+- Quando o usuário o escolhe
+- Então a lista mostra o botão, e a tela diz que ele não está no desenho
+- Teste: `KeyboardScreenTests.Tecla_fora_do_desenho_aparece_na_lista`
+
+**Cenário: script sem teclas**
+
+- Dado um script sem nenhuma tecla
+- Quando o usuário o escolhe
+- Então o teclado não aparece
+- Teste: `KeyboardScreenTests.Sem_teclas_nao_ha_teclado`
+
+**Cenário: quem vale hoje, no desenho**
+
+- Dado três mods que trazem os mesmos dois arquivos
+- Quando o usuário escolhe o conjunto em **Arquivos em Comum**
+- Então o que vale hoje aparece no alto, ligado aos dois arquivos, e os outros aparecem como "não vale"
+- Teste: `SharedScreenTests.O_desenho_mostra_quem_vale`
+
+### Etapa 4
+
+**Cenário: o diagrama antes de comparar**
+
+- Dado três mods marcados, dois deles na mesma tabela
+- Quando o usuário olha o diagrama
+- Então ele mostra cada mod ligado às tabelas em que mexe e destaca a que os dois disputam, sem extrair nem gravar nada
+- Teste: `DiagramScreenTests.O_diagrama_mostra_os_mods_e_as_tabelas`
+
+**Cenário: mods demais para o diagrama**
+
+- Dado nove mods marcados
+- Quando o diagrama é desenhado
+- Então ele mostra seis e diz "e mais 3"
+- Teste: `DiagramScreenTests.O_que_nao_cabe_vira_uma_contagem`
+
+**Cenário: decidir na roda**
+
+- Dado uma junção com 8 conflitos em 2 tabelas
+- Quando o usuário decide todos, só com o mouse ou só com o teclado
+- Então cada hexágono muda ao ser decidido, a contagem chega a 8 de 8, e **Gerar pacote** é liberado
+- Teste: `WheelScreenTests.Decidir_todos_libera_o_pacote`
+
+**Cenário: ir ao que falta**
+
+- Dado um conflito sem decisão em outra roda
+- Quando o usuário aperta N
+- Então a janela passa a essa roda, com ele escolhido
+- Teste: `WheelScreenTests.N_vai_ao_proximo_sem_decisao`
+
+**Cenário: tabela com muitos conflitos**
+
+- Dado uma tabela com 30 conflitos
+- Quando a roda é montada
+- Então eles se dividem em três rodas de até 12, nenhum fica de fora nem repetido, e os hexágonos não se sobrepõem
+- Teste: `WheelLayoutTests.Muitos_conflitos_viram_varias_rodas`
+
+**Cenário: arquivos inteiros e nenhum conflito**
+
+- Dado uma junção em que só há arquivos inteiros em disputa, e outra sem nenhum conflito
+- Quando cada uma é comparada
+- Então a primeira tem a roda "Arquivos inteiros", e a segunda diz "Nenhum conflito", com o pacote liberado
+- Teste: `WheelScreenTests.Arquivos_inteiros_e_nenhum_conflito`
+
+**Cenário: as decisões ficam**
+
+- Dado três conflitos decididos, um deles com um valor digitado
+- Quando o usuário troca de roda, de tela e de idioma, e depois refaz a comparação
+- Então os três continuam decididos, com os mesmos valores
+- Teste: `WheelScreenTests.As_decisoes_ficam`
+
+**Cenário: o nome do golpe**
+
+- Dado um conflito numa linha que `moves.yaml` conhece, e outro numa que não conhece
+- Quando a roda os mostra
+- Então o primeiro leva o nome do golpe no idioma da janela, o segundo leva o nome da linha, e os dois mostram o endereço técnico
+- Teste: `MoveNamesTests.O_conflito_leva_o_nome_do_golpe`; com o jogo, `MoveNamesTests.Cada_nome_esta_nos_textos_do_jogo`
+
+### Etapa 5
+
+**Cenário: segurar até o fim**
+
+- Dado uma confirmação de instalação
+- Quando o usuário segura o botão por 1 segundo, com o mouse ou com Enter
+- Então a instalação acontece uma vez só, mesmo que ele continue segurando
+- Teste: `HoldButtonTests.Segurar_ate_o_fim_confirma_uma_vez`
+
+**Cenário: soltar antes**
+
+- Dado o anel pela metade
+- Quando o usuário solta, sai de cima do botão, troca de janela ou muda uma opção do plano
+- Então nada é gravado, e o anel volta ao começo
+- Teste: `HoldButtonTests.Soltar_antes_nao_faz_nada`
+
+**Cenário: jogo aberto ao confirmar**
+
+- Dado o Stellar Blade aberto
+- Quando o anel se completa
+- Então nada muda na pasta do jogo, e a janela diz para fechá-lo e confirmar de novo
+- Teste: `HoldButtonTests.Com_o_jogo_aberto_nada_muda`
+
+**Cenário: um clique não basta**
+
+- Dado cada confirmação que muda a pasta do jogo
+- Quando o usuário só clica no botão
+- Então nada é gravado
+- Teste: `HoldButtonTests.Um_clique_nao_confirma_nada`
+
+**Cenário: leitor de tela**
+
+- Dado um leitor de tela, que não tem como segurar
+- Quando ele aciona o botão
+- Então a confirmação acontece
+- Teste: `HoldButtonTests.O_leitor_de_tela_confirma_direto`
+
+**Cenário: era só para desligar**
+
+- Dado a janela de apagar um mod ligado
+- Quando o usuário usa a chave **Ligado** da dica
+- Então ela fecha sem apagar nada, e abre a confirmação de desligar
+- Teste: `DeleteScreenTests.A_dica_leva_a_desligar`

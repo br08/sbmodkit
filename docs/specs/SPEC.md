@@ -299,6 +299,22 @@ Detalhes em [F10_IDIOMAS.md](../tasks/F10_IDIOMAS.md). O programa fala inglês e
 
 ## Feature nova
 
-Nenhuma especificada. Uma ideia começa em `scratch/`. Quando o usuário decide construí-la, ela ganha aqui, antes do código, o problema que resolve, o que fica de fora e os cenários. Os passos vão para o plano, no modelo de [fase nova](../tasks/PLANO.md#fase-nova).
+Uma ideia começa em `scratch/`. Quando o usuário decide construí-la, ela ganha aqui, antes do código, o problema que resolve, o que fica de fora e os cenários. Os passos vão para o plano, no modelo de [fase nova](../tasks/PLANO.md#fase-nova).
 
 Escreva cada cenário junto com o teste dele, que no começo falha. O `DocumentationTests` reprova um cenário que não cita um teste existente.
+
+### A interface com a cara do jogo
+
+À espera da aprovação do usuário. As regras, as etapas e os cenários estão em [F11_VISUAL.md](../tasks/F11_VISUAL.md). Os cenários só vêm para cá com os testes deles, etapa por etapa.
+
+**Problema.** A janela funciona, mas parece um programa de escritório ao lado do jogo. E decidir os conflitos de uma junção é percorrer uma lista de endereços técnicos, sem ver quantos faltam em cada tabela nem de que golpe cada um trata.
+
+**O que se quer.** A janela com o visual do menu do Stellar Blade, um tema só, o escuro, e os conflitos numa roda como a das Habilidades. Antes de mudar a pasta do jogo, segura-se o botão, em vez de clicar.
+
+**Fica de fora:**
+
+- Mudar o que a janela faz: as regras do merge, os planos, as confirmações e os registros continuam iguais. O `sbmod` não muda.
+- O tema claro e a escolha de cores.
+- Imagens, letras ou sons extraídos do jogo.
+- Uso com controle.
+- Uma lista de conflitos ao lado da roda.
