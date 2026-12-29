@@ -4,7 +4,12 @@ Leia antes de escolher uma abordagem. O que está aqui já foi tentado, ou presu
 
 ## Tentativas em andamento
 
-Nenhuma.
+### F11, etapa 1, tentativa 1: FALHOU
+- Mudança: o tema único, com as cores, as letras e o fundo (`2e8564c`), e os documentos (`8d52a7c`)
+- Resultado: a camada 1 passou, e o revisor reprovou os itens 2.1, 2.5 e 2.17
+- Causa: o teste das letras só resolve os recursos, e passaria com a janela ainda na Inter. O do contraste só mede os contornos de uma lista de nomes, em que faltava o título dos blocos que abrem e fecham, com 1,57 para 1, e não visita a tela "Não consegui abrir o jogo". O laranja e a letra dos números na árvore não têm teste. Os documentos dizem que toda cor está no `Palette.axaml`, e há cores nos estilos, na chave, no `App.axaml` e no `HaloTextBlock`
+- Não repetir: conferir o recurso em vez do que o controle usa de fato, e afirmar "todas" sem procurar as exceções
+- Próxima ideia: um teste que abre a janela e lê a letra de cada controle, medir o contorno que faltava e clareá-lo, visitar a tela que faltava e levar as cores para o `Palette.axaml`
 
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
