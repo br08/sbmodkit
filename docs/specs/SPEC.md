@@ -365,7 +365,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado cada tela, e a revisão de uma junção
 - Quando o usuário aperta uma tecla que o rodapé mostra, ou clica nela
-- Então as duas fazem o mesmo: F5 lê de novo, F2 abre o nome do mod aberto, Esc volta à escolha dos mods
+- Então as duas fazem o mesmo: F5 lê de novo, F2 abre o nome do que está aberto (um mod, um pacote ou um perfil), Esc volta à escolha dos mods
 - Teste: `NavigationScreenTests.O_rodape_mostra_as_teclas_da_tela_e_cada_uma_e_um_botao`
 
 **Cenário: quantos mods estão ligados**
@@ -514,3 +514,17 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando o usuário aperta F2 e escreve outro nome
 - Então ele passa a aparecer com esse nome, e o do arquivo não muda. Um download não tem essa tecla
 - Teste: `PackagesScreenTests.F2_muda_o_nome_do_pacote_escolhido_e_um_download_nao_tem_essa_tecla`
+
+**Cenário: o perfil escolhido**
+
+- Dado o perfil Trajes, guardado com 11 mods, e outro conjunto ligado agora, de 3
+- Quando o usuário o escolhe em **Perfis**
+- Então a tela mostra "3 → 11", os mods que entram, os que saem, os que mudam de lugar e os que foram atualizados, até sete de cada e a conta do resto, e diz se o conjunto de agora está guardado. Lida de novo, ela continua no mesmo perfil
+- Teste: `ProfilesScreenTests.O_perfil_escolhido_diz_o_que_a_troca_faria`
+
+**Cenário: o nome de um perfil pelo teclado**
+
+- Dado um perfil escolhido
+- Quando o usuário aperta F2, escreve outro nome e aperta Enter
+- Então o perfil muda de nome e continua escolhido. Com Esc, nada muda
+- Teste: `ProfilesScreenTests.F2_muda_o_nome_do_perfil_escolhido`

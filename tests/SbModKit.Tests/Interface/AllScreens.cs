@@ -246,9 +246,17 @@ public abstract class AllScreens : IDisposable
         var profiles = PageOf<ProfilesViewModel>();
         await ShowAsync(profiles);
         profiles.NewName = "UM";
-        profiles.Profiles[0].StartRenamingCommand.Execute(null);
-        profiles.Profiles[1].StartDeletingCommand.Execute(null);
-        Look("a tela de perfis, mudando um e apagando outro");
+        foreach (var profile in profiles.Profiles.ToList())
+        {
+            profiles.Selected = profile;
+            Look($"o perfil {profile.Name}");
+            profile.StartRenamingCommand.Execute(null);
+            Look($"o perfil {profile.Name}, mudando de nome");
+            profile.GoBackCommand.Execute(null);
+            profile.StartDeletingCommand.Execute(null);
+            Look($"o perfil {profile.Name}, prestes a ser apagado");
+            profile.GoBackCommand.Execute(null);
+        }
 
         await ShowAsync(Merge);
         Merge.BackCommand.Execute(null);

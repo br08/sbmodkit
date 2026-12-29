@@ -403,6 +403,13 @@
       </DataTemplate>
     </Setter>
   </Style>
+  <Style Selector="Button.edit">
+    <Setter Property="ContentTemplate">
+      <DataTemplate DataType="x:String">
+        <StackPanel Orientation="Horizontal" Spacing="9"><Path Classes="glyph" Data="{StaticResource EditIcon}" /><TextBlock Text="{Binding}" /></StackPanel>
+      </DataTemplate>
+    </Setter>
+  </Style>
   <Style Selector="Path.glyph">
     <Setter Property="Stroke" Value="{Binding $parent[ContentPresenter].Foreground}" />
     <Setter Property="StrokeThickness" Value="1.4" />
@@ -567,6 +574,10 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{DynamicResource HighlightBrush}" />
     <Setter Property="v:Smoothing.IsPlain" Value="True" />
+  </Style>
+  <!-- Quantos eram, ao lado de quantos ficam. -->
+  <Style Selector="TextBlock.count.before">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
   </Style>
   <Style Selector="ProgressBar.count">
     <Setter Property="Width" Value="118" />

@@ -81,8 +81,8 @@ public sealed class AppearanceTests : AllScreens
             { Page: ModsViewModel mods } => mods.Detail?.Shown is { IsOn: true } group ? group.Title : null,
             // Em Arquivos em Comum, é o caso do conjunto escolhido.
             { Page: SharedViewModel shared } => shared.Selected?.Headline,
-            // Em Pacotes, o que sai em laranja é o número do que o pacote muda.
-            { Page: PackagesViewModel } => null,
+            // Em Pacotes e em Perfis, o que sai em laranja é um número: quanto o pacote muda e quantos mods ficam ligados.
+            { Page: PackagesViewModel or ProfilesViewModel } => null,
             _ => Shell.Page!.Title,
         };
     }
@@ -106,6 +106,7 @@ public sealed class AppearanceTests : AllScreens
         {
             await ShowAsync(page);
             if (page is PackagesViewModel packages) packages.Selected = packages.Packages.Single(p => p.IsOutdated);
+            if (page is ProfilesViewModel profiles) profiles.Selected = profiles.Profiles.Single(p => p.Name == "UM");
             Screen.Pump();
             AssertLightOrange(texts);
         }

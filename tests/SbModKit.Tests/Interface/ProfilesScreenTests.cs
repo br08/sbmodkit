@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -43,7 +44,7 @@ public sealed class ProfilesScreenTests : IDisposable
         Add("Trajes/Curto_P", "c");
         await OpenAsync();
         Assert.Contains("3 mods ligados agora. Este conjunto não está guardado em nenhum perfil.", Texts());
-        Assert.False(Screen.Button("Guardar o conjunto de agora").IsEffectivelyEnabled);
+        Assert.False(Screen.Button("Guardar").IsEffectivelyEnabled);
         Screen.Save("20-perfis-vazio");
 
         await SaveAsync("Combate");
@@ -79,6 +80,7 @@ public sealed class ProfilesScreenTests : IDisposable
         Assert.Contains("3 mods ligados agora, como no perfil Combate.", Texts());
         Screen.Save("22-perfis-depois-da-troca");
 
+        Choose("Fotos");
         await ClickAsync("Trocar…");
         await ClickAsync("Trocar");
         Assert.Equal(photos, DiskMods.Snapshot(_kit.Game.Mods));
@@ -178,9 +180,9 @@ public sealed class ProfilesScreenTests : IDisposable
         Add("B_P", "b");
         Type("Nome do perfil", "básico");
         Assert.Contains("Já existe um perfil chamado Básico.", Texts());
-        Assert.False(Screen.Button("Guardar o conjunto de agora").IsEffectivelyEnabled);
+        Assert.False(Screen.Button("Guardar").IsEffectivelyEnabled);
         Screen.Click(Screen.Find<CheckBox>(c => c.Content is "Guardar por cima dele"));
-        await ClickAsync("Guardar o conjunto de agora");
+        await ClickAsync("Guardar");
         Assert.Contains("2 mods ligados agora, como no perfil básico.", Texts());
 
         await ClickAsync("Apagar");
@@ -209,7 +211,8 @@ public sealed class ProfilesScreenTests : IDisposable
         await Page.ReloadCommand.ExecuteAsync(null);
 
         Assert.Contains("Faltam 2 mods: Azul_P, Dano_P.", Texts());
-        Assert.Contains("1 mod foi atualizado desde que ele foi guardado: Traje_P.", Texts());
+        var updated = Page.Selected!.Changes[^1];
+        Assert.Equal(("1 atualizado", "Traje_P", "Desde que o perfil foi guardado. Vale a versão de agora."), (updated.Title, Assert.Single(updated.Names), updated.Note));
         Screen.Save("25-perfil-com-diferencas");
         await ClickAsync("Trocar…");
         Assert.Contains("Faltam 2 mods do perfil Antigo", Texts());
@@ -383,6 +386,98 @@ public sealed class ProfilesScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
+    /// <summary>O perfil escolhido aparece ao lado, com os mods que entram, saem, mudam de lugar e foram atualizados.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_perfil_escolhido_diz_o_que_a_troca_faria()
+    {
+        for (var i = 1; i <= 9; i++) Add($"Trajes/T{i}_P", $"t{i}");
+        Add("Fica_P", "f");
+        Add("Muda_P", "m");
+        await OpenAsync();
+        await SaveAsync("Trajes");
+        Directory.Delete(Path.Combine(_kit.Game.Mods, "Trajes"), recursive: true);
+        foreach (var file in Directory.GetFiles(_kit.Game.Mods)) File.Delete(file);
+        for (var i = 1; i <= 9; i++) Add($"Trajes/T{i}_P", $"t{i}", "~mods_disabled");
+        Add("Fica_P", "f2");
+        Add("Outra pasta/Muda_P", "m");
+        Add("Sai_P", "s");
+        await Page.ReloadCommand.ExecuteAsync(null);
+        await SaveAsync("Agora");
+        Screen.Save("31-perfil-escolhido");
+
+        // Continua no que já estava escolhido, e não vai para o que acabou de ser guardado.
+        Assert.Equal("Trajes", Page.Selected?.Name);
+        Assert.Equal(("3", "11", "mods ligados depois da troca"), (Page.Selected!.Before, Page.Selected.After, Page.Selected.AfterText));
+        Assert.Equal(
+        [
+            ("9 entram", "T1_P T2_P T3_P T4_P T5_P T6_P T7_P", "e mais 2"),
+            ("1 sai", "Sai_P", null),
+            ("1 muda de lugar", "Muda_P", null),
+            ("1 atualizado", "Fica_P", null),
+        ], Page.Selected.Changes.Select(c => (c.Title, string.Join(' ', c.Names), c.More)));
+        Assert.All(["Trocar para ele: 9 entram, 1 sai, 1 muda de lugar.", "9 entram, 1 sai, 1 muda de lugar", "O conjunto de agora está guardado em Agora, e dá para voltar a ele quando quiser.", "Sai_P", "e mais 2", "Em uso"], t => Assert.Contains(t, Texts()));
+
+        // O que está em uso não tem o que trocar.
+        Choose("Agora");
+        Assert.Equal((null, "3", "mods ligados agora, os deste perfil"), (Page.Selected!.Before, Page.Selected.After, Page.Selected.AfterText));
+        Assert.Empty(Page.Selected.Changes);
+        Assert.Empty(Screen.All<Button>(b => b.Content is "Trocar…"));
+        await Page.ReloadCommand.ExecuteAsync(null);
+        Assert.Equal("Agora", Page.Selected?.Name);
+
+        // Sem o conjunto guardado, a tela diz isso antes da troca.
+        await ClickAsync("Apagar");
+        await ClickAsync("Apagar o perfil");
+        Assert.Equal("Trajes", Page.Selected?.Name);
+        Assert.Contains("O conjunto de agora não está guardado em nenhum perfil. Dá para guardá-lo antes de trocar.", Texts());
+
+        // Numa janela estreita, tudo continua ao alcance.
+        (Screen.Window.Width, Screen.Window.Height) = (960, 600);
+        Screen.Pump();
+        Screen.Save("32-perfil-escolhido-janela-estreita");
+        var button = Screen.Button("Trocar…");
+        Assert.InRange(button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), Screen.Window)!.Value.Y, 0, 600);
+        Screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task F2_muda_o_nome_do_perfil_escolhido()
+    {
+        Add("A_P", "a");
+        await OpenAsync();
+        Assert.Equal(["F5"], Page.Shortcuts.Select(s => s.Key));
+        await SaveAsync("Um");
+        await SaveAsync("Dois");
+        Choose("Dois");
+        Assert.Equal(["F2", "F5"], Page.Shortcuts.Select(s => s.Key));
+
+        await PressAsync(PhysicalKey.F2);
+        Assert.Equal("Dois", Assert.IsType<TextBox>(Screen.Window.FocusManager!.GetFocusedElement()).Text);
+        await PressAsync(PhysicalKey.Escape);
+        Assert.False(Page.Selected!.IsRenaming);
+
+        // O nome de agora já vem selecionado, e o novo entra no lugar dele.
+        await PressAsync(PhysicalKey.F2);
+        Screen.Window.KeyTextInput("Três");
+        await PressAsync(PhysicalKey.Enter);
+        Assert.Equal(["Três", "Um"], Page.Profiles.Select(p => p.Name));
+        Assert.Equal("Três", Page.Selected?.Name);
+        Screen.AssertNoBindingErrors();
+
+        Task PressAsync(PhysicalKey key)
+        {
+            Screen.Window.KeyPressQwerty(key, RawInputModifiers.None);
+            return WaitAsync();
+        }
+    }
+
+    /// <summary>Clica num perfil da lista.</summary>
+    private void Choose(string name)
+    {
+        Screen.Click(Screen.Find<TextBlock>(t => t.DataContext is ProfileItem && t.Text == name));
+        Assert.Equal(name, Page.Selected?.Name);
+    }
+
     private void Add(string id, string content, string root = "~mods") => DiskMods.Add(_kit.Game, id, content, root);
 
     private async Task OpenAsync()
@@ -396,7 +491,7 @@ public sealed class ProfilesScreenTests : IDisposable
     private async Task SaveAsync(string name)
     {
         Type("Nome do perfil", name);
-        await ClickAsync("Guardar o conjunto de agora");
+        await ClickAsync("Guardar");
     }
 
     /// <summary>Troca o texto de um campo, pelo teclado.</summary>
