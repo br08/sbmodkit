@@ -247,6 +247,34 @@ public sealed class PackagesScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
+    /// <summary>
+    /// O recado da abertura manda refazer o pacote nesta tela, e ela só pede isso quando a cópia mais nova é de outra versão do jogo. O
+    /// recado, o ponto da aba e a tela dizem o mesmo.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Um_pacote_ja_refeito_nao_pede_atencao(bool isRebuilt)
+    {
+        var old = new GameBuild(new string('b', 64), new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero));
+        var installed = Samples.Manifest(Merged, PackageKind.Merge, old, "A_P", "B_P");
+        // Feita depois da instalada: para a versão nova do jogo ou ainda para a antiga.
+        var ready = installed with { CreatedAt = Day(1), Game = isRebuilt ? Samples.Build : old, Outputs = [new FileRecord(Merged + ".utoc", 10, "outro")] };
+        _kit.Mods.Add(Samples.Mod(Merged, Samples.Skills));
+        _kit.Packages.AddRange([new GeneratedPackage($"/saida/{Merged}", ready, IsCurrent: isRebuilt, IsInstalled: false), new GeneratedPackage($"/jogo/~mods/{Merged}", installed, IsCurrent: false, IsInstalled: true)]);
+        await OpenAsync();
+
+        // Com as duas cópias antigas, continua a ser um pacote só.
+        Assert.Equal(isRebuilt ? null : "O jogo foi atualizado, e 1 pacote foi feito para uma versão anterior. Refaça esse pacote na tela Pacotes.", _shell.Notice?.Text);
+        Assert.Equal(isRebuilt ? null : "1 pacote foi feito para uma versão anterior do jogo.", Packages.Attention);
+
+        ShowPackages();
+        Assert.Equal("Instalado, e há uma versão mais nova para instalar", Assert.Single(Packages.Packages).State);
+        Assert.Equal(isRebuilt ? [] : ["Feito para a versão do jogo de 01/06/2025. Refaça-o para a atual."], Screen.All<TextBlock>(t => t.DataContext is PackageItem && t.Classes.Contains("warn")).Select(t => t.Text));
+        Assert.Equal(["Abrir a pasta", isRebuilt ? "Instalar…" : "Refazer"], ButtonsOf(Merged));
+        Screen.AssertNoBindingErrors();
+    }
+
     /// <summary>Os botões à vista no cartão, fora os das instalações anteriores.</summary>
     private IEnumerable<string?> ButtonsOf(string name) => Screen.All<Button>(b => b.DataContext is PackageItem item && item.Name == name).Select(b => b.Content as string);
 

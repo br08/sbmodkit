@@ -389,6 +389,13 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então a aba da tela em que se resolve isso tem um ponto laranja, e a dica e o nome dela para o leitor de tela dizem o que é
 - Teste: `NavigationScreenTests.Um_ponto_marca_a_aba_que_pede_atencao` e `AppearanceTests.O_topo_tem_a_tela_aberta_em_branco_e_a_atencao_em_laranja`
 
+**Cenário: um pacote já refeito**
+
+- Dado um pacote instalado, de uma versão anterior do jogo, e outra cópia dele, mais nova, na pasta dos pacotes
+- Quando a janela abre
+- Então, se a mais nova é da versão atual, nem o recado da abertura nem o ponto da aba **Pacotes** contam o pacote, e a tela oferece **Instalar…**. Se ela também é antiga, os dois o contam uma vez só, e a tela oferece **Refazer**
+- Teste: `PackagesScreenTests.Um_pacote_ja_refeito_nao_pede_atencao`
+
 **Cenário: janela pequena**
 
 - Dado a janela com 1280 × 820 ou com 960 × 600, em inglês ou em português
