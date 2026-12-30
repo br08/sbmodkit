@@ -39,10 +39,18 @@ public sealed record DownloadItem(InspectedDownload Inspected)
     public string? State => Inspected.Status switch
     {
         DownloadStatus.Installed => DownloadText.StateOf(Inspected),
-        DownloadStatus.Partial when Inspected.Mods.Count(m => m.IsInstalled) is > 0 and var installed => Plural(installed, "{0} of {1} installed", "{0} of {1} installed", Inspected.Mods.Count),
-        DownloadStatus.Partial => Tr("installed with other content"),
+        DownloadStatus.Partial when IsDifferent => Tr("installed with other content"),
+        DownloadStatus.Partial => Plural(Inspected.Mods.Count(m => m.IsInstalled), "{0} of {1} installed", "{0} of {1} installed", Inspected.Mods.Count),
         DownloadStatus.NoMods => Tr("no mods inside"),
         _ => null,
+    };
+
+    /// <summary>A <see cref="State"/> diz que o que está no jogo não é igual ao que há aqui: muda o conteúdo ou a configuração.</summary>
+    public bool IsDifferent => Inspected.Status switch
+    {
+        DownloadStatus.Installed => Inspected.Mods.Any(m => m.State == InstallState.OtherSettings),
+        DownloadStatus.Partial => !Inspected.Mods.Any(m => m.IsInstalled),
+        _ => false,
     };
 
     public bool HasRivals => Inspected.Rivals.Count > 0;

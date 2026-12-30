@@ -241,9 +241,10 @@ public sealed partial class AppearanceTests
 
     /// <inheritdoc cref="Cada_etiqueta_da_lista_tem_a_cor_do_que_diz" />
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("DownloadsView", "Classes.attention")]
     public Task Cada_etiqueta_dos_downloads_tem_a_cor_do_que_diz() => AssertTagsAsync(
         "Downloads",
-        "LUZ | instalado com outro conteúdo (azul) | teclas em comum (laranja)", "BETA | instalado (azul)", "ALFA | instalado com outro conteúdo (azul)", "NOVO | 1 de 3 instalado (azul)",
+        "LUZ | instalado com outro conteúdo (laranja) | teclas em comum (laranja)", "BETA | instalado (azul)", "ALFA | instalado com outro conteúdo (laranja)", "NOVO | 1 de 3 instalado (azul)",
         "DENTRO | arquivos em comum (laranja)", "RUIM | não deu para ler (laranja)");
 
     /// <inheritdoc cref="Cada_etiqueta_da_lista_tem_a_cor_do_que_diz" />

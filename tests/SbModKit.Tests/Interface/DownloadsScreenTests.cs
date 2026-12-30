@@ -225,9 +225,12 @@ public class DownloadsScreenTests
         var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
 
         Assert.Equal([("UltraViolence-2.1.1", true), ("CharacterLightControl", false)], downloads.Items.Select(d => (d.Title, d.HasSharedKeys)));
+        // A situação é laranja nos dois lugares: na lista e, depois de escolhido, também no cartão do mod.
+        Assert.Equal([true], AreOrange("instalado, com outra configuração"));
         screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadItem { Title: "CharacterLightControl" }));
         var mod = Assert.Single(downloads.Detail!.Mods);
         Assert.Equal("instalado, com outra configuração", mod.State);
+        Assert.Equal([true, true], AreOrange(mod.State));
         Assert.Contains("só a configuração muda, em 3 valores: Enabled, Temperature e AnglePitch", mod.Difference);
         // Instalar por cima apagaria a configuração do usuário.
         Assert.Equal((false, null), (downloads.Detail.CanInstall, mod.Obstacle));
@@ -241,6 +244,8 @@ public class DownloadsScreenTests
         Assert.Equal("A tecla F10 também é usada pelo CharacterLightControl, que está ligado.", blood.SharedKeys);
         screen.Save("10f-downloads-teclas-em-comum");
         screen.AssertNoBindingErrors();
+
+        IEnumerable<bool> AreOrange(string tag) => screen.All<TextBlock>(t => t.Text == tag).Select(t => Screen.Drawn(t).First().Color.ToHsv() is { H: > 20 and < 40, S: > 0.3 });
     }
 
     [Fact]

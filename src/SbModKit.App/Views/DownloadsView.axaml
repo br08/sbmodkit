@@ -91,7 +91,7 @@
                   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}" />
                   <TextBlock Classes="muted small" Text="{Binding Line}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Subtitle}" />
                   <WrapPanel ItemSpacing="6" LineSpacing="3">
-                    <Border Classes="tag" IsVisible="{Binding State, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,2,0,0"><TextBlock Text="{Binding State}" /></Border>
+                    <Border Classes="tag" Classes.attention="{Binding IsDifferent}" IsVisible="{Binding State, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,2,0,0"><TextBlock Text="{Binding State}" /></Border>
                     <Border Classes="tag attention" IsVisible="{Binding HasRivals}" Margin="0,2,0,0"><TextBlock Text="{l:Tr 'files in common'}" /></Border>
                     <Border Classes="tag attention" IsVisible="{Binding HasSharedKeys}" Margin="0,2,0,0"><TextBlock Text="{l:Tr 'keys in common'}" /></Border>
                     <Border Classes="tag attention" IsVisible="{Binding IsUnreadable}" Margin="0,2,0,0"><TextBlock Text="{l:Tr 'couldn\'t be read'}" /></Border>
