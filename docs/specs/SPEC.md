@@ -435,8 +435,8 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado um mod aberto numa janela larga
 - Quando o usuário clica num grupo de mudanças
-- Então o que ele faz aparece ao lado da lista, um grupo por vez. Numa janela estreita, ele abre dentro da própria lista, e vários podem ficar abertos
-- Teste: `NavigationScreenTests.O_grupo_escolhido_abre_ao_lado_e_na_janela_estreita_dentro_da_lista`
+- Então o que ele faz aparece ao lado da lista, um grupo por vez, e a linha dele fica marcada. Numa janela estreita, ele abre dentro da própria lista, e vários podem ficar abertos
+- Teste: `NavigationScreenTests.O_grupo_escolhido_abre_ao_lado_e_na_janela_estreita_dentro_da_lista` e `AppearanceTests.So_o_grupo_mostrado_ao_lado_e_um_cartao_azul_com_uma_seta`, que lê a marca
 
 **Cenário: abrir outro grupo**
 
@@ -492,7 +492,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Dado três mods que trazem os mesmos dois arquivos
 - Quando o usuário escolhe o conjunto em **Arquivos em Comum**
 - Então o que vale hoje aparece no alto, ligado aos dois arquivos, e os outros aparecem como "não vale". Ao lado, a tela diz qual passa a valer se ele for desligado
-- Teste: `SharedScreenTests.O_desenho_mostra_quem_vale`
+- Teste: `SharedScreenTests.O_desenho_mostra_quem_vale` e `AppearanceTests.O_desenho_separa_quem_vale_dos_arquivos_e_de_quem_nao_vale`, que lê as cores e as linhas
 
 **Cenário: não dá para saber quem vale**
 
@@ -520,7 +520,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Dado downloads em situações diferentes
 - Quando o usuário abre **Downloads** numa janela larga
 - Então cada filtro aparece ao lado da lista, com quantos downloads ele deixa, e um clique o escolhe. Numa janela estreita, eles ficam numa lista que abre
-- Teste: `DownloadsScreenTests.Cada_filtro_diz_quantos_downloads_deixa`
+- Teste: `DownloadsScreenTests.Cada_filtro_diz_quantos_downloads_deixa` e `AppearanceTests.Cada_outra_escolha_tem_uma_marca_branca`, que lê a marca do escolhido
 
 **Cenário: o que já está instalado num download**
 
@@ -534,7 +534,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Dado mods de tabelas, de aparência e scripts, um deles desligado, um renomeado e um que é uma junção
 - Quando o usuário olha a lista de **Mods**
 - Então o desenho de cada um é o do tipo dele, e a linha embaixo do nome diz se está desligado e o nome do arquivo ou, sem ele, o tipo. A junção tem a etiqueta dela
-- Teste: `ModsScreenTests.Cada_linha_da_lista_diz_o_tipo_do_mod_e_a_situacao`
+- Teste: `ModsScreenTests.Cada_linha_da_lista_diz_o_tipo_do_mod_e_a_situacao`, `AppearanceTests.Um_mod_desligado_tem_o_hexagono_avermelhado_e_o_nome_apagado` e `AppearanceTests.Cada_etiqueta_da_lista_tem_a_cor_do_que_diz`, que leem as cores
 
 **Cenário: o pacote escolhido**
 
