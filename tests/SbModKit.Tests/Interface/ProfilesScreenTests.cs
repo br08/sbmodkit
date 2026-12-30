@@ -422,11 +422,15 @@ public sealed class ProfilesScreenTests : IDisposable
             "1 muda de lugar | Muda_P",
             "1 atualizado | Fica_P | Desde que o perfil foi guardado. Vale a versão de agora.",
         ], Columns());
+        // Um mais nos que entram, um menos nos que saem, e nada nos que só mudam de lugar ou foram atualizados.
+        Assert.Equal([.. Enumerable.Repeat("+ azul", 7), "− laranja", "", ""], Screen.All<Border>(b => b.Classes.Contains("row") && b.DataContext is string).Select(Screen.SignOf));
         Assert.All(["Trocar para ele: 9 entram, 1 sai, 1 muda de lugar.", "9 entram, 1 sai, 1 muda de lugar", "O conjunto de agora está guardado em Agora, e dá para voltar a ele quando quiser.", "Em uso"], t => Assert.Contains(t, Texts()));
 
         // O que está em uso não tem o que trocar.
         Choose("Agora");
         Assert.Equal(["3", "mods ligados agora, os deste perfil"], Totals());
+        // Nem o número de antes, nem a seta.
+        Assert.DoesNotContain(((Grid)Screen.Find<TextBlock>(t => t.DataContext is ProfileItem && t.Classes.Contains("count")).Parent!).Children, c => c.IsEffectivelyVisible && c is not TextBlock);
         Assert.Empty(Columns());
         Assert.Contains("É o conjunto que está ligado agora.", Texts());
         Assert.Empty(Screen.All<Button>(b => b.Content is "Trocar…"));

@@ -329,6 +329,8 @@ public sealed class PackagesScreenTests : IDisposable
         Assert.Equal(["1234 | mudanças em 2 tabelas", "1 | arquivo copiado inteiro de um mod", "3 | mudanças suspeitas ignoradas", "12/09/2025 | versão do jogo, a atual"], Rows<PackageFigure>());
         Assert.Equal(["Combate | A_P | desligado", "B_P | não está mais no jogo"], Rows<MergedMod>());
         Assert.Equal([$"{Merged} | sai do jogo", "Combate | volta ao jogo", "B_P | não está mais lá para voltar"], Rows<UndoneMod>());
+        // Um menos no que sai, um mais no que volta, e nada no que fica como está.
+        Assert.Equal(["− laranja", "+ azul", ""], Signs());
         Assert.Equal(["Junção de", "Se você desfizer a instalação"], Titles());
         Assert.Equal("O pacote continua na pasta dos pacotes, e dá para instalá-lo de novo.", UndoNote());
         // Embaixo, a situação dele e o que protege o usuário.
@@ -440,6 +442,9 @@ public sealed class PackagesScreenTests : IDisposable
 
         string[] others = ["D_P | volta ao jogo", "E_P | já está no jogo", "F_P | não está mais lá para voltar"];
         Assert.Equal(state == "desligado" ? [] : package is null ? others : [$"{Merged} | {package}", .. others], Rows<UndoneMod>());
+        // Do que volta à versão anterior também há um mais: alguma coisa volta ao jogo.
+        string[] signs = ["+ azul", "", ""];
+        Assert.Equal(state == "desligado" ? [] : package is null ? signs : [package == "sai do jogo" ? "− laranja" : "+ azul", .. signs], Signs());
         Assert.Equal(["Se você desfizer a instalação"], Titles());
         Assert.Equal(note, UndoNote());
         // O botão continua lá: é a confirmação que diz o que dá para fazer, com o plano, e só ela desfaz.
@@ -678,9 +683,12 @@ public sealed class PackagesScreenTests : IDisposable
         ShowPackages();
         Assert.Equal(["F5"], Packages.Shortcuts.Select(s => s.Key));
         Assert.Empty(Screen.All<TextBox>());
+        // Nem o lápis, que num pacote fica ao lado do nome.
+        Assert.Empty(Pencils());
 
         Screen.Click(Card(Merged));
         Assert.Equal(["F2", "F5"], Packages.Shortcuts.Select(s => s.Key));
+        Assert.Single(Pencils());
         Screen.Window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
         Screen.Pump();
         var field = Assert.IsType<TextBox>(Screen.Window.FocusManager!.GetFocusedElement());
@@ -697,6 +705,8 @@ public sealed class PackagesScreenTests : IDisposable
         Assert.Equal(2, Screen.All<TextBlock>(t => t.DataContext is PackageItem && t.Text == "Tudo junto").Count());
         Assert.NotEmpty(Screen.All<TextBlock>(t => t.DataContext is PackageItem && t.Text == Merged));
         Screen.AssertNoBindingErrors();
+
+        IEnumerable<Button> Pencils() => Screen.All<Button>(b => ToolTip.GetTip(b) is "Mudar o nome");
     }
 
     /// <summary>Os botões à vista no pacote, depois de escolhê-lo na lista, fora os das instalações anteriores.</summary>
@@ -708,6 +718,9 @@ public sealed class PackagesScreenTests : IDisposable
 
     /// <summary>O que está escrito em cada linha do pacote escolhido que mostra um destes dados, como sai na tela.</summary>
     private IEnumerable<string> Rows<T>() => Screen.All<Border>(b => b.DataContext is T && b.FindAncestorOfType<Border>()?.DataContext is not T).Select(b => string.Join(" | ", TextsIn(b)));
+
+    /// <summary>O sinal de cada linha do que desfazer faria.</summary>
+    private IEnumerable<string> Signs() => Screen.All<Border>(b => b.DataContext is UndoneMod && b.Classes.Contains("row")).Select(Screen.SignOf);
 
     /// <summary>Os títulos das partes do pacote escolhido.</summary>
     private IEnumerable<string?> Titles() => Screen.All<SectionTitle>(t => t.DataContext is PackageItem).SelectMany(TextsIn);

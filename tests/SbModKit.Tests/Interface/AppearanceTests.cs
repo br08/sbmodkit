@@ -19,7 +19,7 @@ namespace SbModKit.Tests.Interface;
 /// o F11_VISUAL.md descrevem, e não as da paleta: trocada nela, uma cor também aparece.
 /// </summary>
 [Collection(LanguageCollection.Name)]
-public sealed class AppearanceTests : AllScreens
+public sealed partial class AppearanceTests : AllScreens
 {
     private static readonly Color Orange = Color.Parse("#F39A3F");
 
@@ -148,6 +148,7 @@ public sealed class AppearanceTests : AllScreens
     [AvaloniaTheory(Timeout = 60000)]
     [InlineData("a tela aberta, no topo")]
     [InlineData("a aba")]
+    [InlineData("o filtro, na coluna deles")]
     [InlineData("a opção")]
     [InlineData("o item de uma lista que abre")]
     public async Task Cada_outra_escolha_tem_uma_marca_branca(string what)
@@ -160,19 +161,22 @@ public sealed class AppearanceTests : AllScreens
             await Shell.MergeAsync([.. _kit.Mods.Where(m => m.Id is Alfa or Beta)]);
             Merge.Conflicts[0].Options[0].IsChosen = true;
         }
+        if (what == "o filtro, na coluna deles") await ShowAsync(PageOf<DownloadsViewModel>());
         if (what == "o item de uma lista que abre") Screen.Find<ComboBox>().IsDropDownOpen = true;
         await Screen.WaitAsync();
 
         var (chosen, other) = what switch
         {
             "a tela aberta, no topo" => Pick<TabStripItem>(IsPage, i => i.IsSelected),
-            "a aba" => Pick<TabStripItem>(i => !IsPage(i), i => i.IsSelected),
+            "a aba" or "o filtro, na coluna deles" => Pick<TabStripItem>(i => !IsPage(i), i => i.IsSelected),
             "a opção" => Pick<RadioButton>(_ => true, r => r.IsChecked == true),
             _ => Pick<ComboBoxItem>(_ => true, i => i.IsSelected),
         };
 
         Assert.True(ShareOfWhite(chosen) > 0.9, $"Só {ShareOfWhite(chosen):0%} da marca é branca.");
         Assert.True(ShareOfWhite(other) == 0, $"{ShareOfWhite(other):0%} do lugar da marca é branco sem a escolha.");
+        // Numa aba e num filtro, o nome também muda de cor.
+        if (chosen is TabStripItem) Assert.Equal((true, false), (IsNameWhite(chosen), IsNameWhite(other)));
         // Só a lista que abre tem um item branco inteiro, como as de mods e de downloads. Em volta dele não há o azul do halo.
         if (chosen is ComboBoxItem && AreaOf(chosen) is var item)
         {
@@ -183,6 +187,8 @@ public sealed class AppearanceTests : AllScreens
         (Control Chosen, Control Other) Pick<T>(Func<T, bool> where, Func<T, bool> isChosen)
             where T : Control => Screen.All(where).ToList() is var all ? (all.First(isChosen), all.First(c => !isChosen(c))) : default;
 
+        static bool IsNameWhite(Control tab) => InkOf(tab.GetVisualDescendants().OfType<TextBlock>().First()) == Colors.White;
+
         double ShareOfWhite(Control control)
         {
             var colors = Contrast.ColorsAt(Screen.Window, PointsIn(MarkOf(control)));
@@ -191,7 +197,8 @@ public sealed class AppearanceTests : AllScreens
 
         Rect MarkOf(Control control) => control switch
         {
-            // O traço de baixo, da largura do nome, o miolo do ponto e o lado do item em que não há nada escrito.
+            // O traço da esquerda, o de baixo, da largura do nome, o miolo do ponto e o lado do item em que não há nada escrito.
+            TabStripItem { DataContext: DownloadFilter } => AreaOf(control) is var area ? new Rect(area.X, area.Center.Y - 10, 2, 20) : default,
             TabStripItem tab => AreaOf(tab).Deflate(new Thickness(tab.Padding.Left, 0, tab.Padding.Right, 0)) is var area ? new Rect(area.X + 2, area.Bottom - 4, area.Width - 4, 2) : default,
             RadioButton => AreaOf(control.GetVisualDescendants().OfType<Ellipse>().First()).Center is var center ? new Rect(center.X - 2, center.Y - 2, 4, 4) : default,
             _ => AreaOf(control) is var area ? new Rect(area.Right - 12, area.Y + 4, 8, area.Height - 8) : default,

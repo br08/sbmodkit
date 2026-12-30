@@ -151,6 +151,23 @@ internal sealed class Screen : IDisposable
         Assert.InRange(icon.Center.Y, text.Y, text.Bottom);
     }
 
+    /// <summary>
+    /// O sinal antes do nome, numa lista do que sai do jogo e do que volta a ele, pela forma e pela cor em que saiu: "− laranja" ou
+    /// "+ azul". Vazio se ali não há nada desenhado.
+    /// </summary>
+    public string SignOf(Border row)
+    {
+        var (area, name) = (AreaOf(row), AreaOf(row.GetVisualDescendants().OfType<TextBlock>().First()));
+        List<Point> points = [.. Enumerable.Range((int)name.Y, 18).SelectMany(y => Enumerable.Range((int)area.X, Math.Max(0, (int)(name.X - area.X) - 1)).Select(x => new Point(x, y)))];
+        if (points.Count == 0) return "";
+        var drawn = points.Zip(Contrast.ColorsAt(Window, points)).ToList();
+        var ink = drawn.Where(p => Contrast.Distance(p.Second, drawn[0].Second) > 60).ToList();
+        if (ink.Count == 0) return "";
+        var shape = (ink.Max(p => p.First.X) - ink.Min(p => p.First.X), ink.Max(p => p.First.Y) - ink.Min(p => p.First.Y)) switch { (> 5, > 5) => "+", (> 5, < 3) => "−", var size => $"{size}" };
+        var hue = ink.MaxBy(p => Contrast.Distance(p.Second, drawn[0].Second)).Second.ToHsv().H;
+        return $"{shape} {(hue is > 10 and < 40 ? "laranja" : hue is > 195 and < 215 ? "azul" : $"{hue:0}")}";
+    }
+
     public Button Button(string text) => Find<Button>(b => b.Content is string content && content == text);
 
     /// <summary>Clica no meio do controle, como o mouse faria: se algo estiver por cima, é esse algo que recebe o clique.</summary>

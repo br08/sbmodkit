@@ -567,16 +567,30 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
     [AvaloniaTheory(Timeout = 60000)]
     [InlineData("o mod da lista")]
     [InlineData("o download da lista")]
+    [InlineData("o conjunto da lista")]
+    [InlineData("o pacote da lista")]
+    [InlineData("o perfil da lista")]
     [InlineData("a caixa")]
     [InlineData("a chave")]
     [InlineData("o nome do mod")]
     [InlineData("o nome do download")]
+    [InlineData("o nome do pacote")]
+    [InlineData("o nome do perfil")]
     public async Task O_que_esta_escolhido_tem_um_halo_azul_em_volta(string what)
     {
         await FillAsync();
         await OpenAsync(LanguageCollection.All);
         var downloads = PageOf<DownloadsViewModel>();
-        await ShowAsync(what switch { "a caixa" => Merge, "o download da lista" or "o nome do download" => downloads, _ => Mods });
+        var (shared, packages, profiles) = (PageOf<SharedViewModel>(), PageOf<PackagesViewModel>(), PageOf<ProfilesViewModel>());
+        await ShowAsync(what switch
+        {
+            "a caixa" => Merge,
+            "o download da lista" or "o nome do download" => downloads,
+            "o conjunto da lista" => shared,
+            "o pacote da lista" or "o nome do pacote" => packages,
+            "o perfil da lista" or "o nome do perfil" => profiles,
+            _ => Mods,
+        });
         if (what == "a chave")
         {
             Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
@@ -586,7 +600,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         await ChooseAsync(true);
         var control = what switch
         {
-            "o mod da lista" or "o download da lista" => Screen.Find<ListBoxItem>(i => i.IsSelected && i.DataContext is ModItem or DownloadItem),
+            _ when what.EndsWith("da lista", StringComparison.Ordinal) => Screen.Find<ListBoxItem>(i => i.IsSelected && i.DataContext is ModItem or DownloadItem or SharedGroup or PackageItem or ProfileItem),
             "a caixa" => Part(Screen.Find<CheckBox>(c => c.IsChecked == true), "NormalRectangle"),
             "a chave" => Part(Screen.Find<ToggleSwitch>(s => s.DataContext == Mods.Detail!.Groups[0]), "SwitchKnob"),
             _ => (Control)Screen.Find<HaloTextBlock>(),
@@ -609,6 +623,9 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
             if (what == "a caixa") Merge.ShowAll = isChosen;
             else if (what == "a chave") Mods.Detail!.Groups[0].IsOn = isChosen;
             else if (what is "o download da lista" or "o nome do download") downloads.Selected = isChosen ? downloads.Items[0] : null;
+            else if (what == "o conjunto da lista") shared.Selected = isChosen ? shared.Groups[0] : null;
+            else if (what is "o pacote da lista" or "o nome do pacote") packages.Selected = isChosen ? packages.Packages[0] : null;
+            else if (what is "o perfil da lista" or "o nome do perfil") profiles.Selected = isChosen ? profiles.Profiles[0] : null;
             else Mods.Selected = isChosen ? Mods.Items[0] : null;
             // Tirar a escolha da lista não fecha o que está aberto ao lado.
             if (!isChosen && what.StartsWith("o nome", StringComparison.Ordinal)) (Mods.Detail, downloads.Detail) = (null, null);

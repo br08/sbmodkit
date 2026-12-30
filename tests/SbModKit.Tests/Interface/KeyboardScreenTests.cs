@@ -49,6 +49,16 @@ public class KeyboardScreenTests : IDisposable
         Assert.True(Contrast.Luminance(FaceOf("F3")) < 0.1 && Contrast.Luminance(FaceOf("K")) < 0.1);
         Assert.InRange(EdgeOf("F3").ToHsv().H, 200, 220);
         Assert.True(EdgeOf("K").ToHsv().S < 0.4, $"O contorno de uma tecla livre saiu em {EdgeOf("K")}.");
+        Assert.True(IsBlue(EdgeOf("F3")) && IsBlue(EdgeOf("J")), $"Os contornos saíram em {EdgeOf("F3")}, na de outro mod, e em {EdgeOf("J")}, na do script.");
+        // O ponto, no canto, é só da disputada.
+        Assert.Equal(["F9"], Screen.All<Border>(b => b.DataContext is KeyCap).Where(HasDot).Select(b => ((KeyCap)b.DataContext!).Name));
+        // Na lista, a disputada sai em laranja, e as outras, na cor do texto de apoio.
+        Assert.Equal([true, false, false], Screen.All<TextBlock>(t => t.DataContext is ShortcutItem item && t.Text == item.Text).Select(t => Screen.Drawn(t).First().Color.ToHsv()).Select(c => c.H is > 20 and < 40 && c.S > 0.3));
+        // Cada amostra da legenda tem a cara das teclas de que fala.
+        var samples = Screen.All<Border>(b => b.Classes.Contains("sample")).ToList();
+        Assert.Equal([FaceOf("J"), FaceOf("F9")], new[] { samples[0], samples[2] }.Select(FaceOf));
+        Assert.True(IsBlue(EdgeOf(samples[1])), $"O contorno da amostra saiu em {EdgeOf(samples[1])}.");
+        Assert.Equal([false, false, true], samples.Select(HasDot));
         foreach (var text in new[] { "3 atalhos", "deste script", "de outro mod ligado: F3 do LineTraceMod, J do LineTraceMod", "disputada: F9" }) Screen.Find<TextBlock>(t => t.Text == text);
         // A lista fica embaixo do desenho.
         Assert.All(Screen.All<Grid>(g => g.DataContext is ShortcutItem), line => Assert.True(AreaOf(line).Y > DrawingBottom(), $"{TextsIn(line)} está em {AreaOf(line)}, e o desenho vai até {DrawingBottom()}."));
@@ -72,6 +82,8 @@ public class KeyboardScreenTests : IDisposable
         var absent = Screen.Find<TextBlock>(t => t.Text == "Não estão no desenho: botão do meio do mouse, OEM_ONE (; no teclado americano) e F13.");
         Assert.True(AreaOf(absent).Y > DrawingBottom(), $"A linha está em {AreaOf(absent)}, e o desenho vai até {DrawingBottom()}.");
         Screen.Find<TextBlock>(t => t.Text == "disputada: nenhuma");
+        // Sem teclas de outros mods, a legenda não fala delas.
+        Assert.Equal(["mine", "disputed"], Screen.All<Border>(b => b.Classes.Contains("sample")).Select(b => b.Classes[^1]));
         Screen.Save("1h-teclado-fora-do-desenho");
         Screen.AssertNoBindingErrors();
     }
@@ -123,9 +135,24 @@ public class KeyboardScreenTests : IDisposable
 
     private static string TextsIn(Visual visual) => string.Join(" | ", visual.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text));
 
-    private Color FaceOf(string name) => Contrast.ColorsAt(Screen.Window, [AreaOf(CapOf(name)) is var area ? new Point(area.X + 5, area.Bottom - 6) : default]).Single();
+    private Color FaceOf(string name) => FaceOf(CapOf(name));
 
-    private Color EdgeOf(string name) => Contrast.ColorsAt(Screen.Window, [AreaOf(CapOf(name)) is var area ? new Point(area.Center.X, area.Y) : default]).Single();
+    private Color FaceOf(Border cap) => Contrast.ColorsAt(Screen.Window, [AreaOf(cap) is var area ? new Point(area.X + 5, area.Bottom - 6) : default]).Single();
+
+    private Color EdgeOf(string name) => EdgeOf(CapOf(name));
+
+    private Color EdgeOf(Border cap) => Contrast.ColorsAt(Screen.Window, [AreaOf(cap) is var area ? new Point(area.Center.X, area.Y) : default]).Single();
+
+    /// <summary>O contorno de uma tecla livre também puxa para o azul, que é o do fundo, mas é quase cinza.</summary>
+    private static bool IsBlue(Color color) => color.ToHsv() is { H: > 200 and < 220, S: > 0.5, V: > 0.5 };
+
+    /// <summary>No canto de cima, à direita, há um ponto escuro em cima da cor da tecla.</summary>
+    private bool HasDot(Border cap)
+    {
+        var area = AreaOf(cap);
+        var colors = Contrast.ColorsAt(Screen.Window, [new Point(area.Right - 5.5, area.Y + 5.5), new Point(area.X + 5, area.Bottom - 6)]);
+        return Contrast.Distance(colors[0], colors[1]) > 60;
+    }
 
     private double DrawingBottom() => Screen.All<Border>(b => b.DataContext is KeyCap).Max(b => AreaOf(b).Bottom);
 

@@ -214,6 +214,8 @@ public class SharedScreenTests
         Assert.Equal(["Arquivo1", "Arquivo2", "Arquivo3", "Arquivo4", "Arquivo5", "Arquivo6", "e mais 2 arquivos"], nodes.Where(n => n.Row == 1).Select(n => n.Title));
         Assert.Equal(["Mod2_P", "Mod3_P", "Mod4_P", "Mod5_P", "Mod6_P", "e mais 3 mods"], nodes.Where(n => n.Row == 2).Select(n => n.Title));
         Assert.All(nodes, n => screen.Find<TextBlock>(t => n.Equals(t.DataContext) && t.Text == n.Title));
+        // As contagens são só texto, sem um hexágono.
+        Assert.Equal(nodes.Count - 2, screen.All<HexIcon>(h => h.DataContext is DiagramNode && h.FindAncestorOfType<DiagramView>() is not null).Count());
 
         // Nada fica em cima de nada. Os pares são pela posição na lista: duas peças no mesmo lugar têm áreas iguais.
         var pieces = screen.All<ContentPresenter>(p => p.DataContext is DiagramNode && p.GetVisualParent() is DiagramPanel).Select(p => (((DiagramNode)p.DataContext!).Title, p.Bounds)).ToList();
