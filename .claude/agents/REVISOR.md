@@ -29,6 +29,8 @@ Só leia. Não edite arquivos, não faça commit, não troque de branch nem de p
 
 ## Resposta
 
+Na primeira linha, `Commit revisto: <hash>`, com o que `git rev-parse --short HEAD` mostrar. É por ele que se confere, antes do merge, se algum código ficou sem revisão.
+
 | Item | Resposta | Prova |
 |---|---|---|
 

@@ -19,7 +19,7 @@ O 1.2 inclui o `DocumentationTests`, que confere os links, os nomes dos document
 
 ## Camada 2: revisor
 
-Quem responde é o agente [`revisor`](../.claude/agents/REVISOR.md), que não escreveu o código nem viu a conversa. Cada resposta cita o arquivo e a linha que a comprovam. Sem prova, a resposta é "não". A tabela dele vai para o PR, num comentário por rodada.
+Quem responde é o agente [`revisor`](../.claude/agents/REVISOR.md), que não escreveu o código nem viu a conversa. Cada resposta cita o arquivo e a linha que a comprovam. Sem prova, a resposta é "não". A resposta dele vai para o PR, num comentário por rodada, com o commit revisto na primeira linha.
 
 ### O que reprova e o que vira lista
 
@@ -73,7 +73,25 @@ Uma vez, antes do merge na `main`. A suíte completa troca os mods ligados do us
 | 3.2 | O que só aparece no jogo tem um roteiro em [TESTES_NO_JOGO.md](TESTES_NO_JOGO.md) | skill `roteiro-de-teste` |
 | 3.3 | O usuário fez o teste, e o resultado está anotado | o próprio roteiro |
 | 3.4 | Os testes do GitHub passaram na branch, no Linux e no Windows, e nenhum código mudou depois | `gh run list --branch <branch> --limit 1`, depois de abrir o PR |
+| 3.5 | O revisor viu todo o código que vai para a `main` | [o comando abaixo](#nenhum-código-sem-revisão) não lista nada |
 
 Um "não" só no 3.3 não impede o merge ([decisão 4](DECISOES.md)). O teste que falta entra nas [pendências](tasks/PLANO.md#pendências).
 
 O 3.4 não se aplica a uma mudança só de documentação, que não roda os testes lá, nem à branch da skill `release`, que só muda o número da versão e cujos testes rodam na `main` antes da tag.
+
+### Nenhum código sem revisão
+
+Com o commit que o revisor pôs na última resposta:
+
+```bash
+git fetch origin
+git log --oneline <commit revisto>..HEAD --not origin/main -- . ':!tests' ':!docs' ':!*.md'
+```
+
+O que aparecer é código que ele não viu, e a `main` trazida para a branch só aparece se trouxe código. Quem confere e resolve é o agente que fez a mudança, sem esperar o usuário:
+
+1. Rode o comando antes da suíte completa e de novo antes de pedir o OK do merge.
+2. Se ele listar algo, peça ao revisor uma rodada só desse trecho e rode-o outra vez. A rodada conta no limite de tentativas do [AGENTS.md](../AGENTS.md#protocolo-do-loop).
+3. Só peça o OK quando ele não listar nada, e diga isso no pedido.
+
+O 3.5 não se aplica a uma mudança que não passa pela camada 2.

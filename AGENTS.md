@@ -34,7 +34,7 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 - Uma branch por fase: `feat/f<N>-<assunto>`. Fora de uma fase, uma por alteração. Toda branch sai da `main`, nunca de outra.
 - Um commit por mudança relevante, em [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
 - Ao concluir a fase, merge na `main` antes de começar a próxima.
-- Toda branch chega à `main` por um PR, também a de documentação e a da skill `release`. Ele é aberto depois da camada 1, com o [modelo](.github/PULL_REQUEST_TEMPLATE.md), e recebe a resposta do revisor. O push e o PR não pedem OK. O merge pede, com a camada 3 pronta e os testes do GitHub passando no Linux e no Windows.
+- Toda branch chega à `main` por um PR, também a de documentação e a da skill `release`. Ele é aberto depois da camada 1, com o [modelo](.github/PULL_REQUEST_TEMPLATE.md), e recebe a resposta do revisor. O push e o PR não pedem OK. O merge pede, com a camada 3 pronta e os testes do GitHub passando no Linux e no Windows. Antes de pedir, confira você mesmo se algum código ficou [sem revisão](docs/RUBRIC.md#nenhum-código-sem-revisão) e, se ficou, chame o `revisor` de novo: o usuário não precisa abrir o PR para descobrir isso.
 - Todo merge na `main` é um *squash and merge*, feito no PR: `gh pr merge <número> --squash`, com `--subject` em Conventional Commits, terminado em `(#<número>)`, e `--body` com o que mudou. Nunca `git merge` na `main`. Se ela andou, traga-a antes para a branch e espere os testes de novo. Depois, `git diff <branch> origin/main` não mostra nada, e a branch acabou: o trabalho seguinte sai da `main`.
 - Depois do merge, apague sem perguntar:
   - a branch, aqui (`git branch -D`) e no GitHub, quando o PR dela consta como `MERGED`, nenhum commit ficou de fora e todos os testes passaram, também os do GitHub na `main`;
@@ -78,7 +78,7 @@ Vale para toda mudança no código. Num ajuste sem fase, o pedido do usuário fa
 
 - Rode a camada 1 da rubrica. Se ela falhar, não siga para a 2.
 - Faça o commit na branch e entregue a camada 2 ao agente `revisor`, que não viu a implementação. Da 2ª rodada em diante, passe também o último commit revisto e os "não" que reprovaram: ele só olha isso e o que mudou.
-- Só um defeito reprova. As lacunas são corrigidas uma vez e conferidas pela camada 1, sem outra revisão. A [rubrica](docs/RUBRIC.md#o-que-reprova-e-o-que-vira-lista) separa uma coisa da outra.
+- Só um defeito reprova. As lacunas são corrigidas uma vez e conferidas pela camada 1, sem outra revisão, a não ser que a correção mude o código fora de `tests/`: aí esse trecho volta ao `revisor`. A [rubrica](docs/RUBRIC.md#o-que-reprova-e-o-que-vira-lista) separa uma coisa da outra.
 - A camada 3 roda uma vez, no fim da fase.
 
 **Se falhar**
