@@ -516,8 +516,12 @@ public sealed partial class LanguageScreenTests : AllScreens
         return !DataRegex().IsMatch(text[start..end]);
     }
 
-    /// <summary>O que está escrito numa tecla desenhada, no teclado, num atalho ou no rodapé, é o nome dela, igual em qualquer idioma.</summary>
-    private static bool IsKeyName(TextBlock block) => block.FindAncestorOfType<Border>() is { } border && (border.Classes.Contains("cap") || border.Classes.Contains("key"));
+    /// <summary>
+    /// O nome de uma tecla, igual em qualquer idioma, numa tecla desenhada: no teclado, num atalho ou no rodapé. Um botão do mouse também é
+    /// desenhado assim, mas o nome dele se traduz.
+    /// </summary>
+    private static bool IsKeyName(TextBlock block) =>
+        block.FindAncestorOfType<Border>() is { } border && (border.Classes.Contains("cap") || border.Classes.Contains("key")) && KeyNameRegex().IsMatch(TextOf(block));
 
     /// <summary>O que fica fora das marcas, sem o que não se traduz: caminhos, nomes de arquivo e códigos do jogo.</summary>
     private static string Unmarked(string text)
@@ -545,6 +549,9 @@ public sealed partial class LanguageScreenTests : AllScreens
     /// </summary>
     [GeneratedRegex(@"\S*([/\\_~=]|\.\w|[a-z][A-Z]|[A-Z]{2}[a-z])\S*|\b(Alias|Valor)\b")]
     private static partial Regex DataRegex();
+
+    [GeneratedRegex("^(Esc|Tab|Caps|Enter|Shift|Ctrl|Win|Alt|Menu|Pause|Ins|Home|Del|End|Num)$")]
+    private static partial Regex KeyNameRegex();
 
     [GeneratedRegex(@"\p{Ll}{2,}")]
     private static partial Regex UnmarkedRegex();

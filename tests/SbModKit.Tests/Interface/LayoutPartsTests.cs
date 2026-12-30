@@ -1,10 +1,14 @@
 using System.Reflection;
 using System.Xml.Linq;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
+using SbModKit.Core.Domain;
 using SbModKit.Tests.Support;
 using Xunit.Sdk;
 using Xunit.v3;
@@ -137,6 +141,60 @@ public sealed class LayoutPartsTests(GameFixture fixture) : IDisposable
 
         _screen.Click(_screen.Find<Button>(b => ReferenceEquals(b.Command, profiles.Selected!.StartRenamingCommand)));
         AssertAccepted(test, "ProfilesView", "OnNameBoxChanged");
+    }
+
+    /// <summary>A marca de um trecho de um texto, e o evento de um controle que passa a mostrar outra coisa.</summary>
+    [AvaloniaFact]
+    public async Task A_marca_de_um_trecho_e_a_troca_do_que_e_mostrado_contam_quando_acontecem()
+    {
+        var test = Start();
+        var mod = Samples.Mod("AiO_P", Samples.Skills);
+        _kit.Mods.Add(mod);
+        _kit.Diffs[mod.Id] = Samples.Diff(mod,
+            Samples.Group("Igual", Samples.Set(Samples.Skills, "P_Eve_Parry", "Damage", 1, 2)) with { Explanation = [new OutlineNode { Key = "alvo", Value = "inimigo" }] },
+            Samples.Group("Mudado", Samples.Set(Samples.Skills, "P_Eve_Execution", "Damage", 100, 150)));
+        var shell = await OpenAsync();
+        var mods = shell.Pages.OfType<ModsViewModel>().Single();
+        mods.Selected = mods.Items.Single(i => i.Mod.Id == mod.Id);
+        await _screen!.WaitAsync();
+        AssertRefused(test, "ModDetailView", "OnShownChanged");
+
+        // O texto deste não tem um valor novo.
+        Open("Igual");
+        Assert.NotEmpty(_screen.All<OutlineView>());
+        AssertRefused(test, "OutlineView", "Classes.changed");
+        Open("Mudado");
+        AssertAccepted(test, "OutlineView", "Classes.changed");
+        AssertAccepted(test, "ModDetailView", "OnShownChanged");
+
+        void Open(string title) => _screen!.Click(_screen.Find<ToggleButton>(b => b.DataContext is GroupViewModel && AutomationProperties.GetName(b) == title));
+    }
+
+    /// <summary>A lista dos mods de uma junção recebe o comando da tela, e só o roda se o mod ainda existe.</summary>
+    [AvaloniaFact]
+    public async Task O_comando_passado_a_uma_parte_so_conta_quando_ela_o_roda()
+    {
+        var test = Start();
+        using var kit = new DiskKit();
+        DiskMods.Add(kit.Game, "Fica_P", "f", "~mods_disabled");
+        DiskMods.AddMerge(kit.Game, "Junto_P", "j", [("Sumiu_P", "s", null), ("Fica_P", "f", null)]);
+        var shell = await OpenAsync(kit);
+        var mods = shell.Pages.OfType<ModsViewModel>().Single();
+        mods.Selected = mods.Items.Single(i => i.Name == "Junto_P");
+        await _screen!.WaitAsync();
+
+        await DoubleClickAsync("Sumiu_P");
+        AssertAccepted(test, "MergedModsView", "OnDoubleTapped");
+        AssertRefused(test, "ModDetailView", "ShowSourceCommand");
+        await DoubleClickAsync("Fica_P");
+        Assert.Equal("Fica_P", mods.Selected?.Name);
+        AssertAccepted(test, "ModDetailView", "ShowSourceCommand");
+
+        Task DoubleClickAsync(string name)
+        {
+            _screen!.DoubleClick(_screen.Find<Border>(b => b.Name == "MergedRow" && b.DataContext is MergedMod mod && mod.Name == name));
+            return _screen.WaitAsync();
+        }
     }
 
     [AvaloniaFact]

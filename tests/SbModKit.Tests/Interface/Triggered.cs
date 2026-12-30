@@ -11,6 +11,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace SbModKit.Tests.Interface;
 
@@ -24,6 +25,9 @@ internal static class Triggered
 
     /// <summary>As teclas de cada controle da janela, com a parte do layout que é cada uma.</summary>
     private static readonly ConditionalWeakTable<Control, List<(KeyGesture Gesture, string Part)>> Keys = [];
+
+    /// <summary>Os comandos que um evento de uma parte pode ter rodado, com a execução que havia antes dele.</summary>
+    private static readonly ConcurrentQueue<(ConcurrentDictionary<string, byte> Seen, IAsyncRelayCommand Command, Task? Before, List<string> Parts)> Waiting = [];
 
     static Triggered()
     {
@@ -51,6 +55,10 @@ internal static class Triggered
     /// <summary>Anota as marcas de estado à vista na janela, e as teclas dela. Um trecho de um texto também pode ter uma marca.</summary>
     public static void See(Visual window)
     {
+        while (Waiting.TryDequeue(out var one))
+        {
+            if (!ReferenceEquals(one.Command.ExecutionTask, one.Before)) one.Parts.ForEach(part => one.Seen.TryAdd(part, 0));
+        }
         if (Current is not { } seen) return;
         foreach (var element in window.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible))
         {
@@ -115,8 +123,12 @@ internal static class Triggered
         // O próprio Avalonia também escuta: só conta o que é da tela.
         if (Current is not { } seen || ViewOf(control) is not { } view || handler.Method.DeclaringType != view.GetType()) return;
         seen.TryAdd(Key(view, handler.Method.Name), 0);
-        // Uma parte usada em mais de uma tela, como a lista dos mods de uma junção, recebe de cada uma o comando que o clique roda.
-        if (view.GetType().GetProperty("Command")?.GetValue(view) is ICommand command && view.GetVisualParent() is Control parent) AddCommand(parent, command);
+        // Uma parte usada em mais de uma tela, como a lista dos mods de uma junção, recebe de cada uma o comando que o clique roda. Ela pode
+        // não o rodar, como num mod que não está mais no jogo, e o evento é avisado antes: só se sabe no quadro seguinte.
+        if (view.GetType().GetProperty("Command")?.GetValue(view) is IAsyncRelayCommand command && view.GetVisualParent() is Control parent)
+        {
+            Waiting.Enqueue((seen, command, command.ExecutionTask, NamesOf(parent, command)));
+        }
     }
 
     private static string Key(Control view, string name) => LayoutParts.Key(view.GetType().Name, name);

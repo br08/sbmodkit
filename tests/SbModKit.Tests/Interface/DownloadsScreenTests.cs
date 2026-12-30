@@ -264,6 +264,40 @@ public class DownloadsScreenTests
         IEnumerable<bool> AreOrange(string tag) => screen.All<TextBlock>(t => t.Text == tag).Select(t => Screen.Drawn(t).First().Color.ToHsv() is { H: > 20 and < 40, S: > 0.3 });
     }
 
+    /// <summary>
+    /// Num download com mais de um mod: se todos estão no jogo e basta um com outra configuração, a lista diz isso, em laranja. Se só parte
+    /// está, a etiqueta conta quantos, azulada, ainda que o outro esteja no jogo com outro conteúdo.
+    /// </summary>
+    [AvaloniaFact(Timeout = 60000)]
+    [Triggers("DownloadsView", "Classes.attention")]
+    public async Task Com_varios_mods_a_etiqueta_da_lista_e_laranja_se_um_deles_so_muda_a_configuracao()
+    {
+        static ScriptConfig Config(string cfg) => SbModKit.Scanner.ScriptConfigReader.Read([("Luz.cfg", System.Text.Encoding.UTF8.GetBytes(cfg))]);
+        var kit = new FakeKit();
+        var (light, wind) = (Samples.Script("Luz") with { Name = "Luz", Fingerprint = "minha", Config = Config("Enabled=1") }, Samples.Script("Vento") with { Name = "Vento", Fingerprint = "vento" });
+        var (dress, glove) = (Samples.Mod("Traje/Traje_P") with { Fingerprint = "traje" }, Samples.Mod("Luva/Luva_P") with { Fingerprint = "luva antiga" });
+        kit.Mods.AddRange([light, wind, dress, glove]);
+        kit.Downloads.AddRange(
+        [
+            Samples.Download("Todos-1-1-0-1750412901.zip", 5, light with { Fingerprint = "do autor", Config = Config("Enabled=0") }, wind),
+            Samples.Download("Parte-2-1-0-1750412901.zip", 6, dress, glove with { Fingerprint = "luva nova" }),
+        ]);
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        await screen.WaitAsync();
+        downloads.Selected = null;
+        screen.Pump();
+
+        Assert.Equal(
+            ["Parte: 1 de 2 instalado, azul", "Todos: todos instalados, 1 com outra configuração, laranja"],
+            screen.All<TextBlock>(t => t.DataContext is DownloadItem item && t.Text == item.State)
+                .Select(t => $"{((DownloadItem)t.DataContext!).Title}: {t.Text}, {(Screen.Drawn(t).First().Color.ToHsv().H switch { > 20 and < 40 => "laranja", > 190 and < 230 => "azul", var hue => $"{hue:0}" })}").Order(StringComparer.Ordinal));
+        screen.AssertNoBindingErrors();
+    }
+
     [Fact]
     public async Task Os_mais_novos_vem_primeiro_com_a_situacao_de_cada_um()
     {
