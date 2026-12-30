@@ -345,13 +345,21 @@ public class WheelScreenTests : IDisposable
     public async Task Uma_comparacao_que_nao_termina_deixa_a_revisao_como_estava(bool isCanceled)
     {
         await OpenAsync();
-        var works = _kit.Plan;
         Screen.Click(Screen.Find<RadioButton>(r => r.DataContext == Merge.Current!.Options[1]));
         var (wheels, open) = (Merge.Wheels.ToList(), Merge.Current);
 
-        _kit.Plan = _ => throw (isCanceled ? new OperationCanceledException() : new InvalidOperationException("Não deu para comparar."));
-        await _shell.MergeAsync([_kit.Mods[0], _kit.Mods[1]]);
+        _kit.PlanGate = new TaskCompletionSource();
+        if (!isCanceled) _kit.PlanGate.SetException(new WorkspaceException("Não deu para comparar."));
+        var comparing = _shell.MergeAsync([_kit.Mods[0], _kit.Mods[1]]);
+        if (isCanceled)
+        {
+            Screen.Pump();
+            Assert.False(comparing.IsCompleted);
+            _shell.CancelRunningCommand.Execute(null);
+        }
+        await comparing;
         Screen.Pump();
+        Assert.Equal(isCanceled ? "Cancelado." : "Não deu para comparar.", _shell.Notice?.Text);
 
         Assert.True(Merge.IsReviewing);
         Assert.Equal(wheels, Merge.Wheels);
@@ -363,7 +371,7 @@ public class WheelScreenTests : IDisposable
         Assert.False(Screen.Button("Gerar pacote").IsEffectivelyEnabled);
 
         // Quando dá certo, as decisões da outra junção não passam para esta.
-        _kit.Plan = works;
+        _kit.PlanGate = null;
         await _shell.MergeAsync([_kit.Mods[0], _kit.Mods[1]]);
         Screen.Pump();
         Assert.Equal("0 de 8 conflitos decididos", Merge.Progress);

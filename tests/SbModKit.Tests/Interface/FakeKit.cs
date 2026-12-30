@@ -189,7 +189,14 @@ internal class FakeKit : IModKit
 
     public Task<ConflictReport> FindSharedAsync(CancellationToken cancellation) => Task.FromResult(Shared ?? new ConflictReport([], []));
 
-    public Task<MergePlan> PlanMergeAsync(MergeRequest request, CancellationToken cancellation) => Task.FromResult(Plan!(request));
+    /// <summary>Segura a comparação até ser liberada ou cancelada; nulo se ela termina na hora.</summary>
+    public TaskCompletionSource? PlanGate { get; set; }
+
+    public async Task<MergePlan> PlanMergeAsync(MergeRequest request, CancellationToken cancellation)
+    {
+        if (PlanGate is not null) await PlanGate.Task.WaitAsync(cancellation);
+        return Plan!(request);
+    }
 
     public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, bool keepBrokenJson, CancellationToken cancellation) =>
         Task.FromResult(Plan!(plan.Request with { IgnoreSuspect = ignoreSuspect, KeepBrokenJson = keepBrokenJson }));
