@@ -43,12 +43,15 @@ public class KeyboardScreenTests : IDisposable
 
         // O que se vê: branco nas dele, laranja na disputada, e nas de outro mod só o contorno, azul.
         Assert.Equal(Colors.White, FaceOf("PAGE_UP"));
+        Assert.Equal(Colors.White, FaceOf("J"));
         Assert.Equal(Colors.White, FaceOf("CONTROL"));
         Assert.InRange(FaceOf("F9").ToHsv().H, 20, 40);
         Assert.True(Contrast.Luminance(FaceOf("F3")) < 0.1 && Contrast.Luminance(FaceOf("K")) < 0.1);
         Assert.InRange(EdgeOf("F3").ToHsv().H, 200, 220);
         Assert.True(EdgeOf("K").ToHsv().S < 0.4, $"O contorno de uma tecla livre saiu em {EdgeOf("K")}.");
         foreach (var text in new[] { "3 atalhos", "deste script", "de outro mod ligado: F3 do LineTraceMod, J do LineTraceMod", "disputada: F9" }) Screen.Find<TextBlock>(t => t.Text == text);
+        // A lista fica embaixo do desenho.
+        Assert.All(Screen.All<Grid>(g => g.DataContext is ShortcutItem), line => Assert.True(AreaOf(line).Y > DrawingBottom(), $"{TextsIn(line)} está em {AreaOf(line)}, e o desenho vai até {DrawingBottom()}."));
         Screen.Save("1f-teclado");
         Screen.Window.Width = 960;
         Screen.Window.Height = 600;
@@ -66,7 +69,8 @@ public class KeyboardScreenTests : IDisposable
 
         Assert.Equal(["H"], keyboard.Blocks.SelectMany(b => b.Keys).Where(k => k.Use != KeyUse.None).Select(k => k.Name));
         Assert.Equal(["botão do meio do mouse | nenhum outro mod ligado a usa", "OEM_ONE (; no teclado americano) | nenhum outro mod ligado a usa", "F13 | nenhum outro mod ligado a usa", "H | nenhum outro mod ligado a usa", "outras que o script escolhe ao rodar"], Lines());
-        Screen.Find<TextBlock>(t => t.Text == "Não estão no desenho: botão do meio do mouse, OEM_ONE (; no teclado americano) e F13.");
+        var absent = Screen.Find<TextBlock>(t => t.Text == "Não estão no desenho: botão do meio do mouse, OEM_ONE (; no teclado americano) e F13.");
+        Assert.True(AreaOf(absent).Y > DrawingBottom(), $"A linha está em {AreaOf(absent)}, e o desenho vai até {DrawingBottom()}.");
         Screen.Find<TextBlock>(t => t.Text == "disputada: nenhuma");
         Screen.Save("1h-teclado-fora-do-desenho");
         Screen.AssertNoBindingErrors();
@@ -81,10 +85,13 @@ public class KeyboardScreenTests : IDisposable
 
         Screen.Save("1i-teclas-ao-lado-da-configuracao");
         Assert.Equal(["Temperature = 7500", "[Menu] OpenKey = F6 | Abre o menu | F6", "[Foto] OpenKey = Ctrl+F7 | Ctrl | F7", "[Foto] HideKey = nenhuma"], Screen.All<Grid>(g => g.DataContext is ScriptSettingItem).Select(TextsIn));
-        // Ao lado, e não embaixo.
-        var row = Screen.Find<Grid>(g => g.DataContext is ScriptSettingItem { Caps: ["F6"] });
-        var (text, key) = (row.GetVisualDescendants().OfType<SelectableTextBlock>().Single(), row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "F6"));
-        Assert.True(AreaOf(key).X > AreaOf(text).Right && AreaOf(key).Y < AreaOf(text).Bottom);
+        // Cada uma está desenhada como uma tecla, ao lado do texto, e não embaixo.
+        foreach (var name in new[] { "F6", "Ctrl", "F7" })
+        {
+            var key = Screen.Find<Border>(b => b.Classes.Contains("key") && b.FindAncestorOfType<Grid>()?.DataContext is ScriptSettingItem && TextsIn(b) == name);
+            var text = key.GetVisualAncestors().OfType<Grid>().First(g => g.DataContext is ScriptSettingItem).GetVisualDescendants().OfType<SelectableTextBlock>().Single();
+            Assert.True(AreaOf(key).X > AreaOf(text).Right && AreaOf(key).Y < AreaOf(text).Bottom, $"{name} está em {AreaOf(key)}, e o texto, em {AreaOf(text)}.");
+        }
         Screen.AssertNoBindingErrors();
     }
 
@@ -119,6 +126,8 @@ public class KeyboardScreenTests : IDisposable
     private Color FaceOf(string name) => Contrast.ColorsAt(Screen.Window, [AreaOf(CapOf(name)) is var area ? new Point(area.X + 5, area.Bottom - 6) : default]).Single();
 
     private Color EdgeOf(string name) => Contrast.ColorsAt(Screen.Window, [AreaOf(CapOf(name)) is var area ? new Point(area.Center.X, area.Y) : default]).Single();
+
+    private double DrawingBottom() => Screen.All<Border>(b => b.DataContext is KeyCap).Max(b => AreaOf(b).Bottom);
 
     private Border CapOf(string name) => Screen.Find<Border>(b => b.DataContext is KeyCap cap && cap.Name == name);
 

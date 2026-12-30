@@ -408,6 +408,8 @@ public sealed class NavigationScreenTests : AllScreens
             var view = Assert.Single(Shown());
             Assert.Same(group, view.DataContext);
             Assert.True(AreaOf(view).X > AreaOf(HeaderOf(group)).Right, $"O grupo está em {AreaOf(view)}, e a linha dele, em {AreaOf(HeaderOf(group))}.");
+            // O que se vê é o que ele faz, e não só o título.
+            Assert.Contains(view.GetVisualDescendants().OfType<OutlineView>(), o => o.DataContext == group.Explanation && o.IsEffectivelyVisible && o.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text ?? t.Inlines?.Text)));
         }
 
         // O que estava aberto continua, agora dentro da linha dele, e outro abre junto.
@@ -418,6 +420,9 @@ public sealed class NavigationScreenTests : AllScreens
         Screen.Pump();
         ClickAt(AreaOf(HeaderOf(groups[1])).Center);
         Assert.Equal([groups[0], groups[1]], Shown().OrderBy(v => AreaOf(v).Y).Select(v => v.DataContext));
+        // Cada um fica logo abaixo da linha dele, e o primeiro, acima da linha do seguinte.
+        Assert.All(Shown(), v => Assert.InRange(AreaOf(v).Y - AreaOf(HeaderOf((GroupViewModel)v.DataContext!)).Bottom, 0, 30));
+        Assert.True(AreaOf(Shown().Single(v => v.DataContext == groups[0])).Bottom <= AreaOf(HeaderOf(groups[1])).Y);
         foreach (var view in Shown()) Assert.InRange(AreaOf(view).X, AreaOf(HeaderOf((GroupViewModel)view.DataContext!)).X - 1, AreaOf(HeaderOf((GroupViewModel)view.DataContext!)).X + 1);
         Screen.AssertNoBindingErrors();
 

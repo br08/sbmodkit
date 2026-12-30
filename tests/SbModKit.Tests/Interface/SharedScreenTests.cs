@@ -167,15 +167,20 @@ public class SharedScreenTests
         screen.Save("2c-arquivos-em-comum-desenho");
         // Só as linhas do que vale são cheias, e chegam aos dois arquivos.
         Assert.Equal([("HideRibbon_P", "Ribbon_Inst"), ("HideRibbon_P", "Ribbon_Small_Inst")], group.Diagram.Links.Where(l => l.IsStrong).Select(l => (l.From.Title, l.To.Title)));
-        Assert.Equal(4, group.Diagram.Links.Count(l => !l.IsStrong));
+        Assert.Equal(
+            [("HideSkirt_P", "Ribbon_Inst"), ("HideSkirt_P", "Ribbon_Small_Inst"), ("Materials_P", "Ribbon_Inst"), ("Materials_P", "Ribbon_Small_Inst")],
+            group.Diagram.Links.Where(l => !l.IsStrong).Select(l => (l.From.Title, l.To.Title)));
         foreach (var file in files)
         {
             var middle = Contrast.ColorsAt(screen.Window, [new Point((top.Center.X + file.Center.X) / 2, (top.Center.Y + file.Center.Y) / 2)]).Single();
             Assert.True(Contrast.Luminance(middle) > 0.8, $"No meio do caminho até {file}, a cor é {middle}.");
         }
 
-        // O que acontece ao desligar o que vale.
-        Assert.Equal("HideSkirt_P | passa a valer nos 2 arquivos", TextsIn(screen.Find<Border>(b => b.DataContext is DiagramNode node && node == group.Next && b.Classes.Contains("card"))));
+        // Ao lado do desenho, o que acontece ao desligar o que vale.
+        var next = screen.Find<Border>(b => b.DataContext is DiagramNode node && node == group.Next && b.Classes.Contains("card"));
+        Assert.Equal("HideSkirt_P | passa a valer nos 2 arquivos", TextsIn(next));
+        var drawing = AreaOf(screen.Find<DiagramPanel>());
+        Assert.All(new Control[] { next, screen.Find<TextBlock>(t => t.Text == "Se você desligar este mod") }, c => Assert.True(AreaOf(c).X >= drawing.Right && AreaOf(c).Y < drawing.Bottom, $"{AreaOf(c)} não está ao lado do desenho, em {drawing}."));
         screen.Find<TextBlock>(t => t.Text == "Desligar o HideRibbon_P…");
         screen.Find<TextBlock>(t => t.Text == "Nada é apagado: dá para ligá-lo de novo em Mods.");
         screen.Find<TextBlock>(t => t.Text == "Mods com arquivos em comum");
@@ -203,15 +208,17 @@ public class SharedScreenTests
         var (screen, shared) = await OpenAsync(kit);
         using var _ = screen;
 
+        // Seis de cada, contando o mod que vale, no alto.
         var nodes = shared.Selected!.Diagram.Nodes;
+        Assert.Equal(["Mod1_P"], nodes.Where(n => n.Row == 0).Select(n => n.Title));
         Assert.Equal(["Arquivo1", "Arquivo2", "Arquivo3", "Arquivo4", "Arquivo5", "Arquivo6", "e mais 2 arquivos"], nodes.Where(n => n.Row == 1).Select(n => n.Title));
         Assert.Equal(["Mod2_P", "Mod3_P", "Mod4_P", "Mod5_P", "Mod6_P", "e mais 3 mods"], nodes.Where(n => n.Row == 2).Select(n => n.Title));
         Assert.All(nodes, n => screen.Find<TextBlock>(t => n.Equals(t.DataContext) && t.Text == n.Title));
 
-        // Nada fica em cima de nada.
-        var areas = screen.All<ContentPresenter>(p => p.DataContext is DiagramNode && p.GetVisualParent() is DiagramPanel).Select(p => p.Bounds).ToList();
-        Assert.Equal(nodes.Count, areas.Count);
-        Assert.All(areas, a => Assert.DoesNotContain(areas, b => a != b && a.Intersects(b)));
+        // Nada fica em cima de nada. Os pares são pela posição na lista: duas peças no mesmo lugar têm áreas iguais.
+        var pieces = screen.All<ContentPresenter>(p => p.DataContext is DiagramNode && p.GetVisualParent() is DiagramPanel).Select(p => (((DiagramNode)p.DataContext!).Title, p.Bounds)).ToList();
+        Assert.Equal(nodes.Count, pieces.Count);
+        Assert.Empty(pieces.SelectMany((a, i) => pieces.Skip(i + 1).Where(b => a.Bounds.Intersects(b.Bounds)).Select(b => $"{a.Title}, em {a.Bounds}, fica em cima de {b.Title}, em {b.Bounds}")));
         screen.Save("2e-arquivos-em-comum-muitos");
         screen.AssertNoBindingErrors();
     }
@@ -245,6 +252,9 @@ public class SharedScreenTests
         var group = shared.Selected!;
         Assert.Equal(["Y | cada um tem a sua", "イ_P | não dá para saber", "ヴ_P | não dá para saber"], Drawing(screen));
         Assert.Equal([1, 2, 2], group.Diagram.Nodes.Select(n => n.Row));
+        var (file, mods) = (screen.AreaOf(screen.Find<HexIcon>(h => h.DataContext is DiagramNode { Row: 1 })), screen.All<HexIcon>(h => h.DataContext is DiagramNode { Row: 2 }).Select(screen.AreaOf).ToList());
+        Assert.Equal(2, mods.Count);
+        Assert.All(mods, m => Assert.True(m.Top > file.Bottom && m.Top == mods[0].Top, $"{file}, {string.Join(", ", mods)}"));
         Assert.DoesNotContain(group.Diagram.Links, l => l.IsStrong);
         Assert.Null(group.Next);
         Assert.Empty(screen.All<TextBlock>(t => t.Text is "Vale hoje" or "não vale" or "Se você desligar este mod"));
@@ -256,12 +266,13 @@ public class SharedScreenTests
     public async Task A_lista_junta_os_conjuntos_da_mesma_pagina()
     {
         var kit = new FakeKit();
-        kit.Mods.AddRange([Of("2B/Leotard_P", "YoRHa"), Of("2B/Ribbon_P", "YoRHa"), Of("2B/Skirt_P", "YoRHa"), Of("Dress/Dress_P", "Dress"), Samples.Mod(Aio, Samples.Skills), Samples.Mod(Med, Samples.Skills)]);
+        kit.Mods.AddRange([Of("2B/Leotard_P", "YoRHa"), Of("2B/Ribbon_P", "YoRHa"), Of("2B/Skirt_P", "YoRHa"), Of("Dress/Dress_P", "Dress"), Of("Dress/Gloves_P", "Dress"), Samples.Mod(Aio, Samples.Skills), Samples.Mod(Med, Samples.Skills)]);
         var parry = Samples.Set(Samples.Skills, "P_Eve_Parry", "CalculationValue", -1, -2);
         kit.Shared = new ConflictReport(
             [.. kit.Mods],
             [
                 Asset("/Game/Art/A", "2B/Leotard_P", "Dress/Dress_P"), Asset("/Game/Art/B", "2B/Leotard_P", "2B/Ribbon_P"), Asset("/Game/Art/C", "2B/Ribbon_P", "2B/Skirt_P"),
+                Asset("/Game/Art/D", "Dress/Dress_P", "Dress/Gloves_P"),
                 new SharedAsset(Samples.Skills, [Aio, Med], new MergeOutcome([], [Samples.Conflict(parry, Aio, parry with { Value = Samples.Node(-6) }, Med)])),
             ]);
         var (screen, shared) = await OpenAsync(kit);
@@ -270,10 +281,12 @@ public class SharedScreenTests
         var list = screen.Find<ListBox>(l => l.DataContext == shared);
         Assert.Equal(
             [
-                "Dá para juntar", "Eve-All-in-One-Mod_P | × Modified Execution Damage_P | 1", "YoRHa", "Leotard_P | × Ribbon_P | 1", "Ribbon_P | × Skirt_P | 1", "Outros conjuntos",
+                "Dá para juntar", "Eve-All-in-One-Mod_P | × Modified Execution Damage_P | 1", "YoRHa", "Leotard_P | × Ribbon_P | 1", "Ribbon_P | × Skirt_P | 1", "Dress",
+                "Dress_P | × Gloves_P | 1", "Outros conjuntos",
                 "YoRHa (Leotard_P) | × Dress (Dress_P) | 1",
             ],
             shared.Rows.Select(r => TextsIn(list.ContainerFromItem(r)!)));
+        Assert.Same(shared.Rows[1], shared.Selected);
         screen.Button("Juntar estes mods");
 
         // Um título não se escolhe, e as setas passam por cima dele.
@@ -289,7 +302,7 @@ public class SharedScreenTests
         screen.Save("2f-arquivos-em-comum-paginas");
         screen.AssertNoBindingErrors();
 
-        ModPackage Of(string id, string page) => Blueprints(Samples.Costume(id), ["/Game/Art/A", "/Game/Art/B", "/Game/Art/C"]) with { Archive = new SourceArchive(page + ".zip", null, 7) { PageName = page } };
+        ModPackage Of(string id, string page) => Blueprints(Samples.Costume(id), ["/Game/Art/A", "/Game/Art/B", "/Game/Art/C", "/Game/Art/D"]) with { Archive = new SourceArchive(page + ".zip", null, 7) { PageName = page } };
 
         SharedAsset Asset(string path, params string[] mods) => new(path, mods, ContentComparer.OutcomeOf(path, inGame: true, [.. mods.Select(m => (m, m))]));
     }

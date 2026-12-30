@@ -133,6 +133,16 @@ internal sealed class Screen : IDisposable
         Assert.True(wrong.Count == 0, $"Com {Window.Width} px de largura:\n{string.Join('\n', wrong)}");
     }
 
+    /// <summary>
+    /// Cada controle fica ao lado da lista da tela, à direita dela. <see cref="AssertApart"/> não basta para um que está no alto: a lista
+    /// começa mais embaixo, depois da busca ou do título, e ele poderia passar por cima destes.
+    /// </summary>
+    public void AssertBesideList(object page, params Control[] controls)
+    {
+        var list = AreaOf(Find<ListBox>(l => l.DataContext == page));
+        Assert.All(controls, c => Assert.True(AreaOf(c).X >= list.Right, $"Com {Window.Width} px de largura, {c.GetType().Name} começa em {AreaOf(c).X}, e a lista vai até {list.Right}."));
+    }
+
     /// <summary>O nome aberto quebra em linhas no espaço que há, e o lápis fica logo depois da linha mais comprida dele, contando o espaço em que ela quebrou.</summary>
     public void AssertPencilBeside(TextBlock name, Control pencil)
     {

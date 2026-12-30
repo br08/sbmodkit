@@ -412,6 +412,9 @@ public sealed class ProfilesScreenTests : IDisposable
         // Continua no que já estava escolhido, e não vai para o que acabou de ser guardado.
         Assert.Equal("Trajes", Page.Selected?.Name);
         Assert.Equal(["3", "11", "mods ligados depois da troca"], Totals());
+        // Entre os dois números, a seta.
+        var totals = ((Grid)Screen.Find<TextBlock>(t => t.DataContext is ProfileItem && t.Classes.Contains("count") && t.Text == "11").Parent!).Children.Where(c => c.IsEffectivelyVisible).OrderBy(c => Screen.AreaOf(c).X);
+        Assert.Equal(["3", "seta", "11"], totals.Take(3).Select(c => c is TextBlock number ? number.Text : c is Avalonia.Controls.Shapes.Path ? "seta" : c.GetType().Name));
         Assert.Equal(
         [
             "9 entram | T1_P | T2_P | T3_P | T4_P | T5_P | T6_P | T7_P | e mais 2",
@@ -443,6 +446,33 @@ public sealed class ProfilesScreenTests : IDisposable
         var button = Screen.Button("Trocar…");
         Assert.InRange(button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), Screen.Window)!.Value.Y, 0, 600);
         Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Em cada parte do que a troca faria, até sete nomes e a conta do resto.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Cada_parte_do_que_a_troca_faria_mostra_ate_sete_mods()
+    {
+        Each(i => { Add($"Entra{i}_P", $"e{i}"); Add($"Muda{i}_P", $"m{i}"); Add($"Novo{i}_P", $"n{i}"); });
+        await OpenAsync();
+        await SaveAsync("Trajes");
+        foreach (var file in Directory.GetFiles(_kit.Game.Mods)) File.Delete(file);
+        Each(i => { Add($"Entra{i}_P", $"e{i}", "~mods_disabled"); Add($"Outra pasta/Muda{i}_P", $"m{i}"); Add($"Novo{i}_P", $"outro{i}"); Add($"Sai{i}_P", $"s{i}"); });
+        await Page.ReloadCommand.ExecuteAsync(null);
+        Screen.Save("35-perfil-com-oito-de-cada");
+
+        Assert.Equal(
+        [
+            $"8 entram | {Seven("Entra")}", $"8 saem | {Seven("Sai")}", $"8 mudam de lugar | {Seven("Muda")}",
+            $"8 atualizados | {Seven("Novo")} | Desde que o perfil foi guardado. Vale a versão de agora.",
+        ], Columns());
+        Screen.AssertNoBindingErrors();
+
+        static void Each(Action<int> add)
+        {
+            for (var i = 1; i <= 8; i++) add(i);
+        }
+
+        static string Seven(string name) => string.Join(" | ", Enumerable.Range(1, 7).Select(i => $"{name}{i}_P")) + " | e mais 1";
     }
 
     /// <summary>Um perfil que não dá para usar diz por quê, e não promete uma troca.</summary>
@@ -481,7 +511,10 @@ public sealed class ProfilesScreenTests : IDisposable
         {
             Screen.Window.Width = width;
             Screen.Save($"33-perfil-com-nome-comprido-{width}");
-            Screen.AssertApart(Screen.Find<SelectableTextBlock>(t => t.Text == Long && t.Classes.Contains("title")), Screen.Button("Mudar o nome"), Screen.Button("Apagar"));
+            var title = Screen.Find<SelectableTextBlock>(t => t.Text == Long && t.Classes.Contains("title"));
+            Assert.True(title.TextLayout.TextLines.Count > 1, $"Com {width} px, o nome saiu numa linha só.");
+            Screen.AssertApart(Screen.Find<ListBox>(l => l.DataContext == Page), title, Screen.Button("Mudar o nome"), Screen.Button("Apagar"));
+            Screen.AssertBesideList(Page, title);
         }
     }
 
@@ -496,18 +529,25 @@ public sealed class ProfilesScreenTests : IDisposable
         Choose("Dois");
         Assert.Equal(["F2", "F5"], Page.Shortcuts.Select(s => s.Key));
 
+        // O nome de agora já vem selecionado, e o novo entra no lugar dele. Com Esc, o que foi escrito se perde.
         await PressAsync(PhysicalKey.F2);
-        Assert.Equal("Dois", Assert.IsType<TextBox>(Screen.Window.FocusManager!.GetFocusedElement()).Text);
+        Assert.Equal("Dois", FieldText());
+        Screen.Window.KeyTextInput("Quatro");
+        Assert.Equal("Quatro", FieldText());
         await PressAsync(PhysicalKey.Escape);
-        Assert.False(Page.Selected!.IsRenaming);
+        Assert.Equal(["Dois", "Um"], Page.Profiles.Select(p => p.Name));
+        Assert.Equal(("Dois", false), (Page.Selected?.Name, Page.Selected?.IsRenaming));
 
-        // O nome de agora já vem selecionado, e o novo entra no lugar dele.
+        // O nome novo vai para o fim da lista, e o perfil continua escolhido.
         await PressAsync(PhysicalKey.F2);
-        Screen.Window.KeyTextInput("Três");
+        Assert.Equal("Dois", FieldText());
+        Screen.Window.KeyTextInput("Viagem");
         await PressAsync(PhysicalKey.Enter);
-        Assert.Equal(["Três", "Um"], Page.Profiles.Select(p => p.Name));
-        Assert.Equal("Três", Page.Selected?.Name);
+        Assert.Equal(["Um", "Viagem"], Page.Profiles.Select(p => p.Name));
+        Assert.Equal("Viagem", Page.Selected?.Name);
         Screen.AssertNoBindingErrors();
+
+        string? FieldText() => Assert.IsType<TextBox>(Screen.Window.FocusManager!.GetFocusedElement()).Text;
 
         Task PressAsync(PhysicalKey key)
         {

@@ -369,8 +369,11 @@ public sealed class ToggleScreenTests : IDisposable
                 Screen.Save($"39-nome-{(name == Long ? "do-arquivo" : "comprido")}-{width}");
                 var title = Screen.Find<SelectableTextBlock>(t => t.Text == name && t.Classes.Contains("title"));
                 var pencil = Screen.Find<Button>(b => AutomationProperties.GetName(b) == "Mudar o nome" && b.Classes.Contains("icon"));
-                Screen.AssertApart(title, pencil, Power, Screen.Button("Abrir a pasta"), Screen.Button("Apagar…"), Screen.Button("Desligar de vez…"));
+                Screen.AssertApart(Screen.Find<ListBox>(l => l.DataContext == Page), title, pencil, Power, Screen.Button("Abrir a pasta"), Screen.Button("Apagar…"), Screen.Button("Desligar de vez…"));
+                Screen.AssertBesideList(Page, title);
                 Screen.AssertPencilBeside(title, pencil);
+                // Só o nome do arquivo cabe numa linha, e só na janela larga.
+                Assert.Equal((name, width, name != Long || width == 960), (name, width, title.TextLayout.TextLines.Count > 1));
             }
         }
         Screen.AssertNoBindingErrors();

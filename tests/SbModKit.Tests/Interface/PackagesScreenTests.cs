@@ -323,7 +323,8 @@ public sealed class PackagesScreenTests : IDisposable
         ShowPackages();
         Screen.Save("83-pacote-escolhido");
 
-        // O que mudou por último já vem escolhido.
+        // O que mudou por último já vem escolhido, ao lado da lista.
+        Screen.AssertBesideList(Packages, [.. Screen.All<Border>(b => b.DataContext is PackageFigure or MergedMod or UndoneMod)]);
         Assert.Equal((Merged, Packages.Packages[0]), (Packages.Selected?.Name, Packages.Selected));
         Assert.Equal(["1234 | mudanças em 2 tabelas", "1 | arquivo copiado inteiro de um mod", "3 | mudanças suspeitas ignoradas", "12/09/2025 | versão do jogo, a atual"], Rows<PackageFigure>());
         Assert.Equal(["Combate | A_P | desligado", "B_P | não está mais no jogo"], Rows<MergedMod>());
@@ -421,6 +422,7 @@ public sealed class PackagesScreenTests : IDisposable
 
     /// <summary>Desfazer a instalação de um pacote reinstalado, desligado ou apagado não faz o mesmo que a de um que está no jogo.</summary>
     [AvaloniaTheory]
+    [InlineData("instalado", "sai do jogo", null)]
     [InlineData("reinstalado", "volta à versão anterior", "A versão anterior só volta se ainda há uma cópia dela.")]
     [InlineData("desligado", null, "Está desligado. Para desfazer a instalação, ligue-o antes.")]
     [InlineData("apagado", null, null)]
@@ -440,8 +442,12 @@ public sealed class PackagesScreenTests : IDisposable
         Assert.Equal(state == "desligado" ? [] : package is null ? others : [$"{Merged} | {package}", .. others], Rows<UndoneMod>());
         Assert.Equal(["Se você desfizer a instalação"], Titles());
         Assert.Equal(note, UndoNote());
-        // O botão continua lá: é a confirmação que diz o que dá para fazer.
+        // O botão continua lá: é a confirmação que diz o que dá para fazer, com o plano, e só ela desfaz.
         Assert.Equal(["Desfazer…"], ButtonsOf(Merged));
+        Screen.Click(Screen.Button("Desfazer…"));
+        await Screen.WaitAsync();
+        Assert.Equal("Desfazer a instalação", _shell.Dialog?.Title);
+        Assert.Empty(_kit.RolledBack);
         Screen.AssertNoBindingErrors();
     }
 
@@ -489,6 +495,8 @@ public sealed class PackagesScreenTests : IDisposable
     [InlineData(DisableMethod.Move, "apagado", "não está mais lá para voltar")]
     [InlineData(DisableMethod.Rename, "apagado", "não está mais lá para voltar")]
     [InlineData(DisableMethod.Zip, "apagado", "não está mais lá para voltar")]
+    [InlineData(DisableMethod.Move, "trocado", "volta ao jogo")]
+    [InlineData(DisableMethod.Rename, "trocado", "volta ao jogo")]
     [InlineData(DisableMethod.Zip, "trocado", "não está mais lá para voltar")]
     [InlineData(DisableMethod.Move, "de volta à mão", "já está no jogo")]
     [InlineData(DisableMethod.Rename, "de volta à mão", "já está no jogo")]
@@ -513,7 +521,7 @@ public sealed class PackagesScreenTests : IDisposable
             switch (state)
             {
                 case "apagado": File.Delete(step.Target); break;
-                case "trocado": File.WriteAllText(step.Target, "não é mais o zip"); break;
+                case "trocado": File.WriteAllText(step.Target, "outro conteúdo"); break;
                 case "de volta à mão" when step.Kind == StepKind.Compress: System.IO.Compression.ZipFile.ExtractToDirectory(step.Target, Path.GetDirectoryName(step.Source)!); break;
                 case "de volta à mão": File.Move(step.Target, step.Source); break;
                 case "levado para outra pasta":
@@ -618,6 +626,7 @@ public sealed class PackagesScreenTests : IDisposable
     [InlineData("a mesma", "O pacote continua na pasta dos pacotes, e dá para instalá-lo de novo.")]
     [InlineData("outra", null)]
     [InlineData("de outra versão do jogo", null)]
+    [InlineData("nenhuma", null)]
     public async Task O_pacote_so_pode_ser_instalado_de_novo_se_a_pasta_ainda_tem_essa_versao(string ready, string? note)
     {
         var mod = Samples.Mod(Merged, Samples.Skills);
@@ -625,7 +634,7 @@ public sealed class PackagesScreenTests : IDisposable
         var installed = Package(Merged, isInstalled: true) with { IsCurrent = ready != "de outra versão do jogo" };
         var kept = installed with { IsInstalled = false };
         if (ready == "outra") kept = kept with { Manifest = kept.Manifest with { CreatedAt = Day(1), Outputs = [new FileRecord(Merged + ".utoc", 10, "outro")] } };
-        _kit.Packages.AddRange([kept, installed]);
+        _kit.Packages.AddRange(ready == "nenhuma" ? [installed] : [kept, installed]);
         _kit.Installations.Add(("/r/1", Record(Merged, mod)));
         await OpenAsync();
         ShowPackages();
@@ -651,8 +660,10 @@ public sealed class PackagesScreenTests : IDisposable
             Screen.Save($"87-pacote-com-nome-{(name.Contains(' ') ? "comprido" : "de-arquivo")}-{width}");
             var title = Screen.Find<SelectableTextBlock>(t => t.Text == name && t.Classes.Contains("title"));
             var pencil = Screen.Find<Button>(b => b.Classes.Contains("icon") && b.DataContext is RenameViewModel);
-            Screen.AssertApart(title, pencil, Screen.Find<Button>(b => b.Content is "Abrir a pasta" && b.DataContext is PackageItem));
+            Screen.AssertApart(Screen.Find<ListBox>(l => l.DataContext == Packages), title, pencil, Screen.Find<Button>(b => b.Content is "Abrir a pasta" && b.DataContext is PackageItem));
+            Screen.AssertBesideList(Packages, title);
             Screen.AssertPencilBeside(title, pencil);
+            Assert.True(title.TextLayout.TextLines.Count > 1, $"Com {width} px, o nome saiu numa linha só.");
         }
         Screen.AssertNoBindingErrors();
     }
@@ -675,12 +686,16 @@ public sealed class PackagesScreenTests : IDisposable
         var field = Assert.IsType<TextBox>(Screen.Window.FocusManager!.GetFocusedElement());
         Assert.Equal(Merged, field.Text);
         Screen.Save("84-renomear-pacote");
-        field.Text = "Tudo junto";
+        // O nome de agora já vem selecionado, e o novo entra no lugar dele.
+        Screen.Window.KeyTextInput("Tudo junto");
         Screen.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         await Screen.WaitAsync();
 
         Assert.Equal("Tudo junto", _kit.Given[Merged]);
         Assert.Equal(("Tudo junto", Merged), (Packages.Selected?.Name, Packages.Selected?.FileName));
+        // Na tela, o nome novo na lista e no título, e o do arquivo embaixo dele.
+        Assert.Equal(2, Screen.All<TextBlock>(t => t.DataContext is PackageItem && t.Text == "Tudo junto").Count());
+        Assert.NotEmpty(Screen.All<TextBlock>(t => t.DataContext is PackageItem && t.Text == Merged));
         Screen.AssertNoBindingErrors();
     }
 

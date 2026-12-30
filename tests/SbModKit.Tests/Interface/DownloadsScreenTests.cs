@@ -102,6 +102,14 @@ public class DownloadsScreenTests
 
         Assert.Empty(screen.All<ComboBox>(c => c.DataContext == downloads));
         Assert.Equal(["6", "1", "3", "0", "2", "2"], downloads.Filters.Select(f => f.Count));
+        // Cada um diz o que é, ao lado da lista.
+        var list = screen.AreaOf(screen.Find<ListBox>(l => l.DataContext == downloads));
+        Assert.All(downloads.Filters, f =>
+        {
+            screen.Find<TextBlock>(t => t.DataContext == f && t.Text == f.Text);
+            var tab = screen.AreaOf(screen.Find<TabStripItem>(t => t.DataContext == f));
+            Assert.True(tab.Right <= list.X && tab.Y < list.Bottom, $"{f.Text} está em {tab}, e a lista, em {list}.");
+        });
         for (var i = downloads.Filters.Count - 1; i >= 0; i--)
         {
             var filter = downloads.Filters[i];
@@ -113,7 +121,9 @@ public class DownloadsScreenTests
         (screen.Window.Width, screen.Window.Height) = (960, 600);
         screen.Pump();
         Assert.Empty(screen.All<TabStripItem>(t => t.DataContext is DownloadFilter));
-        screen.Find<ComboBox>(c => c.DataContext == downloads).SelectedIndex = 4;
+        var box = screen.Find<ComboBox>(c => c.DataContext == downloads);
+        Assert.Equal(downloads.Filters, box.Items);
+        box.SelectedIndex = 4;
         screen.Pump();
         Assert.Equal((4, 2), (downloads.Filter, downloads.Items.Count));
         downloads.Selected = downloads.Items[0];
@@ -143,6 +153,7 @@ public class DownloadsScreenTests
             var name = screen.Find<SelectableTextBlock>(t => t.Text == Long && t.Classes.Contains("title"));
             Assert.True(name.TextLayout.TextLines.Count > 1);
             screen.AssertApart(screen.Find<ListBox>(l => l.DataContext == downloads), name, screen.Find<SelectableTextBlock>(t => t.DataContext == downloads.Detail && t.Text == downloads.Detail!.Item.FileName), screen.Button("Abrir a pasta"));
+            screen.AssertBesideList(downloads, name);
             // O nome tem a largura toda, porque os botões ficam no rodapé: ao lado, eles o apertariam.
             var footer = screen.Find<Border>(b => b.Classes.Contains("footer"));
             Assert.Contains(footer, screen.Button("Abrir a pasta").GetVisualAncestors());

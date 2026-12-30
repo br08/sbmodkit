@@ -439,6 +439,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         await FillAsync();
         await OpenAsync(LanguageCollection.All);
         var seen = new HashSet<(string Place, string Font)>();
+        var counts = new HashSet<string>();
 
         await VisitAllAsync(FindWrong);
         // Os itens de uma lista que abre só existem com ela aberta.
@@ -450,7 +451,11 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         HashSet<string> places = [nameof(Button), nameof(ToggleButton), nameof(CheckBox), nameof(RadioButton), nameof(ToggleSwitch), nameof(TextBox), nameof(ComboBox), nameof(ComboBoxItem), nameof(ListBoxItem), nameof(TabStripItem), nameof(Expander)];
         places.ExceptWith(seen.Where(s => s.Font == Letters).Select(s => s.Place));
         Assert.Empty(places);
-        Assert.All([("SBModKit", Names), (Shell.GameText, Names), ("150", Numbers), ("-6", Numbers), ("~", "Inter")], s => Assert.Contains(s, seen));
+        Assert.All([("SBModKit", Names), (Shell.GameText, Names), ("150", Numbers), ("-6", Numbers), ("12/09/2025", Numbers), ("~", "Inter")], s => Assert.Contains(s, seen));
+        // Um número também foi visto em cada lugar que tem um: as contagens das telas, a árvore, as células consertadas e as opções de um conflito.
+        HashSet<string> counted = [nameof(ModsStatus), nameof(GroupViewModel), nameof(DownloadFilter), nameof(SharedGroup), nameof(PackageFigure), nameof(ProfileItem), nameof(OutlineRow), nameof(FixedCellsView), nameof(OptionViewModel)];
+        counted.ExceptWith(counts);
+        Assert.Empty(counted);
 
         List<string> FindWrong()
         {
@@ -463,6 +468,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
                     // Só o sinal que a letra não tem pode sair noutra: na Inter, que também vem no executável.
                     var isStandIn = run.Font == "Inter" && run.Text.All(c => char.IsWhiteSpace(c) || !Has(wanted, c));
                     seen.Add((isStandIn ? run.Text : place, run.Font));
+                    if (run.Font == Numbers) counts.Add((control.FindAncestorOfType<FixedCellsView>() as object ?? control.DataContext)?.GetType().Name ?? "");
                     if (run.Font != wanted && !isStandIn) wrong.Add($"\"{run.Text}\", em {place}, saiu em {run.Font}");
                 }
             }
