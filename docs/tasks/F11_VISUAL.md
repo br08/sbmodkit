@@ -195,7 +195,7 @@ O que os testes de tela conferiam continua conferido. Mudou como eles chegam lá
 | `WheelLayout` | Quantas rodas são, o que fica em cada uma e o lugar de cada hexágono |
 | `WheelViewModel` | Uma roda: a tabela, as contagens e os conflitos dela |
 | `WheelView` | A roda à vista. O `WheelPanel` arruma em círculo os itens de uma lista de verdade, o `WheelFace` desenha o que fica atrás deles, e o `WheelNames` põe os nomes que cabem |
-| `knowledge/moves.yaml` | O nome de 75 golpes. O arquivo diz como cada um foi achado |
+| `knowledge/moves.yaml` | O nome de 80 golpes. O arquivo diz como cada um foi achado |
 
 O que saiu diferente dos protótipos e do plano, e por quê:
 

@@ -4,7 +4,16 @@ Leia antes de escolher uma abordagem. O que está aqui já foi tentado, ou presu
 
 ## Tentativas em andamento
 
-Nenhuma.
+### F11, etapa 4, tentativa 1: FALHOU
+
+- Mudança: a roda em que se decidem os conflitos, no lugar da lista (`MergeView`, `WheelView` e `MergeViewModel`)
+- Resultado: o `revisor` reprovou os itens 2.1, 2.6 e 2.17
+- Causa:
+  - `StartAsync` esvaziava os conflitos antes de ter a comparação nova. Se ela falhava, a roda de antes continuava clicável, com zero conflitos na conta e o pacote liberado
+  - Dois cenários diziam mais do que o teste conferia: o da janela pequena não media a altura, e o do nome do golpe lia o modelo, e não a janela
+  - O nome para o leitor de tela não tinha teste. Ele chegava ao item da lista, ao contrário do que a revisão concluiu: o item usa o nome do painel que tem dentro
+- Não repetir: apagar o que está na tela antes de ter o que pôr no lugar
+- Próxima ideia: trocar tudo de uma vez, quando o plano novo chega, e quebrar de propósito o que cada teste novo confere
 
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 

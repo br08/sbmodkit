@@ -662,12 +662,26 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então os três continuam decididos, com os mesmos valores
 - Teste: `WheelScreenTests.As_decisoes_ficam`
 
+**Cenário: outra junção que não chega a ser comparada**
+
+- Dado uma revisão aberta, com uma decisão tomada
+- Quando o usuário manda juntar outros mods, e a comparação falha ou é cancelada
+- Então a revisão de antes continua inteira, com a decisão, e o pacote só é liberado com todos os conflitos dela decididos
+- Teste: `WheelScreenTests.Uma_comparacao_que_nao_termina_deixa_a_revisao_como_estava`
+
+**Cenário: a roda no leitor de tela**
+
+- Dado uma roda com conflitos
+- Quando o leitor de tela passa por um hexágono
+- Então ele recebe o nome do conflito e se já foi decidido, também depois de uma decisão
+- Teste: `WheelScreenTests.O_leitor_de_tela_diz_o_nome_e_a_situacao_de_cada_conflito`
+
 **Cenário: o nome do golpe**
 
 - Dado um conflito numa linha que `moves.yaml` conhece, e outro numa que não conhece
 - Quando a roda os mostra
 - Então o primeiro leva o nome do golpe no idioma da janela, o segundo leva o nome da linha, e os dois mostram o endereço técnico
-- Teste: `MoveNamesTests.O_conflito_leva_o_nome_do_golpe`; com o jogo, `MoveNamesTests.Cada_nome_esta_nos_textos_do_jogo`
+- Teste: `WheelScreenTests.O_conflito_aberto_diz_o_golpe_do_que_se_trata_e_o_endereco` e `MoveNamesTests.O_conflito_leva_o_nome_do_golpe`; com o jogo, `MoveNamesTests.Cada_nome_esta_nos_textos_do_jogo`
 
 **Cenário: digitar outro valor pelo teclado**
 

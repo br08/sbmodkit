@@ -1,9 +1,12 @@
+using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
 using SbModKit.App.Views;
@@ -316,6 +319,7 @@ public class WheelScreenTests : IDisposable
         await OpenAsync();
         var next = Screen.Find<WheelFace>(f => f.Classes.Contains("next"));
         Assert.True(next.IsEffectivelyVisible);
+        var before = Screen.Find<WheelFace>(f => f.Classes.Contains("now")).Bounds.Width;
 
         Screen.Window.Width = 960;
         Screen.Window.Height = 600;
@@ -324,10 +328,220 @@ public class WheelScreenTests : IDisposable
 
         Assert.False(next.IsEffectivelyVisible);
         var face = Screen.Find<WheelFace>(f => f.Classes.Contains("now"));
-        Assert.True(face.Bounds.Width >= WheelLayout.Smallest);
+        Assert.InRange(face.Bounds.Width, WheelLayout.Smallest, before - 1);
         Assert.True(Turn("Próxima roda").IsEffectivelyVisible);
         var area = Screen.AreaOf(face);
-        Assert.True(area.Right <= 960 && area.X >= 0, $"A roda vai de {area.X} a {area.Right}.");
+        // Inteira na janela, e no pedaço dela que se vê sem rolar.
+        var scroll = Screen.Find<ScrollViewer>(s => s.Name == "WheelScroll");
+        Assert.True(new Rect(Screen.Window.ClientSize).Contains(area) && Screen.AreaOf(scroll).Contains(area), $"A roda está em {area}, e o lugar dela, em {Screen.AreaOf(scroll)}.");
+        Assert.True(scroll.Extent.Height <= scroll.Viewport.Height, $"Com a legenda, a roda de {face.Bounds.Width} pede {scroll.Extent.Height}, e há {scroll.Viewport.Height}.");
         Assert.All(Screen.All<ListBoxItem>(s => s.DataContext is ConflictViewModel), s => Assert.True(area.Contains(Screen.AreaOf(s))));
+    }
+
+    /// <summary>Quem mandou juntar outros mods e não chegou a vê-los comparados continua na revisão de antes, com as decisões dela.</summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Uma_comparacao_que_nao_termina_deixa_a_revisao_como_estava(bool isCanceled)
+    {
+        await OpenAsync();
+        var works = _kit.Plan;
+        Screen.Click(Screen.Find<RadioButton>(r => r.DataContext == Merge.Current!.Options[1]));
+        var (wheels, open) = (Merge.Wheels.ToList(), Merge.Current);
+
+        _kit.Plan = _ => throw (isCanceled ? new OperationCanceledException() : new InvalidOperationException("Não deu para comparar."));
+        await _shell.MergeAsync([_kit.Mods[0], _kit.Mods[1]]);
+        Screen.Pump();
+
+        Assert.True(Merge.IsReviewing);
+        Assert.Equal(wheels, Merge.Wheels);
+        Assert.Same(open, Merge.Current);
+        Assert.Equal("1 de 8 conflitos decididos", Merge.Progress);
+        Screen.Click(SpokeOf(Merge.Wheels[0].Conflicts[1]));
+        Screen.Click(Screen.Find<RadioButton>(r => r.DataContext == Merge.Current!.Options[0]));
+        Assert.Equal("2 de 8 conflitos decididos", Merge.Progress);
+        Assert.False(Screen.Button("Gerar pacote").IsEffectivelyEnabled);
+
+        // Quando dá certo, as decisões da outra junção não passam para esta.
+        _kit.Plan = works;
+        await _shell.MergeAsync([_kit.Mods[0], _kit.Mods[1]]);
+        Screen.Pump();
+        Assert.Equal("0 de 8 conflitos decididos", Merge.Progress);
+    }
+
+    /// <summary>Na roda só se vê um desenho: o nome e a situação de cada conflito são o que o leitor de tela diz.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_leitor_de_tela_diz_o_nome_e_a_situacao_de_cada_conflito()
+    {
+        await OpenAsync();
+        var spoke = SpokeOf(Merge.Current!);
+        Assert.Equal("Bloqueio Perfeito, falta decidir", Spoken(spoke));
+        Screen.Click(Screen.Find<RadioButton>(r => r.DataContext == Merge.Current!.Options[0]));
+        Assert.Equal("Bloqueio Perfeito, decidido", Spoken(spoke));
+        Assert.All(Merge.Wheel!.Conflicts.Skip(1), c => Assert.Equal($"{c.Title}, falta decidir", Spoken(SpokeOf(c))));
+
+        static string? Spoken(Control control)
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(control);
+            Assert.True(peer.IsControlElement());
+            return peer.GetName();
+        }
+    }
+
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData("pt-BR", "Bloqueio Perfeito", "Dano de equilíbrio das habilidades")]
+    [InlineData("en", "Perfect Parry", "Balance damage of the skills")]
+    public async Task O_conflito_aberto_diz_o_golpe_do_que_se_trata_e_o_endereco(string language, string move, string about)
+    {
+        using var _ = LanguageCollection.Use(LanguageCollection.All.Find(language)!);
+        const string known = "P_Eve_Sword_Normal_Guard2_1_JustParry1";
+        const string unknown = "N_P_Eve_SkillTree_Novo_StaminaDamage";
+        await OpenAsync(request => Samples.Plan(request, [], [.. new[] { known, unknown }.Select(row => Samples.Set(Samples.Skills, row, "CalculationValue", -1, -2)).Select(c => Samples.Conflict(c, Aio, c with { Value = Samples.Node(-60) }, Med))]));
+
+        Assert.Equal(move, OpenTitle);
+        Assert.Contains(Left(), t => t.StartsWith("SkillResultTable", StringComparison.Ordinal) && t.Contains(known, StringComparison.Ordinal));
+        Assert.DoesNotContain(about, Left());
+
+        Screen.Click(SpokeOf(Merge.Wheel!.Conflicts[1]));
+        Assert.Equal(unknown, OpenTitle);
+        Assert.Contains(Left(), t => t.StartsWith("SkillResultTable", StringComparison.Ordinal) && t.Contains(unknown, StringComparison.Ordinal));
+        Assert.Contains(about, Left());
+
+        List<string> Left() => [.. Screen.Find<ContentControl>(c => c.Name == "Conflict").GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? "")];
+    }
+
+    /// <summary>Cada golpe tem o nome escrito uma vez, sem encostar em nada; o que não cabe some, e continua no título.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Os_nomes_em_volta_da_roda_saem_uma_vez_e_so_se_couberem()
+    {
+        await OpenAsync();
+        Assert.Equal(Merge.Wheel!.Conflicts.Select(c => c.Title).Distinct().Order(), Names().Order());
+        Assert.True(Names().Count < Merge.Wheel.Conflicts.Count);
+
+        var tooLong = "M_" + string.Concat(Enumerable.Repeat("Comprido_", 9));
+        await OpenAgainAsync([Rows[0], tooLong]);
+        Assert.Equal(["Bloqueio Perfeito"], Names());
+        Screen.Click(SpokeOf(Merge.Wheel.Conflicts[1]));
+        Assert.Equal(tooLong, OpenTitle);
+
+        // Numa roda cheia, nem todos cabem.
+        await OpenAgainAsync([.. Enumerable.Range(0, 12).Select(i => $"M_Naytiba_Investida{i}_Hit")]);
+        Assert.InRange(Names().Count, 1, 11);
+        Screen.Save("roda-nomes");
+
+        List<string> Names()
+        {
+            Screen.Pump();
+            var plates = Screen.Find<WheelNames>().GetVisualDescendants().OfType<Border>().ToList();
+            Screen.AssertApart([.. plates, .. Screen.All<HexIcon>(h => h.DataContext is ConflictViewModel)]);
+            return [.. plates.Select(p => ((TextBlock)p.Child!).Text!)];
+        }
+
+        async Task OpenAgainAsync(IReadOnlyList<string> rows)
+        {
+            _kit.Plan = request => Samples.Plan(request, [], [.. rows.Select(row => Samples.Set(Samples.Skills, row, "CalculationValue", -1, -2)).Select(c => Samples.Conflict(c, Aio, c with { Value = Samples.Node(-60) }, Med))]);
+            await _shell.MergeAsync([.. _kit.Mods]);
+        }
+    }
+
+    /// <summary>O conflito aberto se vê na roda por um anel branco em volta dele e por um setor laranja atrás.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_conflito_aberto_tem_um_anel_e_um_setor_laranja()
+    {
+        await OpenAsync();
+        foreach (var open in new[] { 0, 3 })
+        {
+            Screen.Click(SpokeOf(Merge.Wheel!.Conflicts[open]));
+            // O mouse em cima clareia o fundo do hexágono.
+            Screen.Window.MouseMove(new Point(2, 2));
+            Screen.Pump();
+            var marks = Merge.Wheel.Conflicts.Select((c, i) => (Ring: RingOf(SpokeOf(c)), Sector: SectorAt(i))).ToList();
+            var said = string.Join('\n', marks.Select((m, i) => $"{i}: {m}"));
+            Assert.All(marks, (m, i) => Assert.True(m == (i == open, i == open), $"Com o {open} aberto:\n{said}"));
+        }
+
+        // No alto e embaixo do hexágono, na linha do anel.
+        bool RingOf(ListBoxItem spoke)
+        {
+            var area = Screen.AreaOf(spoke);
+            return Contrast.ColorsAt(Screen.Window, [new Point(area.Center.X, area.Y + 1.2), new Point(area.Center.X, area.Bottom - 1.2)]).All(c => Contrast.Distance(c, Screen.ColorOf("StrongTextBrush")) < 60);
+        }
+
+        // Entre o centro e o hexágono, em que nenhum nome passa.
+        bool SectorAt(int index)
+        {
+            var face = Screen.AreaOf(Screen.Find<WheelFace>(f => f.Classes.Contains("now")));
+            var (angle, reach) = (WheelLayout.AngleOf(index, Merge.Wheel!.Conflicts.Count), face.Width / 2 * 0.5);
+            return Contrast.ColorsAt(Screen.Window, [face.Center + new Vector(Math.Sin(angle) * reach, -Math.Cos(angle) * reach)]).All(c => c.R > c.B);
+        }
+    }
+
+    /// <summary>Uma tabela que não cabe numa roda só: cada uma diz qual é, e todas contam as mudanças da tabela inteira.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_centro_diz_que_roda_e_e_o_que_se_junta_sozinho()
+    {
+        // Nomes que não cabem na roda, para nenhum passar por cima dos pontos.
+        var name = string.Concat(Enumerable.Repeat("Comprido_", 9));
+        await OpenAsync(request => Samples.Plan(
+            request,
+            [
+                .. Enumerable.Range(0, 30).Select(i => new MergedChange(Samples.Set(Samples.Skills, $"Linha{i}", "CalculationValue", 1, 2), [Aio])),
+                .. Enumerable.Range(0, 5).Select(i => new MergedChange(Samples.Set(Samples.Skills, $"Igual{i}", "CalculationValue", 1, 2), [Aio, Med])),
+            ],
+            [.. Enumerable.Range(0, 30).Select(i => Samples.Set(Samples.Skills, $"M_{name}{i}", "CalculationValue", -1, -2)).Select(c => Samples.Conflict(c, Aio, c with { Value = Samples.Node(-60) }, Med))]));
+
+        foreach (var part in new[] { "1 de 3", "2 de 3", "3 de 3" })
+        {
+            Assert.Equal(["SkillResultTable", part, "30 sozinhas", "5 iguais"], Screen.Find<StackPanel>(p => p.Name == "Center").GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+            Assert.Equal(24, DrawnDots());
+            if (part == "1 de 3") Screen.Save("roda-1-de-3");
+            Press(PhysicalKey.D);
+        }
+
+        // Os pontos à vista, ao longo dos dois círculos em que eles ficam: cada um é um trecho claro.
+        int DrawnDots()
+        {
+            var face = Screen.AreaOf(Screen.Find<WheelFace>(f => f.Classes.Contains("now")));
+            return new[] { 20, 27 }.Sum(inside =>
+            {
+                var reach = (face.Width / 2) - 12 - inside;
+                var steps = (int)(2 * Math.PI * reach);
+                var isDot = Contrast.ColorsAt(Screen.Window, Enumerable.Range(0, steps).Select(i => 2 * Math.PI * i / steps).Select(a => face.Center + new Vector(Math.Sin(a) * reach, -Math.Cos(a) * reach)))
+                    .Select(c => Contrast.Distance(c, Screen.ColorOf("WheelDotBrush")) < 40).ToList();
+                return isDot.Where((d, i) => d && !isDot[(i + steps - 1) % steps]).Count();
+            });
+        }
+    }
+
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task So_os_arquivos_sem_conflito_estao_entre_os_que_se_juntam_sozinhos()
+    {
+        await OpenAsync(request => Samples.Plan(
+            request,
+            [new MergedChange(Samples.Set(Samples.Skills, "Linha", "CalculationValue", 1, 2), [Aio]), new MergedChange(Samples.Set("/Game/Local/Data/CharacterTable", "Eve", "MaxHP", 1, 2), [Med])],
+            Samples.Conflict(Overlap, Aio, Overlap with { Value = Samples.Node("EffectOverlap_Change2") }, Ese),
+            Samples.Conflict(Samples.Set(Samples.Skills, Rows[0], "CalculationValue", -1, -2), Aio, Samples.Set(Samples.Skills, Rows[0], "CalculationValue", -1, -60), Med)));
+
+        var files = Screen.Find<Expander>(e => e.Name == "FilesAlone");
+        Assert.Equal("1 arquivo se junta sozinho", files.Header);
+        files.IsExpanded = true;
+        Screen.Pump();
+        Assert.Equal(["CharacterTable"], files.GetVisualDescendants().OfType<TextBlock>().Where(t => t.DataContext is SharedFile file && t.Text == file.Name).Select(t => t.Text));
+    }
+
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData(PhysicalKey.ArrowRight, 1)]
+    [InlineData(PhysicalKey.ArrowDown, 1)]
+    [InlineData(PhysicalKey.ArrowLeft, 6)]
+    [InlineData(PhysicalKey.ArrowUp, 6)]
+    public async Task As_setas_passam_ao_vizinho_e_dao_a_volta(PhysicalKey key, int first)
+    {
+        await OpenAsync();
+        var conflicts = Merge.Wheel!.Conflicts;
+        Press(key);
+        Assert.Same(conflicts[first], Merge.Current);
+        Assert.True(SpokeOf(conflicts[first]).IsSelected);
+        for (var i = 1; i < conflicts.Count; i++) Press(key);
+        Assert.Same(conflicts[0], Merge.Current);
     }
 }

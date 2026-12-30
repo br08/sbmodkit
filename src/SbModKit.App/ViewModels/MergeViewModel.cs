@@ -258,9 +258,8 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         var wanted = mods.Select(ModItem.KeyOf).ToHashSet();
         foreach (var candidate in _all) candidate.IsChosen = wanted.Contains(ModItem.KeyOf(candidate.Item.Mod));
         Filter();
-        // As decisões de um merge anterior não valem para este.
-        Conflicts.Clear();
-        await CompareAsync();
+        // As decisões de um merge anterior não valem para este. Se este não chegar a ser comparado, elas continuam na tela, com ele.
+        await CompareChosenAsync(keepsDecisions: false);
     }
 
     /// <summary>Abre a revisão de um merge já comparado.</summary>
@@ -326,7 +325,9 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     private bool CanCompare => Chosen >= 2;
 
     [RelayCommand(CanExecute = nameof(CanCompare))]
-    private Task CompareAsync() => Shell.RunAsync(Tr("Comparing the mods with the game and with each other…"), async cancellation =>
+    private Task CompareAsync() => CompareChosenAsync(keepsDecisions: true);
+
+    private Task CompareChosenAsync(bool keepsDecisions) => Shell.RunAsync(Tr("Comparing the mods with the game and with each other…"), async cancellation =>
     {
         var plan = await Kit.PlanMergeAsync(new MergeRequest { Mods = [.. _all.Where(c => c.IsChosen).Select(c => c.Item.Mod)] }, cancellation);
         if (_plan is not null && !NamesOf(_plan).SetEquals(NamesOf(plan)))
@@ -335,7 +336,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
             PackageName = Edit.PackageName.DefaultMerge;
             Replaces = false;
         }
-        Show(plan, Choices);
+        Show(plan, keepsDecisions ? Choices : new Dictionary<string, Choice>());
         IsReviewing = true;
     });
 
