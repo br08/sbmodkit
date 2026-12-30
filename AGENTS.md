@@ -19,7 +19,7 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 
 - Nunca escreva, mova ou apague nada em `D:\Games\Stellar Blade` sem confirmação explícita do usuário no chat, salvo nas pastas de `.claude/pastas-seguras.txt`: essas ele já autorizou. Nelas, faça sem perguntar o que a tarefa exige, sem apagar mods (§4.2 do plano), e diga o que mudou. A lista é dele: só cresce quando ele autoriza a pergunta do hook ou a edita.
 - Ferramentas em tools/ com versões fixadas em tools/versions.json; não atualize sem pedir. O mesmo vale para acrescentar um pacote NuGet.
-- Merge na `main`, push e qualquer ação sem volta.
+- Merge na `main`, push direto nela, tag, push forçado e qualquer ação sem volta. O push de uma branch e o PR dela não precisam de OK, nem a [limpeza](#fluxo-de-trabalho-no-git) de depois do merge.
 
 ## Nunca
 
@@ -34,8 +34,11 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 - Uma branch por fase: `feat/f<N>-<assunto>`. Fora de uma fase, uma por alteração. Toda branch sai da `main`, nunca de outra.
 - Um commit por mudança relevante, em [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
 - Ao concluir a fase, merge na `main` antes de começar a próxima.
-- Toda branch chega à `main` por um PR, também a de documentação e a da skill `release`. Ele é aberto depois da camada 1, com o [modelo](.github/PULL_REQUEST_TEMPLATE.md), e recebe a resposta do revisor. O push e o PR pedem um OK; o merge pede outro, com a camada 3 pronta e os testes do GitHub passando no Linux e no Windows.
+- Toda branch chega à `main` por um PR, também a de documentação e a da skill `release`. Ele é aberto depois da camada 1, com o [modelo](.github/PULL_REQUEST_TEMPLATE.md), e recebe a resposta do revisor. O push e o PR não pedem OK. O merge pede, com a camada 3 pronta e os testes do GitHub passando no Linux e no Windows.
 - Todo merge na `main` é um *squash and merge*, feito no PR: `gh pr merge <número> --squash`, com `--subject` em Conventional Commits, terminado em `(#<número>)`, e `--body` com o que mudou. Nunca `git merge` na `main`. Se ela andou, traga-a antes para a branch e espere os testes de novo. Depois, `git diff <branch> origin/main` não mostra nada, e a branch acabou: o trabalho seguinte sai da `main`.
+- Depois do merge, apague sem perguntar:
+  - a branch, aqui (`git branch -D`) e no GitHub, quando o PR dela consta como `MERGED`, nenhum commit ficou de fora e todos os testes passaram, também os do GitHub na `main`;
+  - a pasta de trabalho em `scratch/` que não serve para mais nada. Olhe antes o que há nela: se é de outra conversa, ou se tem algo que só existe ali, pergunte. Uma worktree sai com `git worktree remove`.
 
 ## Onde está cada coisa
 

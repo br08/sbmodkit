@@ -147,6 +147,6 @@ Os dois SHA-256 têm de ser o do passo 4, o `diff` e o `cmp` não mostram nada, 
 
 ## No fim
 
-1. Copie o zip para `out/`: a próxima versão é comparada com ele. Apague `$T` e, com `command git branch -D`, a branch da versão: depois do squash, o `-d` a recusa, porque os commits dela não estão na `main`.
+1. Copie o zip para `out/`: a próxima versão é comparada com ele. Apague `$T` e a branch da versão, aqui com `command git branch -D` e no GitHub com `git push origin --delete "chore/versao-$V"`. O `-d` a recusa, porque, depois do squash, os commits dela não estão na `main`.
 2. Dê o link do release e diga se os testes passaram no Linux e no Windows e se o zip baixado confere. A tag faz o GitHub repetir os testes no mesmo commit; não é preciso esperar.
 3. A cópia que o usuário usa no Windows continua na versão anterior. Só a atualize se ele pedir.
