@@ -33,7 +33,9 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 
 - Uma branch por fase: `feat/f<N>-<assunto>`. Fora de uma fase, uma por alteração. Toda branch sai da `main`, nunca de outra.
 - Um commit por mudança relevante, em [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
-- Ao concluir a fase, merge na `main` (`--no-ff`) antes de começar a próxima.
+- Ao concluir a fase, merge na `main` antes de começar a próxima.
+- Toda branch chega à `main` por um PR, também a de documentação e a da skill `release`. Ele é aberto depois da camada 1, com o [modelo](.github/PULL_REQUEST_TEMPLATE.md), e recebe a resposta do revisor. O push e o PR pedem um OK; o merge pede outro, com a camada 3 pronta e os testes do GitHub passando no Linux e no Windows.
+- Todo merge na `main` é um *squash and merge*, feito no PR: `gh pr merge <número> --squash`, com `--subject` em Conventional Commits, terminado em `(#<número>)`, e `--body` com o que mudou. Nunca `git merge` na `main`. Se ela andou, traga-a antes para a branch e espere os testes de novo. Depois, `git diff <branch> origin/main` não mostra nada, e a branch acabou: o trabalho seguinte sai da `main`.
 
 ## Onde está cada coisa
 
@@ -72,8 +74,9 @@ Vale para toda mudança no código. Num ajuste sem fase, o pedido do usuário fa
 **Para avaliar**
 
 - Rode a camada 1 da rubrica. Se ela falhar, não siga para a 2.
-- Entregue a camada 2 ao agente `revisor`, que não viu a implementação.
-- Com tudo em "sim", faça o commit na branch. A camada 3 roda uma vez, no fim da fase.
+- Faça o commit na branch e entregue a camada 2 ao agente `revisor`, que não viu a implementação. Da 2ª rodada em diante, passe também o último commit revisto e os "não" que reprovaram: ele só olha isso e o que mudou.
+- Só um defeito reprova. As lacunas são corrigidas uma vez e conferidas pela camada 1, sem outra revisão. A [rubrica](docs/RUBRIC.md#o-que-reprova-e-o-que-vira-lista) separa uma coisa da outra.
+- A camada 3 roda uma vez, no fim da fase.
 
 **Se falhar**
 

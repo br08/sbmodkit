@@ -1,0 +1,177 @@
+using System.Reflection;
+using System.Xml.Linq;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using SbModKit.App.ViewModels;
+using SbModKit.Tests.Support;
+using Xunit.Sdk;
+using Xunit.v3;
+
+namespace SbModKit.Tests.Interface;
+
+/// <summary>Cada comando, evento e marca de estado dos layouts tem um teste que o aciona na janela.</summary>
+public sealed class LayoutPartsTests(GameFixture fixture) : IDisposable
+{
+    /// <summary>
+    /// O que já existia sem um teste quando esta conferência nasceu. A lista só diminui: uma parte nova precisa do teste,
+    /// e uma que ganhou o dela sai daqui.
+    /// </summary>
+    private static readonly string[] Untested =
+    [
+        "DeleteView: Classes.error",
+        "DownloadsView: Classes.attention",
+        "DownloadsView: ReloadCommand",
+        "DownloadsView: ShowFolderCommand",
+        "InstallView: Classes.error",
+        "MergeView: AcceptSuggestionsCommand",
+        "MergeView: AddFileCommand",
+        "MergeView: BackCommand",
+        "MergeView: Classes.off",
+        "MergeView: PreferCommand",
+        "MergeView: ReloadCommand",
+        "MissingView: Classes.error",
+        "ModDetailView: Classes.attention",
+        "ModDetailView: Classes.off",
+        "ModDetailView: Classes.warn",
+        "ModDetailView: ResetCommand",
+        "ModDetailView: ShowMoreCommand",
+        "ModDetailView: UndoAllCommand",
+        "ModsView: ReloadCommand",
+        "PackagesView: ChangeFolderCommand",
+        "PackagesView: InstallCommand",
+        "PackagesView: RebaseCommand",
+        "PackagesView: ReloadCommand",
+        "PackagesView: ShowFolderCommand",
+        "ProfilesView: ReloadCommand",
+        "SharedView: ReloadCommand",
+        "ShellView: ChooseGameCommand",
+        "ShellView: Classes.error",
+        "ShellView: CloseNoticeCommand",
+        "SwitchView: Classes.error",
+    ];
+
+    private readonly FakeKit _kit = new();
+    private Screen? _screen;
+
+    public void Dispose() => _screen?.Dispose();
+
+    [Fact]
+    public void Cada_parte_de_um_layout_tem_um_teste_que_a_aciona()
+    {
+        var parts = Parts();
+        var claimed = Claimed();
+        AssertNone(parts.Except(claimed).Except(Untested), "sem um teste com [Triggers] que a acione na janela");
+        AssertNone(claimed.Except(parts), "está num [Triggers], e nenhum layout a tem");
+        AssertNone(Untested.Intersect(claimed), "já tem um teste: tire da lista Untested");
+        AssertNone(Untested.Except(parts), "saiu dos layouts: tire da lista Untested");
+    }
+
+    [Fact]
+    public void Os_comandos_os_eventos_e_as_marcas_sao_lidos_do_layout()
+    {
+        var layout = XDocument.Parse("""
+            <UserControl xmlns:x="x">
+              <!-- <Button Command="{Binding OldCommand}" /> -->
+              <KeyBinding Gesture="Escape" Command="{Binding GoBackCommand}" />
+              <Button Command="{Binding GoBackCommand}" Content="{Binding Text}" />
+              <Button Command="{Binding $parent[UserControl].((vm:Tela)DataContext).OpenCommand}" />
+              <Button Command="{Binding Rename.StartCommand, Mode=OneTime}" />
+              <Border Classes="card" Classes.off="{Binding IsOff}" DoubleTapped="OnNameDoubleTapped" />
+              <Border Classes.off="{Binding IsOff}" />
+            </UserControl>
+            """);
+
+        Assert.Equal(
+            ["Tela: GoBackCommand (Escape)", "Tela: GoBackCommand", "Tela: OpenCommand", "Tela: StartCommand", "Tela: Classes.off", "Tela: OnNameDoubleTapped"],
+            LayoutParts.In("Tela", layout));
+    }
+
+    /// <summary>Um botão que perdeu o comando passaria por todos os testes que só chamam o comando pelo modelo.</summary>
+    [AvaloniaFact]
+    public async Task So_conta_o_comando_que_a_janela_acionou()
+    {
+        var test = Start();
+        var shell = await OpenAsync();
+        var mods = shell.Pages.OfType<ModsViewModel>().Single();
+
+        await mods.ReloadCommand.ExecuteAsync(null);
+        AssertRefused(test, "ModsView", "ReloadCommand");
+
+        _screen!.Click(_screen.Find<Button>(b => ReferenceEquals(b.Command, mods.ReloadCommand)));
+        AssertAccepted(test, "ModsView", "ReloadCommand");
+    }
+
+    /// <summary>Quem escuta um evento sai de uma lista interna do Avalonia, que uma versão nova dele pode mudar.</summary>
+    [AvaloniaFact]
+    public async Task Um_evento_e_uma_tecla_contam_quando_chegam_a_quem_os_escuta()
+    {
+        var test = Start();
+        var shell = await OpenAsync();
+        var mods = shell.Pages.OfType<ModsViewModel>().Single();
+        mods.Selected = mods.Items[0];
+        _screen!.Pump();
+
+        AssertRefused(test, "ModDetailView", "OnNameDoubleTapped");
+        _screen.DoubleClick(_screen.Find<SelectableTextBlock>(t => t.Classes.Contains("title")));
+        AssertAccepted(test, "ModDetailView", "OnNameDoubleTapped");
+
+        // O botão de desistir tem o mesmo comando, e a tecla não diz nada dele.
+        AssertRefused(test, "RenameView", "GoBackCommand (Escape)");
+        _screen.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        AssertAccepted(test, "RenameView", "GoBackCommand (Escape)");
+        AssertRefused(test, "RenameView", "GoBackCommand");
+    }
+
+    [AvaloniaFact]
+    public async Task Uma_marca_so_conta_quando_aparece_na_janela()
+    {
+        var test = Start();
+        var shell = await OpenAsync();
+        AssertRefused(test, "ShellView", "Classes.error");
+
+        await shell.RunAsync("Lendo…", _ => throw new InvalidOperationException("Falhou."));
+        AssertRefused(test, "ShellView", "Classes.error");
+        _screen!.Pump();
+        AssertAccepted(test, "ShellView", "Classes.error");
+    }
+
+    private static IXunitTest Start()
+    {
+        var test = Assert.IsAssignableFrom<IXunitTest>(TestContext.Current.Test);
+        Triggered.Start(test.UniqueID);
+        return test;
+    }
+
+    private static void AssertAccepted(IXunitTest test, string view, string name) => new TriggersAttribute(view, name).After(test.TestMethod.Method, test);
+
+    private static void AssertRefused(IXunitTest test, string view, string name) => Assert.ThrowsAny<XunitException>(() => AssertAccepted(test, view, name));
+
+    private async Task<ShellViewModel> OpenAsync()
+    {
+        _kit.Mods.Add(Samples.Costume("Traje_P"));
+        var shell = new ShellViewModel(new FakePlatform(_ => _kit));
+        _screen = new Screen(shell);
+        await shell.StartAsync();
+        _screen.Pump();
+        return shell;
+    }
+
+    private HashSet<string> Parts()
+    {
+        var app = Path.Combine(fixture.RepositoryRoot, "src", "SbModKit.App");
+        Assert.SkipUnless(Directory.Exists(app), "Os layouts não estão junto dos testes.");
+        return [.. Directory.EnumerateFiles(app, "*.axaml", SearchOption.AllDirectories)
+            .Where(f => !Path.GetRelativePath(app, f).Split(Path.DirectorySeparatorChar).Any(p => p is "bin" or "obj")).SelectMany(LayoutParts.In)];
+    }
+
+    private static HashSet<string> Claimed() =>
+        [.. typeof(LayoutPartsTests).Assembly.GetTypes().SelectMany(t => t.GetMethods()).SelectMany(m => m.GetCustomAttributes<TriggersAttribute>()).SelectMany(a => a.Parts)];
+
+    private static void AssertNone(IEnumerable<string> parts, string problem)
+    {
+        var found = parts.Order(StringComparer.Ordinal).Select(p => $"{p}: {problem}").ToList();
+        Assert.True(found.Count == 0, string.Join('\n', found));
+    }
+}

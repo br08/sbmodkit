@@ -45,6 +45,7 @@ public sealed class LooseModScreenTests : IDisposable
     [AvaloniaTheory(Timeout = 60000)]
     [InlineData(1280, 820, false)]
     [InlineData(960, 600, true)]
+    [Triggers("ModDetailView", "CloseCommand")]
     public async Task A_tela_diz_que_ele_nao_esta_no_jogo_e_deixa_tirar_da_lista(int width, int height, bool dark)
     {
         await OpenAsync(width, height);
@@ -100,6 +101,7 @@ public sealed class LooseModScreenTests : IDisposable
 
     /// <summary>Abrir o zip de um mod que já está no jogo mostra o do jogo, nas duas telas que abrem arquivos.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModsView", "OpenFileCommand")]
     public async Task Abrir_o_arquivo_de_um_mod_instalado_mostra_o_instalado()
     {
         DiskMods.Add(_kit.Game, "Dano/" + Damage, "dano", "~mods_disabled");

@@ -37,6 +37,8 @@ public sealed class ProfilesScreenTests : IDisposable
 
     /// <summary>O critério de aceite, pela tela: guardar, trocar e voltar deixa tudo como era.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ProfilesView", "UseCommand")]
+    [Triggers("SwitchView", "ConfirmCommand")]
     public async Task Guardar_trocar_e_voltar_pela_janela_deixa_tudo_como_era()
     {
         Add("Cabelo/Azul_P", "a");
@@ -87,6 +89,8 @@ public sealed class ProfilesScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ProfilesView", "UndoCommand")]
+    [Triggers("SwitchView", "SaveCommand")]
     public async Task Sem_o_conjunto_guardado_a_janela_oferece_guardar_e_a_ultima_troca_se_desfaz()
     {
         Add("A_P", "a");
@@ -164,6 +168,7 @@ public sealed class ProfilesScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ProfilesView", "DeleteCommand", "GoBackCommand", "RenameCommand", "SaveCommand", "StartDeletingCommand", "StartRenamingCommand")]
     public async Task Mudar_o_nome_guardar_por_cima_e_apagar()
     {
         Add("A_P", "a");
@@ -196,6 +201,7 @@ public sealed class ProfilesScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("MissingView", "GoOnCommand")]
     public async Task Mods_que_faltam_ou_mudaram_aparecem_na_lista_e_na_troca()
     {
         Add("Cabelo/Azul_P", "a");
@@ -255,6 +261,7 @@ public sealed class ProfilesScreenTests : IDisposable
 
     /// <summary>A pergunta, a procura e a troca com o que foi achado, até desfazer.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("MissingView", "SearchCommand")]
     public async Task Faltando_mods_a_janela_pergunta_se_procura_nos_downloads_e_troca_com_os_achados()
     {
         Add("Cabelo/Azul_P", "a");
@@ -337,6 +344,7 @@ public sealed class ProfilesScreenTests : IDisposable
 
     /// <summary>Sem saber onde ficam os downloads, a pergunta pede a pasta; desistir de escolher, ou Esc, não muda nada.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("MissingView", "CancelCommand")]
     public async Task Sem_a_pasta_de_downloads_a_janela_a_pede_antes_de_procurar()
     {
         Add("Azul_P", "a");
