@@ -4,7 +4,13 @@ Leia antes de escolher uma abordagem. O que está aqui já foi tentado, ou presu
 
 ## Tentativas em andamento
 
-Nenhuma.
+### F11, etapa 3, tentativa 5: FALHOU
+
+- Mudança: um teste e uma frase na F8 para cada marca de estado das telas (`586beb3` e `e22512a`)
+- Resultado: o revisor reprovou só o item 2.17. Quatro comportamentos escritos na F8 não são acionados por nenhum teste: clicar no lápis ao lado do nome, em **Mods** e em **Pacotes**; dar dois cliques no nome do pacote aberto; o pacote recém-instalado passar a ser o escolhido; e **Perfis** abrir no perfil em uso quando ele não é o primeiro da lista. Pela leitura do código, os quatro funcionam
+- Causa: cada tentativa procurou só o tipo de lacuna que a revisão anterior tinha apontado
+- Não repetir: conferir por tipo de lacuna
+- Próxima ideia: um teste para cada um dos quatro e, antes de outra revisão, reler a F8 frase por frase, com o teste que aciona cada uma. O limite de 5 tentativas foi atingido: quem decide se há outra é o usuário
 
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
