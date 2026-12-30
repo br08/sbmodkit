@@ -33,7 +33,7 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 
 - Uma branch por fase: `feat/f<N>-<assunto>`. Fora de uma fase, uma por alteração. Toda branch sai da `main`, nunca de outra.
 - Um commit por mudança relevante, em [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
-- Ao concluir a fase, merge na `main` (`--no-ff`) antes de começar a próxima.
+- Ao concluir a fase, merge na `main` (`--no-ff`) antes de começar a próxima. Antes dele, a branch vai para o GitHub, e os testes de lá passam nela, no Linux e no Windows. Peça o push da branch e o merge numa pergunta só.
 
 ## Onde está cada coisa
 

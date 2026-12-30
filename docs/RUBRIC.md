@@ -61,3 +61,6 @@ Uma vez, antes do merge na `main`. A suíte completa troca os mods ligados do us
 | 3.3 | O usuário fez o teste, e o resultado está anotado | o próprio roteiro |
 
 Um "não" só no 3.3 não impede o merge ([decisão 4](DECISOES.md)). O teste que falta entra nas [pendências](tasks/PLANO.md#pendências).
+| 3.4 | Os testes do GitHub passaram na branch, no Linux e no Windows, e nenhum código mudou depois | `gh run list --branch <branch> --limit 1`, depois do push da branch |
+
+O 3.4 não se aplica a uma mudança só de documentação, que não roda os testes lá, nem à branch da skill `release`, que só muda o número da versão e cujos testes rodam na `main` antes da tag.
