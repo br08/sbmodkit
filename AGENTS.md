@@ -78,7 +78,7 @@ Vale para toda mudança no código. Num ajuste sem fase, o pedido do usuário fa
 
 - Rode a camada 1 da rubrica. Se ela falhar, não siga para a 2.
 - Faça o commit na branch e entregue a camada 2 ao agente `revisor`, que não viu a implementação. Da 2ª rodada em diante, passe também o último commit revisto e os "não" que reprovaram: ele só olha isso e o que mudou.
-- Só um defeito reprova. As lacunas são corrigidas uma vez e conferidas pela camada 1, sem outra revisão. A [rubrica](docs/RUBRIC.md#o-que-reprova-e-o-que-vira-lista) separa uma coisa da outra.
+- Só um defeito reprova. As lacunas são corrigidas uma vez e conferidas pela camada 1, sem outra revisão, a não ser que a correção mude o código fora de `tests/`: aí esse trecho volta ao `revisor`. A [rubrica](docs/RUBRIC.md#o-que-reprova-e-o-que-vira-lista) separa uma coisa da outra.
 - A camada 3 roda uma vez, no fim da fase.
 
 **Se falhar**
