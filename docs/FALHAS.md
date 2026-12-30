@@ -66,6 +66,7 @@ Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas 
 - **Começar as partes da suíte no mesmo instante.** Cada processo abre o `StellarBlade.usmap` só para si, e outro cai com `is being used by another process`. *Hoje:* ela roda em partes simultâneas, com 3 segundos entre um início e outro. (skill `suite`)
 - **Conferir a volta do perfil comparando o plano dela com o da ida, nome por nome.** Um mod do perfil aparece com o nome de quando ele foi guardado: numa volta certa, 47 dos 68 nomes não batiam. *Hoje:* um `sbmod scan` depois da ida e outro antes da volta mostram se alguém mexeu nos mods. (skill `suite`)
 - **Conferir a saída do `sbmod` só neste computador.** No GitHub, o Spectre.Console liga as cores, e no Windows de lá a codificação do console (437) não tem o `ã`: 4 testes do idioma passavam aqui e falharam depois do merge. *Hoje:* os testes rodam o `sbmod` sem as cores, com a variável do GitHub ligada em um deles, e num console em UTF-8. (`LanguageCommandTests`)
+- **Reprovar uma mudança por qualquer teste ou frase que falte, relendo tudo a cada rodada.** O revisor trabalha por amostra: na etapa 3 da F11, as lacunas da 5ª rodada já estavam no código nas anteriores, e o critério não tinha fim. *Hoje:* só um defeito reprova, a rodada seguinte vê só o que mudou, e o que nenhum teste aciona numa tela sai de uma lista feita pelo `LayoutPartsTests`. (decisão 176)
 
 ## Ainda sem explicação
 

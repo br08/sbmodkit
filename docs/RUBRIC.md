@@ -1,6 +1,6 @@
 # Critérios de aceite
 
-Uma mudança está pronta quando todo item que se aplica a ela tem a resposta **sim**. "Quase" e "deve passar" contam como "não". Item que não se aplica leva o motivo.
+Uma mudança está pronta quando nenhum item que se aplica a ela **reprova**. "Quase" e "deve passar" contam como "não", e todo "não" reprova, menos as [lacunas](#o-que-reprova-e-o-que-vira-lista) da camada 2. Item que não se aplica leva o motivo.
 
 As camadas vão da mais barata à mais cara, e uma só começa quando a anterior passou inteira. O [AGENTS.md](../AGENTS.md#peso-do-processo) diz de quais cada mudança precisa.
 
@@ -20,6 +20,19 @@ O 1.2 inclui o `DocumentationTests`, que confere os links, os nomes dos document
 ## Camada 2: revisor
 
 Quem responde é o agente [`revisor`](../.claude/agents/REVISOR.md), que não escreveu o código nem viu a conversa. Cada resposta cita o arquivo e a linha que a comprovam. Sem prova, a resposta é "não".
+
+### O que reprova e o que vira lista
+
+- **Defeito, reprova:** um "não" nos itens 2.1, 2.2, 2.4 e 2.6 a 2.16. Também reprova, seja qual for o item, o que o código faz de errado: o que contraria a spec, o pedido ou uma regra do [AGENTS.md](../AGENTS.md), ou que o usuário veria como erro.
+- **Lacuna, não reprova:** um "não" nos itens 2.3, 2.5 e 2.17 em que o código está certo, e só falta um teste ou uma frase de documento.
+
+O revisor lista de uma vez todas as lacunas que achou. Quem fez a mudança corrige cada uma ou diz por que não, uma vez só, e confere com a camada 1. Isso não pede outra revisão, a não ser que a correção mude o código fora de `tests/`: aí esse trecho passa por mais uma rodada.
+
+### Da segunda rodada em diante
+
+O revisor recebe o último commit revisto e os "não" que reprovaram. Ele responde se cada um foi resolvido e aplica os itens só ao que mudou desde aquele commit. O que já foi aprovado não volta à discussão. Um defeito visto de passagem fora desse trecho ainda reprova; uma lacuna, não. Numa fase em etapas vale o mesmo: a etapa nova começa no commit em que a anterior foi aprovada.
+
+### Itens
 
 **Toda mudança**
 
@@ -48,7 +61,7 @@ Quem responde é o agente [`revisor`](../.claude/agents/REVISOR.md), que não es
 
 **Se muda uma tela**
 
-- 2.17 Um teste sem janela aciona o que mudou e confere o que aparece.
+- 2.17 Um teste sem janela aciona o que mudou e confere o que aparece. O `LayoutPartsTests` já acusa o comando, o evento ou a marca de estado que nenhum teste diz acionar. Aqui se confere se o teste com `[Triggers]` lê mesmo o efeito do clique ou a aparência da marca.
 
 ## Camada 3: com o jogo
 
@@ -59,8 +72,8 @@ Uma vez, antes do merge na `main`. A suíte completa troca os mods ligados do us
 | 3.1 | A suíte completa passa, sem nenhum teste pulado, e os mods do usuário voltaram ao que eram | skill `suite` |
 | 3.2 | O que só aparece no jogo tem um roteiro em [TESTES_NO_JOGO.md](TESTES_NO_JOGO.md) | skill `roteiro-de-teste` |
 | 3.3 | O usuário fez o teste, e o resultado está anotado | o próprio roteiro |
+| 3.4 | Os testes do GitHub passaram na branch, no Linux e no Windows, e nenhum código mudou depois | `gh run list --branch <branch> --limit 1`, depois do push da branch |
 
 Um "não" só no 3.3 não impede o merge ([decisão 4](DECISOES.md)). O teste que falta entra nas [pendências](tasks/PLANO.md#pendências).
-| 3.4 | Os testes do GitHub passaram na branch, no Linux e no Windows, e nenhum código mudou depois | `gh run list --branch <branch> --limit 1`, depois do push da branch |
 
 O 3.4 não se aplica a uma mudança só de documentação, que não roda os testes lá, nem à branch da skill `release`, que só muda o número da versão e cujos testes rodam na `main` antes da tag.
