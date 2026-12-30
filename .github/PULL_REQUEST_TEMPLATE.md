@@ -7,7 +7,7 @@
 ## Conferência
 
 - **Camada 1:**
-- **Camada 2:** <!-- quantas rodadas, o que reprovou e as lacunas que ficaram, com o motivo; a tabela do revisor vai num comentário -->
-- **Camada 3:**
+- **Camada 2:** <!-- quantas rodadas, o que reprovou e as lacunas que ficaram, com o motivo; a resposta do revisor vai num comentário por rodada -->
+- **Camada 3:** <!-- inclua o resultado do 3.5: nenhum código sem revisão -->
 
 ## O que ficou de fora
