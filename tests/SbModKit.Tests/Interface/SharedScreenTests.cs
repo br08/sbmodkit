@@ -90,6 +90,9 @@ public class SharedScreenTests
         screen.Pump();
         screen.Find<TextBlock>(t => t.DataContext == same && t.Text == "O conteúdo é o mesmo");
         Assert.Equal(["Vale hoje | Herald_of_Goddess_P", "ModActor | idêntico", "ModSound | idêntico", "ModUI | idêntico", "QuickSprintAnywhere (LogicMods) | não vale"], Drawing(screen));
+        // A frase e a nota estão na janela, e não há o que desligar.
+        foreach (var text in new[] { same.Verdict, same.Note }) screen.Find<TextBlock>(t => t.DataContext == same && t.Text == text);
+        Assert.Empty(screen.All<TextBlock>(t => t.Text?.StartsWith("Desligar o ", StringComparison.Ordinal) == true));
         screen.AssertNoBindingErrors();
     }
 
@@ -157,6 +160,9 @@ public class SharedScreenTests
         Assert.Same(group, shared.Selected);
         Assert.Equal(["Vale hoje | HideRibbon_P", "Ribbon_Inst | cada um tem a sua", "Ribbon_Small_Inst | idêntico", "HideSkirt_P | não vale", "Materials_P | não vale"], Drawing(screen));
         screen.Find<TextBlock>(t => t.DataContext == group && t.Text == "Só um deles aparece no jogo");
+        // Uma parte só, que não é a de uma página: a lista não tem título.
+        Assert.Equal([group], shared.Rows);
+        Assert.Equal([("Ribbon_Inst", true), ("Ribbon_Small_Inst", false)], OrangeNotes(screen));
 
         // De cima para baixo: o que vale hoje, os arquivos e os que não valem.
         var (top, files, bottom) = (HexOf("HideRibbon_P"), new[] { HexOf("Ribbon_Inst"), HexOf("Ribbon_Small_Inst") }, new[] { HexOf("HideSkirt_P"), HexOf("Materials_P") });
@@ -181,13 +187,16 @@ public class SharedScreenTests
         Assert.Equal("HideSkirt_P | passa a valer nos 2 arquivos", TextsIn(next));
         var drawing = AreaOf(screen.Find<DiagramPanel>());
         Assert.All(new Control[] { next, screen.Find<TextBlock>(t => t.Text == "Se você desligar este mod") }, c => Assert.True(AreaOf(c).X >= drawing.Right && AreaOf(c).Y < drawing.Bottom, $"{AreaOf(c)} não está ao lado do desenho, em {drawing}."));
-        screen.Find<TextBlock>(t => t.Text == "Desligar o HideRibbon_P…");
+        var button = screen.Find<TextBlock>(t => t.Text == "Desligar o HideRibbon_P…");
+        Assert.True(AreaOf(next).Bottom <= AreaOf(button).Top, $"{AreaOf(next)} não está em cima do botão, em {AreaOf(button)}.");
         screen.Find<TextBlock>(t => t.Text == "Nada é apagado: dá para ligá-lo de novo em Mods.");
         screen.Find<TextBlock>(t => t.Text == "Mods com arquivos em comum");
         screen.Save("2c-arquivos-em-comum-desenho");
         screen.Window.Width = 960;
         screen.Window.Height = 600;
         screen.Save("2d-arquivos-em-comum-estreita");
+        var (words, below) = (AreaOf(screen.Find<StackPanel>(s => s.Name == "Words")), AreaOf(screen.Find<DiagramPanel>()));
+        Assert.True(words.Bottom <= below.Top && words.X < below.Right && below.X < words.Right, $"O texto, em {words}, não está em cima do desenho, em {below}.");
         var room = AreaOf(screen.Find<ScrollViewer>(s => s.Name == "Scroll"));
         Assert.All(screen.All<HexIcon>(h => h.DataContext is DiagramNode), h => Assert.InRange(AreaOf(h).Center.X, room.X, room.Right));
         screen.AssertNoBindingErrors();
@@ -237,6 +246,7 @@ public class SharedScreenTests
 
         Assert.Equal(["Vale hoje | A_P", "Voz | não deu para comparar", "B_P | não vale"], Drawing(screen));
         screen.Find<TextBlock>(t => t.Text == "não deu para comparar o conteúdo");
+        Assert.Equal([("Voz", true)], OrangeNotes(screen));
         screen.AssertNoBindingErrors();
     }
 
@@ -259,6 +269,11 @@ public class SharedScreenTests
         Assert.All(mods, m => Assert.True(m.Top > file.Bottom && m.Top == mods[0].Top, $"{file}, {string.Join(", ", mods)}"));
         Assert.DoesNotContain(group.Diagram.Links, l => l.IsStrong);
         Assert.Null(group.Next);
+        // Embaixo da frase, por que não dá para saber. Na lista, o nome de um deles.
+        var (verdict, doubt) = (screen.Find<TextBlock>(t => t.Text == group.Verdict), screen.Find<TextBlock>(t => t.Text?.StartsWith("Não dá para saber qual deles vale hoje: os nomes diferem num caractere", StringComparison.Ordinal) == true));
+        Assert.True(screen.AreaOf(doubt).Top >= screen.AreaOf(verdict).Bottom, $"{screen.AreaOf(doubt)} não está embaixo de {screen.AreaOf(verdict)}.");
+        Assert.Contains(group.Name, new[] { "イ_P", "ヴ_P" });
+        Assert.Empty(screen.All<TextBlock>(t => t.Text?.StartsWith("Desligar o ", StringComparison.Ordinal) == true));
         Assert.Empty(screen.All<TextBlock>(t => t.Text is "Vale hoje" or "não vale" or "Se você desligar este mod"));
         screen.AssertNoBindingErrors();
     }
@@ -308,6 +323,45 @@ public class SharedScreenTests
 
         SharedAsset Asset(string path, params string[] mods) => new(path, mods, ContentComparer.OutcomeOf(path, inGame: true, [.. mods.Select(m => (m, m))]));
     }
+
+    /// <summary>Uma parte só, mas de uma página do Nexus: o nome dela aparece, porque diz de onde os mods vieram.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Uma_parte_so_tem_titulo_se_e_a_de_uma_pagina()
+    {
+        string[] ids = ["2B/Leotard_P", "2B/Ribbon_P"];
+        var kit = new FakeKit();
+        kit.Mods.AddRange(ids.Select(id => Blueprints(Samples.Costume(id), ["/Game/Art/A"]) with { Archive = new SourceArchive("YoRHa.zip", null, 7) { PageName = "YoRHa" } }));
+        kit.Shared = new ConflictReport([.. kit.Mods], [new SharedAsset("/Game/Art/A", ids, ContentComparer.OutcomeOf("/Game/Art/A", inGame: true, [.. ids.Select(id => (id, id))]))]);
+        var (screen, shared) = await OpenAsync(kit);
+        using var _ = screen;
+
+        var list = screen.Find<ListBox>(l => l.DataContext == shared);
+        Assert.Equal(["YoRHa", "Leotard_P | × Ribbon_P | 1"], shared.Rows.Select(r => TextsIn(list.ContainerFromItem(r)!)));
+        screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Os mods mudam linhas diferentes da mesma tabela: a frase diz que não há o que decidir.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Sem_conflitos_a_frase_diz_que_da_para_juntar_assim_mesmo()
+    {
+        var kit = new FakeKit();
+        kit.Mods.AddRange([Samples.Mod(Aio, Samples.Skills), Samples.Mod(Med, Samples.Skills)]);
+        var (parry, damage) = (Samples.Set(Samples.Skills, "P_Eve_Parry", "CalculationValue", -1, -2), Samples.Set(Samples.Skills, "P_Eve_Execution", "Damage", 100, 150));
+        kit.Shared = new ConflictReport([.. kit.Mods], [new SharedAsset(Samples.Skills, [Aio, Med], new MergeOutcome([new MergedChange(parry, [Aio]), new MergedChange(damage, [Med])], []))]);
+        var (screen, shared) = await OpenAsync(kit);
+        using var _ = screen;
+
+        Assert.Equal(("Dá para juntar", "Hoje só o Eve-All-in-One-Mod_P tem efeito nestes arquivos. Dá para juntar sem nenhum conflito."), (shared.Selected!.Headline, shared.Selected.Verdict));
+        screen.Find<TextBlock>(t => t.Text == shared.Selected.Verdict);
+        screen.Button("Juntar estes mods");
+        Assert.Equal([("SkillResultTable", false)], OrangeNotes(screen));
+        screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>De cada arquivo do desenho, se o que está escrito embaixo do nome dele saiu em laranja.</summary>
+    private static IEnumerable<(string File, bool IsOrange)> OrangeNotes(Screen screen) =>
+        screen.All<TextBlock>(t => t.DataContext is DiagramNode { Row: 1 } node && t.Text == node.Note && t.FindAncestorOfType<DiagramView>() is not null)
+            .Select(t => (((DiagramNode)t.DataContext!).Title, Screen.Drawn(t).All(run => run.Color.ToHsv() is { H: > 20 and < 40, S: > 0.3 })));
 
     /// <summary>O que está escrito em cada peça do desenho, na ordem dele.</summary>
     private static IEnumerable<string> Drawing(Screen screen) => screen.All<ContentPresenter>(p => p.DataContext is DiagramNode && p.GetVisualParent() is DiagramPanel).Select(TextsIn);

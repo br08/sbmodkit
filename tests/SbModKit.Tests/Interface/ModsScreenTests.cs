@@ -294,6 +294,61 @@ public class ModsScreenTests
         Assert.Equal([true], kit.Replaced);
     }
 
+    /// <summary>O mesmo, com o mouse: a tela diz o que está lá, e o botão só funciona com a caixa marcada.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task A_caixa_de_substituir_libera_o_botao_de_gerar()
+    {
+        var (shell, mods, kit) = await OpenAsync();
+        kit.Clashes["Meu_P"] = new PackageClash("/saida/Meu_P", Samples.Manifest("Meu_P", PackageKind.Merge, Samples.Build, "A/A_P", "B/B_P"));
+        using var screen = new Screen(shell);
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        detail.Groups[1].IsOn = false;
+        screen.Pump();
+        Assert.True(screen.Button("Gerar pacote").IsEffectivelyEnabled);
+        Assert.Empty(screen.All<CheckBox>(c => c.Content is "Substituir o que está lá"));
+
+        screen.Find<TextBox>(t => t.Name == "PackageBox").Text = "Meu_P";
+        screen.Pump();
+        screen.Find<TextBlock>(t => t.Text == "Já existe /saida/Meu_P, que junta A_P, B_P. Gerar este pacote com o mesmo nome passa por cima do que está lá.");
+        Assert.False(screen.Button("Gerar pacote").IsEffectivelyEnabled);
+        screen.Click(screen.Find<CheckBox>(c => c.Content is "Substituir o que está lá"));
+        screen.Click(screen.Button("Gerar pacote"));
+        await screen.WaitAsync();
+
+        Assert.Equal([true], kit.Replaced);
+        screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Os avisos sobre os arquivos do mod vêm recolhidos, com quantos são.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Os_avisos_do_mod_ficam_recolhidos_com_a_contagem()
+    {
+        var (shell, mods, _) = await OpenAsync();
+        using var screen = new Screen(shell);
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        screen.Pump();
+        Assert.Empty(screen.All<TextBlock>(t => t.Text?.EndsWith("sobre os arquivos do mod", StringComparison.Ordinal) == true));
+
+        detail.Warnings.Add("uma célula malformada");
+        detail.Warnings.Add("outra célula");
+        screen.Pump();
+        var header = screen.Find<TextBlock>(t => t.Text == "2 avisos sobre os arquivos do mod");
+        var expander = header.FindAncestorOfType<Expander>()!;
+        Assert.False(expander.IsExpanded);
+        Assert.Empty(screen.All<SelectableTextBlock>(t => t.Text == "uma célula malformada"));
+
+        screen.Click(header);
+        // Ele abre com uma animação.
+        for (var i = 0; i < 50 && !screen.All<SelectableTextBlock>(t => t.Text == "outra célula").Any(); i++)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+            screen.Pump();
+        }
+        Assert.True(expander.IsExpanded);
+        foreach (var warning in detail.Warnings) screen.Find<SelectableTextBlock>(t => t.Text == warning);
+        screen.AssertNoBindingErrors();
+    }
+
     [Fact]
     public async Task Valor_trocado_volta_ao_do_mod()
     {

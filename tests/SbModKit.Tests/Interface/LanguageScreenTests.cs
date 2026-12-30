@@ -86,7 +86,7 @@ public sealed partial class LanguageScreenTests : AllScreens
         Assert.Equal("xx", LanguageSetting.Load(WithMarks(), null, () => SettingsFile).Chosen.Code);
         LookAtMenu(Screen.Find<TextBox>());
         LookAtMenu(Screen.Find<ScrollBar>(b => b.Orientation == Avalonia.Layout.Orientation.Vertical));
-        await VisitAllAsync(text => UnmarkedRegex().IsMatch(Unmarked(text)));
+        await VisitAllAsync(() => TextsOf(Screen, IsKeyName).Where(text => UnmarkedRegex().IsMatch(Unmarked(text))));
         Screen.AssertNoBindingErrors();
     }
 
@@ -516,6 +516,9 @@ public sealed partial class LanguageScreenTests : AllScreens
         return !DataRegex().IsMatch(text[start..end]);
     }
 
+    /// <summary>O que está escrito numa tecla desenhada, no teclado, num atalho ou no rodapé, é o nome dela, igual em qualquer idioma.</summary>
+    private static bool IsKeyName(TextBlock block) => block.FindAncestorOfType<Border>() is { } border && (border.Classes.Contains("cap") || border.Classes.Contains("key"));
+
     /// <summary>O que fica fora das marcas, sem o que não se traduz: caminhos, nomes de arquivo e códigos do jogo.</summary>
     private static string Unmarked(string text)
     {
@@ -537,10 +540,10 @@ public sealed partial class LanguageScreenTests : AllScreens
     private static partial Regex AccentRegex();
 
     /// <summary>
-    /// Uma palavra com barra, ponto, sublinhado ou til, ou com maiúscula no meio, como <c>EffectTable</c> e <c>SBShow</c>, os
-    /// campos das linhas dos testes e o que está escrito nas teclas, igual em qualquer teclado.
+    /// Uma palavra com barra, ponto, sublinhado ou til, ou com maiúscula no meio, como <c>EffectTable</c> e <c>SBShow</c>, e os
+    /// campos das linhas dos testes.
     /// </summary>
-    [GeneratedRegex(@"\S*([/\\_~=]|\.\w|[a-z][A-Z]|[A-Z]{2}[a-z])\S*|\b(Alias|Valor|Esc|Tab|Caps|Enter|Shift|Ctrl|Win|Alt|Menu|Pause|Ins|Home|Del|End|Num)\b")]
+    [GeneratedRegex(@"\S*([/\\_~=]|\.\w|[a-z][A-Z]|[A-Z]{2}[a-z])\S*|\b(Alias|Valor)\b")]
     private static partial Regex DataRegex();
 
     [GeneratedRegex(@"\p{Ll}{2,}")]

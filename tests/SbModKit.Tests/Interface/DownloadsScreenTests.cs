@@ -58,10 +58,12 @@ public class DownloadsScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("DownloadsView", "ShowFolderCommand")]
     public async Task Mostra_o_que_ha_em_cada_arquivo_baixado()
     {
         var kit = Kit();
-        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        var platform = new FakePlatform(_ => kit);
+        var shell = new ShellViewModel(platform);
         using var screen = new Screen(shell);
         await shell.StartAsync();
         screen.Pump();
@@ -78,7 +80,14 @@ public class DownloadsScreenTests
         screen.Click(screen.Find<ToggleButton>(b => b.DataContext == blue && b is not CheckBox));
         Assert.True(blue.IsOpen);
         screen.Find<TextBlock>(t => t.Text == "O que há nele");
+        // Embaixo da lista, o que ficou de fora dela. No cartão de baixo, em que pasta vai cada tipo.
+        var (list, ignored) = (screen.AreaOf(screen.Find<ListBox>(l => l.DataContext == downloads)), screen.AreaOf(screen.Find<TextBlock>(t => t.Text == "Ficaram de fora, porque não são zip, 7z nem rar: baixando.zip.crdownload, Extraídos/")));
+        Assert.True(ignored.Top >= list.Bottom && ignored.X >= list.X && ignored.X < list.Right, $"{ignored} não está embaixo da lista, em {list}.");
+        var folders = screen.Find<TextBlock>(t => t.Text == @"Ao instalar, mods em pak vão em SB\Content\Paks\~mods.");
+        Assert.Contains(folders.GetVisualAncestors(), a => a is Border border && border.Classes.Contains("footer"));
         screen.Save("10-downloads");
+        screen.Click(screen.Button("Abrir a pasta"));
+        Assert.Equal(["/baixados"], platform.Shown);
 
         // O último da lista só é desenhado depois de rolar até ele.
         screen.Find<ListBox>(l => l.DataContext == downloads).ScrollIntoView(downloads.Items.Single(i => i.Title == "Cortado"));
@@ -117,6 +126,13 @@ public class DownloadsScreenTests
             Assert.Equal((i, filter.Count), (downloads.Filter, $"{downloads.Items.Count}"));
             screen.Find<TextBlock>(t => t.DataContext == filter && t.Text == filter.Count);
         }
+        // A conta é a da pasta inteira, e a busca não a muda.
+        downloads.Query = "deadenemy";
+        screen.Pump();
+        Assert.Single(downloads.Items);
+        Assert.Equal(["6", "1", "3", "0", "2", "2"], screen.All<TabStripItem>(t => t.DataContext is DownloadFilter).Select(t => t.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Classes.Contains("number")).Text));
+        downloads.Query = "";
+        screen.Pump();
 
         (screen.Window.Width, screen.Window.Height) = (960, 600);
         screen.Pump();

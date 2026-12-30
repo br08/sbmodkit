@@ -346,11 +346,11 @@ public abstract class AllScreens : IDisposable
     }
 
     /// <summary>Tudo o que o usuário lê na tela, as dicas e os nomes que o leitor de tela diz.</summary>
-    private protected static IEnumerable<string> TextsOf(Screen screen)
+    private protected static IEnumerable<string> TextsOf(Screen screen, Func<TextBlock, bool>? leavesOut = null)
     {
         foreach (var control in screen.All<Control>())
         {
-            if (control is TextBlock block && TextOf(block) is { } text && !string.IsNullOrWhiteSpace(text)) yield return text;
+            if (control is TextBlock block && leavesOut?.Invoke(block) != true && TextOf(block) is { } text && !string.IsNullOrWhiteSpace(text)) yield return text;
             if (ToolTip.GetTip(control) is string tip) yield return tip;
             // Os das partes de uma barra de rolagem são do tema, que não os deixa trocar.
             if (control.TemplatedParent is not ScrollBar && AutomationProperties.GetName(control) is { } name) yield return name;

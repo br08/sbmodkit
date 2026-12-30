@@ -478,6 +478,28 @@ public sealed class ProfilesScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
+    /// <summary>O perfil em uso não tem o que trocar, mas diz o que falta dele, até cinco nomes, e o que foi atualizado.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_perfil_em_uso_diz_o_que_falta_e_o_que_foi_atualizado()
+    {
+        for (var i = 1; i <= 6; i++) Add($"Some{i}_P", $"s{i}");
+        Add("Fica_P", "f");
+        Add("Novo_P", "n");
+        await OpenAsync();
+        await SaveAsync("Trajes");
+        foreach (var file in Directory.GetFiles(_kit.Game.Mods).Where(f => !Path.GetFileName(f).StartsWith("Fica", StringComparison.Ordinal))) File.Delete(file);
+        Add("Novo_P", "outro");
+        await Page.ReloadCommand.ExecuteAsync(null);
+
+        Screen.Save("36-perfil-em-uso-com-faltas");
+
+        Assert.True(Page.Selected!.IsInUse);
+        Assert.Equal(["2", "mods ligados agora, os deste perfil"], Totals());
+        Assert.Equal(["1 atualizado | Novo_P | Desde que o perfil foi guardado. Vale a versão de agora."], Columns());
+        Assert.Contains("Faltam 6 mods: Some1_P, Some2_P, Some3_P, Some4_P, Some5_P e mais 1.", Texts());
+        Screen.AssertNoBindingErrors();
+    }
+
     /// <summary>Em cada parte do que a troca faria, até sete nomes e a conta do resto.</summary>
     [AvaloniaFact(Timeout = 60000)]
     public async Task Cada_parte_do_que_a_troca_faria_mostra_ate_sete_mods()

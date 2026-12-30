@@ -21,7 +21,6 @@ public sealed class LayoutPartsTests(GameFixture fixture) : IDisposable
     private static readonly string[] Untested =
     [
         "DeleteView: Classes.error",
-        "DownloadsView: ShowFolderCommand",
         "InstallView: Classes.error",
         "MergeView: AcceptSuggestionsCommand",
         "MergeView: AddFileCommand",

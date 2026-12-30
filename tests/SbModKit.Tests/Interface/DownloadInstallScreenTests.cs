@@ -94,7 +94,8 @@ public class DownloadInstallScreenTests
         Assert.Equal((true, "Instalar os marcados…", false), (detail.Chooses, detail.InstallText, detail.InstallCommand.CanExecute(null)));
         // O que já está instalado não pode ser marcado.
         Assert.Equal([("Azul_P", true), ("Luva_P", false), ("Rosa_P", true)], detail.Mods.Select(m => (m.Name, m.CanInstall)).Order());
-        detail.ChoosesAll = true;
+        screen.Click(screen.Find<CheckBox>(c => c.Content is "Marcar todos os que faltam"));
+        Assert.Equal(["Azul_P", "Rosa_P"], detail.Mods.Where(m => m.IsChosen).Select(m => m.Name).Order());
         Assert.Equal("Instalar 2 marcados…", detail.InstallText);
         detail.Mods.Single(m => m.Name == "Azul_P").IsChosen = false;
         Assert.Equal((false, "Instalar 1 marcado…"), (detail.ChoosesAll, detail.InstallText));
@@ -176,7 +177,10 @@ public class DownloadInstallScreenTests
         screen.Pump();
 
         Assert.Equal((false, null), (downloads.Detail!.CanInstall, downloads.Detail.Destinations));
-        Assert.Equal("O dwmapi.dll é um carregador de mods, como o do UE4SS e o do CPS, e não funciona sozinho. Instale à mão o arquivo inteiro de onde ele vem.", Assert.Single(downloads.Detail.Mods).Obstacle);
+        var mod = Assert.Single(downloads.Detail.Mods);
+        Assert.Equal("O dwmapi.dll é um carregador de mods, como o do UE4SS e o do CPS, e não funciona sozinho. Instale à mão o arquivo inteiro de onde ele vem.", mod.Obstacle);
+        screen.Find<TextBlock>(t => t.DataContext == mod && t.Text == mod.Obstacle);
+        Assert.Empty(screen.All<Button>(b => b.Content is string text && text.StartsWith("Instalar", StringComparison.Ordinal)));
         screen.Save("10l-downloads-carregador");
     }
 

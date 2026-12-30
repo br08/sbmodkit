@@ -95,6 +95,10 @@ public class ScreenTests
         screen.Click(screen.All<ToggleSwitch>(t => t.DataContext is GroupViewModel).ElementAt(2));
         Assert.False(detail.Groups[2].IsOn);
         Assert.True(detail.HasDependents);
+        screen.Pump();
+        // O que sai junto aparece na hora, com o motivo.
+        screen.Find<TextBlock>(t => t.Text == "Isso também desfaz");
+        screen.Find<TextBlock>(t => t.Text == Assert.Single(detail.Dependents));
         detail.Groups[0].IsOpen = true;
         detail.Groups[0].ShowsChanges = true;
         screen.Pump();

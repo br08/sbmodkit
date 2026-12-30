@@ -182,8 +182,12 @@ public sealed class PackagesScreenTests : IDisposable
             ("Novo_P", "Não instalado", "Junção de A_P, B_P", $"feito em {Text(Created)}"),
             ("Copiado_P", "Instalado", "Junção de A_P, B_P", $"feito em {Text(Created)} · sem registro da instalação"),
         ], Packages.Packages.Select(p => (p.Name, p.State, p.Contents, p.Dates)));
+        // Nem um download nem o que só tem o registro têm números. Do segundo também não se sabe de que mods era feito.
         Assert.Equal(["Desfazer…"], ButtonsOf("Traje de Noite"));
+        Assert.Equal((0, "O que veio nele"), (Rows<PackageFigure>().Count(), Titles().First()));
         Assert.Equal(["Desfazer…"], ButtonsOf("C_edited_P"));
+        Assert.Equal((0, 0), (Rows<PackageFigure>().Count(), Rows<MergedMod>().Count()));
+        Assert.DoesNotContain(Titles(), t => t is "Junção de" or "Versão editada de" or "O que veio nele");
         Assert.Equal(["Abrir a pasta", "Desfazer…"], ButtonsOf(Merged));
         Assert.Equal(["Abrir a pasta", "Instalar…"], ButtonsOf("Novo_P"));
         Assert.Equal(["Abrir a pasta"], ButtonsOf("Copiado_P"));
