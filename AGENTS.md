@@ -14,6 +14,7 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 - Texto que o usuário lê é escrito em inglês dentro de `Tr`, `Plural`, `Say`, `Message.Of` ou `{l:Tr}`, com a tradução em cada arquivo de `translations/`. Como escolher entre eles e as armadilhas: [docs/tasks/F10_IDIOMAS.md](docs/tasks/F10_IDIOMAS.md). O `TranslationTests` confere.
 - Nome de documento `.md` em CAIXA_ALTA, com underscore entre as palavras. O `DocumentationTests` confere.
 - Rascunhos e scripts de uso único ficam em `scratch/`, fora do git.
+- Para ler código, ache o trecho com `grep -n` e leia só ele. Arquivo inteiro, só se for mudar boa parte dele. No `git diff`, comece por `--stat`. Isso não vale para a saída dos testes, nem para o `revisor`, que lê a mudança toda.
 
 ## Perguntar antes
 
