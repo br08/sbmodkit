@@ -54,7 +54,7 @@ command git diff "v$A" main -- tools/versions.json
 
 Gere o zip com o comando do passo 4, em `$T/ensaio`, com o commit da branch. Um problema nele tem de aparecer antes do merge.
 
-Mostre ao usuário as notas, o resultado dos testes, o que mudou na lista do zip e se a suíte completa já passou com este código; se não souber, diga que não sabe. Termine com uma pergunta só, que cite as três ações: juntar a branch na `main`, enviar a `main` ao GitHub e criar lá a tag e o release com essas notas.
+Mostre ao usuário as notas, o resultado dos testes, o que mudou na lista do zip e se a suíte completa já passou com este código; se não souber, diga que não sabe. Termine com uma pergunta só, que cite as três ações: enviar a branch ao GitHub com um PR, juntá-la na `main` por ele e criar lá a tag e o release com essas notas.
 
 O OK vale para essas notas e esse código. Se depois dele o arquivo das notas mudar ou a `main` do GitHub andar, mostre a diferença e pergunte de novo.
 
@@ -65,22 +65,27 @@ command git fetch origin
 command git rev-parse main origin/main
 ```
 
-Se as duas `main` ainda são iguais, junte:
+Se as duas `main` ainda são iguais, abra o PR da versão, com as notas no corpo:
 
 ```bash
+command git log --oneline "origin/main..chore/versao-$V"
+git push -u origin "chore/versao-$V"
+gh pr create --base main --head "chore/versao-$V" --title "chore: versão $V" --body-file "$N"
+```
+
+Se o log mostrou só o commit da versão, junte pelo PR e traga a `main` para cá:
+
+```bash
+P=$(gh pr view "chore/versao-$V" --json number --jq .number)
+gh pr merge "$P" --squash --subject "chore: versão $V (#$P)" --body ""
+command git fetch origin
+command git log --oneline main..origin/main
+command git diff --stat "chore/versao-$V" origin/main
 command git switch main
-git merge --squash "chore/versao-$V"
-git commit -m "chore: versão $V"
-command git log --oneline origin/main..main
-command git diff --stat "chore/versao-$V" main
+command git merge --ff-only origin/main
 ```
 
-Se o log mostra só o commit da versão e o `diff` não mostra nada, envie:
-
-```bash
-git push origin main
-command git ls-remote origin refs/heads/main
-```
+O log deve mostrar um commit só, e o `diff`, nada. Se não for assim, pare e conte ao usuário.
 
 Com o commit da versão no GitHub, os testes começam lá. Enquanto isso, gere o zip:
 

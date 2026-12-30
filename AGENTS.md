@@ -33,8 +33,9 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 
 - Uma branch por fase: `feat/f<N>-<assunto>`. Fora de uma fase, uma por alteração. Toda branch sai da `main`, nunca de outra.
 - Um commit por mudança relevante, em [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
-- Ao concluir a fase, merge na `main` antes de começar a próxima. Antes dele, a branch vai para o GitHub, e os testes de lá passam nela, no Linux e no Windows. Peça o push da branch e o merge numa pergunta só.
-- Todo merge na `main` é um *squash and merge*: `git merge --squash <branch>` e um commit só, com o título em Conventional Commits e, no corpo, o que mudou. Se a `main` andou, traga-a antes para a branch e espere os testes de novo. Depois do commit, `git diff <branch> main` não mostra nada, e a branch acabou: o trabalho seguinte sai da `main`.
+- Ao concluir a fase, merge na `main` antes de começar a próxima.
+- Toda branch chega à `main` por um PR, também a de documentação e a da skill `release`. Ele é aberto depois da camada 1, com o [modelo](.github/PULL_REQUEST_TEMPLATE.md), e recebe a resposta do revisor. O push e o PR pedem um OK; o merge pede outro, com a camada 3 pronta e os testes do GitHub passando no Linux e no Windows.
+- Todo merge na `main` é um *squash and merge*, feito no PR: `gh pr merge <número> --squash`, com `--subject` em Conventional Commits, terminado em `(#<número>)`, e `--body` com o que mudou. Nunca `git merge` na `main`. Se ela andou, traga-a antes para a branch e espere os testes de novo. Depois, `git diff <branch> origin/main` não mostra nada, e a branch acabou: o trabalho seguinte sai da `main`.
 
 ## Onde está cada coisa
 

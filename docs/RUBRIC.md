@@ -19,7 +19,7 @@ O 1.2 inclui o `DocumentationTests`, que confere os links, os nomes dos document
 
 ## Camada 2: revisor
 
-Quem responde é o agente [`revisor`](../.claude/agents/REVISOR.md), que não escreveu o código nem viu a conversa. Cada resposta cita o arquivo e a linha que a comprovam. Sem prova, a resposta é "não".
+Quem responde é o agente [`revisor`](../.claude/agents/REVISOR.md), que não escreveu o código nem viu a conversa. Cada resposta cita o arquivo e a linha que a comprovam. Sem prova, a resposta é "não". A tabela dele vai para o PR, num comentário por rodada.
 
 ### O que reprova e o que vira lista
 
@@ -72,7 +72,7 @@ Uma vez, antes do merge na `main`. A suíte completa troca os mods ligados do us
 | 3.1 | A suíte completa passa, sem nenhum teste pulado, e os mods do usuário voltaram ao que eram | skill `suite` |
 | 3.2 | O que só aparece no jogo tem um roteiro em [TESTES_NO_JOGO.md](TESTES_NO_JOGO.md) | skill `roteiro-de-teste` |
 | 3.3 | O usuário fez o teste, e o resultado está anotado | o próprio roteiro |
-| 3.4 | Os testes do GitHub passaram na branch, no Linux e no Windows, e nenhum código mudou depois | `gh run list --branch <branch> --limit 1`, depois do push da branch |
+| 3.4 | Os testes do GitHub passaram na branch, no Linux e no Windows, e nenhum código mudou depois | `gh run list --branch <branch> --limit 1`, depois de abrir o PR |
 
 Um "não" só no 3.3 não impede o merge ([decisão 4](DECISOES.md)). O teste que falta entra nas [pendências](tasks/PLANO.md#pendências).
 
