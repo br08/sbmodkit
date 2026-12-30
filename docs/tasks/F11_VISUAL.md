@@ -159,7 +159,7 @@ O que saiu diferente dos protótipos, e por quê:
 
 ## O que a etapa 3 fez
 
-As seis telas do dia a dia têm o mesmo desenho: a lista à esquerda, o que está escolhido à direita e, embaixo dele, um cartão parado com os botões que mudam a pasta do jogo. O que cada uma mostra está na [F8](F8_INTERFACE.md#as-telas).
+**Mods**, com a aba **Scripts e plugins**, **Downloads**, **Arquivos em Comum**, **Pacotes** e **Perfis** têm o mesmo desenho: a lista à esquerda, o que está escolhido à direita e, embaixo dele, um cartão parado com o que se faz com ele. Há duas exceções: **Arquivos em Comum** não tem esse cartão, e em **Mods** ele só aparece quando há o que editar. Nem todo botão que muda a pasta do jogo está nesses cartões. O que cada tela mostra, e onde ficam os outros botões, está na [F8](F8_INTERFACE.md#as-telas).
 
 | Onde | O que tem |
 |---|---|
@@ -170,6 +170,7 @@ As seis telas do dia a dia têm o mesmo desenho: a lista à esquerda, o que est�
 | `PackagesView` | O pacote escolhido: os números, de que ele é feito e o que desfazer faria |
 | `ProfilesView` | O perfil escolhido: quantos mods ficariam ligados e o que muda na troca |
 | `MergedModsView` | Os mods de que um pacote é feito, igual em **Mods** e em **Pacotes** |
+| `Scrolling` | O que faz a parte que rola voltar ao começo quando outro item é aberto |
 | `HexIcon` e `SectionTitle` | O hexágono com o tipo do mod e o título de uma parte da tela |
 
 O que saiu diferente dos protótipos, e por quê:
@@ -177,10 +178,12 @@ O que saiu diferente dos protótipos, e por quê:
 - **Em todas:** não há o botão redondo de ler de novo, porque **F5** está no rodapé, que também é um botão. No rodapé só aparecem as teclas que existem: o **Enter** dos protótipos ficou de fora.
 - **Teclado:** as teclas têm um tamanho só, que cabe na menor janela, e não têm halo. A disputada também tem um ponto no canto, para não depender só da cor.
 - **Arquivos em Comum:** o nome de cada peça do desenho fica embaixo do hexágono, porque ao lado ele não caberia com seis arquivos. As partes da lista não se recolhem.
-- **Pacotes:** os números são até quatro, com o dos arquivos copiados inteiros. Um mod que volta diz "volta ao jogo", e não a pasta. O que já não existe, ou já está ligado, também é dito, em vez de aparecer como se fosse voltar. Num pacote desligado, a tela não diz o que desfazer faria, porque é preciso ligá-lo antes. Um download não muda de nome.
-- **Perfis:** há uma coluna para os mods que mudam de lugar e outra para os atualizados. Cada uma mostra até sete nomes. Quantos mods faltam aparece já na lista.
+- **Pacotes:** os números são até quatro, com o dos arquivos copiados inteiros. Um mod que volta diz "volta ao jogo", e não a pasta. O que já não existe, ou já está ligado, também é dito, em vez de aparecer como se fosse voltar. Com o pacote desligado, ou um dos mods de um download, a tela não diz o que desfazer faria, porque é preciso ligá-lo antes, e diz qual é. Um download não muda de nome.
+- **Perfis:** há uma coluna para os mods que mudam de lugar e outra para os atualizados, quando há algum. Cada coluna mostra até sete nomes. Quantos mods faltam aparece já na lista.
 
-O que os testes de tela conferiam continua conferido. Só mudou como eles chegam lá: escolhem o pacote ou o perfil antes de olhar.
+O nome do que está aberto quebra em linhas no espaço que sobra ao lado do lápis e dos botões. Na primeira versão desta etapa, um nome comprido passava por cima da chave **Ligado** e de **Abrir a pasta**.
+
+O que os testes de tela conferiam continua conferido. Mudou como eles chegam lá, porque escolhem o pacote ou o perfil antes de olhar, e o que procuram, onde o texto da tela mudou: **Guardar**, e não mais "Guardar o conjunto de agora"; a coluna dos atualizados, no lugar da frase que os contava; e "no lugar dos mods originais", em vez de "no lugar deles". As regras das letras e do idioma deixam de fora o que está escrito nas teclas desenhadas, que é o nome delas.
 
 ## Etapas
 
@@ -206,7 +209,7 @@ No fim, a camada 3: a suíte completa e um roteiro curto na janela de verdade, n
 | Os testes do tema escuro perderem o sentido sem o claro | São adaptados, não apagados: passam a conferir o tema único, também com o Windows no claro |
 | Halos e fundo pesarem na janela | Fundo em imagem pronta e halo sem desfoque ao vivo. Se a lista de 144 mods rolar pior do que hoje, o halo fica só na seleção |
 | A roda ser pior que a lista com muitos conflitos | O maior caso real tem 8. Se aparecer um que passe de 5 rodas, parar e perguntar ao usuário sobre uma lista ao lado |
-| Um botão solto no fundo, que pode ficar bloqueado, ir para a direita ou para baixo na etapa 3 | Em cima da borda do planeta, o texto apagado dele ficaria em 3,79 para 1. Na etapa 3, todos os que foram para baixo estão num cartão, que é medido com a cor da borda; a etapa 4 faz o mesmo. Os do rodapé têm o fundo dele, e uma tecla que a tela aberta não tem some |
+| Um botão solto no fundo, que pode ficar bloqueado, ir para a direita ou para baixo na etapa 3 | Em cima da borda do planeta, o texto apagado dele ficaria em 3,79 para 1. Na etapa 3, os que foram para baixo estão num cartão, que é medido com a cor da borda; a etapa 4 faz o mesmo. Os que ficaram soltos à direita são os do alto, aonde a borda não chega, e os de **Arquivos em Comum**, que somem quando não valem e só ficam bloqueados com a janela inteira, atrás de uma confirmação ou da espera. Os do rodapé têm o fundo dele, e uma tecla que a tela aberta não tem some |
 | As imagens dos testes não mostrarem o que o Windows mostra | Publicar uma cópia de teste, quando o usuário pedir, ao fim das etapas 2 e 4 |
 
 ## Cenários

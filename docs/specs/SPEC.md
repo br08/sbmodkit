@@ -365,7 +365,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado cada tela, e a revisão de uma junção
 - Quando o usuário aperta uma tecla que o rodapé mostra, ou clica nela
-- Então as duas fazem o mesmo: F5 lê de novo, F2 abre o nome do que está aberto (um mod, um pacote ou um perfil), Esc volta à escolha dos mods
+- Então as duas fazem o mesmo: F5 lê de novo, F2 abre o nome do que está aberto, em **Mods**, em **Pacotes** e em **Perfis**, e Esc volta à escolha dos mods
 - Teste: `NavigationScreenTests.O_rodape_mostra_as_teclas_da_tela_e_cada_uma_e_um_botao`
 
 **Cenário: quantos mods estão ligados**
@@ -438,6 +438,20 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então o que ele faz aparece ao lado da lista, um grupo por vez. Numa janela estreita, ele abre dentro da própria lista, e vários podem ficar abertos
 - Teste: `NavigationScreenTests.O_grupo_escolhido_abre_ao_lado_e_na_janela_estreita_dentro_da_lista`
 
+**Cenário: abrir outro grupo**
+
+- Dado um grupo de mudanças ao lado da lista, rolado até o fim
+- Quando o usuário clica em outro
+- Então o outro abre do começo. Clicado de novo, o mesmo grupo fica onde está
+- Teste: `NavigationScreenTests.Outro_grupo_abre_no_comeco`
+
+**Cenário: abrir outro item da lista**
+
+- Dado um download, um conjunto de **Arquivos em Comum**, um pacote ou um perfil aberto ao lado da lista, rolado até o fim
+- Quando o usuário escolhe outro na lista
+- Então o outro abre do começo
+- Teste: `NavigationScreenTests.Outro_item_da_lista_abre_no_comeco`
+
 **Cenário: as teclas de um script no desenho**
 
 - Dado um script ligado com três teclas, uma delas também usada por outro mod ligado
@@ -458,6 +472,13 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando o usuário o escolhe
 - Então o teclado não aparece
 - Teste: `KeyboardScreenTests.Sem_teclas_nao_ha_teclado`
+
+**Cenário: script que só escolhe as teclas ao rodar**
+
+- Dado um script em que não dá para ler quais são as teclas, porque ele as escolhe ao rodar
+- Quando o usuário o escolhe
+- Então aparece só a lista, que diz isso, sem o desenho e sem uma contagem
+- Teste: `KeyboardScreenTests.Teclas_que_o_script_escolhe_ao_rodar_aparecem_so_na_lista`
 
 **Cenário: quem vale hoje, no desenho**
 
@@ -484,7 +505,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado conjuntos que dá para juntar, outros só com mods de uma página do Nexus e outros com mods de páginas diferentes
 - Quando a tela abre
-- Então a lista tem uma parte para cada caso, nessa ordem, com o primeiro conjunto já aberto. Lida de novo, ela continua no mesmo
+- Então a lista tem uma parte para os que dá para juntar, uma para cada página, com o nome dela, e uma para os outros, nessa ordem, com o primeiro conjunto já aberto. Lida de novo, ela continua no mesmo
 - Teste: `SharedScreenTests.A_lista_junta_os_conjuntos_da_mesma_pagina`
 
 **Cenário: os filtros dos downloads**
@@ -508,6 +529,13 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então a tela diz o que sai do jogo e o que volta a ele, pelo registro da instalação, sem prometer a volta de um mod que já não existe. De um pacote desligado, diz que é preciso ligá-lo antes. O plano exato continua sendo o da confirmação
 - Teste: `PackagesScreenTests.O_que_desfazer_faria_depende_de_como_o_pacote_esta`
 
+**Cenário: desfazer um download com vários mods**
+
+- Dado um download instalado com dois mods, e um deles apagado ou desligado depois
+- Quando o usuário o escolhe em **Pacotes**
+- Então cada mod é visto à parte. O apagado aparece como "não está mais no jogo", e só o outro sai ao desfazer. Com um desligado, nenhum aparece como o que sai, porque o plano recusaria, e a tela diz qual é preciso ligar antes
+- Teste: `PackagesScreenTests.Desfazer_um_download_de_varios_mods_olha_um_por_um`
+
 **Cenário: o nome de um pacote, na própria tela**
 
 - Dado um pacote escolhido em **Pacotes**
@@ -528,3 +556,10 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando o usuário aperta F2, escreve outro nome e aperta Enter
 - Então o perfil muda de nome e continua escolhido. Com Esc, nada muda
 - Teste: `ProfilesScreenTests.F2_muda_o_nome_do_perfil_escolhido`
+
+**Cenário: nome comprido**
+
+- Dado um mod, um download, um pacote ou um perfil com um nome que não cabe numa linha
+- Quando o usuário o abre, em 1280 ou em 960 px de largura
+- Então o nome quebra em linhas, dentro da janela, sem passar por cima da chave, dos botões ou da lista. Em **Mods** e em **Pacotes**, o lápis fica logo ao lado dele
+- Teste: `ToggleScreenTests.Os_botoes_do_mod_cabem_na_janela_mais_estreita`, `DownloadsScreenTests.Um_nome_comprido_quebra_em_linhas_no_cabecalho`, `PackagesScreenTests.Um_nome_comprido_nao_passa_por_cima_do_botao` e `ProfilesScreenTests.Um_nome_comprido_nao_passa_por_cima_dos_botoes`
