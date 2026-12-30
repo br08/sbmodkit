@@ -459,6 +459,13 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então o teclado marca as três, com a disputada em laranja, e a lista embaixo diz de quem é cada uma
 - Teste: `KeyboardScreenTests.O_teclado_mostra_as_teclas_e_a_disputada`
 
+**Cenário: a tecla ao lado da configuração**
+
+- Dado um script com um `.ini` em que duas seções têm uma tecla com o mesmo nome
+- Quando o usuário o escolhe
+- Então cada uma tem ao lado a tecla dela, desenhada com os modificadores, e uma configuração que não é uma tecla não tem nada
+- Teste: `KeyboardScreenTests.Cada_configuracao_que_e_uma_tecla_a_tem_ao_lado`
+
 **Cenário: tecla que não está no desenho**
 
 - Dado um script que usa um botão do mouse
@@ -515,6 +522,20 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então cada filtro aparece ao lado da lista, com quantos downloads ele deixa, e um clique o escolhe. Numa janela estreita, eles ficam numa lista que abre
 - Teste: `DownloadsScreenTests.Cada_filtro_diz_quantos_downloads_deixa`
 
+**Cenário: o que já está instalado num download**
+
+- Dado um download com cinco mods, um deles já instalado
+- Quando o usuário o escolhe
+- Então o que já está no jogo tem uma marca no lugar da caixa de marcar, e o título da lista diz "1 de 5 instalado". Num download com um mod só, não há caixa nem marca
+- Teste: `DownloadsScreenTests.O_mod_que_ja_esta_instalado_tem_uma_marca_no_lugar_da_caixa`
+
+**Cenário: o tipo de cada mod na lista**
+
+- Dado mods de tabelas, de aparência e scripts, um deles desligado, um renomeado e um que é uma junção
+- Quando o usuário olha a lista de **Mods**
+- Então o desenho de cada um é o do tipo dele, e a linha embaixo do nome diz se está desligado e o nome do arquivo ou, sem ele, o tipo. A junção tem a etiqueta dela
+- Teste: `ModsScreenTests.Cada_linha_da_lista_diz_o_tipo_do_mod_e_a_situacao`
+
 **Cenário: o pacote escolhido**
 
 - Dado um pacote instalado no lugar de dois mods, um que continua desligado e outro que foi apagado depois
@@ -526,8 +547,36 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado um pacote instalado
 - Quando o usuário o escolhe
-- Então a tela diz o que sai do jogo e o que volta a ele, pelo registro da instalação, sem prometer a volta de um mod que já não existe. De um pacote desligado, diz que é preciso ligá-lo antes. O plano exato continua sendo o da confirmação
+- Então a tela diz o que sai do jogo e o que volta a ele, pelas regras do plano de desfazer, sem prometer a volta de um mod que já não existe. De um pacote desligado, diz que é preciso ligá-lo antes. O plano exato continua sendo o da confirmação
 - Teste: `PackagesScreenTests.O_que_desfazer_faria_depende_de_como_o_pacote_esta`
+
+**Cenário: um mod que saiu e já não está onde a instalação o deixou**
+
+- Dado um pacote que tirou um mod, movido, renomeado no lugar ou compactado em zip
+- Quando esse mod, ou o zip dele, é apagado, trocado, posto de volta à mão ou levado para outra pasta, ou quando outro arquivo ocupa o lugar dele
+- Então a tela só diz "volta ao jogo" se o plano o traria de volta. Senão, diz se ele já está no jogo, se continua desligado ou se não está mais lá. Com o lugar ocupado, diz por que não dá para desfazer, com a frase do próprio plano
+- Teste: `PackagesScreenTests.O_mod_que_saiu_so_volta_na_tela_se_o_plano_o_traz_de_volta`
+
+**Cenário: um pacote que desfazer não tira do jogo**
+
+- Dado um pacote reinstalado, com ou sem uma cópia da versão anterior, ou levado para outra pasta à mão, ou um download com um dos mods levado para outra pasta
+- Quando o usuário o escolhe em **Pacotes**
+- Então a tela diz "sai do jogo" só do que o plano apagaria, e "volta à versão anterior" só se há uma cópia dela. Se nada está onde a instalação deixou, diz que não há o que desfazer
+- Teste: `PackagesScreenTests.O_pacote_so_sai_na_tela_se_o_plano_o_tira` e `PackagesScreenTests.Um_mod_do_download_levado_para_outra_pasta_nao_sai_ao_desfazer`
+
+**Cenário: instalar de novo depois de desfazer**
+
+- Dado um pacote instalado, com outra versão dele na pasta dos pacotes ou feito para outra versão do jogo
+- Quando o usuário o escolhe
+- Então a tela não diz que dá para instalá-lo de novo. Ela só diz isso se a pasta tem a mesma versão, e se ela serve para o jogo de agora
+- Teste: `PackagesScreenTests.O_pacote_so_pode_ser_instalado_de_novo_se_a_pasta_ainda_tem_essa_versao`
+
+**Cenário: os números de um pacote**
+
+- Dado um pacote que muda só tabelas, só shows de skill ou os dois, ou que copia arquivos inteiros de um mod ou de vários
+- Quando o usuário o escolhe
+- Então a tela diz quantas são tabelas e quantos são shows, sem chamar um show de tabela, e só fala em vários mods se os arquivos vieram de mais de um
+- Teste: `PackagesScreenTests.Os_numeros_do_pacote_distinguem_os_shows_das_tabelas` e `PackagesScreenTests.Os_arquivos_copiados_so_sao_de_varios_mods_se_vieram_de_mais_de_um`
 
 **Cenário: desfazer um download com vários mods**
 
@@ -561,5 +610,5 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado um mod, um download, um pacote ou um perfil com um nome que não cabe numa linha
 - Quando o usuário o abre, em 1280 ou em 960 px de largura
-- Então o nome quebra em linhas, dentro da janela, sem passar por cima da chave, dos botões ou da lista. Em **Mods** e em **Pacotes**, o lápis fica logo ao lado dele
+- Então o nome quebra em linhas, dentro da janela, sem passar por cima da chave, dos botões ou da lista. Em **Mods** e em **Pacotes**, o lápis fica logo ao lado dele. Em **Downloads**, ele tem a largura toda, porque os botões ficam no rodapé
 - Teste: `ToggleScreenTests.Os_botoes_do_mod_cabem_na_janela_mais_estreita`, `DownloadsScreenTests.Um_nome_comprido_quebra_em_linhas_no_cabecalho`, `PackagesScreenTests.Um_nome_comprido_nao_passa_por_cima_do_botao` e `ProfilesScreenTests.Um_nome_comprido_nao_passa_por_cima_dos_botoes`

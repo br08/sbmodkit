@@ -167,7 +167,7 @@ O que saiu diferente dos protótipos, e por quê:
 | `KeyboardView` e `KeyboardViewModel` | O teclado, em três partes que passam para baixo quando falta largura, e a lista de teclas. O lugar de cada tecla está no `KeyboardLayout` |
 | `Diagram`, `DiagramView`, `DiagramPanel` e `DiagramLines` | O desenho de **Arquivos em Comum**: o que há nele, as peças, o lugar de cada uma e as linhas. A etapa 4 usa o mesmo em **Juntar Mods** |
 | `DownloadsView` | Os filtros numa coluna, com a contagem de cada um, ou numa lista que abre |
-| `PackagesView` | O pacote escolhido: os números, de que ele é feito e o que desfazer faria |
+| `PackagesView` | O pacote escolhido: os números, de que ele é feito e o que desfazer faria. O que desfazer faria vem do `Installer.ForeseeUndo`, que usa as regras do plano sem fazê-lo inteiro |
 | `ProfilesView` | O perfil escolhido: quantos mods ficariam ligados e o que muda na troca |
 | `MergedModsView` | Os mods de que um pacote é feito, igual em **Mods** e em **Pacotes** |
 | `Scrolling` | O que faz a parte que rola voltar ao começo quando outro item é aberto |
@@ -178,7 +178,7 @@ O que saiu diferente dos protótipos, e por quê:
 - **Em todas:** não há o botão redondo de ler de novo, porque **F5** está no rodapé, que também é um botão. No rodapé só aparecem as teclas que existem: o **Enter** dos protótipos ficou de fora.
 - **Teclado:** as teclas têm um tamanho só, que cabe na menor janela, e não têm halo. A disputada também tem um ponto no canto, para não depender só da cor.
 - **Arquivos em Comum:** o nome de cada peça do desenho fica embaixo do hexágono, porque ao lado ele não caberia com seis arquivos. As partes da lista não se recolhem.
-- **Pacotes:** os números são até quatro, com o dos arquivos copiados inteiros. Um mod que volta diz "volta ao jogo", e não a pasta. O que já não existe, ou já está ligado, também é dito, em vez de aparecer como se fosse voltar. Com o pacote desligado, ou um dos mods de um download, a tela não diz o que desfazer faria, porque é preciso ligá-lo antes, e diz qual é. Um download não muda de nome.
+- **Pacotes:** os números são até quatro, com o dos arquivos copiados inteiros. As mudanças em tabelas e em shows somam num número só, e a frase embaixo diz quantos são de cada: com cinco cartões, a data não caberia no dela. Um mod que volta diz "volta ao jogo", e não a pasta. Um que o plano não traria de volta também aparece, com o que acontece com ele: já está no jogo, continua desligado ou não está mais lá. Quando o plano recusaria desfazer, a tela diz por quê, em vez do que ele faria. Um download não muda de nome.
 - **Perfis:** há uma coluna para os mods que mudam de lugar e outra para os atualizados, quando há algum. Cada coluna mostra até sete nomes. Quantos mods faltam aparece já na lista.
 
 O nome do que está aberto quebra em linhas no espaço que sobra ao lado do lápis e dos botões. Na primeira versão desta etapa, um nome comprido passava por cima da chave **Ligado** e de **Abrir a pasta**.
