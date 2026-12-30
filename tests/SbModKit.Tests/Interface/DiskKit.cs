@@ -176,6 +176,8 @@ internal sealed class DiskKit : FakeKit, IDisposable
 
     public override Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<(string Path, InstallRecord Record)>>([.. _installer.Records(), .. Installations]);
 
+    public override Task<IReadOnlyList<UndoOutlook>> ForeseeUndoAsync(IReadOnlyList<InstallRecord> records, CancellationToken cancellation) => Task.FromResult(_installer.ForeseeUndo(records));
+
     public override Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation) =>
         Task.FromResult(_installer.PlanRollback(record, deletePackage, backupFolder));
 

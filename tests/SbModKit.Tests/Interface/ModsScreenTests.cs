@@ -1,4 +1,8 @@
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
 using SbModKit.Core.Domain;
 using SbModKit.Knowledge;
 using SbModKit.Workspace;
@@ -30,6 +34,47 @@ public class ModsScreenTests
         mods.Selected = mods.Items.Single(i => i.Name == name);
         await Task.Yield();
         return mods.Detail!;
+    }
+
+    /// <summary>
+    /// O que se lê na lista, sem abrir o mod: o desenho e a linha dizem o tipo, e a linha diz também se ele está desligado e o nome do
+    /// arquivo. Com o arquivo na linha, o tipo fica no desenho e na dica dele.
+    /// </summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Cada_linha_da_lista_diz_o_tipo_do_mod_e_a_situacao()
+    {
+        var (shell, mods, _) = await OpenAsync(kit =>
+        {
+            kit.Given["Outfit_P"] = "Traje de gala";
+            kit.Mods[2] = kit.Mods[2] with { CustomName = "Traje de gala", IsOnlyOfName = true };
+            kit.Mods.Add(Samples.Mod("Velho_P", Samples.Skills) with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder });
+            kit.Mods.Add(Samples.Mod("00_Merged_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge });
+        });
+        using var screen = new Screen(shell);
+        await screen.WaitAsync();
+        await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        await screen.WaitAsync();
+        screen.Save("1j-mods-linhas-da-lista");
+
+        Assert.Equal(
+        [
+            "TableIcon Tabelas: 00_Merged_P | Tabelas | junção", "TableIcon Tabelas: CombatOverhaul_P | Tabelas", "TableIcon Tabelas: Eve-All-in-One-Mod_P | Tabelas",
+            "LookIcon Aparência e outros arquivos: Traje de gala | Outfit_P", "TableIcon Tabelas: Velho_P | desligado · Tabelas",
+        ], screen.All<ListBoxItem>(i => i.DataContext is ModItem).Select(RowOf).Order(StringComparer.Ordinal).Select(r => r.Split(" # ")[1]));
+        Assert.Equal(["O que ele muda | 3 grupos, 3 mudanças"], screen.All<SectionTitle>(t => t.DataContext is ModDetailViewModel).Select(t => string.Join(" | ", TextsIn(t))).Where(t => t.StartsWith("O que ele muda", StringComparison.Ordinal)));
+
+        mods.Tab = 2;
+        screen.Pump();
+        Assert.Equal(["ScriptIcon Script (UE4SS): Teleport | Script (UE4SS)"], screen.All<ListBoxItem>(i => i.DataContext is ModItem).Select(i => RowOf(i).Split(" # ")[1]));
+        screen.AssertNoBindingErrors();
+
+        static string RowOf(ListBoxItem row)
+        {
+            var icon = row.GetVisualDescendants().OfType<HexIcon>().Single(i => i.IsEffectivelyVisible);
+            return $"{((ModItem)row.DataContext!).Name} # {Screen.NameOf(icon)} {ToolTip.GetTip(icon)}: {string.Join(" | ", TextsIn(row).Where(t => t != "sem efeito hoje" && !t!.EndsWith("em comum", StringComparison.Ordinal)))}";
+        }
+
+        static IEnumerable<string?> TextsIn(Avalonia.Visual part) => part.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text);
     }
 
     [Fact]

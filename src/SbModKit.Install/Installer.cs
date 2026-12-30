@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -35,6 +36,9 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// arquivo temporário de uma cópia para o mesmo lugar e de outra versão escondida ali.
     /// </summary>
     public static string HiddenPath(string file, string? sha256) => $"{file}.{(sha256 is { Length: >= 12 } ? sha256[..12] : "apagar")}{TempSuffix}";
+
+    /// <summary>O que <see cref="IsKnown"/> já conferiu: o arquivo, o tamanho, a data e o que se esperava dele.</summary>
+    private readonly ConcurrentDictionary<(string File, long Length, DateTime Written, string? Expected), bool> _known = [];
 
     /// <summary>Monta o plano sem tocar em nada.</summary>
     /// <param name="packageDirectory">Pasta do pacote gerado, com o manifesto.</param>
@@ -227,8 +231,7 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         }
         var backup = backupFolder is null ? null : BackupDirectory(backupFolder, record.Package);
         var (steps, unique, missing, isSame) = StepsToUndo(record, backup);
-        if (steps.Count == 0 && !isSame) throw new InstallException(Tr("There's nothing to undo: none of this installation's files are where it left them."));
-        if (FirstBlocked(steps) is { } blocked) throw new InstallException(Tr($"Can't undo: there's already another file in {blocked.Target}. Move it out of there first."));
+        if (FindRefusal(steps, isSame) is { } refusal) throw new InstallException(refusal);
         // Se o pacote continua no jogo, apagá-lo da pasta de saída não faz parte de desfazer.
         var folder = isSame ? null : PackageFolder(record);
         if (deletePackage && folder is null)
@@ -379,6 +382,101 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
     /// </returns>
     private (List<InstallStep> Steps, List<string> Unique, List<string> Missing, bool IsSame) StepsToUndo(InstallRecord record, string? backup)
     {
+        var (back, stays, missing, isSame) = FindPrevious(record, IsSame);
+        // Um arquivo que mudou depois da instalação também sai, mas não é mais igual ao que foi copiado, e o plano avisa.
+        // De um download, a origem é uma cópia no cache, que não dura: quem guarda os mods é o arquivo baixado.
+        var installed = Copies(record).Where(s => File.Exists(s.Target)).Select(s => Current(s.Target, record.Archive is null ? s.Source : null)).ToList();
+        // Os mods de um download podem estar em mais de uma pasta do jogo, e a cópia guardada repete o caminho inteiro.
+        var (steps, unique) = Remove(record.Package, record.Archive is null ? PackagePlace(record) : game.Root, installed, backup, stays);
+        if (record.Archive is not null) (steps, unique) = OfDownload(record, steps, unique);
+        // A versão anterior volta depois que a nova saiu, porque os caminhos são os mesmos; os mods, por último.
+        return ([.. steps, .. back, .. Returning(record, IsOurZip)], unique, missing, isSame);
+    }
+
+    /// <summary>Os passos que devolvem os mods que a instalação tirou, só para os que ainda estão onde ela os deixou.</summary>
+    /// <param name="isOurZip"><see cref="IsOurZip"/>, ou uma versão dele que lembra o que já conferiu.</param>
+    private static List<InstallStep> Returning(InstallRecord record, Func<IReadOnlyList<InstallStep>, bool> isOurZip)
+    {
+        var steps = new List<InstallStep>();
+        foreach (var unit in Units(record.Steps).Reverse())
+        {
+            var step = unit[0];
+            if (step.Kind == StepKind.Move && File.Exists(step.Target)) steps.Add(Reversed(step));
+            else if (step.Kind == StepKind.Compress && isOurZip(unit)) steps.AddRange(unit.Select(Reversed));
+        }
+        return steps;
+    }
+
+    /// <summary>Por que estes passos não podem desfazer a instalação; nulo se podem.</summary>
+    /// <param name="isSame">A versão anterior já está no lugar, e não haver passos não é um problema.</param>
+    private static string? FindRefusal(IReadOnlyList<InstallStep> steps, bool isSame) =>
+        steps.Count == 0 && !isSame ? Tr("There's nothing to undo: none of this installation's files are where it left them.")
+        : FirstBlocked(steps) is { } blocked ? Tr($"Can't undo: there's already another file in {blocked.Target}. Move it out of there first.") : null;
+
+    /// <summary>
+    /// O que desfazer cada instalação faria com cada mod, pelas mesmas regras de <see cref="PlanRollback"/>. Só lê, e não confere o que
+    /// só o plano diz, como o arquivo baixado e as cópias iguais em outros lugares, que podem ser grandes.
+    /// </summary>
+    public IReadOnlyList<UndoOutlook> ForeseeUndo(IReadOnlyList<InstallRecord> records)
+    {
+        try
+        {
+            EnsureNoInterruptedSwitch();
+            var switches = Switches();
+            return [.. records.Select(r => Foresee(Located(r, switches)))];
+        }
+        catch (InstallException e)
+        {
+            return [.. records.Select(_ => new UndoOutlook { Refusal = e.Message })];
+        }
+    }
+
+    private UndoOutlook Foresee(InstallRecord record)
+    {
+        try
+        {
+            var off = FindAllSwitchedOff(record).Select(f => f.Mod).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (off.Count > 0) return new UndoOutlook { Off = off };
+            var (back, stays, missing, isSame) = FindPrevious(record, (file, hash) => IsKnown(file, hash, () => IsSame(file, hash)));
+            var leaving = Copies(record).Where(s => File.Exists(s.Target) && !stays.Contains(s.Target)).Select(s => new InstallStep(StepKind.Delete, s.Mod, s.Target, "")).ToList();
+            var returning = Returning(record, unit => IsKnown(unit[0].Target, string.Join(' ', unit.Select(s => $"{s.Source}|{s.Sha256}")), () => IsOurZip(unit)));
+            return new UndoOutlook
+            {
+                Refusal = FindRefusal([.. leaving, .. back, .. returning], isSame),
+                Leaving = ModsOf(leaving.Where(s => IsForGame(s.Source))),
+                // Um arquivo que já voltou do zip, igual ao que saiu, continua no plano, mas não muda nada.
+                Returning = ModsOf(returning.Where(s => !File.Exists(s.Target))),
+                Previous = isSame ? PreviousVersion.Same : missing.Count > 0 ? PreviousVersion.Missing : back.Count > 0 ? PreviousVersion.Returns : PreviousVersion.None,
+            };
+        }
+        catch (Exception e) when (IsFileProblem(e))
+        {
+            return new UndoOutlook { Refusal = e.Message };
+        }
+
+        static HashSet<string> ModsOf(IEnumerable<InstallStep> steps) => steps.Select(s => s.Mod).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// O mesmo que a conferência responde, sem repeti-la enquanto o arquivo tem o mesmo tamanho e a mesma data: a tela pergunta a cada vez
+    /// que é lida, e um pacote ou um zip pode ser grande. Só o que confere é lembrado, porque um arquivo em uso parece não conferir.
+    /// </summary>
+    private bool IsKnown(string file, string? expected, Func<bool> check)
+    {
+        var info = new FileInfo(file);
+        if (!info.Exists) return false;
+        var key = (file, info.Length, info.LastWriteTimeUtc, expected);
+        if (_known.ContainsKey(key)) return true;
+        return check() && (_known[key] = true);
+    }
+
+    /// <summary>O que há da versão anterior do pacote, numa reinstalação.</summary>
+    /// <param name="isSame"><see cref="IsSame"/>, ou uma versão dele que lembra o que já conferiu.</param>
+    /// <returns>
+    /// Os passos que a trazem de volta; os arquivos dela que já estão no lugar; os de jogo que não podem voltar; e se ela já está no lugar.
+    /// </returns>
+    private static (List<InstallStep> Back, HashSet<string> Stays, List<string> Missing, bool IsSame) FindPrevious(InstallRecord record, Func<string, string?, bool> isSame)
+    {
         // A versão anterior do pacote, arquivo por arquivo: escondido por uma instalação interrompida, volta ao nome de
         // antes; no lugar e igual, fica, porque a instalação parou antes de chegar a ele ou porque a versão nova trouxe o
         // mesmo arquivo, como o .pak, que sai igual em todo pacote; já apagado, volta da cópia que ficou, conferida; sem
@@ -392,8 +490,8 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
         {
             var hidden = HiddenPath(step.Source, step.Sha256);
             if (File.Exists(hidden)) back.Add(new InstallStep(StepKind.Move, step.Mod, hidden, step.Source));
-            else if (IsSame(step.Source, step.Sha256)) stays.Add(step.Source);
-            else if (step.Target.Length > 0 && IsSame(step.Target, step.Sha256)) back.Add(new InstallStep(StepKind.Copy, step.Mod, step.Target, step.Source, step.Sha256));
+            else if (isSame(step.Source, step.Sha256)) stays.Add(step.Source);
+            else if (step.Target.Length > 0 && isSame(step.Target, step.Sha256)) back.Add(new InstallStep(StepKind.Copy, step.Mod, step.Target, step.Source, step.Sha256));
             else (IsForGame(step.Source) ? missing : lost).Add(step.Source);
         }
         // Ela volta inteira, ou nada dela volta e o pacote sai do jogo, como o plano avisa: um pacote pela metade pode
@@ -403,24 +501,10 @@ public sealed partial class Installer(GameLayout game, IFileHasher hasher, strin
             back.Clear();
             stays.Clear();
         }
-        var isSame = previous.Any(s => IsForGame(s.Source)) && previous.Where(s => IsForGame(s.Source)).All(s => stays.Contains(s.Source));
+        var isInPlace = previous.Any(s => IsForGame(s.Source)) && previous.Where(s => IsForGame(s.Source)).All(s => stays.Contains(s.Source));
         // O manifesto de agora descreve os mesmos arquivos de jogo: ele serve para a versão anterior.
-        if (isSame) stays.UnionWith(lost);
-        // Um arquivo que mudou depois da instalação também sai, mas não é mais igual ao que foi copiado, e o plano avisa.
-        // De um download, a origem é uma cópia no cache, que não dura: quem guarda os mods é o arquivo baixado.
-        var installed = Copies(record).Where(s => File.Exists(s.Target)).Select(s => Current(s.Target, record.Archive is null ? s.Source : null)).ToList();
-        // Os mods de um download podem estar em mais de uma pasta do jogo, e a cópia guardada repete o caminho inteiro.
-        var (steps, unique) = Remove(record.Package, record.Archive is null ? PackagePlace(record) : game.Root, installed, backup, stays);
-        if (record.Archive is not null) (steps, unique) = OfDownload(record, steps, unique);
-        // A versão anterior volta depois que a nova saiu, porque os caminhos são os mesmos; os mods, por último.
-        steps.AddRange(back);
-        foreach (var unit in Units(record.Steps).Reverse())
-        {
-            var step = unit[0];
-            if (step.Kind == StepKind.Move && File.Exists(step.Target)) steps.Add(Reversed(step));
-            else if (step.Kind == StepKind.Compress && IsOurZip(unit)) steps.AddRange(unit.Select(Reversed));
-        }
-        return (steps, unique, missing, isSame);
+        if (isInPlace) stays.UnionWith(lost);
+        return (back, stays, missing, isInPlace);
     }
 
     /// <summary>

@@ -267,6 +267,24 @@ internal class FakeKit : IModKit
     public virtual Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) =>
         Task.FromResult<IReadOnlyList<(string Path, InstallRecord Record)>>([.. Installations]);
 
+    /// <summary>Como o instalador, mas pela lista de mods, porque aqui não há disco. O de verdade está no <see cref="DiskKit"/>.</summary>
+    public virtual Task<IReadOnlyList<UndoOutlook>> ForeseeUndoAsync(IReadOnlyList<InstallRecord> records, CancellationToken cancellation) =>
+        Task.FromResult<IReadOnlyList<UndoOutlook>>([.. records.Select(Foresee)]);
+
+    private UndoOutlook Foresee(InstallRecord record)
+    {
+        var parts = record.Steps.Where(s => s.Kind == StepKind.Copy).ToLookup(s => s.Mod, s => s.Target);
+        var off = parts.Where(p => record.FinishedAt is not null && Mods.Any(m => !m.Enabled && m.Name == Path.GetFileName(p.Key)) && !Mods.Any(m => m.Enabled && m.Files.Intersect(p).Any())).Select(p => p.Key).ToHashSet();
+        if (off.Count > 0) return new UndoOutlook { Off = off };
+        var previous = record.Steps.Where(s => s.Kind == StepKind.Delete).ToList();
+        return new UndoOutlook
+        {
+            Leaving = parts.Where(p => Mods.Any(m => m.Enabled && m.Files.Intersect(p).Any())).Select(p => p.Key).ToHashSet(),
+            Returning = record.Disabled.Where(id => Mods.Any(m => !m.Enabled && m.Name == Path.GetFileName(id))).ToHashSet(),
+            Previous = previous.Count == 0 ? PreviousVersion.None : previous.All(s => s.Target.Length > 0) ? PreviousVersion.Returns : PreviousVersion.Missing,
+        };
+    }
+
     public virtual Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation)
     {
         // Como o workspace: nunca dentro da pasta do jogo.

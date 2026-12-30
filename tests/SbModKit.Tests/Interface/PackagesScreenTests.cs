@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
 using SbModKit.App.Views;
+using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
 using SbModKit.Tests.Support;
@@ -366,6 +367,58 @@ public sealed class PackagesScreenTests : IDisposable
 
     }
 
+    /// <summary>
+    /// Um pacote muda tabelas, shows de skill ou os dois, e o manifesto guarda os dois do mesmo jeito: um show não é contado como tabela.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(new[] { 5 }, new int[0], new[] { "5 | mudanças numa tabela" })]
+    [InlineData(new[] { 1, 1 }, new int[0], new[] { "2 | mudanças em 2 tabelas" })]
+    [InlineData(new int[0], new[] { 1 }, new[] { "1 | mudança num show de skill" })]
+    [InlineData(new int[0], new[] { 3 }, new[] { "3 | mudanças num show de skill" })]
+    [InlineData(new int[0], new[] { 3, 4 }, new[] { "7 | mudanças em 2 shows de skill" })]
+    [InlineData(new[] { 5 }, new[] { 3, 4 }, new[] { "12 | mudanças em 1 tabela e 2 shows de skill" })]
+    [InlineData(new[] { 5, 1 }, new[] { 3 }, new[] { "9 | mudanças em 2 tabelas e 1 show de skill" })]
+    public async Task Os_numeros_do_pacote_distinguem_os_shows_das_tabelas(int[] tables, int[] shows, string[] expected)
+    {
+        var package = Package(Merged, isInstalled: false);
+        _kit.Packages.Add(package with
+        {
+            Manifest = package.Manifest with
+            {
+                Assets =
+                [
+                    .. tables.Select((n, i) => new ManifestAsset($"{GamePath.TablesFolder}Tabela{i}", AssetOrigin.Patched, ["A_P"], n)),
+                    .. shows.Select((n, i) => new ManifestAsset($"/Game/Art/Show/CH_P_EVE_01/Skill/P_Eve_Golpe{i}", AssetOrigin.Patched, ["B_P"], n)),
+                    new ManifestAsset("/Game/Art/T_Eve", AssetOrigin.Copied, ["B_P"], 1),
+                ],
+                Decisions = [new Decision(Samples.Set(Samples.Skills, "Linha", "Campo", 1, 2).Path, DecisionKind.Stale, "A_P")],
+            },
+        });
+        await OpenAsync();
+        ShowPackages();
+        Screen.Save($"90-numeros-{tables.Length}-tabelas-{shows.Length}-shows-{shows.Sum()}");
+
+        Assert.Equal([.. expected, "1 | arquivo copiado inteiro de um mod", "1 | mudança suspeita ignorada", "12/09/2025 | versão do jogo, a atual"], Rows<PackageFigure>());
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Numa versão editada, ou numa junção em que só um deles tem arquivos inteiros, todos vêm do mesmo mod.</summary>
+    [AvaloniaTheory]
+    [InlineData("A_P", "2 | arquivos copiados inteiros de um mod")]
+    [InlineData("B_P", "2 | arquivos copiados inteiros de mods")]
+    public async Task Os_arquivos_copiados_so_sao_de_varios_mods_se_vieram_de_mais_de_um(string second, string expected)
+    {
+        var package = Package(Merged, isInstalled: false);
+        _kit.Packages.Add(package with
+        {
+            Manifest = package.Manifest with { Assets = [new ManifestAsset("/Game/Art/T_Eve", AssetOrigin.Copied, ["A_P"], 1), new ManifestAsset("/Game/Art/T_Adam", AssetOrigin.Copied, [second], 1)] },
+        });
+        await OpenAsync();
+        ShowPackages();
+
+        Assert.Equal([expected, "12/09/2025 | versão do jogo, a atual"], Rows<PackageFigure>());
+    }
+
     /// <summary>Desfazer a instalação de um pacote reinstalado, desligado ou apagado não faz o mesmo que a de um que está no jogo.</summary>
     [AvaloniaTheory]
     [InlineData("reinstalado", "volta à versão anterior", "A versão anterior só volta se ainda há uma cópia dela.")]
@@ -422,6 +475,163 @@ public sealed class PackagesScreenTests : IDisposable
         var record = Assert.Single(await kit.FindInstallationsAsync(none)).Path;
         if (note is null) Assert.Equal(undone, (await kit.PlanRollbackAsync(record, false, null, none)).Steps.Where(s => s.Kind == StepKind.Delete).Select(s => $"{Path.GetFileName(s.Mod)} | sai do jogo").Distinct().Order());
         else await Assert.ThrowsAsync<InstallException>(() => kit.PlanRollbackAsync(record, false, null, none));
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>
+    /// O que volta ao desfazer é o que o plano do instalador de verdade traria, qualquer que seja o jeito de desligar e o que tenha
+    /// acontecido depois com o mod que saiu: a tela é comparada com o plano e com a pasta do jogo depois de desfazer.
+    /// </summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData(DisableMethod.Move, "intacto", "volta ao jogo")]
+    [InlineData(DisableMethod.Rename, "intacto", "volta ao jogo")]
+    [InlineData(DisableMethod.Zip, "intacto", "volta ao jogo")]
+    [InlineData(DisableMethod.Move, "apagado", "não está mais lá para voltar")]
+    [InlineData(DisableMethod.Rename, "apagado", "não está mais lá para voltar")]
+    [InlineData(DisableMethod.Zip, "apagado", "não está mais lá para voltar")]
+    [InlineData(DisableMethod.Zip, "trocado", "não está mais lá para voltar")]
+    [InlineData(DisableMethod.Move, "de volta à mão", "já está no jogo")]
+    [InlineData(DisableMethod.Rename, "de volta à mão", "já está no jogo")]
+    [InlineData(DisableMethod.Zip, "de volta à mão", "já está no jogo")]
+    [InlineData(DisableMethod.Move, "levado para outra pasta", "continua desligado")]
+    [InlineData(DisableMethod.Rename, "levado para outra pasta", "continua desligado")]
+    [InlineData(DisableMethod.Zip, "levado para outra pasta", "não está mais lá para voltar")]
+    [InlineData(DisableMethod.Move, "com o lugar ocupado", null)]
+    [InlineData(DisableMethod.Rename, "com o lugar ocupado", null)]
+    [InlineData(DisableMethod.Zip, "com o lugar ocupado", null)]
+    public async Task O_mod_que_saiu_so_volta_na_tela_se_o_plano_o_traz_de_volta(DisableMethod method, string state, string? expected)
+    {
+        var none = TestContext.Current.CancellationToken;
+        using var kit = new DiskKit();
+        DiskMods.Add(kit.Game, "Velhos/Velho_P", "velho");
+        var old = Assert.Single(DiskMods.Scan(kit.Game));
+        await kit.InstallAsync((await kit.PlanInstallAsync(kit.Generate(kit.Outside("saida"), Merged, "junto"), [old], method, null, none)).Plan);
+        var (record, installed) = Assert.Single(await kit.FindInstallationsAsync(none));
+        foreach (var step in installed.Steps.Where(s => s.Mod == old.Id).DistinctBy(s => s.Kind == StepKind.Compress ? s.Target : s.Source))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(step.Source)!);
+            switch (state)
+            {
+                case "apagado": File.Delete(step.Target); break;
+                case "trocado": File.WriteAllText(step.Target, "não é mais o zip"); break;
+                case "de volta à mão" when step.Kind == StepKind.Compress: System.IO.Compression.ZipFile.ExtractToDirectory(step.Target, Path.GetDirectoryName(step.Source)!); break;
+                case "de volta à mão": File.Move(step.Target, step.Source); break;
+                case "levado para outra pasta":
+                    var elsewhere = Path.Combine(Path.GetDirectoryName(step.Target)!, "Guardados", Path.GetFileName(step.Target));
+                    Directory.CreateDirectory(Path.GetDirectoryName(elsewhere)!);
+                    File.Move(step.Target, elsewhere);
+                    break;
+                case "com o lugar ocupado": File.WriteAllText(step.Source, "outro arquivo"); break;
+            }
+        }
+        await OpenAsync(kit);
+        ShowPackages();
+        Screen.Save($"88-desfazer-{method}-{state.Replace(' ', '-')}");
+
+        Assert.Equal(expected is null ? [] : [$"{Merged} | sai do jogo", $"Velho_P | {expected}"], Rows<UndoneMod>());
+        if (expected is null)
+        {
+            Assert.Equal((await Assert.ThrowsAsync<InstallException>(() => kit.PlanRollbackAsync(record, false, null, none))).Message, UndoNote());
+            return;
+        }
+        var plan = await kit.PlanRollbackAsync(record, false, null, none);
+        // Um arquivo que já voltou do zip continua no plano, mas não muda nada.
+        Assert.Equal(expected == "volta ao jogo", plan.Steps.Any(s => s.Mod == old.Id && !File.Exists(s.Target)));
+        await kit.RollbackAsync(record, plan);
+        Assert.Equal(expected is "volta ao jogo" or "já está no jogo" ? [old.Id] : [], DiskMods.Scan(kit.Game).Where(m => m.Enabled).Select(m => m.Id));
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>
+    /// O mesmo para o pacote: ele só "sai do jogo" se o plano o apaga, e só "volta à versão anterior" se o plano a traz. O instalador é o
+    /// de verdade.
+    /// </summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData("instalado", "sai do jogo", null)]
+    [InlineData("com a pasta renomeada na tela", "sai do jogo", null)]
+    [InlineData("levado para outra pasta à mão", "fica no jogo, porque está em outra pasta", null)]
+    [InlineData("reinstalado, com cópia da anterior", "volta à versão anterior", "A versão anterior só volta se ainda há uma cópia dela.")]
+    [InlineData("reinstalado, sem cópia da anterior", "sai do jogo", "Não há uma cópia da versão anterior para trazer de volta.")]
+    [InlineData("reinstalado igual", "fica no jogo, porque a versão anterior tem os mesmos arquivos", null)]
+    [InlineData("apagado à mão", null, "Não há nada a desfazer: nenhum dos arquivos desta instalação está onde ela os deixou.")]
+    public async Task O_pacote_so_sai_na_tela_se_o_plano_o_tira(string state, string? expected, string? note)
+    {
+        var none = TestContext.Current.CancellationToken;
+        using var kit = new DiskKit();
+        var isMoved = state == "levado para outra pasta à mão";
+        if (isMoved) DiskMods.Add(kit.Game, "Velhos/Velho_P", "velho");
+        await InstallAsync("junto", null, [.. DiskMods.Scan(kit.Game)]);
+        var folder = Path.Combine(kit.Game.Mods, Merged);
+        switch (state)
+        {
+            case "com a pasta renomeada na tela": await kit.SwitchAsync((await kit.PlanRenameAsync(Merged, "Tudo junto", none))!); break;
+            case "levado para outra pasta à mão": Directory.Move(folder, Path.Combine(kit.Game.Mods, "Guardados")); break;
+            case "reinstalado, com cópia da anterior": await InstallAsync("outro", kit.Outside("copias")); break;
+            case "reinstalado, sem cópia da anterior": await InstallAsync("outro", null); break;
+            case "reinstalado igual": await InstallAsync("junto", null); break;
+            case "apagado à mão": Directory.Delete(folder, recursive: true); break;
+        }
+        await OpenAsync(kit);
+        ShowPackages();
+        Screen.Save($"89-desfazer-pacote-{state.Replace(",", "").Replace(' ', '-')}");
+
+        var name = kit.Given.GetValueOrDefault(Merged, Merged);
+        Assert.Equal([.. expected is null ? [] : (string[])[$"{name} | {expected}"], .. isMoved ? (string[])["Velho_P | volta ao jogo"] : []], Rows<UndoneMod>());
+        Assert.Equal(note, UndoNote());
+        var record = (await kit.FindInstallationsAsync(none))[0].Path;
+        if (expected is null)
+        {
+            Assert.Equal(note, (await Assert.ThrowsAsync<InstallException>(() => kit.PlanRollbackAsync(record, false, null, none))).Message);
+            return;
+        }
+        var plan = await kit.PlanRollbackAsync(record, false, null, none);
+        await kit.RollbackAsync(record, plan);
+        var after = DiskMods.Scan(kit.Game).SingleOrDefault(m => m.Name == Merged && m.Enabled);
+        Assert.Equal(expected == "sai do jogo" ? null : "junto.ucas", after is null ? null : File.ReadAllText(after.Files.Single(f => f.EndsWith(".ucas", StringComparison.Ordinal))));
+        Screen.AssertNoBindingErrors();
+
+        async Task InstallAsync(string content, string? backup, params ModPackage[] disable) =>
+            await kit.InstallAsync((await kit.PlanInstallAsync(kit.Generate(kit.Outside("saida"), Merged, content), disable, DisableMethod.Move, backup, none)).Plan);
+    }
+
+    /// <summary>Um mod de um download que o usuário levou para outra pasta, ainda ligado, não é apagado ao desfazer, e a tela não diz que é.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Um_mod_do_download_levado_para_outra_pasta_nao_sai_ao_desfazer()
+    {
+        var none = TestContext.Current.CancellationToken;
+        using var kit = new DiskKit();
+        var download = kit.AddDownload("Cabelos-12-1-0-1755820800.zip", 5, [("Azul/Azul_P", "azul"), ("Rosa/Rosa_P", "rosa")]);
+        await kit.InstallAsync((await kit.PlanDownloadAsync(download.File, ["Azul/Azul_P", "Rosa/Rosa_P"], [], DisableMethod.Move, none)).Plan);
+        Directory.Move(Path.GetDirectoryName(DiskMods.Scan(kit.Game).Single(m => m.Name == "Rosa_P").Files[0])!, Path.Combine(kit.Game.Mods, "Guardados"));
+        await OpenAsync(kit);
+        ShowPackages();
+
+        Assert.Equal(["Azul_P | sai do jogo", "Rosa_P | fica no jogo, porque está em outra pasta"], Rows<UndoneMod>());
+        var record = Assert.Single(await kit.FindInstallationsAsync(none)).Path;
+        await kit.RollbackAsync(record, await kit.PlanRollbackAsync(record, false, null, none));
+        Assert.Equal("Rosa_P", Assert.Single(DiskMods.Scan(kit.Game)).Name);
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Só dá para instalar de novo a versão que sai se é ela que está na pasta dos pacotes, e se ela serve para o jogo de agora.</summary>
+    [AvaloniaTheory]
+    [InlineData("a mesma", "O pacote continua na pasta dos pacotes, e dá para instalá-lo de novo.")]
+    [InlineData("outra", null)]
+    [InlineData("de outra versão do jogo", null)]
+    public async Task O_pacote_so_pode_ser_instalado_de_novo_se_a_pasta_ainda_tem_essa_versao(string ready, string? note)
+    {
+        var mod = Samples.Mod(Merged, Samples.Skills);
+        _kit.Mods.Add(mod);
+        var installed = Package(Merged, isInstalled: true) with { IsCurrent = ready != "de outra versão do jogo" };
+        var kept = installed with { IsInstalled = false };
+        if (ready == "outra") kept = kept with { Manifest = kept.Manifest with { CreatedAt = Day(1), Outputs = [new FileRecord(Merged + ".utoc", 10, "outro")] } };
+        _kit.Packages.AddRange([kept, installed]);
+        _kit.Installations.Add(("/r/1", Record(Merged, mod)));
+        await OpenAsync();
+        ShowPackages();
+
+        Assert.Equal([$"{Merged} | sai do jogo"], Rows<UndoneMod>());
+        Assert.Equal(note, UndoNote());
         Screen.AssertNoBindingErrors();
     }
 

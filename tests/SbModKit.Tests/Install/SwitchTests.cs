@@ -324,6 +324,8 @@ public sealed class SwitchTests : IDisposable
 
         Assert.Contains("foi interrompida no meio", (await Assert.ThrowsAsync<InstallException>(() => InstallAsync("v2"))).Message);
         Assert.Contains("foi interrompida no meio", Assert.Throws<InstallException>(() => _installer.PlanRollback(install)).Message);
+        // A tela Pacotes diz o mesmo antes de alguém tentar.
+        Assert.Equal(Assert.Throws<InstallException>(() => _installer.PlanRollback(install)).Message, Assert.Single(_installer.ForeseeUndo([InstallRecord.Load(install)])).Refusal);
 
         _installer.SwitchBack(record, _installer.PlanSwitchBack(record).Code);
         Assert.NotEmpty(_installer.PlanRollback(install).Steps);

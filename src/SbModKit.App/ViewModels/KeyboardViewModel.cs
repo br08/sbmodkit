@@ -50,7 +50,7 @@ public sealed class KeyboardViewModel
         foreach (var key in mine) Mark(key, others.Any(o => o.Key.IsSameAs(key)) ? KeyUse.Disputed : KeyUse.Mine);
         Blocks = [.. KeyboardLayout.Blocks.Select(block => new KeyBlock([.. block.Select(cap => cap.Name.Length > 0 && uses.TryGetValue(cap.Name, out var use) ? cap with { Use = use } : cap)]))];
 
-        Shortcuts = [.. mine.Select(key => Clash(key) is { Count: > 0 } mods ? new ShortcutItem(CapsOf(key), SharedText(key, mods), true) : new ShortcutItem(CapsOf(key), Tr("only this script uses it"), false))];
+        Shortcuts = [.. mine.Select(key => Clash(key) is { Count: > 0 } mods ? new ShortcutItem(CapsOf(key), SharedText(key, mods), true) : new ShortcutItem(CapsOf(key), Tr("no other mod that's on uses it"), false))];
         if (config.Keys.Any(k => k.IsRuntime)) Shortcuts = [.. Shortcuts, new ShortcutItem([], mine.Count == 0 ? Tr("keys that the script picks while running") : Tr("others that the script picks while running"), false)];
 
         HasDrawing = mine.Count > 0;

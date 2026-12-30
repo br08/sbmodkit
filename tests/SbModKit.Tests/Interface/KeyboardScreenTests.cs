@@ -19,6 +19,9 @@ public class KeyboardScreenTests : IDisposable
     private readonly FakeKit _kit = new();
     private Screen? _screen;
 
+    /// <summary>O arquivo de configuração do script; nulo se ele não tem um.</summary>
+    private string? _config;
+
     private Screen Screen => _screen!;
 
     public void Dispose() => _screen?.Dispose();
@@ -34,7 +37,7 @@ public class KeyboardScreenTests : IDisposable
         Assert.Equal(
             [("CONTROL", KeyUse.Mine), ("F3", KeyUse.Other), ("F9", KeyUse.Disputed), ("J", KeyUse.Mine), ("PAGE_UP", KeyUse.Mine)],
             keyboard.Blocks.SelectMany(b => b.Keys).Where(k => k.Use != KeyUse.None).Select(k => (k.Name, k.Use)).OrderBy(k => k.Name, StringComparer.Ordinal));
-        Assert.Equal(["F9 | F9 também é usada pelo LineTraceMod, que está ligado.", "Ctrl | J | só este script usa", "Page Up | só este script usa"], Lines());
+        Assert.Equal(["F9 | F9 também é usada pelo LineTraceMod, que está ligado.", "Ctrl | J | nenhum outro mod ligado a usa", "Page Up | nenhum outro mod ligado a usa"], Lines());
         Assert.Equal([true, false, false], keyboard.Shortcuts.Select(s => s.IsDisputed));
         Assert.Empty(Screen.All<TextBlock>(t => t.Text?.Contains("no desenho", StringComparison.Ordinal) == true));
 
@@ -62,10 +65,26 @@ public class KeyboardScreenTests : IDisposable
         var keyboard = await OpenAsync("RegisterKeyBind(Key.MIDDLE_MOUSE_BUTTON, f)\nRegisterKeyBind(Key.OEM_ONE, f)\nRegisterKeyBind(Key.F13, f)\nRegisterKeyBind(Key.H, f)\nRegisterKeyBind(Key[Escolhida], f)");
 
         Assert.Equal(["H"], keyboard.Blocks.SelectMany(b => b.Keys).Where(k => k.Use != KeyUse.None).Select(k => k.Name));
-        Assert.Equal(["botão do meio do mouse | só este script usa", "OEM_ONE (; no teclado americano) | só este script usa", "F13 | só este script usa", "H | só este script usa", "outras que o script escolhe ao rodar"], Lines());
+        Assert.Equal(["botão do meio do mouse | nenhum outro mod ligado a usa", "OEM_ONE (; no teclado americano) | nenhum outro mod ligado a usa", "F13 | nenhum outro mod ligado a usa", "H | nenhum outro mod ligado a usa", "outras que o script escolhe ao rodar"], Lines());
         Screen.Find<TextBlock>(t => t.Text == "Não estão no desenho: botão do meio do mouse, OEM_ONE (; no teclado americano) e F13.");
         Screen.Find<TextBlock>(t => t.Text == "disputada: nenhuma");
         Screen.Save("1h-teclado-fora-do-desenho");
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Uma configuração que é uma tecla a tem ao lado, desenhada; com o mesmo nome em duas seções, cada uma tem a sua.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Cada_configuracao_que_e_uma_tecla_a_tem_ao_lado()
+    {
+        _config = "Temperature=7500\n[Menu]\n; Abre o menu\nOpenKey=F6\n[Foto]\nOpenKey=Ctrl+F7\nHideKey=nenhuma";
+        await OpenAsync("");
+
+        Screen.Save("1i-teclas-ao-lado-da-configuracao");
+        Assert.Equal(["Temperature = 7500", "[Menu] OpenKey = F6 | Abre o menu | F6", "[Foto] OpenKey = Ctrl+F7 | Ctrl | F7", "[Foto] HideKey = nenhuma"], Screen.All<Grid>(g => g.DataContext is ScriptSettingItem).Select(TextsIn));
+        // Ao lado, e não embaixo.
+        var row = Screen.Find<Grid>(g => g.DataContext is ScriptSettingItem { Caps: ["F6"] });
+        var (text, key) = (row.GetVisualDescendants().OfType<SelectableTextBlock>().Single(), row.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "F6"));
+        Assert.True(AreaOf(key).X > AreaOf(text).Right && AreaOf(key).Y < AreaOf(text).Bottom);
         Screen.AssertNoBindingErrors();
     }
 
@@ -108,7 +127,7 @@ public class KeyboardScreenTests : IDisposable
     private void Add(string name, string main, bool isOn = true) => _kit.Mods.Add(Samples.Script("ue4ss/" + name) with
     {
         Name = name,
-        Config = ScriptConfigReader.Read([("Scripts/main.lua", Encoding.UTF8.GetBytes(main))]),
+        Config = ScriptConfigReader.Read([("Scripts/main.lua", Encoding.UTF8.GetBytes(main)), .. name == Mine && _config is not null ? [("Ajustes.ini", Encoding.UTF8.GetBytes(_config))] : Array.Empty<(string, byte[])>()]),
         Enabled = isOn,
         EnabledSource = isOn ? null! : Message.Of("not in mods.txt"),
     });

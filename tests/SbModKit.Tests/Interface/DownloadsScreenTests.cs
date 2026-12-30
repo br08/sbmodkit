@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
 using SbModKit.Core.Domain;
 
@@ -142,7 +143,54 @@ public class DownloadsScreenTests
             var name = screen.Find<SelectableTextBlock>(t => t.Text == Long && t.Classes.Contains("title"));
             Assert.True(name.TextLayout.TextLines.Count > 1);
             screen.AssertApart(screen.Find<ListBox>(l => l.DataContext == downloads), name, screen.Find<SelectableTextBlock>(t => t.DataContext == downloads.Detail && t.Text == downloads.Detail!.Item.FileName), screen.Button("Abrir a pasta"));
+            // O nome tem a largura toda, porque os botões ficam no rodapé: ao lado, eles o apertariam.
+            var footer = screen.Find<Border>(b => b.Classes.Contains("footer"));
+            Assert.Contains(footer, screen.Button("Abrir a pasta").GetVisualAncestors());
+            Assert.Equal(footer.Bounds.Width, name.GetVisualParent<Control>()!.Bounds.Width, 1.0);
         }
+    }
+
+    /// <summary>
+    /// Num download com vários mods, o que já está no jogo tem uma marca no lugar da caixa de marcar. Com um mod só, não há o que marcar, e
+    /// a etiqueta basta.
+    /// </summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_mod_que_ja_esta_instalado_tem_uma_marca_no_lugar_da_caixa()
+    {
+        var kit = Kit();
+        kit.Downloads.Add(Samples.Download("Sozinho-1234-1-0-1750412901.zip", 5, kit.Mods.Single(m => m.Name == "KasimSignatureOrange_P")));
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        await screen.WaitAsync();
+        downloads.Selected = downloads.Items.Single(d => d.Title.StartsWith("Kasim", StringComparison.Ordinal));
+        screen.Pump();
+        screen.Save("10p-downloads-marca-de-ja-instalado");
+
+        // Na lista de downloads, o desenho é o do tipo dos mods de cada um, ou uma caixa se ele não traz nenhum.
+        Assert.Equal(
+            ["Eve All-in-One Mod: TableIcon", "Kasim's Signature Hair Colors: LookIcon", "Luz: ScriptIcon", "Smooth Combat - No Slow Motion: TableIcon", "Sozinho: LookIcon", "StellarTool-0.6.10: BoxIcon"],
+            screen.All<SbModKit.App.Views.HexIcon>(h => h.DataContext is DownloadItem { IsUnreadable: false }).Select(h => $"{((DownloadItem)h.DataContext!).Title}: {Screen.NameOf(h)}").Order(StringComparer.Ordinal));
+        // O título da lista de mods diz quantos são e quantos já estão no jogo.
+        Assert.Equal("O que há nele | 5 mods em pak · 1 de 5 instalado", string.Join(" | ", screen.Find<SbModKit.App.Views.SectionTitle>(t => t.DataContext == downloads.Detail).GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Text?.Length > 0).Select(t => t.Text)));
+        Assert.Equal(["Blue: caixa", "Green: caixa", "Orange: marca", "Purple: caixa", "Red: caixa"], Marks().Order());
+        var mark = screen.Find<Avalonia.Controls.Shapes.Path>(p => p.Classes.Contains("check") && p.DataContext is DownloadedModItem);
+        Assert.Equal("instalado", ToolTip.GetTip(mark));
+        Assert.True(mark.Bounds.Width > 5 && mark.Bounds.Height > 5, $"A marca saiu com {mark.Bounds}.");
+
+        downloads.Selected = downloads.Items.Single(d => d.Title == "Sozinho");
+        screen.Pump();
+        Assert.Equal("instalado", Assert.Single(downloads.Detail!.Mods).State);
+        Assert.Empty(Marks());
+        screen.AssertNoBindingErrors();
+
+        IEnumerable<string> Marks() => downloads.Detail!.Mods.SelectMany(m => new[]
+        {
+            screen.All<CheckBox>(c => c.DataContext == m).Any() ? "caixa" : null,
+            screen.All<Avalonia.Controls.Shapes.Path>(p => p.DataContext == m && p.Classes.Contains("check")).Any() ? "marca" : null,
+        }.OfType<string>().Select(what => $"{m.Name.Replace("KasimSignature", "").Replace("_P", "")}: {what}"));
     }
 
     [AvaloniaFact]

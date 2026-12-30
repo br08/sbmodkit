@@ -114,6 +114,9 @@ public interface IModKit
 
     Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation);
 
+    /// <summary>O que desfazer cada uma destas instalações faria com cada mod, na mesma ordem. Só lê.</summary>
+    Task<IReadOnlyList<UndoOutlook>> ForeseeUndoAsync(IReadOnlyList<InstallRecord> records, CancellationToken cancellation);
+
     /// <param name="deletePackage">Tira o pacote também da pasta de saída.</param>
     /// <param name="backupFolder">Guarda nesta pasta uma cópia da versão instalada antes de apagá-la; nula para não guardar.</param>
     Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation);

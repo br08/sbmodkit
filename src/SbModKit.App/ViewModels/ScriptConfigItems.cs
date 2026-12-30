@@ -20,8 +20,9 @@ public sealed record ScriptFileItem(string File, string Count, IReadOnlyList<Scr
             [.. g.Select(s => new ScriptSettingItem((s.Section is null ? "" : $"[{s.Section}] ") + s.Text, s.Comment, CapsOf(config, s)))])),
     ];
 
+    // Pela linha: num .ini, duas seções podem ter o mesmo nome.
     private static IReadOnlyList<string> CapsOf(ScriptConfig config, ScriptSetting setting) =>
-        config.KnownKeys.FirstOrDefault(k => k.Setting == setting.Name && k.File == setting.File) is { } key ? KeyboardViewModel.CapsOf(key) : [];
+        config.KnownKeys.FirstOrDefault(k => k.Setting == setting.Name && k.File == setting.File && k.Line == setting.Line) is { } key ? KeyboardViewModel.CapsOf(key) : [];
 
     /// <summary>Todas as configurações em texto, uma por linha, com o arquivo antes.</summary>
     public static string TextOf(ScriptConfig config) =>

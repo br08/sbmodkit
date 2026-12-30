@@ -93,6 +93,9 @@ internal sealed class Screen : IDisposable
     public IEnumerable<T> All<T>(Func<T, bool>? where = null)
         where T : Control => Window.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible && (where?.Invoke(c) ?? true));
 
+    /// <summary>O nome, no <c>App.axaml</c>, do desenho que um item de lista mostra.</summary>
+    public static string NameOf(HexIcon icon) => new[] { "TableIcon", "ShowIcon", "LookIcon", "NodeIcon", "ScriptIcon", "PlugIcon", "BoxIcon" }.Single(n => ReferenceEquals(Application.Current!.FindResource(n), icon.Data));
+
     /// <summary>
     /// Os trechos de um texto como saem na tela: onde cada um começa, a cor e a letra usada de fato, que não é a pedida se ela não
     /// existe ou não tem o sinal.
