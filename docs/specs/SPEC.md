@@ -337,7 +337,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado um computador sem as letras instaladas
 - Quando a janela abre em português
-- Então ela usa as que vêm no executável, com todos os acentos: Rajdhani no texto, Michroma no nome da janela e na versão do jogo e Saira Extra Condensed SemiBold nos números. Número é uma contagem ou uma data que aparece sozinha (quantos mods estão ligados, no topo; quantas mudanças um grupo tem; quantos downloads há em cada filtro; quantos arquivos um conjunto tem em comum; os números de um pacote, com a versão do jogo; e quantos mods um perfil tem) e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença de cada uma está na pasta publicada
+- Então ela usa as que vêm no executável, com todos os acentos: Rajdhani no texto, Michroma no nome da janela e na versão do jogo e Saira Extra Condensed SemiBold nos números. Número é uma contagem ou uma data que aparece sozinha (quantos mods estão ligados, no topo; quantas mudanças um grupo tem; quantos downloads há em cada filtro; quantos arquivos um conjunto tem em comum; os números de um pacote, com a versão do jogo; quantos mods um perfil tem; e, na troca para ele, quantos estão ligados e quantos ficariam) e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença de cada uma está na pasta publicada
 - Teste: `ThemeTests.Cada_texto_sai_na_letra_do_lugar_dele` e `ThemeTests.As_letras_vem_na_janela_com_a_licenca`
 
 **Cenário: passar de aba pelo teclado**
@@ -548,7 +548,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Dado um pacote instalado
 - Quando o usuário o escolhe
 - Então a tela diz o que sai do jogo e o que volta a ele, pelas regras do plano de desfazer, sem prometer a volta de um mod que já não existe. De um pacote desligado, diz que é preciso ligá-lo antes. O plano exato continua sendo o da confirmação
-- Teste: `PackagesScreenTests.O_que_desfazer_faria_depende_de_como_o_pacote_esta`
+- Teste: `PackagesScreenTests.O_que_desfazer_faria_depende_de_como_o_pacote_esta`, que confere a tela e a confirmação, e `PackagesScreenTests.O_pacote_so_sai_na_tela_se_o_plano_o_tira`, que compara a tela com o plano
 
 **Cenário: um mod que saiu e já não está onde a instalação o deixou**
 
@@ -597,7 +597,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Dado o perfil Trajes, guardado com 11 mods, e outro conjunto ligado agora, de 3
 - Quando o usuário o escolhe em **Perfis**
 - Então a tela mostra "3 → 11", os mods que entram, os que saem, os que mudam de lugar e os que foram atualizados, até sete de cada e a conta do resto, e diz se o conjunto de agora está guardado. Lida de novo, ela continua no mesmo perfil
-- Teste: `ProfilesScreenTests.O_perfil_escolhido_diz_o_que_a_troca_faria`
+- Teste: `ProfilesScreenTests.O_perfil_escolhido_diz_o_que_a_troca_faria` e `ProfilesScreenTests.Cada_parte_do_que_a_troca_faria_mostra_ate_sete_mods`
 
 **Cenário: o nome de um perfil pelo teclado**
 

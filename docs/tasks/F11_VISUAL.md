@@ -42,7 +42,7 @@ O contorno que conta é o do que se pode usar, como um botão, um campo ou o tí
 
 **Cor nunca é o único sinal.** Toda caixa de aviso, laranja, ou de erro, vermelha, tem um triângulo com "!" à esquerda do texto, na cor dele e na altura da primeira linha. É enfeite para o leitor de tela, porque o texto já diz tudo. As caixas azuis, as etiquetas e as linhas soltas de texto ficam sem ele. Na etapa 4, um conflito decidido também muda de forma na roda, e o selecionado também tem um anel.
 
-**Letras.** Rajdhani no texto, Saira Extra Condensed SemiBold nos números e Michroma no nome da janela e na versão do jogo, embutidas no executável. Número é uma contagem ou uma data que aparece sozinha (quantos mods estão ligados, no topo; quantas mudanças um grupo tem; quantos downloads há em cada filtro; quantos arquivos um conjunto tem em comum; os números de um pacote, com a versão do jogo; e quantos mods um perfil tem) e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
+**Letras.** Rajdhani no texto, Saira Extra Condensed SemiBold nos números e Michroma no nome da janela e na versão do jogo, embutidas no executável. Número é uma contagem ou uma data que aparece sozinha (quantos mods estão ligados, no topo; quantas mudanças um grupo tem; quantos downloads há em cada filtro; quantos arquivos um conjunto tem em comum; os números de um pacote, com a versão do jogo; quantos mods um perfil tem; e, na troca para ele, quantos estão ligados e quantos ficariam) e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
 
 **Fundo.** Um desenho próprio, feito para os protótipos. Nada é extraído do jogo.
 
@@ -127,7 +127,7 @@ O que saiu diferente dos protótipos, e por quê:
 
 - **A borda do planeta é mais escura**, e os cartões escurecem o que está atrás. Ao rolar, um texto pode parar em cima dela, e com o brilho do protótipo o contraste caía a 1,5 para 1. O tom foi escolhido para a janela em 4K, em que ela fica mais clara.
 - **O til sai na Inter.** O da Rajdhani é quase reto, e `~mods` parecia "−mods". Ele foi tirado do arquivo da letra, o que a licença dela permite. Cada letra tem uma pasta em `Assets/Fonts`: com as três juntas, o Avalonia pegava o til e as setas de uma das outras duas.
-- **O halo é feito de anéis**, sem desfoque, e só existe em quatro lugares: no item escolhido da lista de cada tela, na caixa marcada, na chave ligada e no nome do que está aberto.
+- **O halo é feito de anéis**, sem desfoque, e só existe em quatro lugares: no item escolhido da lista de cada tela, na caixa marcada, na chave ligada e no nome do que está aberto. O brilho do anel e das linhas do mod que vale, no desenho de **Arquivos em Comum**, veio na etapa 3 e é outra coisa: uma linha azul, mais larga, atrás da branca.
 - **Num grupo desligado, só o que está escrito fica mais apagado**, na cor do texto de apoio, e a chave aparece desligada. O cartão, os botões e os campos ficam iguais aos de um ligado. Antes, o grupo inteiro ficava mais transparente: a borda do planeta aparecia mais atrás dele, e o texto não passava no contraste.
 - **Os títulos em laranja têm a suavização em tons da própria cor.** A de sempre, que usa os três pontos de cor da tela, deixava franjas verdes e vermelhas nos traços finos. O resto do texto continua com ela.
 
@@ -155,7 +155,7 @@ O que saiu diferente dos protótipos, e por quê:
 - **O rodapé tem um fundo próprio**, escuro e translúcido. Ele fica em cima da borda do planeta.
 - **Uma tecla que a tela aberta não tem some**, em vez de ficar apagada: sem um mod aberto, não há F2. As que ela tem continuam à vista quando não valem, como enquanto se digita num campo.
 - **Em Mods, só ficam parados o nome do mod e os botões dele, no alto, e o cartão de Gerar pacote, embaixo.** Com o topo e o rodapé, sobra menos altura, e em 960 px os avisos abertos empurravam esse cartão para fora da janela. Agora o arquivo, o efeito e os avisos rolam com o resto. Outro mod abre sempre do começo.
-- **Os títulos em laranja das telas ficaram** até a etapa 3. Agora a aba diz o nome da tela, e em laranja fica o título do que está aberto nela. Só **Downloads** ainda repete o nome, em cima dos filtros, como no protótipo.
+- **Os títulos em laranja das telas ficaram** até a etapa 3. Agora a aba diz o nome da tela, e em laranja fica o título do que está aberto nela. Duas telas ainda repetem o nome: **Downloads**, em cima dos filtros, como no protótipo, e **Juntar Mods**, na escolha dos mods, até a etapa 4.
 
 ## O que a etapa 3 fez
 
@@ -177,7 +177,7 @@ O que saiu diferente dos protótipos, e por quê:
 
 - **Em todas:** não há o botão redondo de ler de novo, porque **F5** está no rodapé, que também é um botão. No rodapé só aparecem as teclas que existem: o **Enter** dos protótipos ficou de fora.
 - **Teclado:** as teclas têm um tamanho só, que cabe na menor janela, e não têm halo. A disputada também tem um ponto no canto, para não depender só da cor.
-- **Arquivos em Comum:** o nome de cada peça do desenho fica embaixo do hexágono, porque ao lado ele não caberia com seis arquivos. As partes da lista não se recolhem.
+- **Arquivos em Comum:** o nome de cada peça do desenho fica embaixo do hexágono, porque ao lado ele não caberia com seis arquivos. O do mod que vale fica em cima, longe das linhas que descem dele. As partes da lista não se recolhem.
 - **Pacotes:** os números são até quatro, com o dos arquivos copiados inteiros. As mudanças em tabelas e em shows somam num número só, e a frase embaixo diz quantos são de cada: com cinco cartões, a data não caberia no dela. Um mod que volta diz "volta ao jogo", e não a pasta. Um que o plano não traria de volta também aparece, com o que acontece com ele: já está no jogo, continua desligado ou não está mais lá. Quando o plano recusaria desfazer, a tela diz por quê, em vez do que ele faria. Um download não muda de nome.
 - **Perfis:** há uma coluna para os mods que mudam de lugar e outra para os atualizados, quando há algum. Cada coluna mostra até sete nomes. Quantos mods faltam aparece já na lista.
 
