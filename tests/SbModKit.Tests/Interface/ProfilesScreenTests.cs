@@ -460,6 +460,23 @@ public sealed class ProfilesScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
+    /// <summary>A lista está em ordem alfabética, e o perfil em uso pode ser qualquer um dela.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task A_tela_abre_no_perfil_em_uso_onde_quer_que_ele_esteja_na_lista()
+    {
+        Add("A_P", "a");
+        await _kit.SaveProfileAsync("Antes", false, TestContext.Current.CancellationToken);
+        Add("B_P", "b");
+        await _kit.SaveProfileAsync("Uso", false, TestContext.Current.CancellationToken);
+
+        await OpenAsync();
+
+        Assert.Equal([("Antes", false), ("Uso", true)], Page.Profiles.Select(p => (p.Name, p.IsInUse)));
+        Assert.Equal("Uso", Page.Selected?.Name);
+        Assert.Equal("Uso", Screen.Find<SelectableTextBlock>(t => t.DataContext is ProfileItem && t.Classes.Contains("title")).Text);
+        Screen.AssertNoBindingErrors();
+    }
+
     /// <summary>Em cada parte do que a troca faria, até sete nomes e a conta do resto.</summary>
     [AvaloniaFact(Timeout = 60000)]
     public async Task Cada_parte_do_que_a_troca_faria_mostra_ate_sete_mods()

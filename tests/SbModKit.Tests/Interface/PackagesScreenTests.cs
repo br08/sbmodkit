@@ -711,6 +711,34 @@ public sealed class PackagesScreenTests : IDisposable
         IEnumerable<Button> Pencils() => Screen.All<Button>(b => ToolTip.GetTip(b) is "Mudar o nome");
     }
 
+    [AvaloniaFact]
+    public Task O_lapis_ao_lado_do_nome_do_pacote_abre_o_campo() => RenameAsync(() => Screen.Click(Screen.Find<Button>(b => ToolTip.GetTip(b) is "Mudar o nome")));
+
+    [AvaloniaFact]
+    public Task Dois_cliques_no_nome_do_pacote_abrem_o_campo() => RenameAsync(() => Screen.DoubleClick(Screen.Find<SelectableTextBlock>(t => t.Classes.Contains("title") && t.Text == Merged)));
+
+    private async Task RenameAsync(Action open)
+    {
+        _kit.Mods.Add(Samples.Mod(Merged, Samples.Skills));
+        _kit.Packages.Add(Package(Merged, isInstalled: true));
+        await OpenAsync();
+        ShowPackages();
+        Screen.Click(Card(Merged));
+        Assert.Empty(Screen.All<TextBox>());
+
+        open();
+
+        // O campo já está com o teclado, na mesma tela, e o nome de agora vem selecionado.
+        Assert.Same(Packages, _shell.Page);
+        var field = Assert.Single(Screen.All<TextBox>());
+        Assert.Equal((Merged, true), (field.Text, field.IsFocused));
+        Screen.Window.KeyTextInput("Tudo junto");
+        Screen.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Screen.WaitAsync();
+        Assert.Equal("Tudo junto", _kit.Given[Merged]);
+        Screen.AssertNoBindingErrors();
+    }
+
     /// <summary>Os botões à vista no pacote, depois de escolhê-lo na lista, fora os das instalações anteriores.</summary>
     private IEnumerable<string?> ButtonsOf(string name)
     {

@@ -131,6 +131,29 @@ public sealed class RenameScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
+    /// <summary>O lápis só aparece com o campo fechado.</summary>
+    [AvaloniaFact]
+    public async Task O_lapis_ao_lado_do_nome_do_mod_abre_o_campo()
+    {
+        await OpenAsync();
+        Select(File);
+        Assert.Empty(Boxes);
+
+        Screen.Click(Assert.Single(Pencils()));
+
+        Assert.Equal((File, true), (Box.Text, Box.IsFocused));
+        Assert.Empty(Pencils());
+        // O nome de agora vem selecionado, e o novo entra no lugar dele.
+        Screen.Window.KeyTextInput("Tudo junto");
+        Screen.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Screen.Pump();
+        Assert.Equal("Tudo junto", _kit.Given[File]);
+        Assert.Single(Pencils());
+        Screen.AssertNoBindingErrors();
+
+        IEnumerable<Button> Pencils() => Screen.All<Button>(b => ToolTip.GetTip(b) is "Mudar o nome");
+    }
+
     [AvaloniaFact]
     [Triggers("RenameView", "GoBackCommand", "GoBackCommand (Escape)")]
     public async Task Desistir_ou_deixar_o_nome_em_branco_nao_muda_nada()

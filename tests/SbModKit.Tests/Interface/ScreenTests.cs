@@ -326,9 +326,11 @@ public class ScreenTests
         screen.Click(screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         var packages = Assert.IsType<PackagesViewModel>(shell.Page);
         var list = Assert.IsType<ScrollViewer>(screen.Find<ListBox>().Scroll);
+        packages.Selected = packages.Packages[^1];
         list.ScrollToEnd();
         screen.Pump();
         Assert.True(list.Offset.Y > 0);
+        Assert.NotEqual(package, Title());
 
         await shell.MergeAsync([kit.Mods[0], kit.Mods[1]]);
         var merge = Assert.IsType<MergeViewModel>(shell.Page);
@@ -354,9 +356,13 @@ public class ScreenTests
         Assert.Same(packages, screen.Find<TabStrip>(l => l.Classes.Contains("pages")).SelectedItem);
         Assert.Equal(package, packages.Packages[0].Name);
         Assert.Equal(0, list.Offset.Y);
+        // Ele também é o que está aberto ao lado da lista.
+        Assert.Equal((package, package), (packages.Selected?.Name, Title()));
         Assert.StartsWith($"{package} foi instalado.", shell.Notice?.Text);
         screen.Save("4c-juntar-instalado");
         screen.AssertNoBindingErrors();
+
+        string? Title() => screen.Find<SelectableTextBlock>(t => t.DataContext is PackageItem && t.Classes.Contains("title")).Text;
     }
 
     [AvaloniaFact]
