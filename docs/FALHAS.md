@@ -17,7 +17,7 @@ Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que fal
 - Próxima ideia: o que tentar em seguida
 ```
 
-Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas listas abaixo, no formato delas: **o que não repetir**, o que aconteceu e por quê, e o que vale *hoje*, com a decisão, o teste ou o commit em que dá para conferir. O que deu certo de primeira vai para o [DECISOES.md](DECISOES.md).
+Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas listas abaixo, no formato delas: **o que não repetir**, o que aconteceu e por quê, e o que vale *hoje*, com a decisão ou o teste em que dá para conferir. Não cite um commit da branch: com o squash, ele não chega à `main`. O que deu certo de primeira vai para o [DECISOES.md](DECISOES.md).
 
 ## Ferramentas e formato dos arquivos
 

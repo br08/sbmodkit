@@ -69,18 +69,20 @@ Se as duas `main` ainda são iguais, junte:
 
 ```bash
 command git switch main
-git merge --no-ff "chore/versao-$V" -m "Merge branch 'chore/versao-$V'"
+git merge --squash "chore/versao-$V"
+git commit -m "chore: versão $V"
 command git log --oneline origin/main..main
+command git diff --stat "chore/versao-$V" main
 ```
 
-Se o log mostra só o merge e o commit da versão, envie:
+Se o log mostra só o commit da versão e o `diff` não mostra nada, envie:
 
 ```bash
 git push origin main
 command git ls-remote origin refs/heads/main
 ```
 
-Com o commit do merge no GitHub, os testes começam lá. Enquanto isso, gere o zip:
+Com o commit da versão no GitHub, os testes começam lá. Enquanto isso, gere o zip:
 
 ```bash
 C=$(command git rev-parse HEAD); D="$T/final/SBModKit-$V-win-x64"
@@ -96,7 +98,7 @@ C=$(command git rev-parse HEAD); D="$T/final/SBModKit-$V-win-x64"
 
 ## 5. Testes do GitHub
 
-Levam de 8 a 14 minutos. Espere em segundo plano, com `$C` no commit do merge:
+Levam de 8 a 14 minutos. Espere em segundo plano, com `$C` no commit da versão na `main`:
 
 ```bash
 for i in $(seq 75); do
@@ -110,7 +112,7 @@ echo "$R"; case "$R" in "completed success "*) ;; *) false;; esac
 Só `completed success` serve. Enquanto espera, não envie mais nada à `main`: cada push cancela os testes do anterior.
 
 - **Vazio ou ainda em andamento:** repita a espera; pode ter sido a rede.
-- **`failure`:** nada foi publicado. Corrija numa branch nova, a partir da `main`, e peça o OK de novo. O commit do release passa a ser o do merge dela, e o zip é gerado outra vez.
+- **`failure`:** nada foi publicado. Corrija numa branch nova, a partir da `main`, e peça o OK de novo. O commit do release passa a ser o dela na `main`, e o zip é gerado outra vez.
 - **`cancelled`:** alguém enviou outro commit. Espere os testes dele terminarem e repita os deste com `gh run rerun <número no fim da url>`.
 
 ## 6. Tag e release
@@ -124,7 +126,7 @@ git push origin "refs/tags/v$V"
   && gh release create "v$V" "$T/final/SBModKit-$V-win-x64.zip" --verify-tag --title "SBModKit X.Y" --notes-file "$N"
 ```
 
-O release só é criado se a tag anotada já está no GitHub, no commit do merge. Se ele falhar no meio, veja com `gh release list` se ficou um rascunho antes de repetir; a tag já está certa.
+O release só é criado se a tag anotada já está no GitHub, no commit da versão. Se ele falhar no meio, veja com `gh release list` se ficou um rascunho antes de repetir; a tag já está certa.
 
 ## 7. Conferência
 
@@ -140,6 +142,6 @@ Os dois SHA-256 têm de ser o do passo 4, o `diff` e o `cmp` não mostram nada, 
 
 ## No fim
 
-1. Copie o zip para `out/`: a próxima versão é comparada com ele. Apague `$T` e, com `command git branch -d`, a branch da versão.
+1. Copie o zip para `out/`: a próxima versão é comparada com ele. Apague `$T` e, com `command git branch -D`, a branch da versão: depois do squash, o `-d` a recusa, porque os commits dela não estão na `main`.
 2. Dê o link do release e diga se os testes passaram no Linux e no Windows e se o zip baixado confere. A tag faz o GitHub repetir os testes no mesmo commit; não é preciso esperar.
 3. A cópia que o usuário usa no Windows continua na versão anterior. Só a atualize se ele pedir.
