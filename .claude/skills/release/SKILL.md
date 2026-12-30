@@ -54,7 +54,7 @@ command git diff "v$A" main -- tools/versions.json
 
 Gere o zip com o comando do passo 4, em `$T/ensaio`, com o commit da branch. Um problema nele tem de aparecer antes do merge.
 
-Mostre ao usuário as notas, o resultado dos testes, o que mudou na lista do zip e se a suíte completa já passou com este código; se não souber, diga que não sabe. Termine com uma pergunta só, que cite as três ações: juntar a branch na `main`, enviar a `main` ao GitHub e criar lá a tag e o release com essas notas.
+Mostre ao usuário as notas, o resultado dos testes, o que mudou na lista do zip e se a suíte completa já passou com este código; se não souber, diga que não sabe. Termine com uma pergunta só, que cite as três ações: enviar a branch ao GitHub com um PR, juntá-la na `main` por ele e criar lá a tag e o release com essas notas.
 
 O OK vale para essas notas e esse código. Se depois dele o arquivo das notas mudar ou a `main` do GitHub andar, mostre a diferença e pergunte de novo.
 
@@ -65,22 +65,29 @@ command git fetch origin
 command git rev-parse main origin/main
 ```
 
-Se as duas `main` ainda são iguais, junte:
+Se as duas `main` ainda são iguais, abra o PR da versão, com as notas no corpo:
 
 ```bash
+command git log --oneline "origin/main..chore/versao-$V"
+git push -u origin "chore/versao-$V"
+gh pr create --base main --head "chore/versao-$V" --title "chore: versão $V" --body-file "$N"
+```
+
+Se o log mostrou só o commit da versão, junte pelo PR e traga a `main` para cá:
+
+```bash
+P=$(gh pr view "chore/versao-$V" --json number --jq .number)
+gh pr merge "$P" --squash --subject "chore: versão $V (#$P)" --body ""
+command git fetch origin
+command git log --oneline main..origin/main
+command git diff --stat "chore/versao-$V" origin/main
 command git switch main
-git merge --no-ff "chore/versao-$V" -m "Merge branch 'chore/versao-$V'"
-command git log --oneline origin/main..main
+command git merge --ff-only origin/main
 ```
 
-Se o log mostra só o merge e o commit da versão, envie:
+O log deve mostrar um commit só, e o `diff`, nada. Se não for assim, pare e conte ao usuário.
 
-```bash
-git push origin main
-command git ls-remote origin refs/heads/main
-```
-
-Com o commit do merge no GitHub, os testes começam lá. Enquanto isso, gere o zip:
+Com o commit da versão no GitHub, os testes começam lá. Enquanto isso, gere o zip:
 
 ```bash
 C=$(command git rev-parse HEAD); D="$T/final/SBModKit-$V-win-x64"
@@ -96,7 +103,7 @@ C=$(command git rev-parse HEAD); D="$T/final/SBModKit-$V-win-x64"
 
 ## 5. Testes do GitHub
 
-Levam de 8 a 14 minutos. Espere em segundo plano, com `$C` no commit do merge:
+Levam de 8 a 14 minutos. Espere em segundo plano, com `$C` no commit da versão na `main`:
 
 ```bash
 for i in $(seq 75); do
@@ -110,7 +117,7 @@ echo "$R"; case "$R" in "completed success "*) ;; *) false;; esac
 Só `completed success` serve. Enquanto espera, não envie mais nada à `main`: cada push cancela os testes do anterior.
 
 - **Vazio ou ainda em andamento:** repita a espera; pode ter sido a rede.
-- **`failure`:** nada foi publicado. Corrija numa branch nova, a partir da `main`, e peça o OK de novo. O commit do release passa a ser o do merge dela, e o zip é gerado outra vez.
+- **`failure`:** nada foi publicado. Corrija numa branch nova, a partir da `main`, e peça o OK de novo. O commit do release passa a ser o dela na `main`, e o zip é gerado outra vez.
 - **`cancelled`:** alguém enviou outro commit. Espere os testes dele terminarem e repita os deste com `gh run rerun <número no fim da url>`.
 
 ## 6. Tag e release
@@ -124,7 +131,7 @@ git push origin "refs/tags/v$V"
   && gh release create "v$V" "$T/final/SBModKit-$V-win-x64.zip" --verify-tag --title "SBModKit X.Y" --notes-file "$N"
 ```
 
-O release só é criado se a tag anotada já está no GitHub, no commit do merge. Se ele falhar no meio, veja com `gh release list` se ficou um rascunho antes de repetir; a tag já está certa.
+O release só é criado se a tag anotada já está no GitHub, no commit da versão. Se ele falhar no meio, veja com `gh release list` se ficou um rascunho antes de repetir; a tag já está certa.
 
 ## 7. Conferência
 
@@ -140,6 +147,6 @@ Os dois SHA-256 têm de ser o do passo 4, o `diff` e o `cmp` não mostram nada, 
 
 ## No fim
 
-1. Copie o zip para `out/`: a próxima versão é comparada com ele. Apague `$T` e, com `command git branch -d`, a branch da versão.
+1. Copie o zip para `out/`: a próxima versão é comparada com ele. Apague `$T` e a branch da versão, aqui com `command git branch -D` e no GitHub com `git push origin --delete "chore/versao-$V"`. O `-d` a recusa, porque, depois do squash, os commits dela não estão na `main`.
 2. Dê o link do release e diga se os testes passaram no Linux e no Windows e se o zip baixado confere. A tag faz o GitHub repetir os testes no mesmo commit; não é preciso esperar.
 3. A cópia que o usuário usa no Windows continua na versão anterior. Só a atualize se ele pedir.

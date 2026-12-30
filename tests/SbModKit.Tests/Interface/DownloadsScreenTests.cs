@@ -324,6 +324,7 @@ public class DownloadsScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("DownloadsView", "ShowCommand")]
     public async Task Ver_o_que_muda_abre_o_mod_na_tela_de_mods()
     {
         var kit = Kit();
@@ -355,6 +356,7 @@ public class DownloadsScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("DownloadsView", "ChangeFolderCommand")]
     public async Task Sem_saber_onde_ficam_os_downloads_pede_a_pasta_e_a_guarda()
     {
         var kit = Kit();

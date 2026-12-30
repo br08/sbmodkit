@@ -33,6 +33,7 @@ public sealed class FoldersScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModsView", "NameFoldersCommand")]
     public async Task O_aviso_da_tela_Mods_leva_ao_plano_e_some_quando_as_pastas_tem_o_nome_dos_mods()
     {
         _kit.Brings["azul"] = _kit.Brings["rosa"] = [(Hair, 1)];
@@ -74,6 +75,7 @@ public sealed class FoldersScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("RenameView", "SaveCommand")]
     public async Task Renomear_um_mod_instalado_muda_a_pasta_junto_e_desfazer_devolve_o_nome()
     {
         DiskMods.Add(_kit.Game, $"{File}/{File}", "tudo");

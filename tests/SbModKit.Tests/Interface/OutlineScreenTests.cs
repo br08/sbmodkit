@@ -44,6 +44,7 @@ public class OutlineScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("OutlineView", "OnRowTapped")]
     public async Task Cartao_comeca_recolhido_e_abre_no_clique_primeiro_a_arvore_e_depois_as_mudancas()
     {
         const string Row = "P_Eve_Execution";

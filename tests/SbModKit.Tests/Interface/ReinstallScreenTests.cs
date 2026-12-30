@@ -40,6 +40,7 @@ public sealed class ReinstallScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("InstallView", "ChooseBackupCommand", "ConfirmCommand")]
     public async Task A_copia_pedida_na_janela_fica_na_pasta_escolhida()
     {
         await OpenWithAsync("v1");
@@ -109,6 +110,7 @@ public sealed class ReinstallScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("InstallView", "ClearBackupCommand")]
     public async Task Trocar_a_copia_por_nao_guardar_pede_o_aceite_de_novo()
     {
         await OpenWithAsync("v1");

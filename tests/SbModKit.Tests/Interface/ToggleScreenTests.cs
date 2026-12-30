@@ -190,6 +190,7 @@ public sealed class ToggleScreenTests : IDisposable
 
     /// <summary>Um mod que o usuário arrastou para <c>~mods_disabled</c> sem mudar o nome: o jogo ainda o carrega.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModDetailView", "TurnOffForGoodCommand")]
     public async Task Mod_que_o_jogo_ainda_carrega_pode_ser_ligado_ou_desligado_de_vez()
     {
         Costumes();
@@ -292,6 +293,7 @@ public sealed class ToggleScreenTests : IDisposable
 
     /// <summary>A pasta muda quando o mod é desligado, e o botão acompanha.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModDetailView", "ShowFolderCommand")]
     public async Task Abrir_a_pasta_mostra_onde_o_mod_esta_agora()
     {
         Costumes();
@@ -382,6 +384,7 @@ public sealed class ToggleScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("SharedView", "TurnOffCommand")]
     public async Task Arquivos_em_comum_desliga_o_mod_que_vale()
     {
         Add("A/Vale_P", "a", ("/Game/X", 5));

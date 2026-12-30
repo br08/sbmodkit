@@ -60,6 +60,7 @@ internal sealed class Screen : IDisposable
             Dispatcher.UIThread.RunJobs();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         }
+        Triggered.See(Window);
     }
 
     /// <summary>

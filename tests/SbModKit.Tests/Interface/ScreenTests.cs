@@ -81,6 +81,7 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("ModDetailView", "EditCommand", "GenerateCommand")]
     public async Task Mods_com_grupos_desligados_e_valor_trocado()
     {
         var (screen, shell, kit) = await OpenAsync();
@@ -235,6 +236,7 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("SharedView", "MergeCommand")]
     public async Task Arquivos_em_comum()
     {
         var (screen, shell, _) = await OpenAsync();
@@ -250,6 +252,8 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("InstallView", "CancelCommand")]
+    [Triggers("MergeView", "CompareCommand", "GenerateCommand")]
     public async Task Juntar_mods_do_comeco_ao_fim()
     {
         var (screen, shell, kit) = await OpenAsync();
@@ -409,6 +413,7 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("ShellView", "CancelRunningCommand")]
     public async Task Sem_o_jogo_e_ocupado()
     {
         var platform = new FakePlatform(_ => throw new WorkspaceException("Não encontrei o Stellar Blade. Informe a pasta com --game ou na variável SBMODKIT_GAME."));
