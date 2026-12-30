@@ -21,6 +21,8 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public string OutputFolder => workspace.OutputDirectory;
 
+    public KnowledgeBase Knowledge => workspace.Knowledge;
+
     public Task ChangeOutputFolderAsync(string folder, CancellationToken cancellation) => RunAsync(
         () =>
         {

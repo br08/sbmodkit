@@ -1,6 +1,6 @@
 # F11: a interface com a cara do jogo
 
-**Situação: plano aprovado pelo usuário em 2026-12-29. As etapas 1 a 3 estão prontas. A próxima é a 4, que espera o usuário pedir.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
+**Situação: plano aprovado pelo usuário em 2026-12-29. As etapas 1 a 4 estão prontas. A próxima é a 5, que espera o usuário pedir.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
 
 A janela passa a ter o visual do menu do Stellar Blade: fundo de espaço quase preto, abas no topo, seleção branca com halo azul, laranja no que merece atenção e a roda das Habilidades para decidir os conflitos de uma junção.
 
@@ -40,13 +40,13 @@ O contorno que conta é o do que se pode usar, como um botão, um campo ou o tí
 - o cursor de digitar, que é quase branco num campo escuro, e as alças que o toque põe numa seleção;
 - a barrinha da contagem, no topo, porque o número ao lado diz o mesmo.
 
-**Cor nunca é o único sinal.** Toda caixa de aviso, laranja, ou de erro, vermelha, tem um triângulo com "!" à esquerda do texto, na cor dele e na altura da primeira linha. É enfeite para o leitor de tela, porque o texto já diz tudo. As caixas azuis, as etiquetas e as linhas soltas de texto ficam sem ele. Na etapa 4, um conflito decidido também muda de forma na roda, e o selecionado também tem um anel.
+**Cor nunca é o único sinal.** Toda caixa de aviso, laranja, ou de erro, vermelha, tem um triângulo com "!" à esquerda do texto, na cor dele e na altura da primeira linha. É enfeite para o leitor de tela, porque o texto já diz tudo. As caixas azuis, as etiquetas e as linhas soltas de texto ficam sem ele. Na roda, um conflito decidido também muda de desenho e de tamanho, e o selecionado tem um anel.
 
 **Letras.** Rajdhani no texto, Saira Extra Condensed SemiBold nos números e Michroma no nome da janela e na versão do jogo, embutidas no executável. Número é uma contagem ou uma data que aparece sozinha (quantos mods estão ligados, no topo; quantas mudanças um grupo tem; quantos downloads há em cada filtro; quantos arquivos um conjunto tem em comum; os números de um pacote, com a versão do jogo; quantos mods um perfil tem; e, na troca para ele, quantos estão ligados e quantos ficariam) e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença delas (SIL OFL) vai junto, na pasta `licenses`. Um idioma com outro alfabeto usa a Inter, que já vem na janela, ou a letra do sistema.
 
 **Fundo.** Um desenho próprio, feito para os protótipos. Nada é extraído do jogo.
 
-**Movimento.** Das peças novas, só o anel do "Segure para…", na etapa 5, e a passagem de uma roda a outra, na 4. Hoje se mexem o bloco da chave, que desliza ao ligar e desligar, a barra de andamento e o que já é dos controles do Avalonia, como a dica, que aparece aos poucos. Com a janela parada, só o cursor de digitar pisca.
+**Movimento.** Das peças novas, só o anel do "Segure para…", na etapa 5, e a passagem de uma roda a outra, que desliza por menos de um quinto de segundo. Hoje também se mexem o bloco da chave, que desliza ao ligar e desligar, a barra de andamento e o que já é dos controles do Avalonia, como a dica, que aparece aos poucos. Com a janela parada, só o cursor de digitar pisca.
 
 Nada disso pede um pacote NuGet novo.
 
@@ -90,7 +90,7 @@ Cada roda é uma tabela. No centro ficam o nome dela, quantas mudanças se junta
 
 **Sem o mouse.** Os hexágonos são itens de uma lista de verdade, arrumados em círculo. Por isso as setas, o foco e o leitor de tela funcionam, e os textos passam pela tradução como os outros.
 
-**O nome dos conflitos.** `knowledge/moves.yaml` liga um pedaço do nome da linha ao nome do golpe no jogo: `*JustParry*` é Bloqueio Perfeito. Só entra na lista um nome que esteja nos textos do jogo. O endereço técnico aparece sempre, embaixo do título.
+**O nome dos conflitos.** `knowledge/moves.yaml` liga o começo do nome da linha ao nome do golpe no jogo: `P_Eve_Sword_Normal_Guard2_1*` é Bloqueio Perfeito. Só entra na lista um nome que esteja nos textos do jogo. O endereço técnico aparece sempre, embaixo do título.
 
 ## As outras telas
 
@@ -155,7 +155,7 @@ O que saiu diferente dos protótipos, e por quê:
 - **O rodapé tem um fundo próprio**, escuro e translúcido. Ele fica em cima da borda do planeta.
 - **Uma tecla que a tela aberta não tem some**, em vez de ficar apagada: sem um mod aberto, não há F2. As que ela tem continuam à vista quando não valem, como enquanto se digita num campo.
 - **Em Mods, só ficam parados o nome do mod e os botões dele, no alto, e o cartão de Gerar pacote, embaixo.** Com o topo e o rodapé, sobra menos altura, e em 960 px os avisos abertos empurravam esse cartão para fora da janela. Agora o arquivo, o efeito e os avisos rolam com o resto. Outro mod abre sempre do começo.
-- **Os títulos em laranja das telas ficaram** até a etapa 3. Agora a aba diz o nome da tela, e em laranja fica o título do que está aberto nela. Duas telas ainda repetem o nome: **Downloads**, em cima dos filtros, como no protótipo, e **Juntar Mods**, na escolha dos mods, até a etapa 4.
+- **Os títulos em laranja das telas ficaram** até a etapa 3. Agora a aba diz o nome da tela, e em laranja fica o título do que está aberto nela. Uma tela ainda repete o nome: **Downloads**, em cima dos filtros, como no protótipo. **Juntar Mods**, que também o repetia na escolha dos mods, deixou de fazer isso na etapa 4.
 
 ## O que a etapa 3 fez
 
@@ -165,7 +165,7 @@ O que saiu diferente dos protótipos, e por quê:
 |---|---|
 | `ModDetailView` e `GroupView` | O mod aberto e o que um grupo faz. O mesmo `GroupView` serve ao lado da lista, numa janela larga, e dentro dela, numa estreita |
 | `KeyboardView` e `KeyboardViewModel` | O teclado, em três partes que passam para baixo quando falta largura, e a lista de teclas. O lugar de cada tecla está no `KeyboardLayout` |
-| `Diagram`, `DiagramView`, `DiagramPanel` e `DiagramLines` | O desenho de **Arquivos em Comum**: o que há nele, as peças, o lugar de cada uma e as linhas. A etapa 4 usa o mesmo em **Juntar Mods** |
+| `Diagram`, `DiagramView`, `DiagramPanel` e `DiagramLines` | O desenho de **Arquivos em Comum**: o que há nele, as peças, o lugar de cada uma e as linhas. **Juntar Mods** usa o mesmo |
 | `DownloadsView` | Os filtros numa coluna, com a contagem de cada um, ou numa lista que abre |
 | `PackagesView` | O pacote escolhido: os números, de que ele é feito e o que desfazer faria. O que desfazer faria vem do `Installer.ForeseeUndo`, que usa as regras do plano sem fazê-lo inteiro |
 | `ProfilesView` | O perfil escolhido: quantos mods ficariam ligados e o que muda na troca |
@@ -185,6 +185,28 @@ O nome do que está aberto quebra em linhas no espaço que sobra ao lado do láp
 
 O que os testes de tela conferiam continua conferido. Mudou como eles chegam lá, porque escolhem o pacote ou o perfil antes de olhar, e o que procuram, onde o texto da tela mudou: **Guardar**, e não mais "Guardar o conjunto de agora"; a coluna dos atualizados, no lugar da frase que os contava; e "no lugar dos mods originais", em vez de "no lugar deles". As regras das letras e do idioma deixam de fora o que está escrito nas teclas desenhadas, que é o nome delas.
 
+## O que a etapa 4 fez
+
+**Juntar Mods** tem os dois passos de antes. Na escolha, a lista fica à esquerda e o desenho do que está marcado, à direita. Na revisão, as opções do conflito aberto ficam à esquerda, e a roda, à direita. O que cada parte mostra está na [F8](F8_INTERFACE.md#juntar-mods).
+
+| Onde | O que tem |
+|---|---|
+| `MergeDiagram` | O desenho da escolha: os mods em cima, os arquivos no meio, com os disputados primeiro, e o pacote embaixo. Sai do que já foi lido de cada mod, sem extrair nada |
+| `WheelLayout` | Quantas rodas são, o que fica em cada uma e o lugar de cada hexágono |
+| `WheelViewModel` | Uma roda: a tabela, as contagens e os conflitos dela |
+| `WheelView` | A roda à vista. O `WheelPanel` arruma em círculo os itens de uma lista de verdade, o `WheelFace` desenha o que fica atrás deles, e o `WheelNames` põe os nomes que cabem |
+| `knowledge/moves.yaml` | O nome de 75 golpes. O arquivo diz como cada um foi achado |
+
+O que saiu diferente dos protótipos e do plano, e por quê:
+
+- **Todos os conflitos ficam num círculo só**, na mesma distância do centro, a partir do alto. No protótipo, os da mesma família formavam galhos em distâncias diferentes, o que não caberia com 12 numa roda de 340 px. Uma linha liga os vizinhos do mesmo golpe, e o nome deles aparece uma vez só.
+- **O desenho dentro do hexágono diz se o conflito foi decidido**, com um visto ou com dois caminhos. No protótipo, ele mudava com o tipo do golpe, e só a cor separava o decidido do que falta.
+- **As teclas A, D e 1 a 9 aparecem ao lado do que fazem**, e não no rodapé, que fica com **N** e **Esc**.
+- **A roda não tem os raios** do protótipo: com os pontos e as linhas entre os golpes, eles só enchiam o desenho.
+- **O nome dos mods em cima da revisão ocupa uma linha.** O que não cabe aparece com o mouse em cima, e cada opção também diz o mod dela. Numa janela de 600 px de altura, cada linha a mais ali tira uma opção da vista.
+- **Os quadros de baixo** (células consertadas, mudanças suspeitas, avisos e arquivos que se juntam sozinhos) ficam em duas colunas embaixo da roda, ou numa só, quando falta largura.
+- **A opção escolhida tem o halo menor**, o das caixas de marcar. Com o grande, a borda dela ficaria em 2,78 para 1 em cima da parte mais clara do fundo.
+
 ## Etapas
 
 Uma branch só, `feat/f11-visual`. Ao fim de cada etapa, a janela funciona inteira, as camadas 1 e 2 da [rubrica](../RUBRIC.md) passaram, este documento e o da F8 dizem o que mudou, e o usuário recebe as imagens das telas. A `main` só recebe a fase completa, para não ficar com o visual pela metade; o que entrar nela no meio do caminho é trazido para a branch no começo de cada etapa.
@@ -194,7 +216,7 @@ Uma branch só, `feat/f11-visual`. Ao fim de cada etapa, a janela funciona intei
 | 1. Tema (pronta) | Cores, letras, fundo e estilos; sai o tema claro | O contraste passa, e todas as telas de hoje aparecem no visual novo |
 | 2. Estrutura (pronta) | Abas, contagem, perfil, rodapé, teclas e barra de título | Tudo se alcança pelo topo e pelo teclado, em 1280 e em 960 px |
 | 3. Dia a dia (pronta) | Mods, Scripts e plugins, Downloads, Arquivos em Comum, Pacotes e Perfis | Cada tela faz tudo o que fazia, e os textos não saem cortados |
-| 4. Juntar Mods | O diagrama, a roda e `moves.yaml` | Os três casos reais abaixo se resolvem só com o teclado e só com o mouse |
+| 4. Juntar Mods (pronta) | O diagrama, a roda e `moves.yaml` | Os três casos reais abaixo se resolvem só com o teclado e só com o mouse |
 | 5. Confirmações | "Segure para…" e a dica ao apagar | Nenhum caminho muda a pasta do jogo com um clique |
 
 Casos reais para a etapa 4: All-in-One, ESE-Shield e Modified Execution Damage (8 conflitos em 2 tabelas); Black or White Kunoichi (3 arquivos inteiros); Sem Camera Lenta (nenhum conflito).
@@ -216,65 +238,7 @@ No fim, a camada 3: a suíte completa e um roteiro curto na janela de verdade, n
 
 Ficam aqui enquanto os testes não existem, porque o `DocumentationTests` só aceita na [SPEC.md](../specs/SPEC.md) um cenário que cite um teste de verdade. Cada etapa começa passando os dela para lá, junto com os testes, que no começo falham. Os nomes abaixo são os previstos.
 
-Os das etapas 1 a 3 já estão na [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo).
-
-### Etapa 4
-
-**Cenário: o diagrama antes de comparar**
-
-- Dado três mods marcados, dois deles na mesma tabela
-- Quando o usuário olha o diagrama
-- Então ele mostra cada mod ligado às tabelas em que mexe e destaca a que os dois disputam, sem extrair nem gravar nada
-- Teste: `DiagramScreenTests.O_diagrama_mostra_os_mods_e_as_tabelas`
-
-**Cenário: mods demais para o diagrama**
-
-- Dado nove mods marcados
-- Quando o diagrama é desenhado
-- Então ele mostra seis e diz "e mais 3"
-- Teste: `DiagramScreenTests.O_que_nao_cabe_vira_uma_contagem`
-
-**Cenário: decidir na roda**
-
-- Dado uma junção com 8 conflitos em 2 tabelas
-- Quando o usuário decide todos, só com o mouse ou só com o teclado
-- Então cada hexágono muda ao ser decidido, a contagem chega a 8 de 8, e **Gerar pacote** é liberado
-- Teste: `WheelScreenTests.Decidir_todos_libera_o_pacote`
-
-**Cenário: ir ao que falta**
-
-- Dado um conflito sem decisão em outra roda
-- Quando o usuário aperta N
-- Então a janela passa a essa roda, com ele escolhido
-- Teste: `WheelScreenTests.N_vai_ao_proximo_sem_decisao`
-
-**Cenário: tabela com muitos conflitos**
-
-- Dado uma tabela com 30 conflitos
-- Quando a roda é montada
-- Então eles se dividem em três rodas de até 12, nenhum fica de fora nem repetido, e os hexágonos não se sobrepõem
-- Teste: `WheelLayoutTests.Muitos_conflitos_viram_varias_rodas`
-
-**Cenário: arquivos inteiros e nenhum conflito**
-
-- Dado uma junção em que só há arquivos inteiros em disputa, e outra sem nenhum conflito
-- Quando cada uma é comparada
-- Então a primeira tem a roda "Arquivos inteiros", e a segunda diz "Nenhum conflito", com o pacote liberado
-- Teste: `WheelScreenTests.Arquivos_inteiros_e_nenhum_conflito`
-
-**Cenário: as decisões ficam**
-
-- Dado três conflitos decididos, um deles com um valor digitado
-- Quando o usuário troca de roda, de tela e de idioma, e depois refaz a comparação
-- Então os três continuam decididos, com os mesmos valores
-- Teste: `WheelScreenTests.As_decisoes_ficam`
-
-**Cenário: o nome do golpe**
-
-- Dado um conflito numa linha que `moves.yaml` conhece, e outro numa que não conhece
-- Quando a roda os mostra
-- Então o primeiro leva o nome do golpe no idioma da janela, o segundo leva o nome da linha, e os dois mostram o endereço técnico
-- Teste: `MoveNamesTests.O_conflito_leva_o_nome_do_golpe`; com o jogo, `MoveNamesTests.Cada_nome_esta_nos_textos_do_jogo`
+Os das etapas 1 a 4 já estão na [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo).
 
 ### Etapa 5
 

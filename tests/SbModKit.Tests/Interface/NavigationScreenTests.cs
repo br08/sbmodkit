@@ -556,7 +556,7 @@ public sealed class NavigationScreenTests : AllScreens
         await Screen.WaitAsync();
         foreach (var useMouse in new[] { false, true })
         {
-            Assert.Equal(["Esc Escolher outros mods"], Keys());
+            Assert.Equal(["N Próximo sem decisão", "Esc Escolher outros mods"], Keys());
             await UseAsync(PhysicalKey.Escape, useMouse);
             Assert.False(Merge.IsReviewing);
             Assert.Equal(["F5 Ler de novo"], Keys());

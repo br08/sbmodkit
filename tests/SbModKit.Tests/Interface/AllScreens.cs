@@ -261,9 +261,24 @@ public abstract class AllScreens : IDisposable
         await ShowAsync(Merge);
         Merge.BackCommand.Execute(null);
         Look("a escolha do que juntar");
+        foreach (var candidate in Merge.Candidates) candidate.IsChosen = candidate.Item.Mod.Id is Alfa or Beta;
+        Assert.NotNull(Merge.Diagram);
+        Look("o desenho do que juntar");
         await Shell.MergeAsync([.. _kit.Mods.Where(m => m.Id is Alfa or Beta)]);
         Merge.PackageName = "REPETIDO";
         Look("a revisão de uma junção");
+        Merge.Conflicts[0].Options[1].IsChosen = true;
+        Look("um conflito decidido");
+        Merge.Conflicts[0].Options[^1].Typed = "7";
+        Look("um valor digitado");
+        var plan = _kit.Plan;
+        _kit.Plan = request => Samples.Plan(request, [new MergedChange(Suit, [Alfa])]);
+        await Shell.MergeAsync([.. _kit.Mods.Where(m => m.Id is Alfa or Beta)]);
+        Assert.False(Merge.HasConflicts);
+        Look("uma junção sem conflitos");
+        _kit.Plan = plan;
+        await Shell.MergeAsync([.. _kit.Mods.Where(m => m.Id is Alfa or Beta)]);
+        Assert.True(Merge.HasConflicts);
 
         await LookAtDialogAsync("trocar de perfil", Shell.SwitchProfileAsync("DOIS"));
         await LookAtDialogAsync("trocar para um perfil a que falta um mod", Shell.SwitchProfileAsync("UM"));

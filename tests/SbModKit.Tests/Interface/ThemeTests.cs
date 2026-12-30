@@ -433,7 +433,6 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
     /// também vem no executável, e o teste das letras, embaixo, não veria.
     /// </summary>
     [AvaloniaFact(Timeout = 120000)]
-    [Triggers("MergeView", "Classes.number")]
     public async Task Cada_texto_sai_na_letra_do_lugar_dele()
     {
         File.WriteAllText(SettingsFile, """{ "language": "pt-BR" }""");
@@ -577,6 +576,8 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
     [InlineData("o nome do download")]
     [InlineData("o nome do pacote")]
     [InlineData("o nome do perfil")]
+    [InlineData("a opção de um conflito")]
+    [InlineData("o nome do conflito")]
     public async Task O_que_esta_escolhido_tem_um_halo_azul_em_volta(string what)
     {
         await FillAsync();
@@ -598,11 +599,13 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
             await Screen.WaitAsync();
         }
 
+        if (what.EndsWith("conflito", StringComparison.Ordinal)) await Shell.MergeAsync([.. _kit.Mods.Where(m => m.Id is Alfa or Beta)]);
         await ChooseAsync(true);
         var control = what switch
         {
             _ when what.EndsWith("da lista", StringComparison.Ordinal) => Screen.Find<ListBoxItem>(i => i.IsSelected && i.DataContext is ModItem or DownloadItem or SharedGroup or PackageItem or ProfileItem),
             "a caixa" => Part(Screen.Find<CheckBox>(c => c.IsChecked == true), "NormalRectangle"),
+            "a opção de um conflito" => Screen.Find<RadioButton>(r => r.IsChecked == true),
             "a chave" => Part(Screen.Find<ToggleSwitch>(s => s.DataContext == Mods.Detail!.Groups[0]), "SwitchKnob"),
             _ => (Control)Screen.Find<HaloTextBlock>(),
         };
@@ -622,6 +625,8 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         async Task ChooseAsync(bool isChosen)
         {
             if (what == "a caixa") Merge.ShowAll = isChosen;
+            else if (what == "a opção de um conflito") Merge.Conflicts[0].Options[0].IsChosen = isChosen;
+            else if (what == "o nome do conflito") Merge.IsReviewing = isChosen;
             else if (what == "a chave") Mods.Detail!.Groups[0].IsOn = isChosen;
             else if (what is "o download da lista" or "o nome do download") downloads.Selected = isChosen ? downloads.Items[0] : null;
             else if (what == "o conjunto da lista") shared.Selected = isChosen ? shared.Groups[0] : null;
@@ -657,27 +662,32 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         await FillAsync();
         await OpenAsync(LanguageCollection.All);
         var (small, large) = (ReachOf("SmallHaloShadow"), ReachOf("HaloShadow"));
-        var (boxes, items) = (0, 0);
+        var (boxes, items, answers) = (0, 0, 0);
 
         await VisitAllAsync(() =>
         {
-            // O halo diz o que está escolhido, e só existe nestes quatro lugares, sem desfoque, que seria refeito a cada quadro.
+            // O halo diz o que está escolhido, e só existe nestes cinco lugares, sem desfoque, que seria refeito a cada quadro.
             var loose = Screen.All<Control>(c => HaloOf(c) is { Count: > 0 } halo && (!IsChosen(c) || Enumerable.Range(0, halo.Count).Any(i => halo[i].Blur > 0)))
-                .Concat(Screen.All<HaloTextBlock>(t => t.DataContext is not (ModDetailViewModel or DownloadDetailViewModel or PackageItem or ProfileItem))).Select(c => $"um halo em {c.TemplatedParent?.GetType().Name ?? c.GetType().Name}");
+                .Concat(Screen.All<HaloTextBlock>(t => t.DataContext is not (ModDetailViewModel or DownloadDetailViewModel or PackageItem or ProfileItem or ConflictViewModel) && !IsNoConflict(t))).Select(c => $"um halo em {c.TemplatedParent?.GetType().Name ?? c.GetType().Name}");
             var checks = Screen.All<Border>(b => b.Name == "NormalRectangle" && b.TemplatedParent is CheckBox).ToList();
             var mods = Screen.All<ListBoxItem>(i => i.FindAncestorOfType<ListBox>()?.Classes.Contains("mods") == true).ToList();
-            (boxes, items) = (boxes + checks.Count, items + mods.Count);
+            var options = Screen.All<RadioButton>().ToList();
+            (boxes, items, answers) = (boxes + checks.Count, items + mods.Count, answers + options.Count);
             return checks.Where(c => IsCut(c, small)).Select(c => $"o halo de uma caixa em {c.FindAncestorOfType<UserControl>()!.GetType().Name}")
-                .Concat(mods.Where(m => IsCut(m, large)).Select(m => $"o halo de um item em {m.FindAncestorOfType<UserControl>()!.GetType().Name}")).Concat(loose);
+                .Concat(mods.Where(m => IsCut(m, large)).Select(m => $"o halo de um item em {m.FindAncestorOfType<UserControl>()!.GetType().Name}"))
+                .Concat(options.Where(o => IsCut(o, small)).Select(_ => "o halo de uma opção de um conflito")).Concat(loose);
         });
 
-        Assert.True(boxes > 20 && items > 20, $"Só {boxes} caixas e {items} itens foram vistos.");
+        Assert.True(boxes > 20 && items > 20 && answers > 5, $"Só {boxes} caixas, {items} itens e {answers} opções foram vistos.");
+
+        // Numa junção sem conflitos, isto fica no lugar do nome do que está aberto.
+        static bool IsNoConflict(HaloTextBlock text) => text.DataContext is MergeViewModel { HasConflicts: false };
 
         static BoxShadows HaloOf(Control control) => control switch { Border border => border.BoxShadow, ContentPresenter presenter => presenter.BoxShadow, _ => default };
 
         static bool IsChosen(Control control) => control.TemplatedParent switch
         {
-            ListBoxItem { IsSelected: true, DataContext: ModItem or DownloadItem or SharedGroup or PackageItem or ProfileItem } or CheckBox { IsChecked: true } => true,
+            ListBoxItem { IsSelected: true, DataContext: ModItem or DownloadItem or SharedGroup or PackageItem or ProfileItem } or CheckBox { IsChecked: true } or RadioButton { IsChecked: true, DataContext: OptionViewModel } => true,
             ToggleSwitch { IsChecked: true } => control.Name == "SwitchKnob",
             _ => false,
         };

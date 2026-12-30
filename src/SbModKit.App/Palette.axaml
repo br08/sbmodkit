@@ -58,6 +58,22 @@
   <SolidColorBrush x:Key="LinkHaloBrush" Color="#594AA3FF" />
   <SolidColorBrush x:Key="RingBrush" Color="#597DA9CF" />
   <SolidColorBrush x:Key="PlateBrush" Color="#F204070B" />
+  <!-- A roda dos conflitos: o fundo, o aro e o brilho dele, o centro, o setor do escolhido, os pontos e a linha entre os da mesma família. -->
+  <RadialGradientBrush x:Key="WheelBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
+    <GradientStop Offset="0" Color="#F2081226" />
+    <GradientStop Offset="0.55" Color="#F20B1C3A" />
+    <GradientStop Offset="0.82" Color="#F2123668" />
+    <GradientStop Offset="1" Color="#F21B4F96" />
+  </RadialGradientBrush>
+  <SolidColorBrush x:Key="WheelRimBrush" Color="#5AAEFF" />
+  <SolidColorBrush x:Key="WheelGlowBrush" Color="#1F3F97FF" />
+  <SolidColorBrush x:Key="WheelHubBrush" Color="#060E1C" />
+  <RadialGradientBrush x:Key="WheelSectorBrush" Center="50%,50%" GradientOrigin="50%,50%" RadiusX="50%" RadiusY="50%">
+    <GradientStop Offset="0.35" Color="#5C2F1A" />
+    <GradientStop Offset="0.7" Color="#A85F2B" />
+    <GradientStop Offset="1" Color="#EB9A4A" />
+  </RadialGradientBrush>
+  <SolidColorBrush x:Key="WheelDotBrush" Color="#C9DCF2" />
   <!-- O que se clica sem parecer um botão, com o mouse em cima e apertado. Mais claro, o cinza e o laranja de dentro não dariam para ler. -->
   <SolidColorBrush x:Key="PlainOverBrush" Color="#14FFFFFF" />
   <SolidColorBrush x:Key="PlainPressedBrush" Color="#1FFFFFFF" />

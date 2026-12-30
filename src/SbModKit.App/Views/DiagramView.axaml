@@ -15,8 +15,9 @@
         <StackPanel Spacing="5" Margin="4,0" ToolTip.Tip="{Binding Tip}">
           <Border Classes="tag attention" HorizontalAlignment="Center" Margin="0" IsVisible="{Binding Badge, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Badge}" /></Border>
           <Border Classes="plate" IsVisible="{Binding IsWinner}"><TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource StrongTextBrush}" TextTrimming="CharacterEllipsis" /></Border>
-          <v:HexIcon Classes.wins="{Binding IsWinner}" Classes.loses="{Binding IsLoser}" Classes.file="{Binding !IsLoser}" IsVisible="{Binding HasIcon}" Data="{Binding Icon, Converter={x:Static v:HexIcon.ByName}}" />
-          <Border Classes="plate" IsVisible="{Binding !IsWinner}">
+          <Border Classes="plate" IsVisible="{Binding IsChosen}"><TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource StrongTextBrush}" TextTrimming="CharacterEllipsis" /></Border>
+          <v:HexIcon Classes.wins="{Binding IsWinner}" Classes.joins="{Binding IsChosen}" Classes.loses="{Binding IsDim}" Classes.file="{Binding IsFile}" IsVisible="{Binding HasIcon}" Data="{Binding Icon, Converter={x:Static v:HexIcon.ByName}}" />
+          <Border Classes="plate" IsVisible="{Binding IsNamedBelow}">
             <StackPanel>
               <TextBlock Classes.muted="{Binding IsLoser}" Text="{Binding Title}" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
               <TextBlock Classes="muted small" Classes.warn="{Binding IsDisputed}" Text="{Binding Note}" TextAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />

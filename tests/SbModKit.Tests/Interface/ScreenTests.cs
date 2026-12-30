@@ -287,6 +287,7 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("MergeView", "Classes.off")]
     public async Task Juntar_mods_mostra_os_ligados_os_desligados_e_os_resultados_de_juncao()
     {
         var kit = Kit();

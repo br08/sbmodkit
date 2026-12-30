@@ -1,6 +1,8 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using SbModKit.App.Services;
 using SbModKit.App.ViewModels;
@@ -83,6 +85,76 @@ public class RealScreenTests(GameFixture fixture)
         merge.Prefer(merge.Conflicts[0].Conflict.Sides[0].Mods[0]);
         screen.Save("real-3-juntar-revisao");
         screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>
+    /// As três junções da etapa 4 da F11, decididas na roda só com o teclado ou só com o mouse: conflitos em duas tabelas, arquivos
+    /// inteiros e nenhum conflito. Os mods entram por Adicionar arquivo…, para o teste não depender de estarem ligados.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("tabelas", false)]
+    [InlineData("tabelas", true)]
+    [InlineData("arquivos inteiros", false)]
+    [InlineData("arquivos inteiros", true)]
+    [InlineData("nenhum conflito", false)]
+    public async Task Os_casos_reais_se_decidem_na_roda(string what, bool byKeyboard)
+    {
+        var (mods, wheels, conflicts) = what switch
+        {
+            "tabelas" => (new[] { "Modified Execution Damage/" + AllInOne, "ESE-Shield/ESE-Shield_P", "Modified Execution Damage/" + ExecutionDamage }, 2, 8),
+            "arquivos inteiros" => (["Black or White Kunoichi - transparent/Eve_Black_kunoichi_transparent_v3_P", "Black or White Kunoichi - transparent/Eve_White_kunoichi_transparent_v3_P",
+                "Uncensored Initial Design - Costume Restoration Project/InitialDesign-Black&WhiteKunoichi_P"], 1, 3),
+            _ => (["Better Gunplay - Remove only the slow motion effect/RemoveSlowMotion_P", "Smooth Combat - No Slow Motion/DeadEnemy_NoSlowMo_P"], 1, 0),
+        };
+        var files = mods.Select(fixture.RequireMod).ToList();
+        using var kit = new WorkspaceModKit(await fixture.OpenWorkspaceAsync());
+        var platform = new FakePlatform(_ => kit);
+        var shell = new ShellViewModel(platform);
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var merge = shell.Pages.OfType<MergeViewModel>().Single();
+        shell.Page = merge;
+        foreach (var file in files)
+        {
+            platform.PickedMod = file;
+            await merge.AddFileCommand.ExecuteAsync(null);
+        }
+        Assert.Equal(mods.Length, merge.Chosen);
+        screen.Pump();
+        screen.Save($"real-roda-{what}-escolha");
+        await merge.CompareCommand.ExecuteAsync(null);
+        screen.Pump();
+        Assert.True(merge.IsReviewing, shell.Notice?.Text);
+        Assert.Equal((wheels, conflicts), (merge.Wheels.Count, merge.Conflicts.Count));
+        screen.Save($"real-roda-{what}-comeco");
+
+        while (merge.Remaining > 0)
+        {
+            var before = merge.Remaining;
+            if (byKeyboard)
+            {
+                if (merge.Current!.IsDecided) Press(PhysicalKey.N);
+                Press(PhysicalKey.Digit1);
+            }
+            else
+            {
+                if (merge.Wheel!.Conflicts.All(c => c.IsDecided)) screen.Click(screen.Find<Button>(b => b.IsEffectivelyVisible && AutomationProperties.GetName(b) == "Próxima roda"));
+                var open = merge.Wheel.Conflicts.First(c => !c.IsDecided);
+                screen.Click(screen.Find<ListBoxItem>(i => i.DataContext == open));
+                screen.Click(screen.Find<RadioButton>(r => r.DataContext == open.Options[1]));
+            }
+            Assert.Equal(before - 1, merge.Remaining);
+        }
+        Assert.True(screen.Button("Gerar pacote").IsEffectivelyEnabled);
+        screen.Save($"real-roda-{what}-fim");
+        screen.AssertNoBindingErrors();
+
+        void Press(PhysicalKey key)
+        {
+            screen.Window.KeyPressQwerty(key, RawInputModifiers.None);
+            screen.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+            screen.Pump();
+        }
     }
 
     [AvaloniaFact]

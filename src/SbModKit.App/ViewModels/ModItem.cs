@@ -25,7 +25,13 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     public bool Matches(string query) => new[] { Mod.Id, Name, Mod.PageName }.Any(n => n?.Contains(query, StringComparison.OrdinalIgnoreCase) == true);
 
     /// <summary>Muda tabelas ou shows, então tem o que mostrar por dentro.</summary>
-    public bool HasValues => Mod.Assets.Any(a => IsTable(a) || IsShow(a));
+    public bool HasValues => Mod.Assets.Any(HasValuesIn);
+
+    /// <summary>O arquivo é uma tabela ou um show, que se comparam por dentro.</summary>
+    internal static bool HasValuesIn(ProvidedAsset asset) => IsTable(asset) || IsShow(asset);
+
+    /// <summary>O desenho de um arquivo, pelo nome dele no <c>App.axaml</c>.</summary>
+    internal static string IconOf(ProvidedAsset asset) => IsTable(asset) ? "TableIcon" : IsShow(asset) ? "ShowIcon" : "BoxIcon";
 
     public bool IsOff => !Mod.Enabled;
 

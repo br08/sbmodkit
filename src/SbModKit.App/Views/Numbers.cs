@@ -9,5 +9,10 @@ namespace SbModKit.App.Views;
 /// </summary>
 public static class Numbers
 {
-    public static readonly IValueConverter IsNumber = new FuncValueConverter<string?, bool>(value => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _));
+    public static readonly IValueConverter IsNumber = new FuncValueConverter<string?, bool>(Reads);
+
+    /// <summary>O que não é número, como uma lista, e pode ser comprido.</summary>
+    public static readonly IValueConverter IsWords = new FuncValueConverter<string?, bool>(value => !string.IsNullOrEmpty(value) && !Reads(value));
+
+    private static bool Reads(string? value) => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
 }

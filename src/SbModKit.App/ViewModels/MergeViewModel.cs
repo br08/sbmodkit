@@ -61,7 +61,7 @@ public sealed partial class SuspectViewModel(string mod, IReadOnlyList<Suspicion
 /// <summary>Um botão que decide de uma vez os conflitos de que um mod participa.</summary>
 public sealed partial class RivalChoice(string mod, ModNames names, Action<string> prefer)
 {
-    public string Text { get; } = Tr($"Use {names.Of(mod)} for the rest");
+    public string Text { get; } = Tr($"Use {names.Of(mod)}");
 
     [RelayCommand]
     private void Prefer() => prefer(mod);
@@ -72,6 +72,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
 {
     private List<CandidateViewModel> _all = [];
     private MergePlan? _plan;
+    private IReadOnlyList<Shortcut>? _reviewKeys;
 
     /// <summary>O idioma em que a revisão foi escrita.</summary>
     private Language? _language;
@@ -87,7 +88,24 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     public partial bool IsReviewing { get; set; }
 
     /// <summary>Na revisão não há o que ler de novo: ela é dos mods como estavam ao serem comparados.</summary>
-    public override IReadOnlyList<Shortcut> Shortcuts => IsReviewing ? [new("Escape", Tr("Choose other mods"), BackCommand)] : base.Shortcuts;
+    public override IReadOnlyList<Shortcut> Shortcuts => IsReviewing ? _reviewKeys ??= [.. ReviewKeys()] : base.Shortcuts;
+
+    /// <summary>As da revisão. As que escolhem uma opção ou passam de roda estão escritas ao lado do que fazem, e as setas dispensam explicação.</summary>
+    private IEnumerable<Shortcut> ReviewKeys()
+    {
+        if (HasOpen) yield return new("N", Tr("Next to decide"), NextOpenCommand);
+        if (HasConflicts)
+        {
+            foreach (var (key, step) in new[] { ("Right", 1), ("Down", 1), ("Left", -1), ("Up", -1) }) yield return new(key, "", StepCommand) { Parameter = step, IsShownInPlace = true };
+            yield return new("A", "", PreviousWheelCommand) { IsShownInPlace = true };
+            yield return new("D", "", GoToNextWheelCommand) { IsShownInPlace = true };
+            foreach (var key in new[] { "D", "NumPad" })
+            {
+                for (var number = 1; number <= 9; number++) yield return new(key + number, "", ChooseCommand) { Parameter = number, IsShownInPlace = true };
+            }
+        }
+        yield return new("Escape", Tr("Choose other mods"), BackCommand);
+    }
 
     // Passo 1: escolher os mods
 
@@ -111,12 +129,43 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         _ => Plural(Chosen, "{0} mod chosen; at least one more is needed", "{0} mods chosen"),
     };
 
+    /// <summary>Os mods escolhidos, os arquivos em que mexem e o pacote que sairia; nulo sem nenhum. Sai do inventário, sem comparar nada.</summary>
+    [ObservableProperty]
+    public partial Diagram? Diagram { get; set; }
+
     // Passo 2: decidir os conflitos
 
     [ObservableProperty]
     public partial string Heading { get; set; } = "";
 
+    /// <summary>Os arquivos sem nada a decidir.</summary>
     public ObservableCollection<SharedFile> Files { get; } = [];
+
+    [ObservableProperty]
+    public partial string FilesHeader { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool HasFiles { get; set; }
+
+    /// <summary>As rodas, na ordem em que A e D passam por elas.</summary>
+    public ObservableCollection<WheelViewModel> Wheels { get; } = [];
+
+    /// <summary>A roda à vista.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NextWheel), nameof(HasPreviousWheel))]
+    [NotifyCanExecuteChangedFor(nameof(PreviousWheelCommand), nameof(GoToNextWheelCommand))]
+    public partial WheelViewModel? Wheel { get; set; }
+
+    /// <summary>A que aparece na borda; nula na última.</summary>
+    public WheelViewModel? NextWheel => Wheels.ElementAtOrDefault(Place + 1);
+
+    public bool HasPreviousWheel => Place > 0;
+
+    private int Place => Wheel is null ? Wheels.Count : Wheels.IndexOf(Wheel);
+
+    /// <summary>O conflito escolhido na roda à vista, com as opções à esquerda; nulo se não há nenhum conflito.</summary>
+    [ObservableProperty]
+    public partial ConflictViewModel? Current { get; set; }
 
     public ObservableCollection<ConflictViewModel> Conflicts { get; } = [];
 
@@ -136,6 +185,9 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     [ObservableProperty]
     public partial bool HasSuggestions { get; set; }
 
+    /// <summary>Em cima dos botões que decidem de uma vez o que falta.</summary>
+    public string RestText => Plural(Remaining, "For the {0} left", "For the {0} left");
+
     /// <summary>Mods que participam de algum conflito, para decidir todos de uma vez.</summary>
     public ObservableCollection<RivalChoice> Rivals { get; } = [];
 
@@ -149,8 +201,20 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
 
     /// <summary>Conflitos ainda sem decisão.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(AcceptSuggestionsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(AcceptSuggestionsCommand), nameof(NextOpenCommand))]
+    [NotifyPropertyChangedFor(nameof(RestText))]
     public partial int Remaining { get; set; }
+
+    /// <summary>Sem nada a decidir, a tecla que leva ao que falta sai do rodapé.</summary>
+    partial void OnRemainingChanged(int oldValue, int newValue)
+    {
+        if (oldValue > 0 == newValue > 0) return;
+        _reviewKeys = null;
+        OnPropertyChanged(nameof(Shortcuts));
+    }
+
+    [ObservableProperty]
+    public partial int Decided { get; set; }
 
     [ObservableProperty]
     public partial string Progress { get; set; } = "";
@@ -227,7 +291,12 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         if (_plan is not null && _language != Language.Current) await CompareAgainAsync(cancellation);
     });
 
-    private void Count() => Chosen = _all.Count(c => c.IsChosen);
+    private void Count()
+    {
+        var chosen = _all.Where(c => c.IsChosen).Select(c => c.Item).ToList();
+        Chosen = chosen.Count;
+        Diagram = MergeDiagram.Of(chosen);
+    }
 
     partial void OnQueryChanged(string value) => Filter();
 
@@ -278,6 +347,8 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
 
     private void Show(MergePlan plan, IReadOnlyDictionary<string, Choice> choices)
     {
+        // Os mesmos mods, comparados de novo, continuam no conflito em que o usuário estava.
+        var open = Current?.Conflict.Id;
         _plan = plan;
         _language = Language.Current;
         CheckClash();
@@ -287,7 +358,10 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
 
         var accepted = outcome.Accepted.ToLookup(a => a.Change.Path.Asset, StringComparer.OrdinalIgnoreCase);
         var conflicts = outcome.Conflicts.ToLookup(c => c.Path.Asset, StringComparer.OrdinalIgnoreCase);
-        Replace(Files, accepted.Select(g => g.Key).Union(conflicts.Select(g => g.Key), StringComparer.OrdinalIgnoreCase).Select(path => new SharedFile(path, new MergeOutcome([.. accepted[path]], [.. conflicts[path]]))).OrderByDescending(f => f.HasConflicts));
+        var files = accepted.Select(g => g.Key).Union(conflicts.Select(g => g.Key), StringComparer.OrdinalIgnoreCase).Select(path => (Path: path, Outcome: new MergeOutcome([.. accepted[path]], [.. conflicts[path]]))).ToList();
+        Replace(Files, files.Where(f => f.Outcome.Conflicts.Count == 0).Select(f => new SharedFile(f.Path, f.Outcome)));
+        HasFiles = Files.Count > 0;
+        FilesHeader = Plural(Files.Count, "{0} file merges by itself", "{0} files merge by themselves");
         Replace(Warnings, plan.Warnings);
         HasWarnings = Warnings.Count > 0;
         WarningsHeader = Plural(Warnings.Count, "{0} warning about the mods' files", "{0} warnings about the mods' files");
@@ -296,10 +370,69 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         var cells = plan.Diffs.SelectMany(d => d.FixedCells.Select(f => ((string?)d.ModId, f))).ToList();
         Fixes = cells.Count == 0 ? null : new FixedCellsViewModel(cells, isOn: !plan.Request.KeepBrokenJson, () => _ = ReplanAsync(), names);
         Replace(Rivals, outcome.Conflicts.SelectMany(c => c.Sides).SelectMany(s => s.Mods).Distinct(StringComparer.OrdinalIgnoreCase).Select(m => new RivalChoice(m, names, Prefer)));
-        ChangeAll(() => Replace(Conflicts, outcome.Conflicts.Select(c => new ConflictViewModel(c, choices.GetValueOrDefault(c.Id), Recount, names))));
+        ChangeAll(() => Replace(Conflicts, outcome.Conflicts.Select(c => new ConflictViewModel(c, choices.GetValueOrDefault(c.Id), Recount, names, Kit.Knowledge))));
         HasSuspects = Suspects.Count > 0;
         HasConflicts = Conflicts.Count > 0;
         HasSuggestions = Conflicts.Any(c => c.Conflict.Suggestion is not null);
+        Wheel = null;
+        Current = null;
+        Replace(Wheels, WheelViewModel.Of(files, Conflicts, conflict => Current = conflict));
+        if (Conflicts.FirstOrDefault(c => c.Conflict.Id == open) is { } same) GoTo(same);
+        else ShowWheel(Wheels[0]);
+        _reviewKeys = null;
+        OnPropertyChanged(nameof(Shortcuts));
+    }
+
+    private void GoTo(ConflictViewModel conflict)
+    {
+        var wheel = Wheels.First(w => w.Conflicts.Contains(conflict));
+        wheel.Selected = conflict;
+        ShowWheel(wheel);
+    }
+
+    private void ShowWheel(WheelViewModel wheel)
+    {
+        Wheel = wheel;
+        Current = wheel.Selected;
+    }
+
+    [RelayCommand(CanExecute = nameof(HasPreviousWheel))]
+    private void PreviousWheel() => ShowWheel(Wheels[Place - 1]);
+
+    private bool HasNextWheel => NextWheel is not null;
+
+    [RelayCommand(CanExecute = nameof(HasNextWheel))]
+    private void GoToNextWheel() => ShowWheel(NextWheel!);
+
+    /// <summary>Passa ao conflito vizinho na roda à vista; depois do último vem o primeiro.</summary>
+    [RelayCommand]
+    private void Step(int step)
+    {
+        if (Wheel is not { Conflicts: { Count: > 0 } conflicts } || Current is null) return;
+        GoTo(conflicts[(conflicts.ToList().IndexOf(Current) + step + conflicts.Count) % conflicts.Count]);
+    }
+
+    private bool HasOpen => Remaining > 0;
+
+    /// <summary>Passa ao próximo conflito sem decisão, na ordem das rodas, também em outra; depois do último, volta ao começo.</summary>
+    [RelayCommand(CanExecute = nameof(HasOpen))]
+    private void NextOpen()
+    {
+        var all = Wheels.SelectMany(w => w.Conflicts).ToList();
+        var from = Current is null ? -1 : all.IndexOf(Current);
+        GoTo(all.Skip(from + 1).Concat(all.Take(from + 1)).First(c => !c.IsDecided));
+    }
+
+    /// <summary>A opção de digitar o valor foi escolhida pela tecla: o cursor vai para o campo dela.</summary>
+    public event Action? TypingStarted;
+
+    /// <summary>Escolhe uma das opções do conflito aberto, pelo número.</summary>
+    [RelayCommand]
+    private void Choose(int number)
+    {
+        if (Current?.Options.ElementAtOrDefault(number - 1) is not { } option) return;
+        option.IsChosen = true;
+        if (option.IsTyped) TypingStarted?.Invoke();
     }
 
     private static void Replace<T>(ObservableCollection<T> collection, IEnumerable<T> items)
@@ -321,7 +454,8 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     {
         if (_isChangingAll) return;
         Remaining = Conflicts.Count(c => !c.IsDecided);
-        Progress = Conflicts.Count == 0 ? Tr("No conflicts: everything merges by itself.") : Remaining == 0 ? Tr("All the conflicts are decided.") : Plural(Remaining, "{0} of {1} left to decide.", "{0} of {1} left to decide.", Plural(Conflicts.Count, "{0} conflict", "{0} conflicts"));
+        Decided = Conflicts.Count - Remaining;
+        Progress = Conflicts.Count == 0 ? Tr("Everything merges by itself: just give the package a name.") : Plural(Conflicts.Count, "{1} of {0} conflict decided", "{1} of {0} conflicts decided", Decided);
         GenerateCommand.NotifyCanExecuteChanged();
         AcceptSuggestionsCommand.NotifyCanExecuteChanged();
     }

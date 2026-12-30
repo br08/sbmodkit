@@ -76,7 +76,8 @@ public sealed partial class AppearanceTests : AllScreens
             { MissingDialog: { } missing } => missing.Title,
             { DeleteDialog: { } delete } => delete.Title,
             { Page: DownloadsViewModel { NeedsFolder: true } } => Texts.Tr("Where are the mods you download?"),
-            { Page: MergeViewModel { IsReviewing: true } merge } => merge.Heading,
+            // Em Juntar Mods, é quantos mods foram escolhidos e, na revisão, quais são.
+            { Page: MergeViewModel merge } => merge.IsReviewing ? merge.Heading : merge.ChosenText,
             // Em Mods, o título é o do grupo aberto ao lado; o de um desligado fica apagado, como o resto dele.
             { Page: ModsViewModel mods } => mods.Detail?.Shown is { IsOn: true } group ? group.Title : null,
             // Em Arquivos em Comum, é o caso do conjunto escolhido.
@@ -197,10 +198,10 @@ public sealed partial class AppearanceTests : AllScreens
 
         Rect MarkOf(Control control) => control switch
         {
-            // O traço da esquerda, o de baixo, da largura do nome, o miolo do ponto e o lado do item em que não há nada escrito.
+            // O traço da esquerda, o de baixo, da largura do nome, e o lado da linha ou do item em que não há nada escrito.
             TabStripItem { DataContext: DownloadFilter } => AreaOf(control) is var area ? new Rect(area.X, area.Center.Y - 10, 2, 20) : default,
             TabStripItem tab => AreaOf(tab).Deflate(new Thickness(tab.Padding.Left, 0, tab.Padding.Right, 0)) is var area ? new Rect(area.X + 2, area.Bottom - 4, area.Width - 4, 2) : default,
-            RadioButton => AreaOf(control.GetVisualDescendants().OfType<Ellipse>().First()).Center is var center ? new Rect(center.X - 2, center.Y - 2, 4, 4) : default,
+            RadioButton => AreaOf(control) is var area ? new Rect(area.X + 3, area.Y + 6, 7, area.Height - 12) : default,
             _ => AreaOf(control) is var area ? new Rect(area.Right - 12, area.Y + 4, 8, area.Height - 8) : default,
         };
     }

@@ -41,7 +41,10 @@ public sealed partial class MainWindow : Window
         if (e.Key == Key.Escape && e.Source is TextBox) LeaveField();
         else if (IsTakenBy(e.Source)) return;
         else if (e.Key is Key.Q or Key.E) _shell.TurnPage(e.Key == Key.E ? 1 : -1);
-        else if (page.Shortcuts.FirstOrDefault(s => s.Key == e.Key.ToString()) is { } shortcut) shortcut.Command.Execute(null);
+        else if (page.Shortcuts.FirstOrDefault(s => s.Key == e.Key.ToString()) is { } shortcut)
+        {
+            if (shortcut.Command.CanExecute(shortcut.Parameter)) shortcut.Command.Execute(shortcut.Parameter);
+        }
         else return;
         e.Handled = true;
     }

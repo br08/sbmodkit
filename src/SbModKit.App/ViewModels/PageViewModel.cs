@@ -1,3 +1,4 @@
+using Avalonia.Data.Converters;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SbModKit.App.Services;
@@ -31,6 +32,9 @@ public abstract partial class PageViewModel(IShell shell, IModKit kit) : Observa
 
     /// <summary>As teclas que valem nesta tela, como ela está agora, na ordem do rodapé.</summary>
     public virtual IReadOnlyList<Shortcut> Shortcuts => [new("F5", Tr("Read again"), ReloadCommand)];
+
+    /// <summary>As que o rodapé mostra, a partir de <see cref="Shortcuts"/>.</summary>
+    public static readonly IValueConverter InFooter = new FuncValueConverter<IReadOnlyList<Shortcut>?, IReadOnlyList<Shortcut>>(keys => [.. (keys ?? []).Where(k => !k.IsShownInPlace)]);
 
     /// <summary>Chamado quando a tela aparece; só carrega de novo se algo mudou desde a última vez.</summary>
     public async Task ShowAsync()

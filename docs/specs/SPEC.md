@@ -612,3 +612,80 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando o usuário o abre, em 1280 ou em 960 px de largura
 - Então o nome quebra em linhas, dentro da janela, sem passar por cima da chave, dos botões ou da lista. Em **Mods** e em **Pacotes**, o lápis fica logo ao lado dele. Em **Downloads**, ele tem a largura toda, porque os botões ficam no rodapé
 - Teste: `ToggleScreenTests.Os_botoes_do_mod_cabem_na_janela_mais_estreita`, `DownloadsScreenTests.Um_nome_comprido_quebra_em_linhas_no_cabecalho`, `PackagesScreenTests.Um_nome_comprido_nao_passa_por_cima_do_botao` e `ProfilesScreenTests.Um_nome_comprido_nao_passa_por_cima_dos_botoes`
+
+**Cenário: o diagrama antes de comparar**
+
+- Dado três mods marcados em **Juntar Mods**, dois deles na mesma tabela
+- Quando o usuário olha o desenho ao lado da lista
+- Então ele mostra cada mod ligado às tabelas em que mexe e destaca a que os dois disputam, sem extrair nem gravar nada
+- Teste: `DiagramScreenTests.O_diagrama_mostra_os_mods_e_as_tabelas`
+
+**Cenário: mods demais para o diagrama**
+
+- Dado nove mods marcados
+- Quando o diagrama é desenhado
+- Então ele mostra seis e diz "e mais 3"
+- Teste: `DiagramScreenTests.O_que_nao_cabe_vira_uma_contagem`
+
+**Cenário: decidir na roda**
+
+- Dado uma junção com 8 conflitos em 2 tabelas
+- Quando o usuário decide todos, só com o mouse ou só com o teclado
+- Então cada hexágono muda de desenho e de tamanho ao ser decidido, a contagem chega a 8 de 8, e **Gerar pacote** é liberado
+- Teste: `WheelScreenTests.Decidir_todos_libera_o_pacote` e `WheelScreenTests.Os_botoes_ao_lado_trocam_de_roda`; com mods de verdade, `RealScreenTests.Os_casos_reais_se_decidem_na_roda`
+
+**Cenário: ir ao que falta**
+
+- Dado um conflito sem decisão em outra roda
+- Quando o usuário aperta N
+- Então a janela passa a essa roda, com ele escolhido
+- Teste: `WheelScreenTests.N_vai_ao_proximo_sem_decisao`
+
+**Cenário: tabela com muitos conflitos**
+
+- Dado uma tabela com 30 conflitos
+- Quando a roda é montada
+- Então eles se dividem em três rodas de até 12, nenhum fica de fora nem repetido, e os hexágonos não se sobrepõem
+- Teste: `WheelLayoutTests.Muitos_conflitos_viram_varias_rodas`
+
+**Cenário: arquivos inteiros e nenhum conflito**
+
+- Dado uma junção em que só há arquivos inteiros em disputa, e outra sem nenhum conflito
+- Quando cada uma é comparada
+- Então a primeira tem a roda "Arquivos inteiros", e a segunda diz "Nenhum conflito", com o pacote liberado
+- Teste: `WheelScreenTests.Arquivos_inteiros_e_nenhum_conflito`
+
+**Cenário: as decisões ficam**
+
+- Dado três conflitos decididos, um deles com um valor digitado
+- Quando o usuário troca de roda, de tela e de idioma, e depois refaz a comparação
+- Então os três continuam decididos, com os mesmos valores
+- Teste: `WheelScreenTests.As_decisoes_ficam`
+
+**Cenário: o nome do golpe**
+
+- Dado um conflito numa linha que `moves.yaml` conhece, e outro numa que não conhece
+- Quando a roda os mostra
+- Então o primeiro leva o nome do golpe no idioma da janela, o segundo leva o nome da linha, e os dois mostram o endereço técnico
+- Teste: `MoveNamesTests.O_conflito_leva_o_nome_do_golpe`; com o jogo, `MoveNamesTests.Cada_nome_esta_nos_textos_do_jogo`
+
+**Cenário: digitar outro valor pelo teclado**
+
+- Dado um conflito de um valor simples
+- Quando o usuário aperta o número de **Outro valor**
+- Então o cursor vai para o campo, e os números seguintes são digitados nele, sem escolher outra opção
+- Teste: `WheelScreenTests.O_numero_de_outro_valor_leva_o_cursor_ao_campo`
+
+**Cenário: decidir o que falta de uma vez**
+
+- Dado três conflitos, um deles com um lado sugerido
+- Quando o usuário aceita as sugestões e depois manda usar um dos mods nos que faltam
+- Então o que já estava decidido fica como estava, e os outros levam a versão do mod
+- Teste: `WheelScreenTests.Os_botoes_decidem_o_que_falta_de_uma_vez`
+
+**Cenário: a roda numa janela pequena**
+
+- Dado a janela com 960 × 600
+- Quando os conflitos são abertos
+- Então a roda encolhe até 340 px, sem sair da janela, a próxima some da borda, e o botão que leva a ela continua
+- Teste: `WheelScreenTests.Numa_janela_pequena_a_roda_encolhe_e_a_proxima_some`

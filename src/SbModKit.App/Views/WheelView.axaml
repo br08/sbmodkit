@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
+             x:Class="SbModKit.App.Views.WheelView"
+             x:DataType="vm:WheelViewModel"
+             ClipToBounds="False">
+  <v:Square>
+    <v:WheelFace Classes="now" IsHitTestVisible="False" />
+    <v:WheelNames IsHitTestVisible="False" />
+    <ListBox Name="Spokes" Classes="wheel" ItemsSource="{Binding Conflicts}" SelectedItem="{Binding Selected}" AutomationProperties.Name="{Binding Title}">
+      <ListBox.ItemsPanel>
+        <ItemsPanelTemplate><v:WheelPanel /></ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:ConflictViewModel">
+          <Panel Background="Transparent" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
+            <v:HexIcon Classes.decided="{Binding IsDecided}" Classes.open="{Binding !IsDecided}" />
+          </Panel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+    <StackPanel Name="Center" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="150" IsHitTestVisible="False">
+      <Path Classes="table" Data="{Binding Icon, Converter={x:Static v:HexIcon.ByName}}" Margin="0,0,0,2" />
+      <TextBlock Text="{Binding Title}" FontWeight="Bold" Foreground="{DynamicResource StrongTextBrush}" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <TextBlock Classes="small" Text="{Binding Part}" TextAlignment="Center" IsVisible="{Binding Part, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Classes="muted small" Text="{Binding AloneText}" TextAlignment="Center" IsVisible="{Binding AloneText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <TextBlock Classes="muted small" Text="{Binding SameText}" TextAlignment="Center" IsVisible="{Binding SameText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+  </v:Square>
+</UserControl>

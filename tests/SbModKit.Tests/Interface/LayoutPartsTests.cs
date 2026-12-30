@@ -26,12 +26,6 @@ public sealed class LayoutPartsTests(GameFixture fixture) : IDisposable
     [
         "DeleteView: Classes.error",
         "InstallView: Classes.error",
-        "MergeView: AcceptSuggestionsCommand",
-        "MergeView: AddFileCommand",
-        "MergeView: BackCommand",
-        "MergeView: Classes.off",
-        "MergeView: PreferCommand",
-        "MergeView: ReloadCommand",
         "MissingView: Classes.error",
         "ModDetailView: UndoAllCommand",
         "PackagesView: ChangeFolderCommand",

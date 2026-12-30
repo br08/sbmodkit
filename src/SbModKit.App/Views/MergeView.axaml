@@ -5,168 +5,267 @@
              xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.MergeView"
              x:DataType="vm:MergeViewModel">
-  <Panel>
-    <DockPanel Margin="20,20,20,14" IsVisible="{Binding !IsReviewing}">
-      <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,0,12">
-        <Grid ColumnDefinitions="*,Auto,Auto">
-          <TextBlock Classes="title" Text="{Binding Title}" />
-          <Button Content="{l:Tr 'Add file…'}" Grid.Column="1" Classes="quiet" Command="{Binding AddFileCommand}" ToolTip.Tip="{l:Tr 'Merge a mod that isn\'t installed: the zip, 7z or rar, or one of its files'}" />
-          <Button Grid.Column="2" Classes="icon" Margin="4,0,0,0" Command="{Binding ReloadCommand}" ToolTip.Tip="{l:Tr 'Read the mods folder again'}" AutomationProperties.Name="{l:Tr 'Read the mods folder again'}"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
-        </Grid>
-        <TextBlock Classes="muted wrap" Text="{l:Tr 'Choose the mods that change the same files. The result is a new package, with what each one changes; the original mods stay as they are.'}" />
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBox PlaceholderText="{l:Tr 'Search by mod or file name'}" Text="{Binding Query}" />
-          <CheckBox Content="{l:Tr 'Also show the ones that only replace whole files'}" Grid.Column="1" IsChecked="{Binding ShowAll}" Margin="16,0,0,0" />
-        </Grid>
-      </StackPanel>
-      <Border DockPanel.Dock="Bottom" Classes="footer">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="{Binding ChosenText}" VerticalAlignment="Center" />
-          <Button Content="{l:Tr 'Compare'}" Grid.Column="1" Classes="accent" Command="{Binding CompareCommand}" />
-        </Grid>
-      </Border>
-      <ScrollViewer Classes="checks">
-        <ItemsControl ItemsSource="{Binding Candidates}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:CandidateViewModel">
-              <CheckBox IsChecked="{Binding IsChosen}" Margin="0,2">
-                <StackPanel Spacing="1">
-                  <WrapPanel>
-                    <TextBlock Text="{Binding Item.Name}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                    <Border Classes="tag" Classes.off="{Binding Item.IsOff}" Margin="0,0,6,0"><TextBlock Text="{Binding Item.State}" /></Border>
-                    <Border Classes="tag" IsVisible="{Binding Item.IsMerge}" Margin="0" ToolTip.Tip="{l:Tr 'Package made here, by merging other mods'}">
-                      <StackPanel Orientation="Horizontal" Spacing="5">
-                        <PathIcon Data="{StaticResource MergeIcon}" Width="11" Height="11" />
-                        <TextBlock Text="{l:Tr 'merge result'}" />
-                      </StackPanel>
-                    </Border>
-                  </WrapPanel>
-                  <TextBlock Classes="muted small" Text="{Binding Item.FileName}" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  <TextBlock Classes="muted small wrap" Text="{Binding Item.MergeText}" IsVisible="{Binding Item.MergeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                  <TextBlock Classes="muted small" Text="{Binding Item.Subtitle}" />
-                </StackPanel>
-              </CheckBox>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
-    </DockPanel>
-
-    <DockPanel Margin="20,20,20,14" IsVisible="{Binding IsReviewing}">
-      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,12">
-        <Button Content="{l:Tr '← Choose other mods'}" Classes="quiet" Command="{Binding BackCommand}" />
-        <TextBlock Classes="title" Text="{Binding Heading}" />
-      </StackPanel>
-      <Border DockPanel.Dock="Bottom" Classes="footer">
-        <StackPanel Spacing="10">
-          <StackPanel Spacing="4" IsVisible="{Binding HasClash}">
-            <TextBlock Classes="warn wrap" Text="{Binding Clash}" />
-            <CheckBox Content="{l:Tr 'Replace what\'s there'}" IsChecked="{Binding Replaces}" />
-          </StackPanel>
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="wrap" Text="{Binding Progress}" VerticalAlignment="Center" Margin="0,0,16,0" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-              <TextBox Text="{Binding PackageName}" Width="250" ToolTip.Tip="{l:Tr 'The package and its folder get this name. The files also end in _P: without it, the game prefers the other mods.'}" AutomationProperties.Name="{l:Tr 'Package name'}" />
-              <Button Content="{l:Tr 'Build package'}" Classes="accent" Command="{Binding GenerateCommand}" />
-            </StackPanel>
+  <UserControl.Styles>
+    <Style Selector="DockPanel#Mods, DockPanel#Answers">
+      <Setter Property="Width" Value="350" />
+    </Style>
+    <Style Selector="StackPanel#Next">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="UniformGrid#Notes">
+      <Setter Property="Columns" Value="1" />
+    </Style>
+    <ContainerQuery Name="merge" Query="min-width:1100">
+      <Style Selector="DockPanel#Mods, DockPanel#Answers">
+        <Setter Property="Width" Value="430" />
+      </Style>
+    </ContainerQuery>
+    <!-- Havendo altura, a roda não encolhe até o mínimo para os quadros de baixo caberem inteiros: eles rolam. -->
+    <ContainerQuery Name="merge" Query="min-height:640">
+      <Style Selector="v|WheelView#WheelNow">
+        <Setter Property="MinHeight" Value="440" />
+      </Style>
+    </ContainerQuery>
+    <!-- A próxima roda só aparece na borda se a que está à vista não encolher por isso. -->
+    <ContainerQuery Name="wheel" Query="min-width:640">
+      <Style Selector="StackPanel#Next">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="UniformGrid#Notes">
+        <Setter Property="Columns" Value="2" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+  <Panel Container.Name="merge" Container.Sizing="WidthAndHeight">
+    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !IsReviewing}">
+      <DockPanel Name="Mods" Margin="20,16,0,12">
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox PlaceholderText="{l:Tr 'Search by mod or file name'}" Text="{Binding Query}" />
+            <Button Content="{l:Tr 'Add file…'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Stretch" Command="{Binding AddFileCommand}" ToolTip.Tip="{l:Tr 'Merge a mod that isn\'t installed: the zip, 7z or rar, or one of its files'}" />
           </Grid>
+          <CheckBox IsChecked="{Binding ShowAll}" Margin="6,0,0,0"><TextBlock Classes="wrap" Text="{l:Tr 'Also show the ones that only replace whole files'}" /></CheckBox>
         </StackPanel>
-      </Border>
-      <ScrollViewer>
-        <StackPanel Spacing="12">
-          <Expander IsVisible="{Binding HasWarnings}" HorizontalAlignment="Stretch" Margin="0">
-        <Expander.Header>
-          <TextBlock Text="{Binding WarningsHeader}" Foreground="{DynamicResource WarnTextBrush}" />
-        </Expander.Header>
-        <ItemsControl ItemsSource="{Binding Warnings}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <SelectableTextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,8" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </Expander>
+        <ScrollViewer Classes="checks">
+          <ItemsControl ItemsSource="{Binding Candidates}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:CandidateViewModel">
+                <Border Classes="card" Classes.chosen="{Binding IsChosen}" Margin="0,0,0,6" Padding="14,6">
+                  <CheckBox IsChecked="{Binding IsChosen}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="1" Margin="4,0,0,0">
+                      <TextBlock Text="{Binding Item.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Item.Name}" />
+                      <TextBlock Classes="muted small" Text="{Binding Item.FileName}" TextTrimming="CharacterEllipsis" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <TextBlock Classes="muted small wrap" Text="{Binding Item.MergeText}" IsVisible="{Binding Item.MergeText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      <TextBlock Classes="muted small wrap" Text="{Binding Item.Subtitle}" />
+                      <WrapPanel ItemSpacing="6" LineSpacing="3">
+                        <Border Classes="tag" Classes.off="{Binding Item.IsOff}" Margin="0,2,0,2"><TextBlock Text="{Binding Item.State}" /></Border>
+                        <Border Classes="tag" IsVisible="{Binding Item.IsMerge}" Margin="0,2,0,2" ToolTip.Tip="{l:Tr 'Package made here, by merging other mods'}">
+                          <StackPanel Orientation="Horizontal" Spacing="5">
+                            <PathIcon Data="{StaticResource MergeIcon}" Width="11" Height="11" />
+                            <TextBlock Text="{l:Tr 'merge result'}" />
+                          </StackPanel>
+                        </Border>
+                      </WrapPanel>
+                    </StackPanel>
+                  </CheckBox>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
 
-          <Border Classes="card">
-            <StackPanel Spacing="6">
-              <TextBlock Classes="subtitle" Text="{l:Tr 'Files'}" />
+      <DockPanel Grid.Column="1" Margin="24,16,20,12">
+        <Border DockPanel.Dock="Bottom" Classes="footer">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Classes="title part" Text="{Binding ChosenText}" />
+              <TextBlock Classes="muted small wrap" Text="{l:Tr 'Comparing only shows what each one changes. Nothing is written.'}" />
+            </StackPanel>
+            <Button Content="{l:Tr 'Compare'}" Grid.Column="1" Classes="accent" VerticalAlignment="Center" Command="{Binding CompareCommand}" />
+          </Grid>
+        </Border>
+        <Panel>
+          <TextBlock Classes="muted wrap" MaxWidth="460" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" Text="{l:Tr 'Choose the mods that change the same files. The result is a new package, with what each one changes; the original mods stay as they are.'}" IsVisible="{Binding Diagram, Converter={x:Static ObjectConverters.IsNull}}" />
+          <ScrollViewer Name="DiagramScroll" IsVisible="{Binding Diagram, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Panel MinHeight="{Binding #DiagramScroll.Viewport.Height}">
+              <v:DiagramView DataContext="{Binding Diagram}" VerticalAlignment="Center" />
+            </Panel>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+    </Grid>
+
+    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsReviewing}">
+      <DockPanel Name="Answers" Margin="20,16,0,12">
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
+          <Button Content="{l:Tr '← Choose other mods'}" Classes="quiet" Command="{Binding BackCommand}" />
+          <TextBlock Classes="title part" Text="{Binding Heading}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Heading}" />
+        </StackPanel>
+        <Border DockPanel.Dock="Bottom" Classes="footer">
+          <StackPanel Spacing="8">
+            <StackPanel Spacing="6" IsVisible="{Binding HasConflicts}">
+              <TextBlock Classes="wrap" Text="{Binding Progress}" FontWeight="SemiBold" />
+              <ProgressBar Classes="decided" Maximum="{Binding Conflicts.Count}" Value="{Binding Decided}" AutomationProperties.Name="{Binding Progress}" />
+            </StackPanel>
+            <StackPanel Spacing="4" IsVisible="{Binding HasClash}">
+              <TextBlock Classes="warn small wrap" Text="{Binding Clash}" />
+              <CheckBox Content="{l:Tr 'Replace what\'s there'}" IsChecked="{Binding Replaces}" />
+            </StackPanel>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox Name="PackageBox" MinWidth="0" Text="{Binding PackageName}" ToolTip.Tip="{l:Tr 'The package and its folder get this name. The files also end in _P: without it, the game prefers the other mods.'}" AutomationProperties.Name="{l:Tr 'Package name'}" />
+              <Button Grid.Column="1" Content="{l:Tr 'Build package'}" Classes="accent" Command="{Binding GenerateCommand}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <!-- A folga é a do halo da resposta escolhida. -->
+        <ScrollViewer Name="AnswersScroll" Padding="11,4,11,8" Margin="-11,0,-11,0" v:Scrolling.Item="{Binding Current}">
+          <StackPanel Spacing="14">
+            <StackPanel Spacing="4" IsVisible="{Binding !HasConflicts}">
+              <v:HaloTextBlock Classes="title" Text="{l:Tr 'No conflicts'}" HorizontalAlignment="Left" />
+              <TextBlock Classes="wrap" Text="{Binding Progress}" />
+            </StackPanel>
+            <ContentControl Name="Conflict" ClipToBounds="False" Content="{Binding Current}" IsVisible="{Binding HasConflicts}">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:ConflictViewModel">
+                  <StackPanel Spacing="6">
+                    <v:HaloTextBlock Classes="title" Text="{Binding Title}" HorizontalAlignment="Left" />
+                    <TextBlock Classes="wrap" Text="{Binding About}" IsVisible="{Binding About, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <SelectableTextBlock Classes="muted small" Text="{Binding Address}" TextWrapping="Wrap" />
+                    <v:SectionTitle Text="{l:Tr 'Which one wins'}" Margin="0,8,0,2" />
+                    <ItemsControl ItemsSource="{Binding Options}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:OptionViewModel">
+                          <RadioButton Classes="option" IsChecked="{Binding IsChosen}" GroupName="{Binding Group}" Margin="0,0,0,7">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                              <Border Classes="key" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" IsVisible="{Binding Key, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Key}" /></Border>
+                              <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Classes="wrap" Text="{Binding Who}" FontWeight="SemiBold" />
+                                <Border Classes="tag" HorizontalAlignment="Left" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0"><TextBlock Classes="wrap" Text="{Binding Note}" /></Border>
+                                <TextBlock Classes="muted small wrap" Text="{Binding Text}" IsVisible="{Binding Text, Converter={x:Static v:Numbers.IsWords}}" />
+                              </StackPanel>
+                              <TextBlock Grid.Column="2" Classes="number" Text="{Binding Text}" VerticalAlignment="Center" IsVisible="{Binding Text, Converter={x:Static v:Numbers.IsNumber}}" />
+                              <TextBox Grid.Column="2" Width="140" Text="{Binding Typed}" MinHeight="0" Padding="9,4" IsVisible="{Binding IsTyped}" PlaceholderText="{l:Tr 'Type the value'}" AutomationProperties.Name="{Binding Who}" />
+                            </Grid>
+                          </RadioButton>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+            <StackPanel Spacing="8" IsVisible="{Binding Remaining}">
+              <v:SectionTitle Text="{Binding RestText}" />
+              <ItemsControl ItemsSource="{Binding Rivals}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="6" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:RivalChoice">
+                    <Button Classes="quiet" Command="{Binding PreferCommand}" ToolTip.Tip="{Binding Text}"><TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" /></Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button Content="{l:Tr 'Accept the suggestions'}" Classes="quiet" Command="{Binding AcceptSuggestionsCommand}" IsVisible="{Binding HasSuggestions}" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+
+      <ScrollViewer Name="WheelScroll" Grid.Column="1" Margin="20,8,0,0" Padding="0,0,20,0">
+        <Grid RowDefinitions="*,Auto,Auto" MinHeight="{Binding #WheelScroll.Viewport.Height}" Container.Name="wheel" Container.Sizing="Width">
+          <Grid ColumnDefinitions="54,*,54,Auto">
+            <Button Classes="key" HorizontalAlignment="Center" VerticalAlignment="Center" Command="{Binding PreviousWheelCommand}" IsVisible="{Binding HasPreviousWheel}" ToolTip.Tip="{l:Tr 'Previous wheel'}" AutomationProperties.Name="{l:Tr 'Previous wheel'}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <PathIcon Data="{StaticResource ChevronIcon}" Width="9" Height="12" RenderTransform="scaleX(-1)" />
+                <Border Classes="key"><TextBlock Text="A" /></Border>
+              </StackPanel>
+            </Button>
+            <v:WheelView Name="WheelNow" Grid.Column="1" DataContext="{Binding Wheel}" />
+            <Button Grid.Column="2" Classes="key" HorizontalAlignment="Center" VerticalAlignment="Center" Command="{Binding GoToNextWheelCommand}" IsVisible="{Binding NextWheel, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{l:Tr 'Next wheel'}" AutomationProperties.Name="{l:Tr 'Next wheel'}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Border Classes="key"><TextBlock Text="D" /></Border>
+                <PathIcon Data="{StaticResource ChevronIcon}" Width="9" Height="12" />
+              </StackPanel>
+            </Button>
+            <!-- A próxima roda, cortada pela borda. É só para ver: quem passa a ela é o botão. -->
+            <ContentControl Grid.Column="3" Content="{Binding NextWheel}" IsVisible="{Binding NextWheel, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" IsHitTestVisible="False" Focusable="False">
+              <ContentControl.ContentTemplate>
+                <DataTemplate x:DataType="vm:WheelViewModel">
+                  <StackPanel Name="Next" Width="130" Spacing="1">
+                    <Panel Height="230" ClipToBounds="True"><v:WheelFace Classes="next" Width="230" Height="230" HorizontalAlignment="Left" /></Panel>
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextAlignment="Right" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" />
+                    <TextBlock Classes="small" Text="{Binding Part}" TextAlignment="Right" IsVisible="{Binding Part, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="muted small" Text="{Binding AloneText}" TextAlignment="Right" IsVisible="{Binding AloneText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="muted small" Text="{Binding SameText}" TextAlignment="Right" IsVisible="{Binding SameText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Classes="muted small" Text="{Binding ConflictsText}" TextAlignment="Right" />
+                  </StackPanel>
+                </DataTemplate>
+              </ContentControl.ContentTemplate>
+            </ContentControl>
+          </Grid>
+
+          <WrapPanel Grid.Row="1" HorizontalAlignment="Center" ItemSpacing="22" LineSpacing="4" Margin="0,8,0,10">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <Ellipse Classes="alone" />
+              <TextBlock Classes="small" Text="{l:Tr 'merges alone'}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="7" IsVisible="{Binding HasConflicts}">
+              <v:HexIcon Classes="decided" Width="22" Height="22" />
+              <TextBlock Classes="small" Text="{l:Tr 'decided'}" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="7" IsVisible="{Binding HasConflicts}">
+              <v:HexIcon Classes="open" Width="20" Height="20" />
+              <TextBlock Classes="small" Text="{l:Tr 'still to decide'}" VerticalAlignment="Center" />
+            </StackPanel>
+          </WrapPanel>
+
+          <UniformGrid Name="Notes" Grid.Row="2" Margin="0,0,0,12" ColumnSpacing="10" RowSpacing="10">
+            <ContentControl Content="{Binding Fixes}" IsVisible="{Binding Fixes, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Top">
+              <ContentControl.DataTemplates>
+                <DataTemplate DataType="vm:FixedCellsViewModel"><v:FixedCellsView /></DataTemplate>
+              </ContentControl.DataTemplates>
+            </ContentControl>
+            <Border Classes="card" IsVisible="{Binding HasSuspects}" VerticalAlignment="Top">
+              <StackPanel Spacing="6">
+                <TextBlock Classes="subtitle" Text="{l:Tr 'Suspicious changes'}" ToolTip.Tip="{l:Tr 'Changes that don\'t seem to be what the author meant: a mod made for an earlier version of the game can bring back values that the update changed, and a mod can mention shows or files that don\'t exist. Ignoring them leaves those values as they are in the game.'}" />
+                <ItemsControl ItemsSource="{Binding Suspects}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SuspectViewModel">
+                      <CheckBox IsChecked="{Binding IsIgnored}" Margin="0,2"><TextBlock Classes="wrap" Text="{Binding Text}" /></CheckBox>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+            <Expander IsVisible="{Binding HasWarnings}" HorizontalAlignment="Stretch" VerticalAlignment="Top">
+              <Expander.Header>
+                <TextBlock Text="{Binding WarningsHeader}" Foreground="{DynamicResource WarnTextBrush}" />
+              </Expander.Header>
+              <ItemsControl ItemsSource="{Binding Warnings}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <SelectableTextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Expander>
+            <Expander Name="FilesAlone" Header="{Binding FilesHeader}" IsVisible="{Binding HasFiles}" HorizontalAlignment="Stretch" VerticalAlignment="Top">
               <ItemsControl ItemsSource="{Binding Files}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SharedFile">
-                    <Grid ColumnDefinitions="260,*" Margin="0,2">
-                      <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" FontWeight="Bold" />
-                      <TextBlock Grid.Column="1" Classes="muted wrap" Text="{Binding Summary}" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
-
-          <ContentControl Content="{Binding Fixes}" IsVisible="{Binding Fixes, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <ContentControl.DataTemplates>
-              <DataTemplate DataType="vm:FixedCellsViewModel"><v:FixedCellsView /></DataTemplate>
-            </ContentControl.DataTemplates>
-          </ContentControl>
-
-          <Border Classes="card" IsVisible="{Binding HasSuspects}">
-            <StackPanel Spacing="6">
-              <TextBlock Classes="subtitle" Text="{l:Tr 'Suspicious changes'}" />
-              <TextBlock Classes="muted wrap" Text="{l:Tr 'Changes that don\'t seem to be what the author meant: a mod made for an earlier version of the game can bring back values that the update changed, and a mod can mention shows or files that don\'t exist. Ignoring them leaves those values as they are in the game.'}" />
-              <ItemsControl ItemsSource="{Binding Suspects}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:SuspectViewModel">
-                    <CheckBox IsChecked="{Binding IsIgnored}" Margin="0,2"><TextBlock Classes="wrap" Text="{Binding Text}" /></CheckBox>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
-
-          <StackPanel Spacing="8" IsVisible="{Binding HasConflicts}">
-            <TextBlock Classes="subtitle" Text="{l:Tr 'Conflicts'}" />
-            <TextBlock Classes="muted wrap" Text="{l:Tr 'The mods set these values differently. Choose which one wins for each, or decide several at once:'}" />
-            <ItemsControl ItemsSource="{Binding Rivals}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:RivalChoice">
-                  <Button Classes="quiet" Margin="0,0,8,6" Command="{Binding PreferCommand}"><TextBlock Text="{Binding Text}" /></Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Button Content="{l:Tr 'Accept the suggestions for the rest'}" Classes="quiet" Command="{Binding AcceptSuggestionsCommand}" IsVisible="{Binding HasSuggestions}" />
-            <ItemsControl ItemsSource="{Binding Conflicts}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:ConflictViewModel">
-                  <Border Classes="card" Margin="0,0,0,8">
-                    <StackPanel Spacing="6">
-                      <SelectableTextBlock Text="{Binding Address}" FontWeight="Bold" TextWrapping="Wrap" />
-                      <ItemsControl ItemsSource="{Binding Options}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:OptionViewModel">
-                            <RadioButton IsChecked="{Binding IsChosen}" GroupName="{Binding Group}" Margin="0,2">
-                              <StackPanel Spacing="2">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                  <TextBlock Text="{Binding Who}" FontWeight="Bold" />
-                                  <Border Classes="tag" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0"><TextBlock Text="{Binding Note}" /></Border>
-                                </StackPanel>
-                                <TextBlock Classes="wrap" Classes.number="{Binding Text, Converter={x:Static v:Numbers.IsNumber}}" Text="{Binding Text}" IsVisible="{Binding !IsTyped}" />
-                                <TextBox Text="{Binding Typed}" IsVisible="{Binding IsTyped}" PlaceholderText="{l:Tr 'Type the value'}" MinWidth="240" HorizontalAlignment="Left" />
-                              </StackPanel>
-                            </RadioButton>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
+                    <StackPanel Margin="0,0,0,6">
+                      <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                      <TextBlock Classes="muted small wrap" Text="{Binding Summary}" />
                     </StackPanel>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Expander>
+          </UniformGrid>
+        </Grid>
       </ScrollViewer>
-    </DockPanel>
+    </Grid>
   </Panel>
 </UserControl>

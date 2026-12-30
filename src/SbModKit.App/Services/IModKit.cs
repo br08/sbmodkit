@@ -19,6 +19,9 @@ public interface IModKit
 
     string OutputFolder { get; }
 
+    /// <summary>O que se sabe das tabelas do jogo, de onde sai o nome de cada conflito.</summary>
+    KnowledgeBase Knowledge { get; }
+
     /// <summary>Passa a gravar os pacotes em outra pasta, fora da pasta do jogo.</summary>
     Task ChangeOutputFolderAsync(string folder, CancellationToken cancellation);
 

@@ -160,16 +160,17 @@ public sealed partial class LanguageScreenTests : AllScreens
         await Screen.WaitAsync();
         var typed = Merge.Conflicts.Single(c => c.Conflict.Path == Execution.Path);
         typed.Options.Single(o => o.IsTyped).Typed = "777";
+        Merge.Wheel!.Selected = typed;
         Merge.PackageName = "REPETIDO";
         Merge.Replaces = true;
         Screen.Pump();
-        Assert.Equal("1 of 2 conflicts left to decide.", Merge.Progress);
+        Assert.Equal("1 of 2 conflicts decided", Merge.Progress);
 
         await ChooseAsync("Português (Brasil)");
 
         Assert.Same(Merge, Shell.Page);
         Assert.True(Merge.IsReviewing);
-        Assert.Equal("Falta 1 de 2 conflitos.", Merge.Progress);
+        Assert.Equal("1 de 2 conflitos decididos", Merge.Progress);
         Assert.True(Merge.Suspects[0].IsIgnored);
         Assert.StartsWith("Ignorar", Merge.Suspects[0].Text);
         Assert.False(Merge.Fixes!.IsOn);

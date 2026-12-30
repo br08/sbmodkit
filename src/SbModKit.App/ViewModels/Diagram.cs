@@ -10,6 +10,12 @@ public enum DiagramLook
 
     /// <summary>Um mod que não vale: apagado.</summary>
     Loser,
+
+    /// <summary>Um mod que entra numa junção: branco, com o nome em cima.</summary>
+    Chosen,
+
+    /// <summary>O pacote que ainda não existe: apagado, com o nome na cor do texto.</summary>
+    Package,
 }
 
 /// <summary>Uma coisa do desenho: um mod ou um arquivo.</summary>
@@ -29,6 +35,16 @@ public sealed record DiagramNode(int Row, DiagramLook Look, string? Icon, string
     public bool IsWinner => Look == DiagramLook.Winner;
 
     public bool IsLoser => Look == DiagramLook.Loser;
+
+    public bool IsFile => Look == DiagramLook.File;
+
+    public bool IsChosen => Look == DiagramLook.Chosen;
+
+    /// <summary>O hexágono sai apagado.</summary>
+    public bool IsDim => Look is DiagramLook.Loser or DiagramLook.Package;
+
+    /// <summary>O nome fica embaixo do hexágono, e não em cima.</summary>
+    public bool IsNamedBelow => !IsWinner && !IsChosen;
 }
 
 /// <param name="IsStrong">Uma linha cheia; senão, tracejada.</param>

@@ -17,6 +17,10 @@ internal class FakeKit : IModKit
 
     public string OutputFolder { get; private set; } = "/saida";
 
+    private static readonly Lazy<KnowledgeBase> Known = new(() => KnowledgeBase.Load());
+
+    public KnowledgeBase Knowledge => Known.Value;
+
     public Task ChangeOutputFolderAsync(string folder, CancellationToken cancellation)
     {
         // Como o workspace: nunca dentro da pasta do jogo.

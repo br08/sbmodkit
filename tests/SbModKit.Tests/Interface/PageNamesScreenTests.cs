@@ -109,7 +109,7 @@ public class PageNamesScreenTests
         var merge = Assert.IsType<MergeViewModel>(shell.Page);
         Assert.Equal("Eve All-in-One Mod + Meu_Dano_P", merge.Heading);
         Assert.Equal(["Eve All-in-One Mod", "Meu_Dano_P", "Manter o jogo", "Outro valor"], Assert.Single(merge.Conflicts).Options.Select(o => o.Who));
-        Assert.Equal(["Usar Eve All-in-One Mod nos que faltam", "Usar Meu_Dano_P nos que faltam"], merge.Rivals.Select(r => r.Text));
+        Assert.Equal(["Usar Eve All-in-One Mod", "Usar Meu_Dano_P"], merge.Rivals.Select(r => r.Text));
         screen.Save("63-nomes-merge");
 
         merge.BackCommand.Execute(null);
