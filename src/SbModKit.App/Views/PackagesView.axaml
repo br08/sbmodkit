@@ -103,8 +103,8 @@
             <Panel Margin="28,16,20,12" Container.Name="package" Container.Sizing="Width">
               <DockPanel>
                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-                  <Grid ColumnDefinitions="Auto,Auto" HorizontalAlignment="Left">
-                    <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. -->
+                  <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
+                    <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. Um que não cabe quebra em linhas: numa coluna Auto, ele passaria por cima do que está à direita. -->
                     <v:HaloTextBlock Classes="title" Text="{Binding Name}" DoubleTapped="OnNameDoubleTapped" />
                     <Button Grid.Column="1" Classes="icon" Margin="8,1,0,0" VerticalAlignment="Top" DataContext="{Binding Rename}" Command="{Binding StartCommand}" IsVisible="{Binding !IsOpen, FallbackValue=False}" ToolTip.Tip="{l:Tr 'Rename'}" AutomationProperties.Name="{l:Tr 'Rename'}"><Path Classes="glyph" Data="{StaticResource EditIcon}" /></Button>
                   </Grid>
@@ -126,7 +126,7 @@
                   </Grid>
                 </Border>
 
-                <ScrollViewer Name="Scroll">
+                <ScrollViewer Name="Scroll" v:Scrolling.Item="{Binding Key}">
                   <StackPanel Spacing="16">
                     <StackPanel Spacing="4">
                       <SelectableTextBlock Classes="muted small" Text="{Binding FileName}" TextWrapping="Wrap" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

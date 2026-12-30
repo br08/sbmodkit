@@ -76,6 +76,7 @@ public class DownloadsScreenTests
         var blue = downloads.Detail!.Mods.Single(m => m.Name == "KasimSignatureBlue_P");
         screen.Click(screen.Find<ToggleButton>(b => b.DataContext == blue && b is not CheckBox));
         Assert.True(blue.IsOpen);
+        screen.Find<TextBlock>(t => t.Text == "O que há nele");
         screen.Save("10-downloads");
 
         // O último da lista só é desenhado depois de rolar até ele.
@@ -117,6 +118,31 @@ public class DownloadsScreenTests
         downloads.Selected = downloads.Items[0];
         screen.Save("10n-downloads-estreita");
         screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>O nome quebra em linhas no espaço que há, sem sair da janela nem ir para cima do que está em volta.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Um_nome_comprido_quebra_em_linhas_no_cabecalho()
+    {
+        const string Long = "Traje de Noite com Asas, sem Jaqueta e em Alta Resolução, para a Eve e para a Kaya";
+        var kit = Kit();
+        kit.Downloads.Add(Samples.Download($"{Long}-1234-1-0-1750412901.zip", 5, Hairs("Pink")));
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        await screen.WaitAsync();
+        downloads.Selected = downloads.Items.Single(i => i.Title == Long);
+        foreach (var width in new[] { 1280, 960 })
+        {
+            (screen.Window.Width, screen.Window.Height) = (width, 600);
+            screen.Pump();
+            screen.Save($"10o-download-com-nome-comprido-{width}");
+            var name = screen.Find<SelectableTextBlock>(t => t.Text == Long && t.Classes.Contains("title"));
+            Assert.True(name.TextLayout.TextLines.Count > 1);
+            screen.AssertApart(screen.Find<ListBox>(l => l.DataContext == downloads), name, screen.Find<SelectableTextBlock>(t => t.DataContext == downloads.Detail && t.Text == downloads.Detail!.Item.FileName), screen.Button("Abrir a pasta"));
+        }
     }
 
     [AvaloniaFact]

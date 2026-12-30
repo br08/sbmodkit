@@ -54,7 +54,7 @@ public sealed class KeyboardViewModel
         if (config.Keys.Any(k => k.IsRuntime)) Shortcuts = [.. Shortcuts, new ShortcutItem([], mine.Count == 0 ? Tr("keys that the script picks while running") : Tr("others that the script picks while running"), false)];
 
         HasDrawing = mine.Count > 0;
-        Count = Plural(mine.Count, "{0} shortcut", "{0} shortcuts");
+        Count = mine.Count == 0 ? null : Plural(mine.Count, "{0} shortcut", "{0} shortcuts");
         var loose = others.Where(o => !mine.Exists(o.Key.IsSameAs)).DistinctBy(o => (o.Key.Identity, o.Mod.Id)).ToList();
         OthersText = loose.Count == 0 ? null : Tr($"another mod that's on: {string.Join(", ", loose.Select(o => Tr($"{o.Key.Text} from {o.Mod.Label}")))}");
         var disputed = mine.Where(k => Clash(k).Count > 0).Select(k => k.Text).ToList();
@@ -94,7 +94,8 @@ public sealed class KeyboardViewModel
     /// <summary>Todas as teclas do script, inclusive as que não estão no desenho.</summary>
     public IReadOnlyList<ShortcutItem> Shortcuts { get; }
 
-    public string Count { get; }
+    /// <summary>"3 atalhos"; nulo se o script escolhe todos ao rodar, e não se sabe quantos são.</summary>
+    public string? Count { get; }
 
     /// <summary>"de outro mod ligado: F3 do LineTraceMod"; nulo se nenhum outro usa teclas.</summary>
     public string? OthersText { get; }

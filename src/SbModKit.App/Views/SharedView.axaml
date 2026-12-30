@@ -64,7 +64,7 @@
     </DockPanel>
 
     <Panel Grid.Column="1" Margin="24,16,20,12" Container.Name="shared" Container.Sizing="Width">
-      <ScrollViewer Name="Scroll">
+      <ScrollViewer Name="Scroll" v:Scrolling.Item="{Binding Selected?.Key}">
         <ContentControl Content="{Binding Selected}">
           <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="vm:SharedGroup">

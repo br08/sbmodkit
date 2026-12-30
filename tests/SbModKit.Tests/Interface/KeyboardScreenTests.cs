@@ -34,12 +34,9 @@ public class KeyboardScreenTests : IDisposable
         Assert.Equal(
             [("CONTROL", KeyUse.Mine), ("F3", KeyUse.Other), ("F9", KeyUse.Disputed), ("J", KeyUse.Mine), ("PAGE_UP", KeyUse.Mine)],
             keyboard.Blocks.SelectMany(b => b.Keys).Where(k => k.Use != KeyUse.None).Select(k => (k.Name, k.Use)).OrderBy(k => k.Name, StringComparer.Ordinal));
-        Assert.Equal(
-            [("F9", "F9 também é usada pelo LineTraceMod, que está ligado.", true), ("Ctrl+J", "só este script usa", false), ("Page Up", "só este script usa", false)],
-            keyboard.Shortcuts.Select(s => (string.Join('+', s.Caps), s.Text, s.IsDisputed)));
-        Assert.Equal("de outro mod ligado: F3 do LineTraceMod, J do LineTraceMod", keyboard.OthersText);
-        Assert.Equal("disputada: F9", keyboard.DisputedText);
-        Assert.Null(keyboard.AbsentText);
+        Assert.Equal(["F9 | F9 também é usada pelo LineTraceMod, que está ligado.", "Ctrl | J | só este script usa", "Page Up | só este script usa"], Lines());
+        Assert.Equal([true, false, false], keyboard.Shortcuts.Select(s => s.IsDisputed));
+        Assert.Empty(Screen.All<TextBlock>(t => t.Text?.Contains("no desenho", StringComparison.Ordinal) == true));
 
         // O que se vê: branco nas dele, laranja na disputada, e nas de outro mod só o contorno, azul.
         Assert.Equal(Colors.White, FaceOf("PAGE_UP"));
@@ -48,7 +45,7 @@ public class KeyboardScreenTests : IDisposable
         Assert.True(Contrast.Luminance(FaceOf("F3")) < 0.1 && Contrast.Luminance(FaceOf("K")) < 0.1);
         Assert.InRange(EdgeOf("F3").ToHsv().H, 200, 220);
         Assert.True(EdgeOf("K").ToHsv().S < 0.4, $"O contorno de uma tecla livre saiu em {EdgeOf("K")}.");
-        foreach (var text in new[] { "F9 também é usada pelo LineTraceMod, que está ligado.", "de outro mod ligado: F3 do LineTraceMod, J do LineTraceMod", "disputada: F9" }) Screen.Find<TextBlock>(t => t.Text == text);
+        foreach (var text in new[] { "3 atalhos", "deste script", "de outro mod ligado: F3 do LineTraceMod, J do LineTraceMod", "disputada: F9" }) Screen.Find<TextBlock>(t => t.Text == text);
         Screen.Save("1f-teclado");
         Screen.Window.Width = 960;
         Screen.Window.Height = 600;
@@ -65,11 +62,23 @@ public class KeyboardScreenTests : IDisposable
         var keyboard = await OpenAsync("RegisterKeyBind(Key.MIDDLE_MOUSE_BUTTON, f)\nRegisterKeyBind(Key.OEM_ONE, f)\nRegisterKeyBind(Key.F13, f)\nRegisterKeyBind(Key.H, f)\nRegisterKeyBind(Key[Escolhida], f)");
 
         Assert.Equal(["H"], keyboard.Blocks.SelectMany(b => b.Keys).Where(k => k.Use != KeyUse.None).Select(k => k.Name));
-        Assert.Equal(["botão do meio do mouse", "OEM_ONE (; no teclado americano)", "F13", "H", "outras que o script escolhe ao rodar"], keyboard.Shortcuts.Select(s => s.Caps.Count == 0 ? s.Text : string.Join('+', s.Caps)));
-        Assert.Equal("Não estão no desenho: botão do meio do mouse, OEM_ONE (; no teclado americano) e F13.", keyboard.AbsentText);
-        Screen.Find<TextBlock>(t => t.Text == keyboard.AbsentText);
-        Screen.Find<TextBlock>(t => t.Text == "botão do meio do mouse");
+        Assert.Equal(["botão do meio do mouse | só este script usa", "OEM_ONE (; no teclado americano) | só este script usa", "F13 | só este script usa", "H | só este script usa", "outras que o script escolhe ao rodar"], Lines());
+        Screen.Find<TextBlock>(t => t.Text == "Não estão no desenho: botão do meio do mouse, OEM_ONE (; no teclado americano) e F13.");
+        Screen.Find<TextBlock>(t => t.Text == "disputada: nenhuma");
         Screen.Save("1h-teclado-fora-do-desenho");
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Sem saber quais são, não há o que marcar num desenho, e a lista diz que o script as escolhe ao rodar.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Teclas_que_o_script_escolhe_ao_rodar_aparecem_so_na_lista()
+    {
+        Add("LineTraceMod", "RegisterKeyBind(Key.F3, f)");
+        await OpenAsync("RegisterKeyBind(Key[Escolhida], f)");
+
+        Assert.Empty(Screen.All<Border>(b => b.DataContext is KeyCap || b.Classes.Contains("cap")));
+        Assert.Equal("Teclas | teclas que o script escolhe ao rodar", TextsIn(Screen.Find<KeyboardView>()));
+        Screen.Save("1i-teclas-escolhidas-ao-rodar");
         Screen.AssertNoBindingErrors();
     }
 
@@ -82,6 +91,11 @@ public class KeyboardScreenTests : IDisposable
         Assert.Empty(Screen.All<Border>(b => b.DataContext is KeyCap));
         Screen.AssertNoBindingErrors();
     }
+
+    /// <summary>O que está escrito em cada linha da lista: as teclas do atalho e o que se diz dele.</summary>
+    private IEnumerable<string> Lines() => Screen.All<Grid>(g => g.DataContext is ShortcutItem).Select(TextsIn);
+
+    private static string TextsIn(Visual visual) => string.Join(" | ", visual.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text));
 
     private Color FaceOf(string name) => Contrast.ColorsAt(Screen.Window, [AreaOf(CapOf(name)) is var area ? new Point(area.X + 5, area.Bottom - 6) : default]).Single();
 

@@ -126,7 +126,7 @@
                   </Grid>
                 </Border>
 
-                <ScrollViewer Classes="checks">
+                <ScrollViewer Name="Scroll" Classes="checks" v:Scrolling.Item="{Binding Item.FileName}">
                   <StackPanel Spacing="10">
                     <ContentControl Classes="warning" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Problem}" /></ContentControl>
                     <TextBlock Classes="wrap" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

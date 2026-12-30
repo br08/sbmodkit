@@ -116,6 +116,28 @@ internal sealed class Screen : IDisposable
     /// <summary>O nome da letra, sem o peso, que algumas põem junto.</summary>
     public static string FontOf(GlyphTypeface typeface) => typeface.TypographicFamilyName is { Length: > 0 } name ? name : typeface.FamilyName;
 
+    /// <summary>Onde o controle fica na janela.</summary>
+    public Rect AreaOf(Control control) => new(control.TranslatePoint(default, Window) ?? throw new InvalidOperationException("O controle não está na janela."), control.Bounds.Size);
+
+    /// <summary>Cada controle cabe inteiro na janela, e nenhum fica em cima de outro.</summary>
+    public void AssertApart(params Control[] controls)
+    {
+        Pump();
+        var areas = controls.Select(c => (Name: $"{c.GetType().Name} {(c is TextBlock text ? text.Text : c is ContentControl { Content: string content } ? content : c.Name)}", Area: AreaOf(c))).ToList();
+        var room = new Rect(Window.ClientSize);
+        var wrong = areas.Where(a => !room.Contains(a.Area)).Select(a => $"{a.Name} sai da janela: {a.Area}")
+            .Concat(areas.SelectMany((a, i) => areas.Skip(i + 1).Where(b => a.Area.Intersects(b.Area)).Select(b => $"{a.Name}, em {a.Area}, fica em cima de {b.Name}, em {b.Area}"))).ToList();
+        Assert.True(wrong.Count == 0, $"Com {Window.Width} px de largura:\n{string.Join('\n', wrong)}");
+    }
+
+    /// <summary>O nome aberto quebra em linhas no espaço que há, e o lápis fica logo depois da linha mais comprida dele, contando o espaço em que ela quebrou.</summary>
+    public void AssertPencilBeside(TextBlock name, Control pencil)
+    {
+        var (text, icon) = (AreaOf(name), AreaOf(pencil));
+        Assert.InRange(icon.X - (text.X + name.TextLayout.WidthIncludingTrailingWhitespace), 0, 12);
+        Assert.InRange(icon.Center.Y, text.Y, text.Bottom);
+    }
+
     public Button Button(string text) => Find<Button>(b => b.Content is string content && content == text);
 
     /// <summary>Clica no meio do controle, como o mouse faria: se algo estiver por cima, é esse algo que recebe o clique.</summary>

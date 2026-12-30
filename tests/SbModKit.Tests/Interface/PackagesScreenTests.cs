@@ -4,9 +4,12 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
+using SbModKit.Tests.Support;
 using SbModKit.Workspace;
 
 namespace SbModKit.Tests.Interface;
@@ -183,6 +186,13 @@ public sealed class PackagesScreenTests : IDisposable
         Assert.Equal(["Abrir a pasta", "Instalar…"], ButtonsOf("Novo_P"));
         Assert.Equal(["Abrir a pasta"], ButtonsOf("Copiado_P"));
         Assert.Empty(Screen.All<TextBlock>(t => t.Text == "Instalações"));
+        // O mesmo, como sai na lista: o nome, o que ele é e a situação.
+        Assert.Equal(
+        [
+            $"Traje de Noite | Mod baixado · {Text(Day(22))} | Instalado", $"C_edited_P | Só o registro · {Text(Day(21))} | Desligado", $"{Merged} | Junção de 2 mods · {Text(Day(20))} | Instalado",
+            $"Sumiu_P | Só o registro · {Text(Day(19))} | Não está mais no jogo", $"Novo_P | Junção de 2 mods · {Text(Created)} | Não instalado", $"Copiado_P | Junção de 2 mods · {Text(Created)} | Instalado",
+        ], Screen.All<ListBoxItem>(i => i.DataContext is PackageItem).Select(i => string.Join(" | ", TextsIn(i))));
+        foreach (var title in new[] { "Pacotes e instalações", "o mais recente primeiro" }) Screen.Find<TextBlock>(t => t.Text == title);
 
         Screen.Click(Card(Merged));
         Screen.Click(Screen.All<Button>(b => b.Content is "Desfazer…" && b.DataContext is PackageItem { Name: Merged }).Single());
@@ -207,7 +217,8 @@ public sealed class PackagesScreenTests : IDisposable
 
         var package = Assert.Single(Packages.Packages);
         Assert.EndsWith($" · instalado em {Text(Day(20))}", package.Dates);
-        Assert.Equal($"Antes, instalado em {Text(Day(18))} · tirou A_P, B_P", Assert.Single(package.Older).Text);
+        Assert.Equal([$"Antes, instalado em {Text(Day(18))} · tirou A_P, B_P | Desfazer…"], Rows<InstallationItem>());
+        Screen.Find<TextBlock>(t => t.Text == "Instalações anteriores");
         Assert.Equal(["Abrir a pasta", "Desfazer…"], ButtonsOf(Merged));
 
         Screen.Click(Screen.All<Button>(b => b.Content is "Desfazer…" && b.DataContext is InstallationItem).Single());
@@ -225,11 +236,15 @@ public sealed class PackagesScreenTests : IDisposable
     {
         var dress = Samples.Mod("Traje de Noite/Traje_P", Samples.Skills);
         _kit.Mods.Add(dress);
+        // Os que ela tirou continuam desligados.
+        _kit.Mods.AddRange(disabled.Select(id => Samples.Mod(id, Samples.Skills) with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder }));
         _kit.Installations.Add(("/r/1", Record("Traje de Noite", dress) with { StartedAt = Day(1), Archive = "/baixados/Traje de Noite.zip", Disabled = disabled }));
         await OpenAsync();
         ShowPackages();
 
         Assert.Equal($"instalado em {Text(Day(1))}{expected}", Assert.Single(Packages.Packages).Dates);
+        Screen.Find<TextBlock>(t => t.Text == $"instalado em {Text(Day(1))}{expected}");
+        Assert.Equal(["Traje_P | sai do jogo", .. disabled.Select(id => id == "D_P" ? "D_P | volta ao jogo" : "Traje_P | a outra versão volta ao jogo")], Rows<UndoneMod>());
     }
 
     [AvaloniaFact]
@@ -264,7 +279,7 @@ public sealed class PackagesScreenTests : IDisposable
     public async Task Um_pacote_ja_refeito_nao_pede_atencao(bool isRebuilt)
     {
         var old = new GameBuild(new string('b', 64), new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero));
-        var installed = Samples.Manifest(Merged, PackageKind.Merge, old, "A_P", "B_P");
+        var installed = Samples.Manifest(Merged, PackageKind.Merge, old, "A_P", "B_P") with { Assets = [new ManifestAsset(Samples.Skills, AssetOrigin.Patched, ["A_P", "B_P"], 2)] };
         // Feita depois da instalada: para a versão nova do jogo ou ainda para a antiga.
         var ready = installed with { CreatedAt = Day(1), Game = isRebuilt ? Samples.Build : old, Outputs = [new FileRecord(Merged + ".utoc", 10, "outro")] };
         _kit.Mods.Add(Samples.Mod(Merged, Samples.Skills));
@@ -279,6 +294,8 @@ public sealed class PackagesScreenTests : IDisposable
         Assert.Equal("Instalado, e há uma versão mais nova para instalar", Assert.Single(Packages.Packages).State);
         Assert.Equal(isRebuilt ? [] : ["Feito para a versão do jogo de 01/06/2025. Refaça-o para a atual."], Screen.All<TextBlock>(t => t.DataContext is PackageItem && t.Classes.Contains("warn")).Select(t => t.Text));
         Assert.Equal(["Abrir a pasta", isRebuilt ? "Instalar…" : "Refazer"], ButtonsOf(Merged));
+        Assert.EndsWith(isRebuilt ? " | Instalado | há versão mais nova" : " | Instalado | para outra versão do jogo | há versão mais nova", string.Join(" | ", TextsIn(Screen.Find<ListBoxItem>(i => i.DataContext is PackageItem))));
+        Assert.Equal(["2 | mudanças numa tabela", isRebuilt ? "12/09/2025 | versão do jogo, a atual" : "01/06/2025 | versão do jogo, uma anterior"], Rows<PackageFigure>());
         Screen.AssertNoBindingErrors();
     }
 
@@ -307,10 +324,14 @@ public sealed class PackagesScreenTests : IDisposable
 
         // O que mudou por último já vem escolhido.
         Assert.Equal((Merged, Packages.Packages[0]), (Packages.Selected?.Name, Packages.Selected));
-        Assert.Equal([("1234", "mudanças em 2 tabelas"), ("1", "arquivo copiado inteiro de um mod"), ("3", "mudanças suspeitas ignoradas"), ("12/09/2025", "versão do jogo, a atual")], Tiles());
-        Assert.Equal([("Combate", "A_P", "desligado"), ("B_P", null, "não está mais no jogo")], Sources());
-        Assert.Equal([(Merged, "sai do jogo"), ("Combate", "volta ao jogo"), ("B_P", "não está mais lá para voltar")], Undo());
-        Assert.Equal("O pacote continua na pasta dos pacotes, e dá para instalá-lo de novo.", Packages.Selected!.UndoNote);
+        Assert.Equal(["1234 | mudanças em 2 tabelas", "1 | arquivo copiado inteiro de um mod", "3 | mudanças suspeitas ignoradas", "12/09/2025 | versão do jogo, a atual"], Rows<PackageFigure>());
+        Assert.Equal(["Combate | A_P | desligado", "B_P | não está mais no jogo"], Rows<MergedMod>());
+        Assert.Equal([$"{Merged} | sai do jogo", "Combate | volta ao jogo", "B_P | não está mais lá para voltar"], Rows<UndoneMod>());
+        Assert.Equal(["Junção de", "Se você desfizer a instalação"], Titles());
+        Assert.Equal("O pacote continua na pasta dos pacotes, e dá para instalá-lo de novo.", UndoNote());
+        // Embaixo, a situação dele e o que protege o usuário.
+        Screen.Find<TextBlock>(t => t.DataContext is PackageItem && t.Text == "Instalado");
+        Screen.Find<TextBlock>(t => t.Text == "Nada muda no jogo antes de você ver cada arquivo e confirmar.");
 
         // Numa janela estreita, o que desfazer faria passa para baixo, e o botão continua à vista.
         (Screen.Window.Width, Screen.Window.Height) = (960, 600);
@@ -326,8 +347,9 @@ public sealed class PackagesScreenTests : IDisposable
         // Um pacote que não está no jogo não tem o que desfazer, e o de cima deixa o lugar para ele.
         Screen.Click(Card("Novo_P"));
         Assert.Equal("Novo_P", Packages.Selected?.Name);
-        Assert.Empty(Undo());
-        Assert.Equal(["A_P", "B_P"], Sources().Select(s => s.File ?? s.Name));
+        Assert.Empty(Rows<UndoneMod>());
+        Assert.Equal(["Junção de"], Titles());
+        Assert.Equal(["Combate | A_P | desligado", "B_P | não está mais no jogo"], Rows<MergedMod>());
         Assert.Equal(["Abrir a pasta", "Instalar…"], ButtonsOf("Novo_P"));
 
         // Lida de novo, a tela continua no mesmo pacote.
@@ -342,11 +364,6 @@ public sealed class PackagesScreenTests : IDisposable
 
         double TopOf<T>() => Screen.All<Border>(b => b.DataContext is T).Min(b => b.TranslatePoint(default, Screen.Window)!.Value.Y);
 
-        IEnumerable<(string, string)> Tiles() => Screen.All<TextBlock>(t => t.DataContext is PackageFigure figure && t.Text == figure.Number).Select(t => (PackageFigure)t.DataContext!).Select(f => (f.Number, f.Text));
-
-        IEnumerable<(string Name, string? File, string State)> Sources() => Screen.All<TextBlock>(t => t.DataContext is MergedMod mod && t.Text == mod.State).Select(t => (MergedMod)t.DataContext!).Select(m => (m.Name, m.FileName, m.State));
-
-        IEnumerable<(string, string)> Undo() => Screen.All<TextBlock>(t => t.DataContext is UndoneMod mod && t.Text == mod.Text).Select(t => (UndoneMod)t.DataContext!).Select(m => (m.Name, m.Text));
     }
 
     /// <summary>Desfazer a instalação de um pacote reinstalado, desligado ou apagado não faz o mesmo que a de um que está no jogo.</summary>
@@ -366,12 +383,67 @@ public sealed class PackagesScreenTests : IDisposable
         await OpenAsync();
         ShowPackages();
 
-        var item = Packages.Selected!;
-        (string, string)[] others = [("D_P", "volta ao jogo"), ("E_P", "já está no jogo"), ("F_P", "não está mais lá para voltar")];
-        Assert.Equal(state == "desligado" ? [] : package is null ? others : [(Merged, package), .. others], item.Undone.Select(m => (m.Name, m.Text)));
-        Assert.Equal(note, item.UndoNote);
+        string[] others = ["D_P | volta ao jogo", "E_P | já está no jogo", "F_P | não está mais lá para voltar"];
+        Assert.Equal(state == "desligado" ? [] : package is null ? others : [$"{Merged} | {package}", .. others], Rows<UndoneMod>());
+        Assert.Equal(["Se você desfizer a instalação"], Titles());
+        Assert.Equal(note, UndoNote());
         // O botão continua lá: é a confirmação que diz o que dá para fazer.
         Assert.Equal(["Desfazer…"], ButtonsOf(Merged));
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>
+    /// Num download com vários mods, cada um é visto à parte. Com um deles desligado, o plano recusa desfazer a instalação, e a tela diz
+    /// qual é preciso ligar antes. O instalador é o de verdade: o que a tela promete é o que o plano faz.
+    /// </summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData("", "", new[] { "Azul_P | ligado", "Rosa_P | ligado" }, new[] { "Azul_P | sai do jogo", "Rosa_P | sai do jogo" }, null)]
+    [InlineData("Rosa_P", "", new[] { "Azul_P | ligado", "Rosa_P | não está mais no jogo" }, new[] { "Azul_P | sai do jogo" }, null)]
+    [InlineData("", "Rosa_P", new[] { "Azul_P | ligado", "Rosa_P | desligado" }, new string[0], "O Rosa_P está desligado. Para desfazer a instalação, ligue-o antes.")]
+    [InlineData("Azul_P", "Rosa_P", new[] { "Azul_P | não está mais no jogo", "Rosa_P | desligado" }, new string[0], "O Rosa_P está desligado. Para desfazer a instalação, ligue-o antes.")]
+    [InlineData("", "Azul_P Rosa_P", new[] { "Azul_P | desligado", "Rosa_P | desligado" }, new string[0], "Azul_P e Rosa_P estão desligados. Para desfazer a instalação, ligue-os antes.")]
+    public async Task Desfazer_um_download_de_varios_mods_olha_um_por_um(string deleted, string off, string[] sources, string[] undone, string? note)
+    {
+        var none = TestContext.Current.CancellationToken;
+        using var kit = new DiskKit();
+        var download = kit.AddDownload("Cabelos-12-1-0-1755820800.zip", 5, [("Azul/Azul_P", "azul"), ("Rosa/Rosa_P", "rosa")]);
+        await kit.InstallAsync((await kit.PlanDownloadAsync(download.File, ["Azul/Azul_P", "Rosa/Rosa_P"], [], DisableMethod.Move, none)).Plan);
+        foreach (var file in Directory.GetFiles(kit.Game.Mods, "*", SearchOption.AllDirectories).Where(f => Path.GetFileNameWithoutExtension(f) == deleted)) System.IO.File.Delete(file);
+        foreach (var name in off.Split(' ', StringSplitOptions.RemoveEmptyEntries)) await kit.SwitchAsync(await kit.PlanToggleAsync(DiskMods.Scan(kit.Game).Single(m => m.Name == name), false, none));
+        await OpenAsync(kit);
+        ShowPackages();
+        Screen.Save($"86-download-de-dois-mods{(deleted == "" ? "" : "-apagado-" + deleted)}{(off == "" ? "" : "-desligado-" + off.Replace(' ', '-'))}");
+
+        Assert.Equal(sources, Rows<MergedMod>());
+        Assert.Equal(undone, Rows<UndoneMod>());
+        Assert.Equal(["O que veio nele", "Se você desfizer a instalação"], Titles());
+        Assert.Equal(note, UndoNote());
+
+        var record = Assert.Single(await kit.FindInstallationsAsync(none)).Path;
+        if (note is null) Assert.Equal(undone, (await kit.PlanRollbackAsync(record, false, null, none)).Steps.Where(s => s.Kind == StepKind.Delete).Select(s => $"{Path.GetFileName(s.Mod)} | sai do jogo").Distinct().Order());
+        else await Assert.ThrowsAsync<InstallException>(() => kit.PlanRollbackAsync(record, false, null, none));
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>O nome quebra em linhas no espaço que há: ele não passa por cima do botão ao lado, e o lápis continua junto dele.</summary>
+    [AvaloniaTheory]
+    [InlineData("Traje_de_Noite_com_Asas_e_Sem_Jaqueta_nem_Luvas_P")]
+    [InlineData("Traje de Noite com Asas, sem Jaqueta e em Alta Resolução, para a Eve e para a Kaya")]
+    public async Task Um_nome_comprido_nao_passa_por_cima_do_botao(string name)
+    {
+        _kit.Given[Merged] = name;
+        _kit.Packages.Add(Package(Merged, isInstalled: true));
+        await OpenAsync();
+        ShowPackages();
+        foreach (var width in new[] { 1280, 960 })
+        {
+            Screen.Window.Width = width;
+            Screen.Save($"87-pacote-com-nome-{(name.Contains(' ') ? "comprido" : "de-arquivo")}-{width}");
+            var title = Screen.Find<SelectableTextBlock>(t => t.Text == name && t.Classes.Contains("title"));
+            var pencil = Screen.Find<Button>(b => b.Classes.Contains("icon") && b.DataContext is RenameViewModel);
+            Screen.AssertApart(title, pencil, Screen.Find<Button>(b => b.Content is "Abrir a pasta" && b.DataContext is PackageItem));
+            Screen.AssertPencilBeside(title, pencil);
+        }
         Screen.AssertNoBindingErrors();
     }
 
@@ -409,6 +481,17 @@ public sealed class PackagesScreenTests : IDisposable
         return Screen.All<Button>(b => b.DataContext is PackageItem item && item.Name == name).Select(b => b.Content as string);
     }
 
+    /// <summary>O que está escrito em cada linha do pacote escolhido que mostra um destes dados, como sai na tela.</summary>
+    private IEnumerable<string> Rows<T>() => Screen.All<Border>(b => b.DataContext is T && b.FindAncestorOfType<Border>()?.DataContext is not T).Select(b => string.Join(" | ", TextsIn(b)));
+
+    /// <summary>Os títulos das partes do pacote escolhido.</summary>
+    private IEnumerable<string?> Titles() => Screen.All<SectionTitle>(t => t.DataContext is PackageItem).SelectMany(TextsIn);
+
+    /// <summary>A frase embaixo do que desfazer faria; nula se não há uma.</summary>
+    private string? UndoNote() => Screen.All<StackPanel>(p => p.Name == "Undo").SelectMany(p => p.Children.OfType<TextBlock>()).SingleOrDefault(t => t.IsEffectivelyVisible)?.Text;
+
+    private static IEnumerable<string?> TextsIn(Visual part) => part.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text);
+
     private static DateTimeOffset Created => Package(Merged, isInstalled: false).Manifest.CreatedAt;
 
     /// <summary>Um dia depois de os pacotes serem feitos.</summary>
@@ -439,9 +522,9 @@ public sealed class PackagesScreenTests : IDisposable
         Steps = [.. mod.Files.Select(f => new InstallStep(StepKind.Copy, mod.Id, "/cache/" + Path.GetFileName(f), f))],
     };
 
-    private async Task OpenAsync()
+    private async Task OpenAsync(FakeKit? kit = null)
     {
-        _shell = new ShellViewModel(new FakePlatform(_ => _kit));
+        _shell = new ShellViewModel(new FakePlatform(_ => kit ?? _kit));
         _screen = new Screen(_shell);
         await _shell.StartAsync();
         Screen.Pump();

@@ -5,7 +5,9 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
 using SbModKit.Install;
 using SbModKit.Tests.Support;
 
@@ -211,8 +213,9 @@ public sealed class ProfilesScreenTests : IDisposable
         await Page.ReloadCommand.ExecuteAsync(null);
 
         Assert.Contains("Faltam 2 mods: Azul_P, Dano_P.", Texts());
-        var updated = Page.Selected!.Changes[^1];
-        Assert.Equal(("1 atualizado", "Traje_P", "Desde que o perfil foi guardado. Vale a versão de agora."), (updated.Title, Assert.Single(updated.Names), updated.Note));
+        Assert.Equal(["1 entra | Traje_P", "1 sai | Outro_P", "1 atualizado | Traje_P | Desde que o perfil foi guardado. Vale a versão de agora."], Columns());
+        // Na lista, só quantos faltam.
+        Assert.Contains("faltam 2 mods", Texts());
         Screen.Save("25-perfil-com-diferencas");
         await ClickAsync("Trocar…");
         Assert.Contains("Faltam 2 mods do perfil Antigo", Texts());
@@ -404,23 +407,25 @@ public sealed class ProfilesScreenTests : IDisposable
         await Page.ReloadCommand.ExecuteAsync(null);
         await SaveAsync("Agora");
         Screen.Save("31-perfil-escolhido");
+        Assert.Contains("Perfis guardados", Texts());
 
         // Continua no que já estava escolhido, e não vai para o que acabou de ser guardado.
         Assert.Equal("Trajes", Page.Selected?.Name);
-        Assert.Equal(("3", "11", "mods ligados depois da troca"), (Page.Selected!.Before, Page.Selected.After, Page.Selected.AfterText));
+        Assert.Equal(["3", "11", "mods ligados depois da troca"], Totals());
         Assert.Equal(
         [
-            ("9 entram", "T1_P T2_P T3_P T4_P T5_P T6_P T7_P", "e mais 2"),
-            ("1 sai", "Sai_P", null),
-            ("1 muda de lugar", "Muda_P", null),
-            ("1 atualizado", "Fica_P", null),
-        ], Page.Selected.Changes.Select(c => (c.Title, string.Join(' ', c.Names), c.More)));
-        Assert.All(["Trocar para ele: 9 entram, 1 sai, 1 muda de lugar.", "9 entram, 1 sai, 1 muda de lugar", "O conjunto de agora está guardado em Agora, e dá para voltar a ele quando quiser.", "Sai_P", "e mais 2", "Em uso"], t => Assert.Contains(t, Texts()));
+            "9 entram | T1_P | T2_P | T3_P | T4_P | T5_P | T6_P | T7_P | e mais 2",
+            "1 sai | Sai_P",
+            "1 muda de lugar | Muda_P",
+            "1 atualizado | Fica_P | Desde que o perfil foi guardado. Vale a versão de agora.",
+        ], Columns());
+        Assert.All(["Trocar para ele: 9 entram, 1 sai, 1 muda de lugar.", "9 entram, 1 sai, 1 muda de lugar", "O conjunto de agora está guardado em Agora, e dá para voltar a ele quando quiser.", "Em uso"], t => Assert.Contains(t, Texts()));
 
         // O que está em uso não tem o que trocar.
         Choose("Agora");
-        Assert.Equal((null, "3", "mods ligados agora, os deste perfil"), (Page.Selected!.Before, Page.Selected.After, Page.Selected.AfterText));
-        Assert.Empty(Page.Selected.Changes);
+        Assert.Equal(["3", "mods ligados agora, os deste perfil"], Totals());
+        Assert.Empty(Columns());
+        Assert.Contains("É o conjunto que está ligado agora.", Texts());
         Assert.Empty(Screen.All<Button>(b => b.Content is "Trocar…"));
         await Page.ReloadCommand.ExecuteAsync(null);
         Assert.Equal("Agora", Page.Selected?.Name);
@@ -438,6 +443,46 @@ public sealed class ProfilesScreenTests : IDisposable
         var button = Screen.Button("Trocar…");
         Assert.InRange(button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), Screen.Window)!.Value.Y, 0, 600);
         Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Um perfil que não dá para usar diz por quê, e não promete uma troca.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Um_perfil_que_nao_da_para_usar_diz_por_que()
+    {
+        Add("Traje_P", "t");
+        await OpenAsync();
+        await SaveAsync("Estragado");
+        var file = Path.Combine(Path.GetDirectoryName(_kit.Game.Root)!, "perfis", "Estragado.json");
+        var saved = File.ReadAllText(file);
+        File.WriteAllText(file, saved.Replace("\"Traje_P.", "\"../Traje_P.", StringComparison.Ordinal));
+        Assert.NotEqual(saved, File.ReadAllText(file));
+        await Page.ReloadCommand.ExecuteAsync(null);
+        Screen.Save("34-perfil-que-nao-da-para-usar");
+
+        Assert.Equal(["1", "mod ligado neste perfil"], Totals());
+        Assert.Empty(Columns());
+        Assert.Contains("não dá para usar agora", Texts());
+        Assert.Contains("Não dá para trocar para ele agora.", Texts());
+        Assert.Contains(Texts(), t => t?.StartsWith("O perfil Estragado aponta para fora de ~mods: ../Traje_P.", StringComparison.Ordinal) == true);
+        Assert.Empty(Screen.All<Button>(b => b.Content is "Trocar…" or "Procurar o que falta…"));
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>O nome quebra em linhas no espaço que há, e não passa por cima dos botões ao lado.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Um_nome_comprido_nao_passa_por_cima_dos_botoes()
+    {
+        // Perto do limite de 80 caracteres.
+        const string Long = "Traje de Noite com Asas, sem Jaqueta e em Alta Resolução, para a Eve e a Kaya";
+        Add("A_P", "a");
+        await OpenAsync();
+        await SaveAsync(Long);
+        foreach (var width in new[] { 1280, 960 })
+        {
+            Screen.Window.Width = width;
+            Screen.Save($"33-perfil-com-nome-comprido-{width}");
+            Screen.AssertApart(Screen.Find<SelectableTextBlock>(t => t.Text == Long && t.Classes.Contains("title")), Screen.Button("Mudar o nome"), Screen.Button("Apagar"));
+        }
     }
 
     [AvaloniaFact(Timeout = 60000)]
@@ -522,6 +567,13 @@ public sealed class ProfilesScreenTests : IDisposable
         while (_shell.IsBusy);
         Screen.Pump();
     }
+
+    /// <summary>O que está escrito em cada coluna do que a troca faria: o título, os nomes e a nota, como saem na tela.</summary>
+    private IEnumerable<string> Columns() => Screen.All<StackPanel>(p => p.DataContext is ProfileChanges && p.Children.OfType<SectionTitle>().Any())
+        .Select(p => string.Join(" | ", p.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text)));
+
+    /// <summary>Quantos mods estão ligados e quantos ficariam, com a frase ao lado.</summary>
+    private IEnumerable<string?> Totals() => ((Grid)Screen.Find<TextBlock>(t => t.DataContext is ProfileItem && t.Classes.Contains("count")).Parent!).Children.OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text);
 
     private List<string> Texts()
     {

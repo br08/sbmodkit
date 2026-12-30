@@ -83,7 +83,13 @@ public class SharedScreenTests
         Assert.DoesNotContain(shared.Groups, g => g.CanTurnOff);
         var visible = screen.All<Button>(b => b.Content is "Juntar estes mods").Where(b => b.IsEffectivelyVisible).ToList();
         Assert.Same(tables, Assert.Single(visible).DataContext);
+        screen.Find<TextBlock>(t => t.DataContext == tables && t.Text == "Dá para juntar");
         screen.Save("2-arquivos-em-comum-logicmods");
+
+        shared.Selected = same;
+        screen.Pump();
+        screen.Find<TextBlock>(t => t.DataContext == same && t.Text == "O conteúdo é o mesmo");
+        Assert.Equal(["Vale hoje | Herald_of_Goddess_P", "ModActor | idêntico", "ModSound | idêntico", "ModUI | idêntico", "QuickSprintAnywhere (LogicMods) | não vale"], Drawing(screen));
         screen.AssertNoBindingErrors();
     }
 
@@ -149,16 +155,14 @@ public class SharedScreenTests
         // Já aberto no primeiro conjunto, sem precisar escolher.
         var group = Assert.Single(shared.Groups);
         Assert.Same(group, shared.Selected);
-        Assert.Equal(["HideRibbon_P", "Ribbon_Inst", "Ribbon_Small_Inst", "HideSkirt_P", "Materials_P"], group.Diagram.Nodes.Select(n => n.Title));
-        Assert.Equal([null, "cada um tem a sua", "idêntico", "não vale", "não vale"], group.Diagram.Nodes.Select(n => n.Note));
+        Assert.Equal(["Vale hoje | HideRibbon_P", "Ribbon_Inst | cada um tem a sua", "Ribbon_Small_Inst | idêntico", "HideSkirt_P | não vale", "Materials_P | não vale"], Drawing(screen));
+        screen.Find<TextBlock>(t => t.DataContext == group && t.Text == "Só um deles aparece no jogo");
 
         // De cima para baixo: o que vale hoje, os arquivos e os que não valem.
         var (top, files, bottom) = (HexOf("HideRibbon_P"), new[] { HexOf("Ribbon_Inst"), HexOf("Ribbon_Small_Inst") }, new[] { HexOf("HideSkirt_P"), HexOf("Materials_P") });
         Assert.True(files.All(f => f.Top > top.Bottom && bottom.All(b => b.Top > f.Bottom)), $"{top}, {string.Join(", ", files)}, {string.Join(", ", bottom)}");
         Assert.Equal(files[0].Top, files[1].Top, 1.0);
         Assert.Equal(bottom[0].Top, bottom[1].Top, 1.0);
-        screen.Find<TextBlock>(t => t.Text == "Vale hoje");
-        Assert.Equal(2, screen.All<TextBlock>(t => t.Text == "não vale").Count());
 
         screen.Save("2c-arquivos-em-comum-desenho");
         // Só as linhas do que vale são cheias, e chegam aos dois arquivos.
@@ -171,9 +175,10 @@ public class SharedScreenTests
         }
 
         // O que acontece ao desligar o que vale.
-        Assert.Equal("HideSkirt_P", group.Next?.Title);
-        screen.Find<TextBlock>(t => t.Text == "passa a valer nos 2 arquivos");
+        Assert.Equal("HideSkirt_P | passa a valer nos 2 arquivos", TextsIn(screen.Find<Border>(b => b.DataContext is DiagramNode node && node == group.Next && b.Classes.Contains("card"))));
         screen.Find<TextBlock>(t => t.Text == "Desligar o HideRibbon_P…");
+        screen.Find<TextBlock>(t => t.Text == "Nada é apagado: dá para ligá-lo de novo em Mods.");
+        screen.Find<TextBlock>(t => t.Text == "Mods com arquivos em comum");
         screen.Save("2c-arquivos-em-comum-desenho");
         screen.Window.Width = 960;
         screen.Window.Height = 600;
@@ -211,6 +216,21 @@ public class SharedScreenTests
         screen.AssertNoBindingErrors();
     }
 
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Sem_o_conteudo_para_comparar_o_desenho_diz_isso()
+    {
+        string[] ids = ["Voz/A_P", "Voz/B_P"];
+        var kit = new FakeKit();
+        kit.Mods.AddRange(ids.Select(id => Blueprints(Samples.Mod(id), ["/Game/Sound/Voz"])));
+        kit.Shared = new ConflictReport([.. kit.Mods], [new SharedAsset("/Game/Sound/Voz", ids, ContentComparer.OutcomeOf("/Game/Sound/Voz", inGame: true, [(ids[0], "a"), (ids[1], null)]))]);
+        var (screen, _) = await OpenAsync(kit);
+        using var window = screen;
+
+        Assert.Equal(["Vale hoje | A_P", "Voz | não deu para comparar", "B_P | não vale"], Drawing(screen));
+        screen.Find<TextBlock>(t => t.Text == "não deu para comparar o conteúdo");
+        screen.AssertNoBindingErrors();
+    }
+
     /// <summary>Sem saber qual vale, nenhum fica no alto, e nenhuma linha é cheia.</summary>
     [AvaloniaFact(Timeout = 60000)]
     public async Task Sem_saber_quem_vale_o_desenho_nao_escolhe_um()
@@ -223,10 +243,11 @@ public class SharedScreenTests
         using var _ = screen;
 
         var group = shared.Selected!;
-        Assert.Equal([("Y", 1, "cada um tem a sua"), ("イ_P", 2, "não dá para saber"), ("ヴ_P", 2, "não dá para saber")], group.Diagram.Nodes.Select(n => (n.Title, n.Row, n.Note)));
+        Assert.Equal(["Y | cada um tem a sua", "イ_P | não dá para saber", "ヴ_P | não dá para saber"], Drawing(screen));
+        Assert.Equal([1, 2, 2], group.Diagram.Nodes.Select(n => n.Row));
         Assert.DoesNotContain(group.Diagram.Links, l => l.IsStrong);
         Assert.Null(group.Next);
-        Assert.Empty(screen.All<TextBlock>(t => t.Text is "Vale hoje" or "não vale"));
+        Assert.Empty(screen.All<TextBlock>(t => t.Text is "Vale hoje" or "não vale" or "Se você desligar este mod"));
         screen.AssertNoBindingErrors();
     }
 
@@ -246,13 +267,18 @@ public class SharedScreenTests
         var (screen, shared) = await OpenAsync(kit);
         using var _ = screen;
 
-        Assert.Equal(["Dá para juntar", "Eve-All-in-One-Mod_P", "YoRHa", "Leotard_P", "Ribbon_P", "Outros conjuntos", "YoRHa (Leotard_P)"], shared.Rows.Select(r => r is SharedGroup g ? g.Name : ((SharedHeading)r).Text));
-        Assert.True(shared.Selected!.CanMerge);
+        var list = screen.Find<ListBox>(l => l.DataContext == shared);
+        Assert.Equal(
+            [
+                "Dá para juntar", "Eve-All-in-One-Mod_P | × Modified Execution Damage_P | 1", "YoRHa", "Leotard_P | × Ribbon_P | 1", "Ribbon_P | × Skirt_P | 1", "Outros conjuntos",
+                "YoRHa (Leotard_P) | × Dress (Dress_P) | 1",
+            ],
+            shared.Rows.Select(r => TextsIn(list.ContainerFromItem(r)!)));
+        screen.Button("Juntar estes mods");
 
         // Um título não se escolhe, e as setas passam por cima dele.
-        var list = screen.Find<ListBox>(l => l.DataContext == shared);
         Assert.All(shared.Rows, r => Assert.Equal(r is SharedGroup, list.ContainerFromItem(r)!.IsEnabled));
-        list.ContainerFromItem(shared.Selected)!.Focus();
+        list.ContainerFromItem(shared.Selected!)!.Focus();
         screen.Window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
         screen.Pump();
         Assert.Equal("Leotard_P", shared.Selected!.Name);
@@ -267,6 +293,11 @@ public class SharedScreenTests
 
         SharedAsset Asset(string path, params string[] mods) => new(path, mods, ContentComparer.OutcomeOf(path, inGame: true, [.. mods.Select(m => (m, m))]));
     }
+
+    /// <summary>O que está escrito em cada peça do desenho, na ordem dele.</summary>
+    private static IEnumerable<string> Drawing(Screen screen) => screen.All<ContentPresenter>(p => p.DataContext is DiagramNode && p.GetVisualParent() is DiagramPanel).Select(TextsIn);
+
+    private static string TextsIn(Visual visual) => string.Join(" | ", visual.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text));
 
     private static async Task<(Screen Screen, SharedViewModel Shared)> OpenAsync(FakeKit kit)
     {

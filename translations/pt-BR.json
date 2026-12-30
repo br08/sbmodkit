@@ -1814,6 +1814,7 @@
     "Edited version of": "Versão editada de",
     "Merge of": "Junção de",
     "It's off. To undo the installation, turn it on first.": "Está desligado. Para desfazer a instalação, ligue-o antes.",
+    "{1} are off. To undo the installation, turn them on first.": { "one": "O {1} está desligado. Para desfazer a instalação, ligue-o antes.", "other": "{1} estão desligados. Para desfazer a instalação, ligue-os antes." },
     "The previous version only comes back if there's still a copy of it.": "A versão anterior só volta se ainda há uma cópia dela.",
     "The package stays in the packages folder and can be installed again.": "O pacote continua na pasta dos pacotes, e dá para instalá-lo de novo.",
     "changes in a table": { "one": "mudança numa tabela", "other": "mudanças numa tabela" },

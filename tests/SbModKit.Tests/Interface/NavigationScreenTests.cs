@@ -399,6 +399,7 @@ public sealed class NavigationScreenTests : AllScreens
         var groups = Mods.Detail!.Groups;
         Assert.Empty(Shown());
         Screen.Find<TextBlock>(t => t.Text == "Escolha um grupo para ver o que ele faz.");
+        Screen.Find<TextBlock>(t => t.Text == "O que ele muda");
 
         // Um segundo clique no mesmo não o fecha: não haveria o que pôr no lugar.
         foreach (var (group, clicks) in new[] { (groups[1], 1), (groups[0], 2) })
@@ -425,6 +426,71 @@ public sealed class NavigationScreenTests : AllScreens
         ToggleButton HeaderOf(GroupViewModel group) => Screen.Find<ToggleButton>(b => b.DataContext == group && AutomationProperties.GetName(b) == group.Title);
     }
 
+    /// <summary>Nas telas com o escolhido ao lado da lista, outro item abre do começo. O de Mods está em <see cref="Outro_mod_abre_no_comeco_e_F2_mostra_o_campo_do_nome"/>.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Outro_item_da_lista_abre_no_comeco()
+    {
+        await FillAsync();
+        await OpenAsync();
+        await CheckAsync(PageOf<DownloadsViewModel>(), p => p.Items, (p, item) => p.Selected = item);
+        await CheckAsync(PageOf<SharedViewModel>(), p => p.Groups, (p, item) => p.Selected = item);
+        await CheckAsync(PageOf<PackagesViewModel>(), p => p.Packages, (p, item) => p.Selected = item);
+        await CheckAsync(PageOf<ProfilesViewModel>(), p => p.Profiles, (p, item) => p.Selected = item);
+        Screen.AssertNoBindingErrors();
+
+        async Task CheckAsync<TPage, TItem>(TPage page, Func<TPage, IReadOnlyList<TItem>> items, Action<TPage, TItem> select)
+            where TPage : PageViewModel
+        {
+            await ShowAsync(page);
+            select(page, items(page)[0]);
+            Screen.Pump();
+            Shorten();
+            Scroll.ScrollToEnd();
+            Screen.Pump();
+            var end = Scroll.Offset.Y;
+            Assert.True(end > 20, $"Em {page.GetType().Name}, o item só rola {end} pontos.");
+
+            select(page, items(page)[1]);
+            Screen.Pump();
+            Assert.Equal((page, true, 0), (page, Scroll.Extent.Height > Scroll.Viewport.Height + 20, Scroll.Offset.Y));
+        }
+
+        // Baixa assim, a parte que rola não mostra inteiro nem o menor dos itens.
+        void Shorten()
+        {
+            Scroll.MaxHeight = 40;
+            Screen.Pump();
+        }
+    }
+
+    /// <summary>A mesma rolagem, ao lado da lista, serve para todos os grupos: outro grupo abre do começo.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Outro_grupo_abre_no_comeco()
+    {
+        await FillAsync();
+        await OpenAsync(height: 600);
+        Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
+        await Screen.WaitAsync();
+        var groups = Mods.Detail!.Groups;
+        foreach (var group in groups) group.ShowsChanges = true;
+        Open(groups[0]);
+        Side.ScrollToEnd();
+        Screen.Pump();
+        var end = Side.Offset.Y;
+        Assert.True(end > 20, $"O grupo só rola {end} pontos.");
+
+        // Clicado de novo, o mesmo grupo fica onde está.
+        Open(groups[0]);
+        Assert.Equal(end, Side.Offset.Y);
+
+        Open(groups[1]);
+        Assert.Same(groups[1], Side.DataContext);
+        Assert.Equal((true, 0), (Side.Extent.Height > Side.Viewport.Height + 20, Side.Offset.Y));
+        Screen.AssertNoBindingErrors();
+
+        void Open(GroupViewModel group) => Screen.Click(Screen.Find<ToggleButton>(b => b.DataContext == group && AutomationProperties.GetName(b) == group.Title));
+    }
+
     [AvaloniaFact(Timeout = 60000)]
     public async Task O_rodape_mostra_as_teclas_da_tela_e_cada_uma_e_um_botao()
     {
@@ -435,14 +501,26 @@ public sealed class NavigationScreenTests : AllScreens
         await Screen.WaitAsync();
         Assert.Equal(["F2 Mudar o nome", "F5 Ler de novo"], Keys());
 
-        foreach (var useMouse in new[] { false, true })
+        // F2 abre o nome do que está aberto: um mod, um pacote ou um perfil.
+        foreach (var (page, field, name) in new (PageViewModel, string, string)[] { (Mods, "Nome novo", "ALFA_P"), (PageOf<PackagesViewModel>(), "Nome novo", "OMEGA_P"), (PageOf<ProfilesViewModel>(), "Nome novo do perfil", "DOIS") })
         {
-            await UseAsync(PhysicalKey.F2, useMouse);
-            Assert.True(Mods.Detail!.Rename.IsOpen);
-            // O campo já está com o teclado, e Esc desiste.
-            Assert.Equal("ALFA_P", Assert.IsType<TextBox>(Screen.Window.FocusManager!.GetFocusedElement()).Text);
-            await PressAsync(PhysicalKey.Escape);
-            Assert.False(Mods.Detail.Rename.IsOpen);
+            await ShowAsync(page);
+            if (page is PackagesViewModel packages) packages.Selected = packages.Packages.Single(p => p.Name == name);
+            if (page is ProfilesViewModel profiles) profiles.Selected = profiles.Profiles.Single(p => p.Name == name);
+            Screen.Pump();
+            Assert.Equal(["F2 Mudar o nome", "F5 Ler de novo"], Keys());
+            foreach (var useMouse in new[] { false, true })
+            {
+                Assert.Empty(Fields());
+                await UseAsync(PhysicalKey.F2, useMouse);
+                // O campo já está com o teclado, e Esc desiste.
+                Assert.Same(Assert.Single(Fields()), Screen.Window.FocusManager!.GetFocusedElement());
+                Assert.Equal(name, Fields().Single().Text);
+                await PressAsync(PhysicalKey.Escape);
+            }
+            Assert.Empty(Fields());
+
+            IEnumerable<TextBox> Fields() => Screen.All<TextBox>(t => AutomationProperties.GetName(t) == field);
         }
         foreach (var page in Shell.Pages)
         {
@@ -611,6 +689,9 @@ public sealed class NavigationScreenTests : AllScreens
 
     /// <summary>A parte que rola do mod aberto.</summary>
     private ScrollViewer Scroll => Screen.Find<ScrollViewer>(s => s.Name == "Scroll");
+
+    /// <summary>A parte que rola do grupo aberto ao lado da lista.</summary>
+    private ScrollViewer Side => Screen.Find<ScrollViewer>(s => s.Name == "SideScroll");
 
     private Button Status => Screen.Find<Button>(b => b.Name == "Status");
 

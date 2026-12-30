@@ -42,6 +42,12 @@ public sealed partial class PackageItem : ObservableObject
     /// <summary>O que há dele na instalação do jogo, ligado ou não.</summary>
     private readonly IReadOnlyList<ModPackage> _found;
 
+    /// <summary>O que há de cada mod de um download; vazio num pacote, que é um mod só.</summary>
+    private readonly IReadOnlyList<InstalledMod> _parts;
+
+    /// <summary>Os mods da última instalação que estão desligados. Com um deles assim, o plano recusa desfazê-la, e nada dela sai do jogo.</summary>
+    private readonly IReadOnlyList<string> _off;
+
     /// <param name="ready">A cópia na pasta de saída; nula se não há.</param>
     /// <param name="installed">A cópia em <c>~mods</c>; nula se não há.</param>
     /// <param name="installations">As instalações dele que ainda podem ser desfeitas, da mais nova para a mais antiga.</param>
@@ -54,7 +60,9 @@ public sealed partial class PackageItem : ObservableObject
         _installed = installed;
         _installation = installations.FirstOrDefault();
         Older = [.. installations.Skip(1)];
+        _parts = IsDownload ? _installation!.Find(mods) : [];
         _found = [.. FindIn(mods)];
+        _off = IsInterrupted ? [] : IsDownload ? [.. _parts.Where(p => p.IsOff).Select(p => _kit.Names.Of(p.Id))] : !IsInGame && _found.Count > 0 ? [Name] : [];
         if (!IsDownload) Rename = new RenameViewModel(shell, File, Name, kit.Names.GivenTo(File));
         Sources = FindSources(mods);
         Figures = [.. CountFigures()];
@@ -62,7 +70,7 @@ public sealed partial class PackageItem : ObservableObject
     }
 
     /// <summary>O que o identifica ao ler a tela de novo.</summary>
-    internal string Key => IsDownload ? _installation!.RecordPath : File;
+    public string Key => IsDownload ? _installation!.RecordPath : File;
 
     /// <summary>A troca do nome; nula num download, que tem o do arquivo baixado.</summary>
     public RenameViewModel? Rename { get; }
@@ -134,7 +142,7 @@ public sealed partial class PackageItem : ObservableObject
     public IReadOnlyList<UndoneMod> Undone { get; }
 
     public string? UndoNote => !CanUndo ? null
-        : IsOff ? Tr("It's off. To undo the installation, turn it on first.")
+        : _off.Count > 0 ? _parts.Count > 1 ? Plural(_off.Count, "{1} is off. To undo the installation, turn it on first.", "{1} are off. To undo the installation, turn them on first.", ListOf(_off)) : Tr("It's off. To undo the installation, turn it on first.")
         : _installation!.ReplacedPackage ? Tr("The previous version only comes back if there's still a copy of it.")
         : !IsDownload && _ready is not null ? Tr("The package stays in the packages folder and can be installed again.") : null;
 
@@ -150,12 +158,11 @@ public sealed partial class PackageItem : ObservableObject
             var sources = PackageSource.Find([.. manifest.Inputs.Select(i => new PackageInput(i.Mod, i.Fingerprint, i.Archive))], _found.SelectMany(m => m.Files), mods);
             return MergeDescription.Describe(sources, mods, _kit.Names);
         }
-        return IsDownload ? [.. _installation!.Mods.Select(Describe)] : [];
+        return [.. _parts.Select(Describe)];
 
-        MergedMod Describe(string id)
+        MergedMod Describe(InstalledMod part)
         {
-            var mod = _found.FirstOrDefault(m => m.Name.Equals(Path.GetFileName(id), StringComparison.OrdinalIgnoreCase));
-            if (mod is null) return new MergedMod(null, _kit.Names.Of(id), null, Tr("no longer in the game"), IsOff: false, null);
+            if (part.Found is not [var mod, ..]) return new MergedMod(null, _kit.Names.Of(part.Id), null, Tr("no longer in the game"), IsOff: false, null);
             var item = new ModItem(mod);
             return new MergedMod(mod, item.Name, item.FileName, item.State, item.IsOff, null);
         }
@@ -182,13 +189,16 @@ public sealed partial class PackageItem : ObservableObject
 
     private IEnumerable<UndoneMod> FindUndone(IReadOnlyList<ModPackage> mods)
     {
-        // Desligado, ele não pode ser desfeito, e a confirmação diz por quê.
-        if (_installation is null || IsOff) yield break;
+        // Com um deles desligado, a instalação não pode ser desfeita, e a confirmação diz por quê.
+        if (_installation is null || _off.Count > 0) yield break;
         // O que já não está no jogo não tem de onde sair.
-        if (_found.Count > 0 || _installed is not null || _installation.IsInterrupted)
+        if (IsDownload)
         {
-            if (_installation.ReplacedPackage) yield return new UndoneMod(Name, Tr("goes back to the previous version"), UndoneKind.Returns);
-            else foreach (var id in _installation.Mods) yield return new UndoneMod(IsDownload ? _kit.Names.Of(id) : Name, Tr("leaves the game"), UndoneKind.Leaves);
+            foreach (var part in _parts.Where(p => p.Found.Count > 0 && !p.IsOff)) yield return new UndoneMod(_kit.Names.Of(part.Id), Tr("leaves the game"), UndoneKind.Leaves);
+        }
+        else if (_found.Count > 0 || _installed is not null || _installation.IsInterrupted)
+        {
+            yield return _installation.ReplacedPackage ? new UndoneMod(Name, Tr("goes back to the previous version"), UndoneKind.Returns) : new UndoneMod(Name, Tr("leaves the game"), UndoneKind.Leaves);
         }
         foreach (var id in _installation.Disabled) yield return Return(id);
 
@@ -236,9 +246,6 @@ public sealed partial class PackageItem : ObservableObject
 
     /// <summary>O jogo o carrega.</summary>
     public bool IsInGame => _installed is not null || _found.Any(m => m.Enabled);
-
-    /// <summary>Está em <c>~mods_disabled</c>.</summary>
-    private bool IsOff => !IsInterrupted && !IsInGame && _found.Count > 0;
 
     /// <summary>Não está no jogo, e aparece apagado na lista.</summary>
     public bool IsIdle => !IsInGame && !IsInterrupted;
@@ -301,7 +308,7 @@ public sealed partial class PackageItem : ObservableObject
     }
 
     private IEnumerable<ModPackage> FindIn(IReadOnlyList<ModPackage> mods) => IsDownload
-        ? _installation!.FindIn(mods)
+        ? _installation!.Find(mods).SelectMany(p => p.Found)
         : mods.Where(m => m.IsMergeable && m.Name.Equals(File, StringComparison.OrdinalIgnoreCase)).OrderByDescending(m => m.Folder == _installed?.Directory).ThenByDescending(m => m.Enabled);
 
     /// <summary>Uma edição é refeita direto; um merge passa pela revisão, porque pode ter conflitos novos.</summary>
@@ -323,6 +330,15 @@ public sealed partial class PackageItem : ObservableObject
         if (plan.Edit.FixedCells.Count > 0) notes.Add(Plural(plan.Edit.FixedCells.Count, "{0} malformed cell in the mod came out repaired.", "{0} malformed cells in the mod came out repaired."));
         await _shell.InstallAsync(await _kit.BuildEditAsync(plan.Edit!, File, replace: !isBackup, cancellation), notes);
     });
+}
+
+/// <summary>Um dos mods que uma instalação pôs no jogo, e o que há dele agora.</summary>
+/// <param name="Found">Ele, ligado ou não, onde quer que esteja; vazio se não está mais no jogo.</param>
+/// <param name="IsInPlace">Está onde a instalação o pôs, e é de lá que sai ao desfazê-la.</param>
+internal sealed record InstalledMod(string Id, IReadOnlyList<ModPackage> Found, bool IsInPlace)
+{
+    /// <summary>Foi levado para outro lugar e só há cópias desligadas: a regra do plano de desfazer, que pede para ligá-lo antes.</summary>
+    public bool IsOff => !IsInPlace && Found.Count > 0 && Found.All(m => !m.Enabled);
 }
 
 /// <summary>Uma instalação feita pelo programa que ainda pode ser desfeita.</summary>
@@ -376,15 +392,23 @@ public sealed partial class InstallationItem(IShell shell, IModKit kit, string p
     [RelayCommand]
     private Task UndoAsync() => shell.RollbackAsync(path);
 
-    /// <summary>O que ela pôs no jogo, onde quer que esteja agora.</summary>
-    internal IEnumerable<ModPackage> FindIn(IReadOnlyList<ModPackage> mods)
+    /// <summary>Cada mod que ela pôs no jogo, onde quer que esteja agora. Um pode ter ficado, outro ter sido desligado e outro apagado.</summary>
+    internal IReadOnlyList<InstalledMod> Find(IReadOnlyList<ModPackage> mods)
     {
-        var files = Copies.Select(s => s.Target).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var inPlace = mods.Where(m => m.Files.Any(files.Contains)).ToList();
-        if (inPlace.Count > 0) return inPlace;
-        // Desligado ou renomeado depois, o mod está em outra pasta, e os arquivos dele continuam com o mesmo nome.
-        var names = files.Where(f => Path.GetExtension(f).ToLowerInvariant() is ".pak" or ".ucas" or ".utoc").Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return mods.Where(m => names.Contains(m.Name)).OrderByDescending(m => m.Enabled);
+        var all = FilesOf(Copies);
+        var moved = mods.Where(m => !m.Files.Any(all.Contains)).ToList();
+        return [.. Copies.GroupBy(s => s.Mod, StringComparer.OrdinalIgnoreCase).Select(g => Find(g.Key, FilesOf(g)))];
+
+        InstalledMod Find(string id, HashSet<string> files)
+        {
+            var inPlace = mods.Where(m => m.Files.Any(files.Contains)).ToList();
+            if (inPlace.Count > 0) return new InstalledMod(id, inPlace, IsInPlace: true);
+            // Desligado ou renomeado depois, o mod está em outra pasta, e os arquivos dele continuam com o mesmo nome.
+            var names = files.Where(f => Path.GetExtension(f).ToLowerInvariant() is ".pak" or ".ucas" or ".utoc").Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return new InstalledMod(id, [.. moved.Where(m => names.Contains(m.Name)).OrderByDescending(m => m.Enabled)], IsInPlace: false);
+        }
+
+        static HashSet<string> FilesOf(IEnumerable<InstallStep> copies) => copies.Select(s => s.Target).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 }
 

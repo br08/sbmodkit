@@ -20,6 +20,12 @@ public sealed partial class ModDetailView : UserControl
         Scroll.Offset = default;
     }
 
+    /// <summary>Ao lado da lista, a mesma rolagem serve para todos os grupos: outro grupo abre do começo.</summary>
+    private void OnShownChanged(object? sender, EventArgs e)
+    {
+        if (sender is ScrollViewer { DataContext: GroupViewModel } side) side.Offset = default;
+    }
+
     /// <summary>Abre o campo do nome. Com ele já aberto, o que foi digitado continua.</summary>
     private void OnNameDoubleTapped(object? sender, TappedEventArgs e)
     {

@@ -91,8 +91,8 @@
    <Grid Name="Main" Classes.groups="{Binding HasGroups}" RowDefinitions="Auto,*">
     <StackPanel Spacing="8" Margin="0,0,0,8">
       <Grid ColumnDefinitions="*,Auto">
-        <Grid ColumnDefinitions="Auto,Auto" HorizontalAlignment="Left">
-          <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. -->
+        <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
+          <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. Um que não cabe quebra em linhas: numa coluna Auto, ele passaria por cima do que está à direita. -->
           <v:HaloTextBlock Classes="title" Text="{Binding Item.Name}" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="{l:Tr 'Double-click to rename'}" />
           <Button Grid.Column="1" Classes="icon" Margin="8,1,0,0" VerticalAlignment="Top" Command="{Binding Rename.StartCommand}" IsVisible="{Binding !Rename.IsOpen}" ToolTip.Tip="{l:Tr 'Rename'}" AutomationProperties.Name="{l:Tr 'Rename'}"><Path Classes="glyph" Data="{StaticResource EditIcon}" /></Button>
         </Grid>
@@ -257,7 +257,7 @@
                <DockPanel>
                  <TextBlock DockPanel.Dock="Top" Classes="title part" Text="{Binding Title}" Margin="0,4,0,10" />
                  <!-- A folga é a do contorno do teclado, que fica do lado de fora das linhas. -->
-                 <ScrollViewer Name="SideScroll" Padding="5,0,0,0" Margin="-5,0,0,0"><v:GroupView /></ScrollViewer>
+                 <ScrollViewer Name="SideScroll" Padding="5,0,0,0" Margin="-5,0,0,0" DataContextChanged="OnShownChanged"><v:GroupView /></ScrollViewer>
                </DockPanel>
              </Border>
            </DataTemplate>

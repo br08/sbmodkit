@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -354,6 +355,24 @@ public sealed class ToggleScreenTests : IDisposable
         Screen.Save("38-mod-na-janela-normal");
         Assert.True(TopOf(Screen.Button("Abrir a pasta")) < TopOf(Screen.Find<TextBlock>(t => t.Text == Page.Detail!.Item.Subtitle && t.FindAncestorOfType<ListBox>() is null)));
         Assert.Equal(TopOf(Screen.Button("Abrir a pasta")), TopOf(Screen.Button("Desligar de vez…")));
+
+        // Nem o nome do arquivo nem um mais comprido, como o de algumas páginas do Nexus, passam por cima da chave.
+        foreach (var name in new[] { Long, "Traje de Noite com Asas, sem Jaqueta e em Alta Resolução, para a Eve e para a Kaya" })
+        {
+            _kit.Given[Long] = name;
+            await Page.ReloadCommand.ExecuteAsync(null);
+            await WaitAsync();
+            Select(name);
+            foreach (var width in new[] { 1280, 960 })
+            {
+                Screen.Window.Width = width;
+                Screen.Save($"39-nome-{(name == Long ? "do-arquivo" : "comprido")}-{width}");
+                var title = Screen.Find<SelectableTextBlock>(t => t.Text == name && t.Classes.Contains("title"));
+                var pencil = Screen.Find<Button>(b => AutomationProperties.GetName(b) == "Mudar o nome" && b.Classes.Contains("icon"));
+                Screen.AssertApart(title, pencil, Power, Screen.Button("Abrir a pasta"), Screen.Button("Apagar…"), Screen.Button("Desligar de vez…"));
+                Screen.AssertPencilBeside(title, pencil);
+            }
+        }
         Screen.AssertNoBindingErrors();
 
         double TopOf(Control control) => control.TranslatePoint(default, Screen.Window)!.Value.Y;

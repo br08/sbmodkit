@@ -119,7 +119,7 @@
                   </Grid>
                 </Border>
 
-                <ScrollViewer Name="Scroll">
+                <ScrollViewer Name="Scroll" v:Scrolling.Item="{Binding Name}">
                   <StackPanel Spacing="14">
                     <StackPanel Spacing="8" IsVisible="{Binding IsRenaming}">
                       <TextBox Name="NameBox" Text="{Binding NewName}" IsVisible="{Binding IsRenaming}" PropertyChanged="OnNameBoxChanged" AutomationProperties.Name="{l:Tr 'New profile name'}">
