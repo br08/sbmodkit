@@ -25,6 +25,7 @@ public sealed class PackagesScreenTests : IDisposable
     public void Dispose() => _screen?.Dispose();
 
     [AvaloniaFact]
+    [Triggers("PackagesView", "OnItemDoubleTapped")]
     public async Task Dois_cliques_num_pacote_instalado_o_escolhem_na_tela_Mods()
     {
         _kit.Mods.AddRange([Samples.Mod("Outro_P", Samples.Skills), Samples.Mod($"Meu merge/{Merged}", Samples.Skills)]);
@@ -184,6 +185,7 @@ public sealed class PackagesScreenTests : IDisposable
     }
 
     [AvaloniaFact]
+    [Triggers("PackagesView", "UndoCommand")]
     public async Task Um_pacote_instalado_mais_de_uma_vez_tem_um_cartao_e_cada_instalacao_pode_ser_desfeita()
     {
         _kit.Mods.Add(Samples.Mod(Merged, Samples.Skills));

@@ -37,6 +37,7 @@ public sealed class DeleteScreenTests : IDisposable
 
     /// <summary>Ninguém mais tem o mod: só dá para confirmar depois de dizer o que fazer com ele.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("DeleteView", "CancelCommand")]
     public async Task Sem_outra_copia_so_apaga_depois_de_aceitar_a_perda()
     {
         _kit.Given["Golpes_P"] = "Golpes mais fortes";
@@ -73,6 +74,8 @@ public sealed class DeleteScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("DeleteView", "ChooseBackupCommand", "ClearBackupCommand", "ConfirmCommand")]
+    [Triggers("ModDetailView", "DeleteCommand")]
     public async Task Guardar_uma_copia_antes_de_apagar()
     {
         await OpenAsync(width: 960, height: 600);

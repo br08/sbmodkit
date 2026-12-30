@@ -25,6 +25,7 @@ public class DownloadInstallScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("DownloadsView", "InstallCommand")]
     public async Task Um_download_de_um_mod_so_e_instalado_e_desfeito()
     {
         using var kit = new DiskKit();
@@ -142,6 +143,7 @@ public class DownloadInstallScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("DownloadsView", "TurnOnCommand")]
     public async Task Um_mod_desligado_e_ligado_em_vez_de_copiado_de_novo()
     {
         using var kit = new DiskKit();

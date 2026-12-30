@@ -28,6 +28,8 @@ public sealed class UnmergeScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModDetailView", "UndoMergeCommand")]
+    [Triggers("SwitchView", "CancelCommand")]
     public async Task O_pacote_diz_o_que_junta_e_desfazer_traz_os_mods_de_volta()
     {
         Combat();
@@ -118,6 +120,7 @@ public sealed class UnmergeScreenTests : IDisposable
 
     /// <summary>Vale na linha inteira do mod, e abre também um que a busca ou o filtro da lista esconde.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModDetailView", "OnMergedModDoubleTapped")]
     public async Task Dois_cliques_num_dos_originais_abrem_o_mod()
     {
         Combat();

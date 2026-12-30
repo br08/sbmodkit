@@ -31,6 +31,7 @@ public sealed class RenameScreenTests : IDisposable
     public void Dispose() => _screen?.Dispose();
 
     [AvaloniaFact]
+    [Triggers("RenameView", "SaveCommand (Return)")]
     public async Task Um_pacote_feito_aqui_ganha_o_nome_que_o_usuario_escolhe()
     {
         await OpenAsync();
@@ -65,6 +66,7 @@ public sealed class RenameScreenTests : IDisposable
     }
 
     [AvaloniaFact]
+    [Triggers("RenameView", "RestoreCommand")]
     public async Task O_nome_dado_a_um_mod_do_Nexus_pode_ser_desfeito()
     {
         await OpenAsync();
@@ -89,6 +91,7 @@ public sealed class RenameScreenTests : IDisposable
     }
 
     [AvaloniaFact]
+    [Triggers("ModDetailView", "OnNameDoubleTapped")]
     public async Task Dois_cliques_no_nome_do_mod_escolhido_abrem_o_campo()
     {
         await OpenAsync();
@@ -128,6 +131,7 @@ public sealed class RenameScreenTests : IDisposable
     }
 
     [AvaloniaFact]
+    [Triggers("RenameView", "GoBackCommand", "GoBackCommand (Escape)")]
     public async Task Desistir_ou_deixar_o_nome_em_branco_nao_muda_nada()
     {
         await OpenAsync();
