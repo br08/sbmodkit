@@ -399,6 +399,7 @@ public sealed class ProfilesScreenTests : IDisposable
 
     /// <summary>O perfil escolhido aparece ao lado, com os mods que entram, saem, mudam de lugar e foram atualizados.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ProfilesView", "Classes.enters")]
     public async Task O_perfil_escolhido_diz_o_que_a_troca_faria()
     {
         for (var i = 1; i <= 9; i++) Add($"Trajes/T{i}_P", $"t{i}");
@@ -548,6 +549,7 @@ public sealed class ProfilesScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ProfilesView", "GoBackCommand (Escape)", "OnNameBoxChanged", "RenameCommand (Return)")]
     public async Task F2_muda_o_nome_do_perfil_escolhido()
     {
         Add("A_P", "a");

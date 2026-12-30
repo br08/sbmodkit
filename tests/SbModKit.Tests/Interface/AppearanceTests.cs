@@ -262,6 +262,7 @@ public sealed partial class AppearanceTests : AllScreens
     /// atrás dele, e o texto deixava de dar para ler.
     /// </summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModDetailView", "Classes.off")]
     public async Task Num_grupo_desligado_o_texto_fica_mais_apagado_e_o_cartao_igual()
     {
         await StartAsync();

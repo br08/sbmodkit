@@ -1,4 +1,6 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
@@ -310,6 +312,36 @@ public class ModsScreenTests
         Assert.False(detail.HasEdits);
     }
 
+    [AvaloniaFact]
+    [Triggers("GroupView", "EditCommand", "ResetCommand")]
+    public async Task O_botao_de_trocar_o_valor_abre_o_campo_e_o_de_voltar_desfaz_a_troca()
+    {
+        var (shell, mods, _) = await OpenAsync();
+        using var screen = new Screen(shell);
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        (detail.Groups[0].IsOpen, detail.Groups[0].ShowsChanges) = (true, true);
+        screen.Pump();
+        Assert.Empty(Fields());
+
+        screen.Click(screen.Button("Trocar valor"));
+        var field = Assert.Single(Fields());
+        Assert.Equal("150", field.Text);
+        Assert.Empty(screen.All<Button>(b => b.Content is "Trocar valor"));
+        field.Focus();
+        field.SelectAll();
+        screen.Window.KeyTextInput("175");
+        screen.Pump();
+        Assert.Equal(("175", true), (detail.Groups[0].Changes[0].Text, detail.HasEdits));
+
+        screen.Click(screen.Button("Voltar ao valor do mod"));
+        Assert.Empty(Fields());
+        Assert.Equal(("150", false), (detail.Groups[0].Changes[0].Text, detail.HasEdits));
+        screen.Button("Trocar valor");
+        screen.AssertNoBindingErrors();
+
+        IEnumerable<TextBox> Fields() => screen.All<TextBox>(t => AutomationProperties.GetName(t) == "Valor no pacote");
+    }
+
     [Fact]
     public async Task Linhas_inteiras_nao_tem_valor_para_trocar()
     {
@@ -336,6 +368,28 @@ public class ModsScreenTests
         group.ShowMoreCommand.Execute(null);
         Assert.Equal(120, group.Changes.Count);
         Assert.Null(group.MoreText);
+    }
+
+    [AvaloniaFact]
+    [Triggers("GroupView", "ShowMoreCommand")]
+    public async Task O_botao_embaixo_das_mudancas_mostra_mais_delas()
+    {
+        var many = Enumerable.Range(0, 70).Select(i => Samples.Set(Samples.Effects, $"Row{i:000}", "Value", 1, 2)).ToArray();
+        var (shell, mods, _) = await OpenAsync(kit => kit.Diffs["CombatOverhaul_P"] = Samples.Diff(kit.Mods[1], Samples.Group("Muitas", many)));
+        using var screen = new Screen(shell);
+        var group = (await SelectAsync(mods, "CombatOverhaul_P")).Groups[0];
+        (group.IsOpen, group.ShowsChanges) = (true, true);
+        screen.Pump();
+        Assert.Equal(50, Places());
+
+        screen.Click(screen.Find<Button>(b => (b.Content as TextBlock)?.Text == "Mostrar mais 20 de 20"));
+
+        Assert.Equal(70, Places());
+        Assert.Empty(screen.All<Button>(b => (b.Content as TextBlock)?.Text?.StartsWith("Mostrar mais", StringComparison.Ordinal) == true));
+        screen.AssertNoBindingErrors();
+
+        // As linhas da tabela que estão escritas, uma por mudança.
+        int Places() => screen.All<SelectableTextBlock>(t => t.DataContext is ChangeViewModel change && t.Text == change.Place).Count();
     }
 
     [Fact]

@@ -30,6 +30,7 @@ public sealed class NavigationScreenTests : AllScreens
     private bool _isUsed;
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ShellView", "OnPageChanged")]
     public async Task Q_e_E_passam_de_aba()
     {
         await FillAsync();
@@ -190,6 +191,7 @@ public sealed class NavigationScreenTests : AllScreens
 
     /// <summary>Com o instalador de verdade: 88 mods em <c>~mods</c> e 56 em <c>~mods_disabled</c>.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ShellView", "OnStatusClick")]
     public async Task O_topo_diz_quantos_estao_ligados_e_o_perfil()
     {
         for (var i = 1; i <= 144; i++) DiskMods.Add(_kit.Game, $"M{i:000}/M{i:000}_P", $"m{i}", i <= 88 ? "~mods" : "~mods_disabled");
@@ -390,6 +392,7 @@ public sealed class NavigationScreenTests : AllScreens
 
     /// <summary>Numa janela larga, o grupo escolhido fica ao lado da lista, um por vez. Numa estreita, ele abre na própria lista, e vários podem ficar abertos.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModDetailView", "OnGroupClicked")]
     public async Task O_grupo_escolhido_abre_ao_lado_e_na_janela_estreita_dentro_da_lista()
     {
         await FillAsync();
@@ -470,6 +473,7 @@ public sealed class NavigationScreenTests : AllScreens
 
     /// <summary>A mesma rolagem, ao lado da lista, serve para todos os grupos: outro grupo abre do começo.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModDetailView", "OnShownChanged")]
     public async Task Outro_grupo_abre_no_comeco()
     {
         await FillAsync();
@@ -497,6 +501,7 @@ public sealed class NavigationScreenTests : AllScreens
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ShellView", "Command")]
     public async Task O_rodape_mostra_as_teclas_da_tela_e_cada_uma_e_um_botao()
     {
         await FillAsync();
@@ -642,6 +647,7 @@ public sealed class NavigationScreenTests : AllScreens
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("TitleBar", "OnClose", "OnMaximize", "OnMinimize")]
     public async Task A_barra_de_titulo_e_da_janela_e_fica_por_cima_de_tudo()
     {
         await FillAsync();

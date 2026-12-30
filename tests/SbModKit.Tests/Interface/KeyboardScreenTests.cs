@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
 using SbModKit.App.Views;
@@ -27,6 +28,7 @@ public class KeyboardScreenTests : IDisposable
     public void Dispose() => _screen?.Dispose();
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("KeyboardView", "Classes.disputed", "Classes.long", "Classes.mine", "Classes.muted", "Classes.other", "Classes.warn")]
     public async Task O_teclado_mostra_as_teclas_e_a_disputada()
     {
         Add("LineTraceMod", "RegisterKeyBind(Key.F9, f)\nRegisterKeyBind(Key.F3, f)\nRegisterKeyBind(Key.J, f)");
@@ -53,7 +55,10 @@ public class KeyboardScreenTests : IDisposable
         // O ponto, no canto, é só da disputada.
         Assert.Equal(["F9"], Screen.All<Border>(b => b.DataContext is KeyCap).Where(HasDot).Select(b => ((KeyCap)b.DataContext!).Name));
         // Na lista, a disputada sai em laranja, e as outras, na cor do texto de apoio.
-        Assert.Equal([true, false, false], Screen.All<TextBlock>(t => t.DataContext is ShortcutItem item && t.Text == item.Text).Select(t => Screen.Drawn(t).First().Color.ToHsv()).Select(c => c.H is > 20 and < 40 && c.S > 0.3));
+        Assert.Equal(["WarnTextBrush", "MutedBrush", "MutedBrush"], Screen.All<TextBlock>(t => t.DataContext is ShortcutItem item && t.Text == item.Text).Select(t => new[] { "WarnTextBrush", "MutedBrush" }.Single(b => Screen.ColorOf(b) == Screen.Drawn(t).First().Color)));
+        // Um nome comprido sai numa letra menor, para caber na tecla.
+        Assert.True(LabelOf("PAGE_UP").Height < LabelOf("F9").Height - 2, $"\"Page Up\" tem {LabelOf("PAGE_UP").Height} de altura, e \"F9\", {LabelOf("F9").Height}.");
+        Assert.All(Screen.All<Border>(b => b.DataContext is KeyCap && b.Child is Panel), b => Assert.True(LabelOf(((KeyCap)b.DataContext!).Name).Width <= AreaOf(b).Width - 2, $"{((KeyCap)b.DataContext!).Name}: o nome não cabe na tecla."));
         // Cada amostra da legenda tem a cara das teclas de que fala.
         var samples = Screen.All<Border>(b => b.Classes.Contains("sample")).ToList();
         Assert.Equal([FaceOf("J"), FaceOf("F9")], new[] { samples[0], samples[2] }.Select(FaceOf));
@@ -155,6 +160,15 @@ public class KeyboardScreenTests : IDisposable
     }
 
     private double DrawingBottom() => Screen.All<Border>(b => b.DataContext is KeyCap).Max(b => AreaOf(b).Bottom);
+
+    /// <summary>O tamanho do nome escrito numa tecla, ainda que ela o corte.</summary>
+    private Size LabelOf(string name)
+    {
+        var text = CapOf(name).GetVisualDescendants().OfType<TextBlock>().Single();
+        var typeface = new Typeface(text.FontFamily, text.FontStyle, text.FontWeight);
+        using var layout = new TextLayout(text.Text, typeface, text.FontSize, null);
+        return new Size(layout.Width, layout.Height);
+    }
 
     private Border CapOf(string name) => Screen.Find<Border>(b => b.DataContext is KeyCap cap && cap.Name == name);
 

@@ -120,7 +120,8 @@ public sealed class UnmergeScreenTests : IDisposable
 
     /// <summary>Vale na linha inteira do mod, e abre também um que a busca ou o filtro da lista esconde.</summary>
     [AvaloniaFact(Timeout = 60000)]
-    [Triggers("ModDetailView", "OnMergedModDoubleTapped")]
+    [Triggers("MergedModsView", "OnDoubleTapped")]
+    [Triggers("ModDetailView", "ShowSourceCommand")]
     public async Task Dois_cliques_num_dos_originais_abrem_o_mod()
     {
         Combat();

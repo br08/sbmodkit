@@ -125,6 +125,7 @@ public class OutlineScreenTests
 
     /// <summary>O laranja diz que o valor é novo, e a letra dos números, que é um número. Uma coisa não depende da outra.</summary>
     [AvaloniaFact]
+    [Triggers("OutlineView", "Classes.changed", "Classes.number")]
     public async Task So_o_valor_novo_sai_em_laranja_e_so_os_numeros_na_letra_deles()
     {
         var kit = new FakeKit();

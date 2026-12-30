@@ -81,7 +81,7 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
-    [Triggers("ModDetailView", "EditCommand", "GenerateCommand")]
+    [Triggers("ModDetailView", "GenerateCommand")]
     public async Task Mods_com_grupos_desligados_e_valor_trocado()
     {
         var (screen, shell, kit) = await OpenAsync();

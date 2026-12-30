@@ -433,6 +433,7 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
     /// também vem no executável, e o teste das letras, embaixo, não veria.
     /// </summary>
     [AvaloniaFact(Timeout = 120000)]
+    [Triggers("MergeView", "Classes.number")]
     public async Task Cada_texto_sai_na_letra_do_lugar_dele()
     {
         File.WriteAllText(SettingsFile, """{ "language": "pt-BR" }""");

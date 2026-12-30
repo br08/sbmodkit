@@ -133,6 +133,7 @@ public sealed class RenameScreenTests : IDisposable
 
     /// <summary>O lápis só aparece com o campo fechado.</summary>
     [AvaloniaFact]
+    [Triggers("ModDetailView", "StartCommand")]
     public async Task O_lapis_ao_lado_do_nome_do_mod_abre_o_campo()
     {
         await OpenAsync();

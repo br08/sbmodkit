@@ -24,6 +24,7 @@ public sealed partial class AppearanceTests
 
     /// <summary>O hexágono e o nome. Um mod aberto de um arquivo não está desligado: ele nem está no jogo.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModsView", "Classes.off")]
     public async Task Um_mod_desligado_tem_o_hexagono_avermelhado_e_o_nome_apagado()
     {
         await StartAsync();
@@ -71,6 +72,7 @@ public sealed partial class AppearanceTests
     /// própria linha, e não há o que marcar.
     /// </summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModDetailView", "Classes.groups", "Classes.shown")]
     public async Task So_o_grupo_mostrado_ao_lado_e_um_cartao_azul_com_uma_seta()
     {
         await StartAsync();
@@ -118,6 +120,7 @@ public sealed partial class AppearanceTests
     }
 
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("DownloadsView", "Classes.chosen")]
     public async Task So_o_cartao_de_um_mod_marcado_em_Downloads_fica_azul()
     {
         await StartAsync();
@@ -233,13 +236,25 @@ public sealed partial class AppearanceTests
     [InlineData("Mods",
         "SOLTO_P | não instalado (azul)", "00_DELTA_P | 1 arquivo em comum (azul) | junção (azul)", "AINDA_P, apagado", "ALFA_P | 1 arquivo em comum (azul) | com aviso (laranja)", "GAMA_P, apagado",
         "OMEGA_P | junção (azul)", "SHOW_P, apagado", "TRAJE_P", "ZZ_BETA_P | 1 arquivo em comum (azul) | sem efeito hoje (laranja)")]
-    [InlineData("Downloads",
-        "LUZ | instalado com outro conteúdo (azul) | teclas em comum (laranja)", "BETA | instalado (azul)", "ALFA | instalado com outro conteúdo (azul)", "NOVO | 1 de 3 instalado (azul)",
-        "DENTRO | arquivos em comum (laranja)", "RUIM | não deu para ler (laranja)")]
-    [InlineData("Pacotes",
-        "OMEGA_P | Instalado (azul)", "MUDOU_P | Instalado (azul) | há versão mais nova (laranja)", "NOVO_P, apagado | Não instalado (cinza)", "VELHO_P, apagado | Não instalado (cinza) | para outra versão do jogo (laranja)", "PAROU_P | Instalação interrompida (laranja)")]
     [InlineData("Perfis", "DOIS", "RUIM | não dá para usar agora (laranja)", "AGORA | Em uso (azul)", "UM | falta 1 mod (laranja)")]
-    public async Task Cada_etiqueta_da_lista_tem_a_cor_do_que_diz(string where, params string[] expected)
+    public Task Cada_etiqueta_da_lista_tem_a_cor_do_que_diz(string where, params string[] expected) => AssertTagsAsync(where, expected);
+
+    /// <inheritdoc cref="Cada_etiqueta_da_lista_tem_a_cor_do_que_diz" />
+    [AvaloniaFact(Timeout = 60000)]
+    public Task Cada_etiqueta_dos_downloads_tem_a_cor_do_que_diz() => AssertTagsAsync(
+        "Downloads",
+        "LUZ | instalado com outro conteúdo (azul) | teclas em comum (laranja)", "BETA | instalado (azul)", "ALFA | instalado com outro conteúdo (azul)", "NOVO | 1 de 3 instalado (azul)",
+        "DENTRO | arquivos em comum (laranja)", "RUIM | não deu para ler (laranja)");
+
+    /// <inheritdoc cref="Cada_etiqueta_da_lista_tem_a_cor_do_que_diz" />
+    [AvaloniaFact(Timeout = 60000)]
+    [Triggers("PackagesView", "Classes.attention", "Classes.off")]
+    public Task Cada_etiqueta_dos_pacotes_tem_a_cor_do_que_diz() => AssertTagsAsync(
+        "Pacotes",
+        "OMEGA_P | Instalado (azul)", "MUDOU_P | Instalado (azul) | há versão mais nova (laranja)", "NOVO_P, apagado | Não instalado (cinza)", "VELHO_P, apagado | Não instalado (cinza) | para outra versão do jogo (laranja)",
+        "PAROU_P | Instalação interrompida (laranja)");
+
+    private async Task AssertTagsAsync(string where, params string[] expected)
     {
         await StartAsync();
         Screen.Window.Height = 1600;
@@ -300,6 +315,8 @@ public sealed partial class AppearanceTests
 
     /// <summary>O mesmo no que está aberto ao lado da lista: os mods de uma junção, os de um download e o que um grupo faz.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("DownloadsView", "Classes.attention")]
+    [Triggers("MergedModsView", "Classes.attention", "Classes.off")]
     public async Task Cada_etiqueta_do_que_esta_aberto_tem_a_cor_do_que_diz()
     {
         await StartAsync();
@@ -336,6 +353,7 @@ public sealed partial class AppearanceTests
 
     /// <summary>Em laranja, só o número que mais importa. No pacote, o que ele traz; no perfil, quantos mods ficariam ligados.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("PackagesView", "Classes.main")]
     public async Task So_o_numero_mais_importante_sai_em_laranja()
     {
         await StartAsync();
@@ -367,6 +385,7 @@ public sealed partial class AppearanceTests
 
     /// <summary>O que avisa, num grupo, só aparece no grupo de que trata, e a linha do efeito só é laranja quando o mod não tem nenhum.</summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ModDetailView", "Classes.warn")]
     public async Task So_o_que_pede_atencao_num_mod_sai_em_laranja()
     {
         await StartAsync();
@@ -496,6 +515,7 @@ public sealed partial class AppearanceTests
     /// o contorno azul. Um mod que não vale é apagado, e as linhas dele, tracejadas. Em laranja fica o que os mods disputam num arquivo.
     /// </summary>
     [AvaloniaFact(Timeout = 60000)]
+    [Triggers("DiagramView", "Classes.file", "Classes.loses", "Classes.muted", "Classes.warn", "Classes.wins")]
     public async Task O_desenho_separa_quem_vale_dos_arquivos_e_de_quem_nao_vale()
     {
         await StartAsync();

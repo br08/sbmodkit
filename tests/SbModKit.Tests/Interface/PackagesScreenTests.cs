@@ -304,6 +304,8 @@ public sealed class PackagesScreenTests : IDisposable
 
     /// <summary>O pacote escolhido na lista aparece ao lado, com o que o manifesto e o registro da instalação já dizem dele.</summary>
     [AvaloniaFact]
+    [Triggers("MergedModsView", "OnDoubleTapped")]
+    [Triggers("PackagesView", "Classes.enters", "ShowSourceCommand")]
     public async Task O_pacote_escolhido_diz_de_que_e_feito_e_o_que_desfazer_faria()
     {
         var alone = Samples.Mod("A_P", Samples.Skills) with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder, CustomName = "Combate", IsOnlyOfName = true };
@@ -712,9 +714,11 @@ public sealed class PackagesScreenTests : IDisposable
     }
 
     [AvaloniaFact]
+    [Triggers("PackagesView", "StartCommand")]
     public Task O_lapis_ao_lado_do_nome_do_pacote_abre_o_campo() => RenameAsync(() => Screen.Click(Screen.Find<Button>(b => ToolTip.GetTip(b) is "Mudar o nome")));
 
     [AvaloniaFact]
+    [Triggers("PackagesView", "OnNameDoubleTapped")]
     public Task Dois_cliques_no_nome_do_pacote_abrem_o_campo() => RenameAsync(() => Screen.DoubleClick(Screen.Find<SelectableTextBlock>(t => t.Classes.Contains("title") && t.Text == Merged)));
 
     private async Task RenameAsync(Action open)

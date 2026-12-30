@@ -21,8 +21,6 @@ public sealed class LayoutPartsTests(GameFixture fixture) : IDisposable
     private static readonly string[] Untested =
     [
         "DeleteView: Classes.error",
-        "DownloadsView: Classes.attention",
-        "DownloadsView: ReloadCommand",
         "DownloadsView: ShowFolderCommand",
         "InstallView: Classes.error",
         "MergeView: AcceptSuggestionsCommand",
@@ -32,20 +30,11 @@ public sealed class LayoutPartsTests(GameFixture fixture) : IDisposable
         "MergeView: PreferCommand",
         "MergeView: ReloadCommand",
         "MissingView: Classes.error",
-        "ModDetailView: Classes.attention",
-        "ModDetailView: Classes.off",
-        "ModDetailView: Classes.warn",
-        "ModDetailView: ResetCommand",
-        "ModDetailView: ShowMoreCommand",
         "ModDetailView: UndoAllCommand",
-        "ModsView: ReloadCommand",
         "PackagesView: ChangeFolderCommand",
         "PackagesView: InstallCommand",
         "PackagesView: RebaseCommand",
-        "PackagesView: ReloadCommand",
         "PackagesView: ShowFolderCommand",
-        "ProfilesView: ReloadCommand",
-        "SharedView: ReloadCommand",
         "ShellView: ChooseGameCommand",
         "ShellView: Classes.error",
         "ShellView: CloseNoticeCommand",
@@ -96,11 +85,20 @@ public sealed class LayoutPartsTests(GameFixture fixture) : IDisposable
         var shell = await OpenAsync();
         var mods = shell.Pages.OfType<ModsViewModel>().Single();
 
-        await mods.ReloadCommand.ExecuteAsync(null);
-        AssertRefused(test, "ModsView", "ReloadCommand");
+        await mods.OpenFileCommand.ExecuteAsync(null);
+        AssertRefused(test, "ModsView", "OpenFileCommand");
 
-        _screen!.Click(_screen.Find<Button>(b => ReferenceEquals(b.Command, mods.ReloadCommand)));
-        AssertAccepted(test, "ModsView", "ReloadCommand");
+        _screen!.Click(_screen.Find<Button>(b => ReferenceEquals(b.Command, mods.OpenFileCommand)));
+        AssertAccepted(test, "ModsView", "OpenFileCommand");
+
+        // O lápis chega ao comando por dentro do modelo da tela: Rename.StartCommand.
+        mods.Selected = mods.Items[0];
+        mods.Detail!.Rename.StartCommand.Execute(null);
+        mods.Detail.Rename.GoBackCommand.Execute(null);
+        _screen.Pump();
+        AssertRefused(test, "ModDetailView", "StartCommand");
+        _screen.Click(_screen.Find<Button>(b => ReferenceEquals(b.Command, mods.Detail.Rename.StartCommand)));
+        AssertAccepted(test, "ModDetailView", "StartCommand");
     }
 
     /// <summary>Quem escuta um evento sai de uma lista interna do Avalonia, que uma versão nova dele pode mudar.</summary>
@@ -122,6 +120,24 @@ public sealed class LayoutPartsTests(GameFixture fixture) : IDisposable
         _screen.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         AssertAccepted(test, "RenameView", "GoBackCommand (Escape)");
         AssertRefused(test, "RenameView", "GoBackCommand");
+    }
+
+    /// <summary>Um evento comum do .NET, que não passa pelos controles em volta. Este avisa de toda propriedade do campo, e só conta quando ele aparece.</summary>
+    [AvaloniaFact]
+    public async Task Um_evento_de_propriedade_so_conta_quando_o_controle_aparece()
+    {
+        var test = Start();
+        using var kit = new DiskKit();
+        DiskMods.Add(kit.Game, "Traje_P", "t");
+        await kit.SaveProfileAsync("UM", false, TestContext.Current.CancellationToken);
+        var shell = await OpenAsync(kit);
+        var profiles = shell.Pages.OfType<ProfilesViewModel>().Single();
+        shell.Page = profiles;
+        await _screen!.WaitAsync();
+        AssertRefused(test, "ProfilesView", "OnNameBoxChanged");
+
+        _screen.Click(_screen.Find<Button>(b => ReferenceEquals(b.Command, profiles.Selected!.StartRenamingCommand)));
+        AssertAccepted(test, "ProfilesView", "OnNameBoxChanged");
     }
 
     [AvaloniaFact]
@@ -148,10 +164,15 @@ public sealed class LayoutPartsTests(GameFixture fixture) : IDisposable
 
     private static void AssertRefused(IXunitTest test, string view, string name) => Assert.ThrowsAny<XunitException>(() => AssertAccepted(test, view, name));
 
-    private async Task<ShellViewModel> OpenAsync()
+    private Task<ShellViewModel> OpenAsync()
     {
         _kit.Mods.Add(Samples.Costume("Traje_P"));
-        var shell = new ShellViewModel(new FakePlatform(_ => _kit));
+        return OpenAsync(_kit);
+    }
+
+    private async Task<ShellViewModel> OpenAsync(FakeKit kit)
+    {
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
         _screen = new Screen(shell);
         await shell.StartAsync();
         _screen.Pump();
