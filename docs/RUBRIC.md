@@ -84,11 +84,11 @@ O 3.4 não se aplica a uma mudança só de `docs/` e de `.md`. Ele é o único q
 Uma rodada gasta uns 50 minutos da cota mensal, e por isso nada os dispara sozinho. Chame-os uma vez, só depois que o usuário autorizar o merge:
 
 ```bash
-gh workflow run testes.yml --ref <branch>
+gh workflow run testes.yml --ref <branch> -f titulo="$(gh pr view <branch> --json title --jq .title)"
 gh run list --commit "$(git rev-parse origin/<branch>)" --event workflow_dispatch --limit 1
 ```
 
-A rodada leva alguns segundos para aparecer na lista e de 8 a 14 minutos para acabar: espere em segundo plano.
+O `titulo` é o nome da rodada na lista do Actions; sem ele, a chamada é recusada. A rodada leva alguns segundos para aparecer na lista e de 8 a 14 minutos para acabar: espere em segundo plano.
 
 - **Passaram:** junte o PR, sem perguntar de novo.
 - **Falharam:** não junte. Conte ao usuário, corrija e peça o OK outra vez, porque o código já não é o que ele autorizou. Os testes só voltam a rodar depois desse OK.
