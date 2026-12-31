@@ -209,6 +209,27 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         Assert.Equal([0, 33], places.Order());
     }
 
+    /// <summary>O Avalonia só anima o que está visível: escondido no caminho, o bloco não chega nunca, e também não é medido.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public void Uma_chave_escondida_no_caminho_nao_prende_a_medicao()
+    {
+        var power = new ToggleSwitch { OnContent = "Ligado", OffContent = "Desligado", IsChecked = true };
+        var window = new Window { Width = 300, Height = 120, Content = new StackPanel { Children = { new TextBlock { Text = "ALFA" }, power } } };
+        window.Show();
+        var knob = power.GetVisualDescendants().OfType<Panel>().Single(p => p.Name == "PART_MovingKnobs");
+        Contrast.Measure(window);
+        power.IsChecked = false;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        power.IsVisible = false;
+        var (seen, problems) = Contrast.Measure(window);
+        var place = Canvas.GetLeft(knob);
+        window.Close();
+        Assert.Equal(1, seen);
+        Assert.Empty(problems);
+        Assert.InRange(place, 0.1, 32.9);
+    }
+
     [AvaloniaTheory(Timeout = 60000)]
     [MemberData(nameof(States))]
     public void Cada_peca_tem_contraste_em_cada_estado(string state, string[] marks)
