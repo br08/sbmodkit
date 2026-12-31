@@ -72,12 +72,29 @@ Uma vez, antes do merge na `main`. A suíte completa troca os mods ligados do us
 | 3.1 | A suíte completa passa, sem nenhum teste pulado, e os mods do usuário voltaram ao que eram | skill `suite` |
 | 3.2 | O que só aparece no jogo tem um roteiro em [TESTES_NO_JOGO.md](TESTES_NO_JOGO.md) | skill `roteiro-de-teste` |
 | 3.3 | O usuário fez o teste, e o resultado está anotado | o próprio roteiro |
-| 3.4 | Os testes do GitHub passaram na branch, no Linux e no Windows, e nenhum código mudou depois | `gh run list --branch <branch> --limit 1`, depois de abrir o PR |
+| 3.4 | Os testes do GitHub passaram na branch, no Linux e no Windows, e nenhum código mudou depois | [os comandos abaixo](#testes-do-github), por último, depois do OK do usuário para o merge |
 | 3.5 | O revisor viu todo o código que vai para a `main` | [o comando abaixo](#nenhum-código-sem-revisão) não lista nada |
 
 Um "não" só no 3.3 não impede o merge ([decisão 4](DECISOES.md)). O teste que falta entra nas [pendências](tasks/PLANO.md#pendências).
 
-O 3.4 não se aplica a uma mudança só de documentação, que não roda os testes lá, nem à branch da skill `release`, que só muda o número da versão e cujos testes rodam na `main` antes da tag.
+O 3.4 não se aplica a uma mudança só de `docs/` e de `.md`. Ele é o único que fica para depois do OK: no pedido, diga que os testes do GitHub ainda vão rodar.
+
+### Testes do GitHub
+
+Uma rodada gasta uns 50 minutos da cota mensal, e por isso nada os dispara sozinho. Chame-os uma vez, só depois que o usuário autorizar o merge:
+
+```bash
+gh workflow run testes.yml --ref <branch>
+gh run list --commit "$(git rev-parse origin/<branch>)" --event workflow_dispatch --limit 1
+```
+
+A rodada leva alguns segundos para aparecer na lista e de 8 a 14 minutos para acabar: espere em segundo plano.
+
+- **Passaram:** junte o PR, sem perguntar de novo.
+- **Falharam:** não junte. Conte ao usuário, corrija e peça o OK outra vez, porque o código já não é o que ele autorizou. Os testes só voltam a rodar depois desse OK.
+- **A `main` andou e trouxe código:** traga-a para a branch e chame-os de novo. O OK continua valendo.
+
+Se nenhum job começou, e o `gh run view <número>` fala em *spending limit*, a cota acabou. Isso não conta como "passou": conte ao usuário, e ele decide entre esperar a cota voltar e juntar sem esses testes.
 
 ### Nenhum código sem revisão
 

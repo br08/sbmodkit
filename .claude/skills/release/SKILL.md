@@ -52,13 +52,13 @@ command git diff "v$A" main -- tools/versions.json
 
 ## 3. Ensaio e OK
 
-Gere o zip com o comando do passo 4, em `$T/ensaio`, com o commit da branch. Um problema nele tem de aparecer antes do merge.
+Gere o zip com o comando do passo 5, em `$T/ensaio`, com o commit da branch. Um problema nele tem de aparecer antes do merge.
 
 Mostre ao usuário as notas, o resultado dos testes, o que mudou na lista do zip e se a suíte completa já passou com este código; se não souber, diga que não sabe. Termine com uma pergunta só, que cite as três ações: enviar a branch ao GitHub com um PR, juntá-la na `main` por ele e criar lá a tag e o release com essas notas.
 
 O OK vale para essas notas e esse código. Se depois dele o arquivo das notas mudar ou a `main` do GitHub andar, mostre a diferença e pergunte de novo.
 
-## 4. Merge, push e zip final
+## 4. PR e testes do GitHub
 
 ```bash
 command git fetch origin
@@ -73,9 +73,28 @@ git push -u origin "chore/versao-$V"
 gh pr create --base main --head "chore/versao-$V" --title "chore: versão $V" --body-file "$N"
 ```
 
-O merge cancelaria um teste em andamento na `main`: antes dele, `gh run list --branch main --limit 3` não pode mostrar nenhum na fila nem rodando. Se mostrar, espere acabar.
+O log deve mostrar só o commit da versão. Se for assim, chame os testes, que não rodam sozinhos, e espere em segundo plano. Levam de 8 a 14 minutos:
 
-Se o log mostrou só o commit da versão, junte pelo PR e traga a `main` para cá:
+```bash
+H=$(command git rev-parse "chore/versao-$V")
+gh workflow run testes.yml --ref "chore/versao-$V"
+for i in $(seq 75); do
+  sleep 20
+  R=$(gh run list --commit "$H" --event workflow_dispatch --limit 1 --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"' 2>/dev/null)
+  case "$R" in completed*) break;; esac
+done
+echo "$R"; case "$R" in "completed success "*) ;; *) false;; esac
+```
+
+Só `completed success` serve para o merge.
+
+- **Vazio ou ainda em andamento:** repita só a espera, sem chamar os testes de novo; pode ter sido a rede.
+- **`failure`:** nada foi juntado nem publicado. Se nenhum job começou, a cota de minutos acabou: conte ao usuário e pergunte se ele quer esperar ou seguir sem esses testes. Se um teste falhou, feche o PR, corrija numa branch nova, a partir da `main`, e refaça a da versão depois do merge dela. O OK é pedido de novo.
+- **`cancelled`:** alguém cancelou a rodada. Descubra por quê antes de repeti-la com `gh run rerun <número no fim da url>`.
+
+## 5. Merge e zip final
+
+Se a `main` do GitHub andou durante os testes, pare: vale o que diz o passo 3. Se não, junte pelo PR e traga a `main` para cá:
 
 ```bash
 P=$(gh pr view "chore/versao-$V" --json number --jq .number)
@@ -87,9 +106,9 @@ command git switch main
 command git merge --ff-only origin/main
 ```
 
-O log deve mostrar um commit só, e o `diff`, nada. Se não for assim, pare e conte ao usuário.
+O log deve mostrar um commit só, e o `diff`, nada: é o que garante que a `main` ficou igual ao que os testes viram. Se não for assim, pare e conte ao usuário.
 
-Com o commit da versão no GitHub, os testes começam lá. Enquanto isso, gere o zip:
+Gere o zip:
 
 ```bash
 C=$(command git rev-parse HEAD); D="$T/final/SBModKit-$V-win-x64"
@@ -102,25 +121,6 @@ C=$(command git rev-parse HEAD); D="$T/final/SBModKit-$V-win-x64"
 - Se falta o zip da versão anterior em `out/`, baixe-o: `gh release download "v$A" -D out`.
 - Cada arquivo a mais ou a menos na lista precisa de uma explicação, como um pacote novo em `Directory.Packages.props`. Sem ela, pare.
 - Guarde o SHA-256 e não gere o zip de novo: ele leva as datas dos arquivos, e o SHA-256 seria outro.
-
-## 5. Testes do GitHub
-
-Levam de 8 a 14 minutos. Espere em segundo plano, com `$C` no commit da versão na `main`:
-
-```bash
-for i in $(seq 75); do
-  R=$(gh run list --commit "$C" --branch main --limit 1 --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"' 2>/dev/null)
-  case "$R" in completed*) break;; esac
-  sleep 20
-done
-echo "$R"; case "$R" in "completed success "*) ;; *) false;; esac
-```
-
-Só `completed success` serve. Enquanto espera, não envie mais nada à `main`: cada push cancela os testes do anterior.
-
-- **Vazio ou ainda em andamento:** repita a espera; pode ter sido a rede.
-- **`failure`:** nada foi publicado. Corrija numa branch nova, a partir da `main`, e peça o OK de novo. O commit do release passa a ser o dela na `main`, e o zip é gerado outra vez.
-- **`cancelled`:** alguém enviou outro commit. Espere os testes dele terminarem e repita os deste com `gh run rerun <número no fim da url>`.
 
 ## 6. Tag e release
 
@@ -145,7 +145,7 @@ gh api "repos/{owner}/{repo}/contents/README.md?ref=v$V" -H "Accept: application
 gh release list --limit 3
 ```
 
-Os dois SHA-256 têm de ser o do passo 4, o `diff` e o `cmp` não mostram nada, e a versão nova aparece como `Latest`. Se algo não bater, conte ao usuário antes de mexer, e deixe o passo 8 para depois.
+Os dois SHA-256 têm de ser o do passo 5, o `diff` e o `cmp` não mostram nada, e a versão nova aparece como `Latest`. Se algo não bater, conte ao usuário antes de mexer, e deixe o passo 8 para depois.
 
 ## 8. A cópia no Windows
 
@@ -167,5 +167,5 @@ Só `atualizada para` serve. A versão de antes fica ao lado, com `.anterior` no
 ## No fim
 
 1. Copie o zip para `out/`: a próxima versão é comparada com ele. Apague `$T` e a branch da versão, aqui com `command git branch -D` e no GitHub com `git push origin --delete "chore/versao-$V"`. O `-d` a recusa, porque, depois do squash, os commits dela não estão na `main`.
-2. Dê o link do release e diga se os testes passaram no Linux e no Windows e se o zip baixado confere. A tag faz o GitHub repetir os testes no mesmo commit; não é preciso esperar.
+2. Dê o link do release e diga se os testes passaram no Linux e no Windows e se o zip baixado confere.
 3. Diga se a cópia do Windows já está na versão nova ou o que falta para atualizá-la.
