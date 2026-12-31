@@ -662,3 +662,54 @@ Se o traje mudar duas vezes seguidas, piscar ou não voltar, anote qual traje a 
 **Depois do teste:** se tudo der certo, guarde o conjunto novo no seu perfil, com `sbmod profile save "Custom Mods" --replace`. Se algo der errado, `sbmod rollback 00_AllInOne_ESE_P` devolve o ESE-Shield e o Modified Execution Damage editado.
 
 **Resultado:** os três mods funcionam juntos num pacote só. A Taxa de Crít. e a varredura do drone mostram o All-in-One; o Bloqueio Perfeito, o Modified Execution Damage; e a troca de traje, o ESE-Shield, que mudou o traje uma vez só, sem a do All-in-One por cima, e o devolveu quando o escudo se recuperou. Os Componentes Mk2 não foram testados, porque só existem no Novo Jogo+, que você ainda não tem; no pacote, os valores deles são os da tabela. O jogo não travou. O conjunto novo ficou guardado no perfil `Custom Mods`. Feito em 2026-12-25.
+
+## 16. A janela nova no Windows (F11)
+
+Os testes automáticos conferem as telas da F11 sem abrir uma janela. O que depende do Windows só se vê na cópia de teste: a barra de título, o encaixe na borda, o que acontece com um botão segurado ao ir para outra janela e a rapidez ao abrir. O jogo não entra neste teste, e nenhum passo muda os mods.
+
+**Por que os passos são esses:** quase tudo já foi visto por você nas cópias das etapas 2 e 5, e está preenchido na tabela. Faltam duas conferências:
+
+- **O botão segurado e o Alt+Tab.** Quando a janela perde a vez, o Windows não avisa a ela que o botão foi solto. Por isso, ela tem de cancelar sozinha.
+- **A rapidez ao abrir.** O visual novo tem fundo, letras e desenhos que o antigo não tinha. A comparação é com a cópia de uso normal, a 0.3.1, no mesmo computador e com os mesmos mods.
+
+As duas cópias ficam em `D:\Modding\Stellar Blade\Tools`: a nova em `SBModKit-teste-f11`, e a de uso normal em `SBModKit-win-x64`.
+
+**O botão segurado**, na cópia nova:
+
+1. Na tela **Mods**, escolha **Sem Camera Lenta** e clique na chave **Ligado**. Aparece a confirmação, com **Segure para desligar**.
+2. Dê um clique rápido no botão. Nada deve acontecer.
+3. Segure o botão com o mouse e, antes de o anel se fechar, aperte Alt+Tab. O anel leva 1 segundo. Volte à janela: o anel deve estar vazio, e a confirmação, ainda aberta.
+4. Clique em **Agora não**. O mod deve continuar ligado.
+
+Se o anel se fechar sem querer, o mod é desligado. Para voltar, clique na chave dele de novo e segure **Segure para ligar**.
+
+**A rapidez ao abrir**, com as duas cópias fechadas:
+
+5. Abra a cópia de uso normal e feche, sem contar o tempo: a primeira vez é sempre mais lenta.
+6. Abra e feche a mesma cópia mais três vezes. Em cada uma, conte os segundos do duplo clique até a lista de mods aparecer.
+7. Faça o mesmo com a cópia nova: uma vez sem contar e três contando.
+
+Só conta uma diferença de segundos que se repita nas três vezes. Décimos de segundo, não.
+
+| Conferência                                        | Esperado                                 | Visto                                 |
+| -------------------------------------------------- | ---------------------------------------- | ------------------------------------- |
+| Arrastar a janela pela barra de título             | ela acompanha o mouse                    | bom (2026-12-29)                      |
+| Dois cliques na barra de título                    | maximiza, e depois volta                 | bom (2026-12-29)                      |
+| Levar a janela até a borda da tela                 | ela se encaixa na metade da tela         | bom (2026-12-29)                      |
+| Um clique com o botão direito na barra de título   | abre o menu, com **Mover** e **Fechar**  | sim, depois da correção (2026-12-29)  |
+| Rolar a lista de mods                              | sem engasgar                             | bom (2026-12-29)                      |
+| As confirmações com "Segure para…"                 | só valem com o botão segurado até o fim  | "Testei e ficou ótimo" (2026-12-31)   |
+| Alt+Tab com o botão segurado                       | cancela, e o mod continua ligado         |                                       |
+| Tempo para abrir a cópia de uso normal             | serve de comparação                      |                                       |
+| Tempo para abrir a cópia nova                      | o mesmo, sem segundos a mais             |                                       |
+
+Observações:
+
+**O que cada resultado quer dizer:**
+
+- **Tudo como o esperado:** a fase está pronta para a `main`.
+- **O mod foi desligado depois do Alt+Tab:** é um defeito, e a fase espera a correção. Anote se foi com o mouse ou com o teclado.
+- **A cópia nova leva segundos a mais, sempre:** anote os tempos das duas. O que pesa ao abrir é medido e corrigido antes da `main`.
+- **Só uma das vezes foi lenta:** não conta. O antivírus e o disco fazem isso com as duas cópias.
+
+**Depois do teste:** não há nada para desfazer. A cópia de teste pode ficar até a versão nova sair.
