@@ -715,3 +715,39 @@ Observações: "não abrem no mesmo tempo. A diferença é pequena, de no máxim
 **Depois do teste:** não há nada para desfazer. A cópia de teste pode ficar até a versão nova sair.
 
 **Resultado:** a barra de título, o encaixe na borda e as confirmações funcionam no Windows, e o Alt+Tab cancela o botão segurado. As duas cópias não abrem no mesmo tempo: a diferença foi estimada de cabeça em no máximo 1 s. Ela não chega aos segundos a mais que o roteiro pedia para corrigir antes da `main`, e fica como está. Os tempos não foram medidos, e a causa não foi procurada. Feito em 2026-12-31.
+
+## 17. Iniciar o jogo pela janela (F8)
+
+Os testes automáticos conferem que arquivo o botão abre, mas nenhum abre o jogo. Falta ver, no Windows, se **Iniciar o jogo** abre o Stellar Blade pelo `SB.exe` e pelo seu `sb.bat`, e se a janela percebe quando ele abre e fecha. Nenhum passo muda os mods.
+
+**Por que os passos são esses:** o `sb.bat` roda o `game4` antes do jogo e o `restore` depois. Se o botão abrisse o `.bat` de outra pasta ou sem esperar, um dos dois falharia. O aviso do jogo aberto também só foi conferido com um jogo de mentira.
+
+A cópia de teste fica em `D:\Modding\Stellar Blade\Tools\SBModKit-teste-iniciar`. Comece com o jogo fechado.
+
+1. Abra o `SbModKit.exe` da cópia de teste e clique em **Iniciar o jogo**, no rodapé. O recado "O Stellar Blade está abrindo…" some quando o jogo aparece.
+2. Com o jogo aberto, volte à janela e clique em **Iniciar o jogo** de novo. Nada deve abrir.
+3. Na tela **Perfis**, clique duas vezes num perfil que não esteja em uso. A confirmação deve dizer que o Stellar Blade está aberto, sem segurar nada. Se faltam mods nele, uma pergunta vem antes: clique em **Trocar sem eles**.
+4. Sem segurar o botão, feche o jogo e olhe a confirmação. O aviso deve sumir em uns 2 segundos. Clique em **Agora não**.
+5. Clique no botão da pasta, ao lado de **Iniciar o jogo**, e escolha `C:\Users\braya\Bin\sb.bat`.
+6. Clique em **Iniciar o jogo**. O jogo deve abrir como pelo seu atalho, com o `game4` antes. Feche o jogo e veja se o `restore` rodou.
+7. Feche a janela, abra de novo e passe o mouse em **Iniciar o jogo**. A dica deve dizer "Abre o sb.bat".
+
+| Conferência                                  | Esperado                                   | Visto |
+| -------------------------------------------- | ------------------------------------------ | ----- |
+| **Iniciar o jogo**, pelo `SB.exe`            | o jogo abre, com os mods                   |       |
+| O mesmo botão, com o jogo aberto             | "O Stellar Blade já está aberto."          |       |
+| Dois cliques num perfil, com o jogo aberto   | a confirmação já traz o aviso              |       |
+| Fechar o jogo com a confirmação na tela      | o aviso some sozinho                       |       |
+| **Iniciar o jogo**, pelo `sb.bat`            | o `game4` roda, o jogo abre, o `restore` roda |    |
+| Abrir a janela de novo                       | a dica diz "Abre o sb.bat"                 |       |
+
+Observações:
+
+**O que cada resultado quer dizer:**
+
+- **Tudo como o esperado:** a mudança está pronta para a `main`.
+- **O jogo abre pelo atalho, mas não pelo botão:** é um defeito. Anote o recado que apareceu no alto da janela.
+- **O `game4` ou o `restore` não roda pelo botão:** anote o que apareceu na janela preta do `.bat`.
+- **O aviso não some com o jogo fechado:** espere uns 10 segundos, porque o jogo pode demorar a sair. Se continuar, é um defeito.
+
+**Depois do teste:** a escolha do `sb.bat` fica guardada e vale também para a versão nova, quando ela sair. Para voltar ao padrão, escolha o `SB.exe` da pasta do jogo no mesmo botão.
