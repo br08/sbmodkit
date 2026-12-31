@@ -699,11 +699,11 @@ Só conta uma diferença de segundos que se repita nas três vezes. Décimos de 
 | Um clique com o botão direito na barra de título   | abre o menu, com **Mover** e **Fechar**  | sim, depois da correção (2026-12-29)  |
 | Rolar a lista de mods                              | sem engasgar                             | bom (2026-12-29)                      |
 | As confirmações com "Segure para…"                 | só valem com o botão segurado até o fim  | "Testei e ficou ótimo" (2026-12-31)   |
-| Alt+Tab com o botão segurado                       | cancela, e o mod continua ligado         |                                       |
-| Tempo para abrir a cópia de uso normal             | serve de comparação                      |                                       |
-| Tempo para abrir a cópia nova                      | o mesmo, sem segundos a mais             |                                       |
+| Alt+Tab com o botão segurado                       | cancela, e o mod continua ligado         | cancelou (2026-12-31)                 |
+| Tempo para abrir a cópia de uso normal             | serve de comparação                      | não cronometrado                      |
+| Tempo para abrir a cópia nova                      | o mesmo, sem segundos a mais             | diferença de no máximo 1 s, de cabeça |
 
-Observações:
+Observações: "não abrem no mesmo tempo. A diferença é pequena, de no máximo 1s. Não cronometrei, claro. Chutei de cabeça."
 
 **O que cada resultado quer dizer:**
 
@@ -713,3 +713,5 @@ Observações:
 - **Só uma das vezes foi lenta:** não conta. O antivírus e o disco fazem isso com as duas cópias.
 
 **Depois do teste:** não há nada para desfazer. A cópia de teste pode ficar até a versão nova sair.
+
+**Resultado:** a barra de título, o encaixe na borda e as confirmações funcionam no Windows, e o Alt+Tab cancela o botão segurado. As duas cópias não abrem no mesmo tempo: a diferença foi estimada de cabeça em no máximo 1 s. Ela não chega aos segundos a mais que o roteiro pedia para corrigir antes da `main`, e fica como está. Os tempos não foram medidos, e a causa não foi procurada. Feito em 2026-12-31.

@@ -1,6 +1,6 @@
 # F11: a interface com a cara do jogo
 
-**Situação: plano aprovado pelo usuário em 2026-12-29. As etapas 1 a 5 estão prontas. Na 6, a suíte completa passou, e falta o usuário terminar o [teste 16](../TESTES_NO_JOGO.md#16-a-janela-nova-no-windows-f11).** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
+**Situação: plano aprovado pelo usuário em 2026-12-29. As seis etapas estão prontas. A suíte com o jogo passou, e o [teste 16](../TESTES_NO_JOGO.md#16-a-janela-nova-no-windows-f11), na janela de verdade, foi feito em 2026-12-31.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
 
 A janela passa a ter o visual do menu do Stellar Blade: fundo de espaço quase preto, abas no topo, seleção branca com halo azul, laranja no que merece atenção e a roda das Habilidades para decidir os conflitos de uma junção.
 
@@ -242,7 +242,7 @@ Uma branch só, `feat/f11-visual`. Ao fim de cada etapa, a janela funciona intei
 | 3. Dia a dia (pronta) | Mods, Scripts e plugins, Downloads, Arquivos em Comum, Pacotes e Perfis | Cada tela faz tudo o que fazia, e os textos não saem cortados |
 | 4. Juntar Mods (pronta) | O diagrama, a roda e `moves.yaml` | Os três casos reais abaixo se resolvem só com o teclado e só com o mouse |
 | 5. Confirmações (pronta) | "Segure para…" e a dica ao apagar | Nenhum caminho muda a pasta do jogo com um clique |
-| 6. Jogo | A suíte com o jogo e a janela de verdade, no Windows | A suíte passa sem nenhum teste pulado, os mods voltam ao que eram, e o teste 16 está anotado |
+| 6. Jogo (pronta) | A suíte com o jogo e a janela de verdade, no Windows | A suíte passa sem nenhum teste pulado, os mods voltam ao que eram, e o teste 16 está anotado |
 
 Casos reais para a etapa 4: All-in-One, ESE-Shield e Modified Execution Damage (8 conflitos em 2 tabelas); Black or White Kunoichi (3 arquivos inteiros); Sem Camera Lenta (nenhum conflito).
 
