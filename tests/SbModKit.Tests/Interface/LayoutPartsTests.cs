@@ -24,8 +24,6 @@ public sealed class LayoutPartsTests(GameFixture fixture) : IDisposable
     /// </summary>
     private static readonly string[] Untested =
     [
-        "DeleteView: Classes.error",
-        "InstallView: Classes.error",
         "MissingView: Classes.error",
         "ModDetailView: UndoAllCommand",
         "PackagesView: ChangeFolderCommand",
@@ -35,7 +33,6 @@ public sealed class LayoutPartsTests(GameFixture fixture) : IDisposable
         "ShellView: ChooseGameCommand",
         "ShellView: Classes.error",
         "ShellView: CloseNoticeCommand",
-        "SwitchView: Classes.error",
     ];
 
     private readonly FakeKit _kit = new();

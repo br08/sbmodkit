@@ -202,7 +202,7 @@ public sealed class PackagesScreenTests : IDisposable
 
         Screen.Click(Card(Merged));
         Screen.Click(Screen.All<Button>(b => b.Content is "Desfazer…" && b.DataContext is PackageItem { Name: Merged }).Single());
-        Screen.Click(Screen.Button("Desfazer"));
+        await Screen.HoldAsync("Segure para desfazer");
         Assert.Equal(["/r/junto"], _kit.RolledBack);
         Screen.AssertNoBindingErrors();
     }
@@ -229,7 +229,7 @@ public sealed class PackagesScreenTests : IDisposable
         Assert.Equal(["Abrir a pasta", "Desfazer…"], ButtonsOf(Merged));
 
         Screen.Click(Screen.All<Button>(b => b.Content is "Desfazer…" && b.DataContext is InstallationItem).Single());
-        Screen.Click(Screen.Button("Desfazer"));
+        await Screen.HoldAsync("Segure para desfazer");
         Assert.Equal(["/r/1"], _kit.RolledBack);
         Screen.AssertNoBindingErrors();
     }

@@ -106,6 +106,14 @@
   <SolidColorBrush x:Key="ErrorBrush" Color="#33D64036" />
   <SolidColorBrush x:Key="ErrorLineBrush" Color="#9EE86056" />
   <SolidColorBrush x:Key="ErrorTextBrush" Color="#FFC0B8" />
+  <!-- O botão do que não pode ser desfeito. -->
+  <SolidColorBrush x:Key="FinalBrush" Color="#4DD64036" />
+  <SolidColorBrush x:Key="FinalOverBrush" Color="#73D64036" />
+  <SolidColorBrush x:Key="FinalLineBrush" Color="#E86056" />
+  <SolidColorBrush x:Key="FinalDisabledBrush" Color="#1FD64036" />
+  <SolidColorBrush x:Key="FinalDisabledLineBrush" Color="#80E86056" />
+  <!-- O anel do botão de segurar, onde ainda não encheu. -->
+  <SolidColorBrush x:Key="HoldTrackBrush" Color="#59FFFFFF" />
   <SolidColorBrush x:Key="InfoBrush" Color="#1F4AA3FF" />
   <SolidColorBrush x:Key="InfoLineBrush" Color="#664AA3FF" />
   <SolidColorBrush x:Key="InfoTextBrush" Color="#CFE5FB" />
@@ -143,7 +151,7 @@
   <SolidColorBrush x:Key="ButtonBackground" Color="#12FFFFFF" />
   <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#26FFFFFF" />
   <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#3DFFFFFF" />
-  <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#08FFFFFF" />
+  <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
   <StaticResource x:Key="ButtonForeground" ResourceKey="StrongTextBrush" />
   <StaticResource x:Key="ButtonForegroundPointerOver" ResourceKey="StrongTextBrush" />
   <StaticResource x:Key="ButtonForegroundPressed" ResourceKey="StrongTextBrush" />
@@ -316,7 +324,7 @@
   <StaticResource x:Key="ExpanderHeaderForegroundPointerOver" ResourceKey="StrongTextBrush" />
   <StaticResource x:Key="ExpanderHeaderForegroundPressed" ResourceKey="StrongTextBrush" />
   <StaticResource x:Key="ExpanderHeaderForegroundDisabled" ResourceKey="OffTextBrush" />
-  <StaticResource x:Key="ExpanderHeaderBorderBrush" ResourceKey="ControlLineBrush" />
+  <StaticResource x:Key="ExpanderHeaderBorderBrush" ResourceKey="BoxLineBrush" />
   <StaticResource x:Key="ExpanderHeaderBorderBrushPointerOver" ResourceKey="ButtonBorderBrushPointerOver" />
   <StaticResource x:Key="ExpanderHeaderBorderBrushPressed" ResourceKey="StrongTextBrush" />
   <StaticResource x:Key="ExpanderHeaderBorderBrushDisabled" ResourceKey="LineBrush" />

@@ -305,7 +305,7 @@ Escreva cada cenário junto com o teste dele, que no começo falha. O `Documenta
 
 ### A interface com a cara do jogo
 
-Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os cenários estão em [F11_VISUAL.md](../tasks/F11_VISUAL.md). Os cenários só vêm para cá com os testes deles, etapa por etapa.
+Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os cenários estão em [F11_VISUAL.md](../tasks/F11_VISUAL.md). Os cenários vieram para cá com os testes deles, etapa por etapa.
 
 **Problema.** A janela funciona, mas parece um programa de escritório ao lado do jogo. E decidir os conflitos de uma junção é percorrer uma lista de endereços técnicos, sem ver quantos faltam em cada tabela nem de que golpe cada um trata.
 
@@ -724,3 +724,52 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando os conflitos são abertos
 - Então a roda encolhe até 340 px, sem sair da janela, a próxima some da borda, e o botão que leva a ela continua
 - Teste: `WheelScreenTests.Numa_janela_pequena_a_roda_encolhe_e_a_proxima_some`
+
+**Cenário: segurar até o fim**
+
+- Dado uma confirmação de instalação
+- Quando o usuário segura o botão por 1 segundo, com o mouse ou com Enter
+- Então a instalação acontece uma vez só, mesmo que ele continue segurando
+- Teste: `HoldButtonTests.Segurar_ate_o_fim_confirma_uma_vez`
+
+**Cenário: soltar antes**
+
+- Dado o anel pela metade
+- Quando o usuário solta, sai de cima do botão, troca de janela, passa o teclado a outro lugar ou muda uma opção do plano
+- Então nada é gravado, e o anel volta ao começo
+- Teste: `HoldButtonTests.Soltar_antes_nao_faz_nada`
+
+**Cenário: jogo aberto ao confirmar**
+
+- Dado o Stellar Blade aberto
+- Quando o anel se completa
+- Então nada muda na pasta do jogo, e a janela diz para fechá-lo e confirmar de novo
+- Teste: `HoldButtonTests.Com_o_jogo_aberto_nada_muda`
+
+**Cenário: um clique não basta**
+
+- Dado cada confirmação que muda a pasta do jogo
+- Quando o usuário só clica no botão
+- Então nada é gravado
+- Teste: `HoldButtonTests.Um_clique_nao_confirma_nada`
+
+**Cenário: leitor de tela**
+
+- Dado um leitor de tela, que não tem como segurar
+- Quando ele aciona o botão
+- Então a confirmação acontece
+- Teste: `HoldButtonTests.O_leitor_de_tela_confirma_direto`
+
+**Cenário: era só para desligar**
+
+- Dado a janela de apagar um mod ligado
+- Quando o usuário usa a chave **Ligado** da dica
+- Então ela fecha sem apagar nada, e abre a confirmação de desligar
+- Teste: `DeleteScreenTests.A_dica_leva_a_desligar`
+
+**Cenário: o que não tem volta**
+
+- Dado as confirmações da janela
+- Quando cada uma abre
+- Então só o botão de apagar é vermelho, e, enquanto falta escolher o que fazer com a única cópia, ele tem um cadeado no lugar do anel
+- Teste: `HoldButtonTests.So_o_botao_de_apagar_e_vermelho_e_o_bloqueado_tem_um_cadeado`

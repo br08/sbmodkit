@@ -151,11 +151,13 @@
         </Border>
       </Panel>
 
-      <Panel Classes="layer" Background="{DynamicResource ScrimBrush}" IsVisible="{Binding Dialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+      <Panel Classes="layer" Background="{DynamicResource WindowBrush}" IsVisible="{Binding Dialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+        <Image Classes="space" />
         <v:InstallView DataContext="{Binding Dialog}" />
       </Panel>
 
-      <Panel Classes="layer" Background="{DynamicResource ScrimBrush}" IsVisible="{Binding SwitchDialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+      <Panel Classes="layer" Background="{DynamicResource WindowBrush}" IsVisible="{Binding SwitchDialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+        <Image Classes="space" />
         <v:SwitchView DataContext="{Binding SwitchDialog}" />
       </Panel>
 
@@ -163,7 +165,8 @@
         <v:MissingView DataContext="{Binding MissingDialog}" />
       </Panel>
 
-      <Panel Classes="layer" Background="{DynamicResource ScrimBrush}" IsVisible="{Binding DeleteDialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+      <Panel Classes="layer" Background="{DynamicResource WindowBrush}" IsVisible="{Binding DeleteDialog, Converter={x:Static ObjectConverters.IsNotNull}}" IsEnabled="{Binding !IsBusy}">
+        <Image Classes="space" />
         <v:DeleteView DataContext="{Binding DeleteDialog}" />
       </Panel>
 

@@ -16,7 +16,8 @@ public sealed record InstallLine(string Mod, bool IsEntering, string Text)
     /// <summary>O mod já vale no jogo, e nada muda para ele.</summary>
     public bool IsStaying { get; init; }
 
-    public string Sign => IsStaying ? "=" : IsEntering ? "+" : "−";
+    /// <summary>O sinal que a tela desenha; nulo se nada muda, e não há sinal.</summary>
+    public bool? Enters => IsStaying ? null : IsEntering;
 }
 
 /// <summary>Um mod que continuaria ligado e disputaria arquivos com o que entra.</summary>
@@ -63,19 +64,21 @@ public sealed partial class RivalViewModel(ModPackage mod, string effect, Func<T
 /// O plano de uma instalação, ou de desfazer uma. Nada é escrito na pasta do jogo até o usuário ver o plano,
 /// dizer que fechou o jogo e confirmar (§4.2, regra 1).
 /// </summary>
-/// <param name="action">O que o botão de confirmar diz.</param>
+/// <param name="action">O que se confirma, numa palavra.</param>
+/// <param name="holdText">O que o botão de confirmar diz.</param>
 /// <param name="root">Pasta do jogo, para encurtar os caminhos.</param>
-public sealed partial class InstallViewModel : ObservableObject
+public sealed partial class InstallViewModel : ObservableObject, IConfirmation
 {
     private readonly string _root;
     private readonly string _disabledMods;
     private readonly Func<InstallPlan, Task> _confirm;
     private readonly Action _close;
 
-    public InstallViewModel(string title, string action, string root, Func<InstallPlan, Task> confirm, Action close)
+    public InstallViewModel(string title, string action, string holdText, string root, Func<InstallPlan, Task> confirm, Action close)
     {
         Title = title;
         Action = action;
+        HoldText = holdText;
         _root = root;
         _disabledMods = new GameLayout(root).DisabledMods;
         _confirm = confirm;
@@ -86,6 +89,12 @@ public sealed partial class InstallViewModel : ObservableObject
     public string Title { get; }
 
     public string Action { get; }
+
+    public string HoldText { get; }
+
+    string? IConfirmation.Remark => PendingText;
+
+    public string? MissingChoice => NeedsBackupChoice ? BackupChoiceText : null;
 
     /// <summary>Como chamar os mods do plano.</summary>
     public ModNames Names { get; set; } = ModNames.None;
@@ -122,9 +131,11 @@ public sealed partial class InstallViewModel : ObservableObject
 
     public bool HasRivals => Rivals.Count > 0;
 
+    public string RivalsTitle => IsDownload ? Tr("On now, with the same files or as another version") : Tr("These would stay on, with the same files");
+
     public string RivalsText => IsDownload
-        ? Tr("These mods are on and share files with what you're going to install, or are another version of it. For each file in common, only one wins. Check the ones to turn off:")
-        : Tr("These mods would stay on, and they share files with the package. For each of those files, only one of the two wins. Check the ones to take out too:");
+        ? Tr("For each file in common, only one wins. Check the ones to turn off.")
+        : Tr("For each file in common, only one of the two wins. Check the ones to take out too.");
 
     /// <summary>O que entra, ou sai, são mods de um arquivo baixado, e não um pacote gerado pelo programa.</summary>
     private bool IsDownload => Plan?.Archive is not null;
@@ -185,7 +196,7 @@ public sealed partial class InstallViewModel : ObservableObject
     /// escolha que não valeu, como uma pasta recusada, não pode acabar apagando a única versão.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NeedsBackupChoice))]
+    [NotifyPropertyChangedFor(nameof(NeedsBackupChoice), nameof(MissingChoice))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     public partial bool AcceptsLoss { get; set; }
 
@@ -300,12 +311,14 @@ public sealed partial class InstallViewModel : ObservableObject
         // O método vale para os mods que saem; a versão anterior do pacote sai apagada, qualquer que seja ele.
         ShowsMethods = CanChooseMethod && plan.Steps.Any(s => s.Kind is StepKind.Move or StepKind.Compress);
         Promise = PromiseOf(plan);
+        OnPropertyChanged(nameof(RivalsTitle));
         OnPropertyChanged(nameof(RivalsText));
         OnPropertyChanged(nameof(CanDeletePackage));
         OnPropertyChanged(nameof(DeletePackageText));
         OnPropertyChanged(nameof(OffersBackup));
         OnPropertyChanged(nameof(WarnsLoss));
         OnPropertyChanged(nameof(NeedsBackupChoice));
+        OnPropertyChanged(nameof(MissingChoice));
         OnPropertyChanged(nameof(OffersQuietly));
         OnPropertyChanged(nameof(BackupOffer));
         OnPropertyChanged(nameof(HasBackup));

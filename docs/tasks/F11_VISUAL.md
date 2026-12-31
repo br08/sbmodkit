@@ -1,6 +1,6 @@
 # F11: a interface com a cara do jogo
 
-**Situação: plano aprovado pelo usuário em 2026-12-29. As etapas 1 a 4 estão prontas. A próxima é a 5, que espera o usuário pedir.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
+**Situação: plano aprovado pelo usuário em 2026-12-29. As etapas 1 a 5 estão prontas. Falta a 6, o teste na janela de verdade, que espera o usuário pedir.** O que a janela faz hoje está em [F8_INTERFACE.md](F8_INTERFACE.md).
 
 A janela passa a ter o visual do menu do Stellar Blade: fundo de espaço quase preto, abas no topo, seleção branca com halo azul, laranja no que merece atenção e a roda das Habilidades para decidir os conflitos de uma junção.
 
@@ -30,7 +30,7 @@ As imagens mostram algumas coisas que a janela não teria como fazer, ou que atr
 
 ## As peças
 
-**Cores.** São as da folha de peças: fundo `#04070B`, azul do espaço `#0A1A2A`, seleção `#FFFFFF`, halo `#4AA3FF`, destaque `#F39A3F`, texto de apoio `#A3ADB4`, sem volta `#E86056`. Esta última, por enquanto, só está no contorno das caixas de erro; os botões sem volta chegam na etapa 5. O texto precisa de 4,5 para 1 de contraste com o que está atrás, também selecionado e no que está bloqueado. Ícones, contornos, a parte que anda das barras e o contorno do teclado precisam de 3 para 1. O que os testes medem, e com que fundo, está na [F8](F8_INTERFACE.md#como-foi-testado).
+**Cores.** São as da folha de peças: fundo `#04070B`, azul do espaço `#0A1A2A`, seleção `#FFFFFF`, halo `#4AA3FF`, destaque `#F39A3F`, texto de apoio `#A3ADB4`, sem volta `#E86056`. Esta última está no contorno das caixas de erro e no botão de apagar um mod, o único do que não tem volta. O texto precisa de 4,5 para 1 de contraste com o que está atrás, também selecionado e no que está bloqueado. Ícones, contornos, a parte que anda das barras e o contorno do teclado precisam de 3 para 1. O que os testes medem, e com que fundo, está na [F8](F8_INTERFACE.md#como-foi-testado).
 
 O contorno que conta é o do que se pode usar, como um botão, um campo ou o título de um bloco que abre e fecha. Ficam de fora, de propósito:
 
@@ -46,7 +46,7 @@ O contorno que conta é o do que se pode usar, como um botão, um campo ou o tí
 
 **Fundo.** Um desenho próprio, feito para os protótipos. Nada é extraído do jogo.
 
-**Movimento.** Das peças novas, só o anel do "Segure para…", na etapa 5, e a passagem de uma roda a outra, que desliza por menos de um quinto de segundo. Hoje também se mexem o bloco da chave, que desliza ao ligar e desligar, a barra de andamento e o que já é dos controles do Avalonia, como a dica, que aparece aos poucos. Com a janela parada, só o cursor de digitar pisca.
+**Movimento.** Das peças novas, só o anel do "Segure para…" e a passagem de uma roda a outra, que desliza por menos de um quinto de segundo. Hoje também se mexem o bloco da chave, que desliza ao ligar e desligar, a barra de andamento e o que já é dos controles do Avalonia, como a dica, que aparece aos poucos. Com a janela parada, só o cursor de digitar pisca.
 
 Nada disso pede um pacote NuGet novo.
 
@@ -107,7 +107,9 @@ Cada roda é uma tabela. No centro ficam o nome dela, quantas mudanças se junta
 Vale em toda confirmação que muda a pasta do jogo: instalar, desfazer, ligar, desligar, trocar de perfil, desfazer uma junção, mudar o nome das pastas e apagar. A pergunta sobre os mods que faltam não muda nada, e continua com um clique.
 
 - Segura-se por 1 segundo, com o mouse ou com Enter ou Espaço no botão. O anel mostra quanto falta.
-- Soltar antes, sair de cima do botão, trocar de janela ou mudar uma opção que refaz o plano cancela, e nada acontece.
+- Soltar antes, sair de cima do botão, trocar de janela, passar o teclado a outro lugar ou mudar uma opção que refaz o plano cancela, e nada acontece.
+- Completado o anel, é preciso soltar e apertar de novo para confirmar outra vez. Um botão segurado, ou uma tecla que se repete, vale uma vez só.
+- Se a janela travar, o tempo parado não conta: quem deu só um clique ainda não teve como avisar que soltou.
 - O botão bloqueado continua bloqueado: segurar não dispensa escolher onde guardar a cópia.
 - O jogo aberto é conferido quando o anel se completa, como hoje no clique.
 - Um leitor de tela aciona o botão direto, porque não tem como segurar.
@@ -210,6 +212,25 @@ O que saiu diferente dos protótipos e do plano, e por quê:
 
 Depois do teste no Windows, em 2026-12-31, o usuário aceitou a etapa e pediu duas coisas, que entraram: **Desfazer seleção**, na escolha dos mods, e, na revisão, limpar uma decisão ou todas.
 
+## O que a etapa 5 fez
+
+As três confirmações (instalar ou desfazer, trocar os mods ligados e apagar) ocupam a janela inteira, em duas colunas, como nos protótipos. À esquerda fica o que há para ler e escolher; à direita, o resumo e o cartão com o botão de segurar. O que cada uma mostra está na [F8](F8_INTERFACE.md#as-confirmações).
+
+| Onde | O que tem |
+|---|---|
+| `HoldButton` | O botão que só vale segurado. Um leitor de tela o aciona direto |
+| `IConfirmation` | O que as três têm em comum: o título, o texto do botão, o que falta escolher e o recado |
+| `ConfirmationFrame` e `ConfirmationCard` | As duas colunas, e o cartão da direita. Uma confirmação nova que use a moldura já vem com o botão de segurar |
+| `ChangeRow` | Uma linha do que entra, sai ou muda, com o sinal |
+
+O que saiu diferente dos protótipos, e por quê:
+
+- **A chave da dica fica na própria janela de apagar**, e o texto diz para desligar ali. No protótipo, ele mandava usar a da tela **Mods**, com outra chave desenhada embaixo.
+- **O que acontece com cada mod fica embaixo do nome**, e não à direita dele. As frases de verdade são maiores que as do protótipo, e em 960 px não caberiam ao lado.
+- **A tecla Esc aparece no próprio botão "Agora não"**, porque a confirmação cobre o rodapé. O **Enter** não é anunciado: ele só vale com o teclado no botão, como em qualquer outro.
+- **O que entra e o que sai aparece uma vez só**, à direita. No protótipo, o pacote estava nas duas colunas.
+- **Numa troca, o que vem dos downloads fica à direita**, e os outros grupos, à esquerda, lado a lado.
+
 ## Etapas
 
 Uma branch só, `feat/f11-visual`. Ao fim de cada etapa, a janela funciona inteira, as camadas 1 e 2 da [rubrica](../RUBRIC.md) passaram, este documento e o da F8 dizem o que mudou, e o usuário recebe as imagens das telas. A `main` só recebe a fase completa, para não ficar com o visual pela metade; o que entrar nela no meio do caminho é trazido para a branch no começo de cada etapa.
@@ -220,7 +241,7 @@ Uma branch só, `feat/f11-visual`. Ao fim de cada etapa, a janela funciona intei
 | 2. Estrutura (pronta) | Abas, contagem, perfil, rodapé, teclas e barra de título | Tudo se alcança pelo topo e pelo teclado, em 1280 e em 960 px |
 | 3. Dia a dia (pronta) | Mods, Scripts e plugins, Downloads, Arquivos em Comum, Pacotes e Perfis | Cada tela faz tudo o que fazia, e os textos não saem cortados |
 | 4. Juntar Mods (pronta) | O diagrama, a roda e `moves.yaml` | Os três casos reais abaixo se resolvem só com o teclado e só com o mouse |
-| 5. Confirmações | "Segure para…" e a dica ao apagar | Nenhum caminho muda a pasta do jogo com um clique |
+| 5. Confirmações (pronta) | "Segure para…" e a dica ao apagar | Nenhum caminho muda a pasta do jogo com um clique |
 
 Casos reais para a etapa 4: All-in-One, ESE-Shield e Modified Execution Damage (8 conflitos em 2 tabelas); Black or White Kunoichi (3 arquivos inteiros); Sem Camera Lenta (nenhum conflito).
 
@@ -239,50 +260,4 @@ No fim, a camada 3: a suíte completa e um roteiro curto na janela de verdade, n
 
 ## Cenários
 
-Ficam aqui enquanto os testes não existem, porque o `DocumentationTests` só aceita na [SPEC.md](../specs/SPEC.md) um cenário que cite um teste de verdade. Cada etapa começa passando os dela para lá, junto com os testes, que no começo falham. Os nomes abaixo são os previstos.
-
-Os das etapas 1 a 4 já estão na [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo).
-
-### Etapa 5
-
-**Cenário: segurar até o fim**
-
-- Dado uma confirmação de instalação
-- Quando o usuário segura o botão por 1 segundo, com o mouse ou com Enter
-- Então a instalação acontece uma vez só, mesmo que ele continue segurando
-- Teste: `HoldButtonTests.Segurar_ate_o_fim_confirma_uma_vez`
-
-**Cenário: soltar antes**
-
-- Dado o anel pela metade
-- Quando o usuário solta, sai de cima do botão, troca de janela ou muda uma opção do plano
-- Então nada é gravado, e o anel volta ao começo
-- Teste: `HoldButtonTests.Soltar_antes_nao_faz_nada`
-
-**Cenário: jogo aberto ao confirmar**
-
-- Dado o Stellar Blade aberto
-- Quando o anel se completa
-- Então nada muda na pasta do jogo, e a janela diz para fechá-lo e confirmar de novo
-- Teste: `HoldButtonTests.Com_o_jogo_aberto_nada_muda`
-
-**Cenário: um clique não basta**
-
-- Dado cada confirmação que muda a pasta do jogo
-- Quando o usuário só clica no botão
-- Então nada é gravado
-- Teste: `HoldButtonTests.Um_clique_nao_confirma_nada`
-
-**Cenário: leitor de tela**
-
-- Dado um leitor de tela, que não tem como segurar
-- Quando ele aciona o botão
-- Então a confirmação acontece
-- Teste: `HoldButtonTests.O_leitor_de_tela_confirma_direto`
-
-**Cenário: era só para desligar**
-
-- Dado a janela de apagar um mod ligado
-- Quando o usuário usa a chave **Ligado** da dica
-- Então ela fecha sem apagar nada, e abre a confirmação de desligar
-- Teste: `DeleteScreenTests.A_dica_leva_a_desligar`
+Os de todas as etapas estão na [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo). Cada um foi para lá junto com o teste dele.

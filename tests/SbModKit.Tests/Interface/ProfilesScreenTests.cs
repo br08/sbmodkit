@@ -40,7 +40,7 @@ public sealed class ProfilesScreenTests : IDisposable
     /// <summary>O critério de aceite, pela tela: guardar, trocar e voltar deixa tudo como era.</summary>
     [AvaloniaFact(Timeout = 60000)]
     [Triggers("ProfilesView", "UseCommand")]
-    [Triggers("SwitchView", "ConfirmCommand")]
+    [Triggers("ConfirmationCard", "ConfirmCommand")]
     public async Task Guardar_trocar_e_voltar_pela_janela_deixa_tudo_como_era()
     {
         Add("Cabelo/Azul_P", "a");
@@ -71,12 +71,14 @@ public sealed class ProfilesScreenTests : IDisposable
         await ClickAsync("Trocar…");
         Assert.Contains("Trocar para o perfil Combate", Texts());
         Assert.Contains("2 mods passam a valer", Texts());
-        Assert.Contains("Curto_P, Longo_P", Texts());
+        Assert.Contains("Curto_P", Texts());
+        Assert.Contains("Longo_P", Texts());
+        Assert.Equal(["+ azul", "+ azul", "− laranja"], Screen.All<Border>(b => b.Classes.Contains("row") && b.FindAncestorOfType<SwitchView>() is not null).Select(Screen.SignOf));
         Assert.Contains("1 mod deixa de valer", Texts());
         // O de agora é o Fotos: não há o que oferecer guardar.
         Assert.False(_shell.SwitchDialog!.OffersSave);
         Screen.Save("21-trocar-de-perfil");
-        await ClickAsync("Trocar");
+        await Screen.HoldAsync("Segure para trocar");
 
         Assert.Null(_shell.SwitchDialog);
         Assert.Equal(fight, DiskMods.Snapshot(_kit.Game.Mods));
@@ -86,7 +88,7 @@ public sealed class ProfilesScreenTests : IDisposable
 
         Choose("Fotos");
         await ClickAsync("Trocar…");
-        await ClickAsync("Trocar");
+        await Screen.HoldAsync("Segure para trocar");
         Assert.Equal(photos, DiskMods.Snapshot(_kit.Game.Mods));
         Screen.AssertNoBindingErrors();
     }
@@ -115,13 +117,13 @@ public sealed class ProfilesScreenTests : IDisposable
         await ClickAsync("Guardar antes");
         Assert.False(_shell.SwitchDialog.OffersSave);
         Assert.Equal(["Dois", "Um"], Page.Profiles.Select(p => p.Name));
-        await ClickAsync("Trocar");
+        await Screen.HoldAsync("Segure para trocar");
         Assert.False(File.Exists(Path.Combine(_kit.Game.Mods, "B_P.pak")));
 
         Screen.Button("Desfazer…");
         await ClickAsync("Desfazer…");
         Assert.Contains("Desfazer a troca de perfil", Texts());
-        await ClickAsync("Desfazer");
+        await Screen.HoldAsync("Segure para desfazer");
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
         Assert.Equal("A troca foi desfeita: os mods estão como antes dela.", _shell.Notice?.Text);
         Assert.False(Page.HasLastSwitch);
@@ -163,7 +165,7 @@ public sealed class ProfilesScreenTests : IDisposable
         File.WriteAllText(Path.Combine(_kit.Game.Paks, target), "outro");
         var before = DiskMods.Snapshot(_kit.Game.Paks);
 
-        await ClickAsync("Trocar");
+        await Screen.HoldAsync("Segure para trocar");
 
         Assert.NotNull(_shell.SwitchDialog);
         Assert.Contains("falhou e foi desfeita", _shell.SwitchDialog.Notice?.Text);
@@ -231,7 +233,7 @@ public sealed class ProfilesScreenTests : IDisposable
         Assert.Contains("1 mod foi atualizado depois que o perfil foi guardado, e vale a versão de agora: Traje_P.", Texts());
         Screen.Save("26-trocar-com-diferencas");
         Screen.AssertDark();
-        await ClickAsync("Trocar");
+        await Screen.HoldAsync("Segure para trocar");
         Assert.True(Assert.Single(Page.Profiles).IsInUse);
         Assert.False(Page.Profiles[0].CanUse);
         Screen.AssertNoBindingErrors();
@@ -294,7 +296,8 @@ public sealed class ProfilesScreenTests : IDisposable
         Assert.Null(_shell.MissingDialog);
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
         Assert.Contains("2 mods que faltavam vêm dos downloads", Texts());
-        Assert.Contains("Azul_P, de Cabelos.zip\nTraje_P, de Traje-2.zip", Texts());
+        Assert.Contains("Azul_P, de Cabelos.zip", Texts());
+        Assert.Contains("Traje_P, de Traje-2.zip", Texts());
         Assert.Equal(
             [
                 "A versão do Traje_P que o perfil guardou não está nos downloads. Entra a de Traje-2.zip, que tem o mesmo nome e outro conteúdo.",
@@ -303,7 +306,7 @@ public sealed class ProfilesScreenTests : IDisposable
             _shell.SwitchDialog!.Notes);
         Assert.Contains($"Cabelos.zip  →  {Path.Combine("~mods", "Cabelo", "Azul_P.pak")}", _shell.SwitchDialog.FilesText);
         Screen.Save("28-trocar-com-os-achados");
-        await ClickAsync("Trocar");
+        await Screen.HoldAsync("Segure para trocar");
 
         Assert.Equal([("Cabelo/Azul_P", "a"), ("Traje_P", "b2")], DiskMods.Scan(_kit.Game).Where(m => m.Enabled).Select(m => (m.Id, m.Fingerprint)));
         Assert.True(Page.Profiles[0].IsInUse);
@@ -312,7 +315,7 @@ public sealed class ProfilesScreenTests : IDisposable
         Assert.Contains("2 mods saem do jogo e continuam nos downloads", Texts());
         Assert.Contains("O que a troca copiou dos downloads sai do jogo e continua no arquivo baixado. Nenhum outro arquivo é apagado: cada mod volta para onde estava antes da mudança.", Texts());
         Screen.Save("29-desfazer-com-os-achados");
-        await ClickAsync("Desfazer");
+        await Screen.HoldAsync("Segure para desfazer");
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
         Screen.AssertNoBindingErrors();
     }
@@ -340,7 +343,7 @@ public sealed class ProfilesScreenTests : IDisposable
         _kit.AddDownload("Azul.zip", 2, [("Azul_P", "a")]);
         await ClickAsync("Procurar o que falta…");
         await ClickAsync("Procurar nos downloads");
-        await ClickAsync("Trocar");
+        await Screen.HoldAsync("Segure para trocar");
         Assert.True(DiskMods.Scan(_kit.Game).Single(m => m.Name == "Azul_P").Enabled);
         Assert.Contains("2 mods ligados agora, como no perfil Um.", Texts());
         Assert.False(Page.Profiles[0].CanSearch);

@@ -792,6 +792,19 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
                 Row(new Button { Classes = { "key" }, Content = Row(new Border { Classes = { "key" }, Child = new TextBlock { Text = "F5" } }, new TextBlock { Text = "Ler de novo" }) },
                     new Button { Classes = { "status" }, Content = Row(new TextBlock { Text = "88", Classes = { "count" } }, new TextBlock { Text = "de 144 ligados", Classes = { "muted", "small" } }) }),
                 Row(new Button { Classes = { "window" }, Content = new Avalonia.Controls.Shapes.Path { Data = close } }, new Button { Classes = { "window", "close" }, Content = new Avalonia.Controls.Shapes.Path { Data = close } }),
+                new Border
+                {
+                    Classes = { "footer" },
+                    Child = new StackPanel
+                    {
+                        Spacing = 10,
+                        Children =
+                        {
+                            new HoldButton { Content = "Segure para instalar", Classes = { "accent", "hold" } }, new HoldButton { Content = "Segure para apagar", Classes = { "accent", "hold", "final" } },
+                            new Button { Content = "Agora não", Classes = { "quiet", "escape" } },
+                        },
+                    },
+                },
                 new ListBox { Classes = { "mods" }, ItemsSource = new[] { Item(), Item() }, SelectedIndex = 0 },
                 new Expander { Header = "Ver cada arquivo", IsExpanded = true, Content = new TextBlock { Text = "SB/Content/Paks" } },
                 new Border { Classes = { "card" }, Child = Item() },

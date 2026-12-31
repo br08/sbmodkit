@@ -28,7 +28,7 @@ public sealed class UnmergeScreenTests : IDisposable
 
     [AvaloniaFact(Timeout = 60000)]
     [Triggers("ModDetailView", "UndoMergeCommand")]
-    [Triggers("SwitchView", "CancelCommand")]
+    [Triggers("ConfirmationCard", "CancelCommand")]
     public async Task O_pacote_diz_o_que_junta_e_desfazer_traz_os_mods_de_volta()
     {
         Combat();
@@ -59,7 +59,7 @@ public sealed class UnmergeScreenTests : IDisposable
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
 
         await ClickAsync("Desfazer a junção…");
-        await ClickAsync("Desfazer a junção");
+        await Screen.HoldAsync("Segure para desfazer a junção");
         Assert.Null(_shell.SwitchDialog);
         Assert.Equal("A junção do Combate do meu jeito foi desfeita. 3 mods foram ligados e o Combate do meu jeito foi desligado. Para voltar atrás, use Desfazer na tela Perfis.", _shell.Notice?.Text);
         Assert.Equal(["00_SemLenta_P", "ESE-Shield_P", "Golpes_P", "Outro_P"], DiskMods.Scan(_kit.Game).Where(m => m.Enabled).Select(m => m.Name).Order(StringComparer.Ordinal));
@@ -73,7 +73,7 @@ public sealed class UnmergeScreenTests : IDisposable
 
         // Na tela Perfis, a mudança inteira volta de uma vez.
         await _shell.UndoSwitchAsync();
-        await ClickAsync("Desfazer");
+        await Screen.HoldAsync("Segure para desfazer");
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
         Screen.AssertNoBindingErrors();
     }

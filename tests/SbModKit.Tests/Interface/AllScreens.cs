@@ -280,17 +280,7 @@ public abstract class AllScreens : IDisposable
         await Shell.MergeAsync([.. _kit.Mods.Where(m => m.Id is Alfa or Beta)]);
         Assert.True(Merge.HasConflicts);
 
-        await LookAtDialogAsync("trocar de perfil", Shell.SwitchProfileAsync("DOIS"));
-        await LookAtDialogAsync("trocar para um perfil a que falta um mod", Shell.SwitchProfileAsync("UM"));
-        await LookAtDialogAsync("desligar um mod", Shell.ToggleModAsync(_kit.Mods.Single(m => m.Id == Alfa), isOn: false));
-        await LookAtDialogAsync("desfazer uma junção", Shell.UndoMergeAsync(_kit.Mods.Single(m => m.Id == Delta)));
-        await LookAtDialogAsync("apagar um mod", Shell.DeleteModAsync(_kit.Mods.Single(m => m.Id == Alfa)));
-        await LookAtDialogAsync("mudar o nome de um mod", Shell.RenameAsync("ALFA_P", "OUTRO NOME"));
-        await LookAtDialogAsync("mudar o nome das pastas", Shell.NameFoldersAsync());
-        await LookAtDialogAsync("desfazer a última mudança", Shell.UndoSwitchAsync());
-        await LookAtDialogAsync("instalar um pacote", Shell.InstallAsync(Path.Combine(_kit.OutputFolder, "OMEGA_P"), ["NOTA"]));
-        await LookAtDialogAsync("desfazer uma instalação", Shell.RollbackAsync((await _kit.FindInstallationsAsync(CancellationToken.None))[0].Path));
-        await LookAtDialogAsync("instalar um download", Shell.InstallDownloadAsync(_kit.Downloads[0].File, ["AZUL/AZUL_P", "ROSA/ROSA_P"]));
+        foreach (var (what, open) in Dialogs()) await LookAtDialogAsync(what, open());
 
         // O último erro das janelas continua no alto: com uma linha e, depois, com outra embaixo.
         Look("um erro no alto da janela");
@@ -338,11 +328,32 @@ public abstract class AllScreens : IDisposable
             Shell.Notice = null;
             Shell.Notice = new Notice(Texts.Tr("Stellar Blade is open, and nothing was changed. Close the game and confirm again."), IsError: true);
             Look($"a janela para {what}");
-            Shell.Closed();
-            Shell.SwitchDialog = null;
-            Shell.MissingDialog = null;
-            Shell.DeleteDialog = null;
+            CloseDialogs();
         }
+    }
+
+    /// <summary>Cada confirmação, e a pergunta sobre os mods que faltam num perfil, com o que a abre.</summary>
+    protected IReadOnlyList<(string What, Func<Task> Open)> Dialogs() =>
+    [
+        ("trocar de perfil", () => Shell.SwitchProfileAsync("DOIS")),
+        ("trocar para um perfil a que falta um mod", () => Shell.SwitchProfileAsync("UM")),
+        ("desligar um mod", () => Shell.ToggleModAsync(_kit.Mods.Single(m => m.Id == Alfa), isOn: false)),
+        ("desfazer uma junção", () => Shell.UndoMergeAsync(_kit.Mods.Single(m => m.Id == Delta))),
+        ("apagar um mod", () => Shell.DeleteModAsync(_kit.Mods.Single(m => m.Id == Alfa))),
+        ("mudar o nome de um mod", () => Shell.RenameAsync("ALFA_P", "OUTRO NOME")),
+        ("mudar o nome das pastas", () => Shell.NameFoldersAsync()),
+        ("desfazer a última mudança", () => Shell.UndoSwitchAsync()),
+        ("instalar um pacote", () => Shell.InstallAsync(Path.Combine(_kit.OutputFolder, "OMEGA_P"), ["NOTA"])),
+        ("desfazer uma instalação", async () => await Shell.RollbackAsync((await _kit.FindInstallationsAsync(CancellationToken.None))[0].Path)),
+        ("instalar um download", () => Shell.InstallDownloadAsync(_kit.Downloads[0].File, ["AZUL/AZUL_P", "ROSA/ROSA_P"])),
+    ];
+
+    protected void CloseDialogs()
+    {
+        Shell.Closed();
+        Shell.SwitchDialog = null;
+        Shell.MissingDialog = null;
+        Shell.DeleteDialog = null;
     }
 
     /// <summary>Abre o que está recolhido: o que não se vê até clicar também tem textos.</summary>

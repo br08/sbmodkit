@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SbModKit.App.ViewModels"
         xmlns:v="using:SbModKit.App.Views">
   <Style Selector="Window">
     <Setter Property="Background" Value="{DynamicResource WindowBrush}" />
@@ -819,5 +820,103 @@
   </Style>
   <Style Selector="RadioButton.option:checked Border.key TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource SelectedBrush}" />
+  </Style>
+
+  <!-- Uma confirmação, na janela inteira: à esquerda, o que há para ler e escolher; à direita, o resumo e o botão de segurar. -->
+  <Style Selector="v|ConfirmationFrame">
+    <Setter Property="Template">
+      <ControlTemplate x:DataType="vm:IConfirmation">
+        <DockPanel Margin="32,14,32,20">
+          <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,18">
+            <TextBlock Classes="title" Text="{Binding Title}" />
+            <TextBlock Classes="muted wrap" Text="{Binding Subtitle}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="1.75*,36,*">
+            <ScrollViewer Classes="checks">
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Margin="0,6,14,8" />
+            </ScrollViewer>
+            <DockPanel Grid.Column="2">
+              <v:ConfirmationCard DockPanel.Dock="Bottom" />
+              <ScrollViewer>
+                <ContentPresenter Content="{TemplateBinding Side}" Margin="0,6,14,8" />
+              </ScrollViewer>
+            </DockPanel>
+          </Grid>
+        </DockPanel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="v|ChangeRow">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Classes="row">
+          <Grid ColumnDefinitions="Auto,*">
+            <Panel Name="Sign" Width="20" IsVisible="False">
+              <Path Name="Mark" Classes="leaves" />
+            </Panel>
+            <StackPanel Grid.Column="1">
+              <TextBlock Text="{TemplateBinding Text}" TextWrapping="Wrap" />
+              <TextBlock Classes="muted small wrap" Text="{TemplateBinding Note}" IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="v|ChangeRow:enters /template/ Panel#Sign, v|ChangeRow:leaves /template/ Panel#Sign">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="v|ChangeRow:enters /template/ Path#Mark">
+    <Setter Property="Data" Value="M0,4 H8 M4,0 V8" />
+    <Setter Property="Stroke" Value="{DynamicResource AddedTextBrush}" />
+  </Style>
+
+  <!-- O botão de segurar: o anel enche a partir do alto. Bloqueado, um cadeado fica no lugar dele. -->
+  <Style Selector="Button.hold">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
+    <Setter Property="MinHeight" Value="52" />
+    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="ContentTemplate">
+      <DataTemplate DataType="x:String">
+        <Grid ColumnDefinitions="Auto,*">
+          <Panel Classes="ring" Width="28" Height="28" Margin="0,0,14,0">
+            <Ellipse Stroke="{DynamicResource HoldTrackBrush}" StrokeThickness="3.5" />
+            <Arc Stroke="{DynamicResource StrongTextBrush}" StrokeThickness="3.5" StartAngle="-90" SweepAngle="{Binding $parent[v:HoldButton].Sweep}" />
+            <Ellipse Width="12" Height="12" Fill="{DynamicResource StrongTextBrush}" />
+          </Panel>
+          <Path Classes="lock" Data="{StaticResource LockIcon}" Stroke="{DynamicResource OffTextBrush}" StrokeThickness="1.6" StrokeJoin="Round" Stretch="Uniform" Width="17" Height="17" Margin="5,0,20,0" />
+          <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </Grid>
+      </DataTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.hold Path.lock, Button.hold:disabled Panel.ring">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Button.hold:disabled Path.lock">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="Button.hold.final /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FinalBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FinalLineBrush}" />
+  </Style>
+  <Style Selector="Button.hold.final:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FinalOverBrush}" />
+  </Style>
+  <Style Selector="Button.hold.final:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource FinalDisabledBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FinalDisabledLineBrush}" />
+  </Style>
+  <!-- Desistir, com a tecla que também faz isso. -->
+  <Style Selector="Button.escape">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="ContentTemplate">
+      <DataTemplate DataType="x:String">
+        <StackPanel Orientation="Horizontal" Spacing="9"><Border Classes="key"><TextBlock Text="Esc" /></Border><TextBlock Text="{Binding}" VerticalAlignment="Center" /></StackPanel>
+      </DataTemplate>
+    </Setter>
   </Style>
 </Styles>

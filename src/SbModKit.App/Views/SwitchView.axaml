@@ -2,60 +2,85 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.SwitchView"
              x:DataType="vm:SwitchViewModel">
-  <Border Classes="card dialog" Width="680" Margin="24" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
-    <DockPanel>
-      <TextBlock DockPanel.Dock="Top" Classes="title" Text="{Binding Title}" Margin="0,0,0,14" />
-      <StackPanel DockPanel.Dock="Bottom" Spacing="14" Margin="0,16,0,0">
-        <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+  <UserControl.Styles>
+    <!-- O que sai, entra e muda de lugar: lado a lado se couber. -->
+    <Style Selector="ItemsControl#Changes UniformGrid">
+      <Setter Property="Columns" Value="1" />
+    </Style>
+    <ContainerQuery Name="changes" Query="min-width:560">
+      <Style Selector="ItemsControl#Changes UniformGrid">
+        <Setter Property="Columns" Value="0" />
+        <Setter Property="Rows" Value="1" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+  <v:ConfirmationFrame>
+    <v:ConfirmationFrame.Side>
+      <StackPanel Spacing="14">
+        <ContentControl Content="{Binding Downloads}" IsVisible="{Binding Downloads, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.ContentTemplate>
-            <DataTemplate x:DataType="vm:Notice">
-              <ContentControl Classes="notice" Classes.error="{Binding IsError}">
-                <SelectableTextBlock Text="{Binding Text}" />
-              </ContentControl>
+            <DataTemplate x:DataType="vm:SwitchGroup">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="title part" Text="{Binding Title}" />
+                <ItemsControl ItemsSource="{Binding Names}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <v:ChangeRow Text="{Binding}" Enters="{Binding $parent[ItemsControl].((vm:SwitchGroup)DataContext).Enters}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
             </DataTemplate>
           </ContentControl.ContentTemplate>
         </ContentControl>
-        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-          <Button Content="{l:Tr 'Not now'}" Command="{Binding CancelCommand}" IsCancel="True" />
-          <Button Classes="accent" Command="{Binding ConfirmCommand}" Content="{Binding Action}" />
-        </StackPanel>
+        <TextBlock Classes="muted small wrap" Text="{Binding Promise}" />
       </StackPanel>
-      <ScrollViewer MaxHeight="460">
-        <StackPanel Spacing="12">
-          <ContentControl Classes="warning" IsVisible="{Binding OffersSave}">
-            <StackPanel Spacing="8">
-              <TextBlock Text="{l:Tr 'The current set isn\'t saved in any profile. This switch can be undone, but only until the next one. To be able to return to it whenever you want, save it:'}" />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBox Text="{Binding SaveName}" Width="280" PlaceholderText="{l:Tr 'Profile name'}" AutomationProperties.Name="{l:Tr 'Name for the current set'}" />
-                <Button Content="{l:Tr 'Save first'}" Command="{Binding SaveCommand}" />
-              </StackPanel>
-            </StackPanel>
-          </ContentControl>
-          <ItemsControl ItemsSource="{Binding Notes}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <ContentControl Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></ContentControl>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <ItemsControl ItemsSource="{Binding Groups}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:SwitchGroup">
-                <StackPanel Spacing="2" Margin="0,0,0,10">
-                  <TextBlock Text="{Binding Title}" FontWeight="Bold" />
-                  <TextBlock Classes="wrap" Text="{Binding Mods}" />
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Expander Header="{Binding FilesHeader}" HorizontalAlignment="Stretch">
-            <SelectableTextBlock Classes="small" Text="{Binding FilesText}" TextWrapping="Wrap" />
-          </Expander>
-          <TextBlock Classes="muted small wrap" Text="{Binding Promise}" />
+    </v:ConfirmationFrame.Side>
+    <StackPanel Spacing="16" Container.Name="changes" Container.Sizing="Width">
+      <ContentControl Classes="warning" IsVisible="{Binding OffersSave}">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{l:Tr 'The current set isn\'t saved in any profile. This switch can be undone, but only until the next one. To be able to return to it whenever you want, save it:'}" />
+          <WrapPanel ItemSpacing="8" LineSpacing="6">
+            <TextBox Text="{Binding SaveName}" Width="280" PlaceholderText="{l:Tr 'Profile name'}" AutomationProperties.Name="{l:Tr 'Name for the current set'}" />
+            <Button Content="{l:Tr 'Save first'}" Command="{Binding SaveCommand}" />
+          </WrapPanel>
         </StackPanel>
-      </ScrollViewer>
-    </DockPanel>
-  </Border>
+      </ContentControl>
+      <ItemsControl ItemsSource="{Binding Notes}" IsVisible="{Binding Notes.Count}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <ContentControl Classes="warning"><TextBlock Text="{Binding}" /></ContentControl>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <ItemsControl Name="Changes" ItemsSource="{Binding Groups}" IsVisible="{Binding Groups.Count}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid ColumnSpacing="28" RowSpacing="18" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SwitchGroup">
+            <StackPanel Spacing="8">
+              <v:SectionTitle Text="{Binding Title}" />
+              <ItemsControl ItemsSource="{Binding Names}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <v:ChangeRow Text="{Binding}" Enters="{Binding $parent[ItemsControl].((vm:SwitchGroup)DataContext).Enters}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Expander Header="{Binding FilesHeader}" HorizontalAlignment="Stretch">
+        <SelectableTextBlock Classes="small" Text="{Binding FilesText}" TextWrapping="Wrap" />
+      </Expander>
+    </StackPanel>
+  </v:ConfirmationFrame>
 </UserControl>

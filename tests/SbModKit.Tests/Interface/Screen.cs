@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Logging;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -187,14 +188,39 @@ internal sealed class Screen : IDisposable
     /// <summary>Clica no meio do controle, como o mouse faria: se algo estiver por cima, é esse algo que recebe o clique.</summary>
     public void Click(Control control) => Click(control, times: 1);
 
+    /// <summary>Segura o botão com o mouse até ele confirmar, e solta. O tempo de verdade só importa a quem testa o próprio botão.</summary>
+    public async Task HoldAsync(string text)
+    {
+        Pump();
+        var button = Find<HoldButton>(b => b.Content is string content && content == text);
+        button.HoldTime = TimeSpan.FromMilliseconds(1);
+        var isDone = false;
+        void OnClick(object? sender, RoutedEventArgs e) => isDone = true;
+        button.Click += OnClick;
+        var center = CenterOf(button);
+        Window.MouseMove(center);
+        Window.MouseDown(center, MouseButton.Left);
+        for (var i = 0; i < 100 && !isDone; i++) await Task.Delay(20, TestContext.Current.CancellationToken);
+        Window.MouseUp(center, MouseButton.Left);
+        button.Click -= OnClick;
+        Assert.True(isDone, $"Segurar \"{text}\" não confirmou.");
+        await WaitAsync();
+    }
+
+    /// <summary>O meio do controle, na janela, com ele à vista.</summary>
+    public Point CenterOf(Control control)
+    {
+        control.BringIntoView();
+        Pump();
+        return control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window) ?? throw new InvalidOperationException("O controle não está na janela.");
+    }
+
     /// <summary>Clica duas vezes seguidas no meio do controle.</summary>
     public void DoubleClick(Control control) => Click(control, times: 2);
 
     private void Click(Control control, int times)
     {
-        control.BringIntoView();
-        Pump();
-        var center = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window) ?? throw new InvalidOperationException("O controle não está na janela.");
+        var center = CenterOf(control);
         Window.MouseMove(center);
         for (var i = 0; i < times; i++)
         {

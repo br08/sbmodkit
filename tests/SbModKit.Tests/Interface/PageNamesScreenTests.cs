@@ -136,7 +136,7 @@ public class PageNamesScreenTests
         // Vários de uma vez: os da mesma página aparecem juntos, com o que os distingue.
         kit.Changes = [new(Red.Id, SwitchChange.Leaves), new(Blue.Id, SwitchChange.Leaves), new(Long.Id, SwitchChange.Leaves)];
         await shell.ToggleModAsync(Long, isOn: false);
-        Assert.Equal($"{Hair}, {Colors} (Blue_P, Red_P)", Assert.Single(shell.SwitchDialog!.Groups).Mods);
+        Assert.Equal([Hair, $"{Colors} (Blue_P, Red_P)"], Assert.Single(shell.SwitchDialog!.Groups).Names);
         screen.AssertNoBindingErrors();
     }
 

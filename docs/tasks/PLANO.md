@@ -349,13 +349,14 @@ Cada fase só termina quando os critérios de aceite passam.
 - [x] 1. Tema: um só, o escuro, com as cores, as letras e o fundo. Verificação: camadas 1 e 2, e as imagens de todas as telas
 - [x] 2. Estrutura: abas no topo, contagem, perfil, teclas e barra de título. Verificação: a mesma, em 1280 e em 960 px
 - [x] 3. Telas do dia a dia, com o teclado de **Scripts e plugins**. Verificação: a mesma, e nenhuma função de hoje a menos
-- [ ] 4. Juntar Mods: o diagrama, a roda e o nome dos golpes. Verificação: a mesma, com os três casos reais do documento
-- [ ] 5. Confirmações: "Segure para…" e a dica ao apagar. Verificação: a mesma, e um clique não muda nada na pasta do jogo
+- [x] 4. Juntar Mods: o diagrama, a roda e o nome dos golpes. Verificação: a mesma, com os três casos reais do documento
+- [x] 5. Confirmações: "Segure para…" e a dica ao apagar. Verificação: a mesma, e um clique não muda nada na pasta do jogo
 - [ ] 6. Jogo. Verificação: camada 3, com um roteiro na janela de verdade, no Windows
 - Medida: quantas tentativas, quanto tempo e o que o revisor reprovou
   - Etapa 1: 5 tentativas, em umas 4 horas e meia de 2026-12-29, com as esperas. O revisor reprovou os itens 2.1 e 2.5 quatro vezes, e o 2.17, três
   - Etapa 2: 2 tentativas, em cerca de uma hora e meia de 2026-12-29, com as esperas. O revisor reprovou os itens 2.2 e 2.5 na 1ª e aprovou a 2ª. O teste do usuário numa cópia no Windows achou dois problemas, corrigidos no mesmo dia: sair de um campo de texto e o menu da barra de título. Ele conferiu as duas correções no Windows
   - Etapa 3: 6 tentativas, da noite de 2026-12-29 à tarde do dia seguinte, com as esperas; o usuário autorizou a 6ª. O revisor reprovou, entre outros, os itens 2.1 na 2ª e na 3ª, o 2.5 da 2ª à 4ª e o 2.17 na 2ª, na 4ª e na 5ª. Aprovou a 6ª com quatro lacunas, todas nos testes, corrigidas em seguida
+  - Etapa 4: 2 tentativas, na tarde de 2026-12-30. O revisor reprovou os itens 2.1, 2.6 e 2.17 na 1ª e aprovou a 2ª. O usuário testou no Windows no dia seguinte e pediu para desfazer a seleção e as decisões, o que passou de primeira
 
 ### Pendências
 

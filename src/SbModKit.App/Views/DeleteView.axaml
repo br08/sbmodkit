@@ -2,59 +2,53 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.DeleteView"
              x:DataType="vm:DeleteViewModel">
-  <Border Classes="card dialog" Width="680" Margin="24" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
-    <DockPanel>
-      <TextBlock DockPanel.Dock="Top" Classes="title wrap" Text="{Binding Title}" Margin="0,0,0,14" />
-      <StackPanel DockPanel.Dock="Bottom" Spacing="14" Margin="0,16,0,0">
-        <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <ContentControl.ContentTemplate>
-            <DataTemplate x:DataType="vm:Notice">
-              <ContentControl Classes="notice" Classes.error="{Binding IsError}">
-                <SelectableTextBlock Text="{Binding Text}" />
-              </ContentControl>
-            </DataTemplate>
-          </ContentControl.ContentTemplate>
-        </ContentControl>
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Classes="warn small" VerticalAlignment="Center" Margin="0,0,16,0" Text="{l:Tr 'Choose where to save a copy, or check &quot;Delete without saving a copy&quot;.'}" IsVisible="{Binding NeedsChoice}" />
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-            <Button Content="{l:Tr 'Not now'}" Command="{Binding CancelCommand}" IsCancel="True" />
-            <Button Content="{l:Tr 'Delete'}" Classes="accent" Command="{Binding ConfirmCommand}" />
-          </StackPanel>
-        </Grid>
+  <v:ConfirmationFrame>
+    <v:ConfirmationFrame.Side>
+      <StackPanel Spacing="10" IsVisible="{Binding CanTurnOff}">
+        <TextBlock Classes="title part" Text="{l:Tr 'Just want it out of the game?'}" />
+        <TextBlock Classes="wrap" Text="{l:Tr 'Turn it off here. Its files stay on the computer, and you can turn it on again whenever you want.'}" />
+        <ToggleSwitch IsChecked="{Binding IsOn}" OnContent="{l:Tr 'On##switch'}" OffContent="{l:Tr 'Off##switch'}" HorizontalAlignment="Left" AutomationProperties.Name="{l:Tr 'Mod on'}" />
       </StackPanel>
-      <ScrollViewer MaxHeight="460">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="wrap" Text="{Binding Text}" />
-          <ContentControl Classes="warning" IsVisible="{Binding WarnsLoss}">
-            <StackPanel Spacing="8">
-              <TextBlock Classes="wrap" Text="{l:Tr 'Couldn\'t find another identical copy of this mod, in the downloads folder or in the packages folder. Deleted without saving a copy, it may be lost for good.'}" />
-              <StackPanel Orientation="Horizontal" Spacing="16">
-                <Button Content="{l:Tr 'Save a copy in…'}" Command="{Binding ChooseBackupCommand}" />
-                <CheckBox Content="{l:Tr 'Delete without saving a copy'}" IsChecked="{Binding AcceptsLoss}" />
-              </StackPanel>
-            </StackPanel>
-          </ContentControl>
-          <ContentControl Classes="notice" IsVisible="{Binding CopyText, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <Grid ColumnDefinitions="*,Auto">
-              <SelectableTextBlock Text="{Binding CopyText}" TextWrapping="Wrap" />
-              <Button Content="{l:Tr 'Don\'t save'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}" IsVisible="{Binding HasBackup}" />
-            </Grid>
-          </ContentControl>
-          <ItemsControl ItemsSource="{Binding Notes}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="x:String">
-                <ContentControl Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></ContentControl>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Expander Header="{Binding FilesHeader}" HorizontalAlignment="Stretch">
-            <SelectableTextBlock Classes="small" Text="{Binding FilesText}" TextWrapping="Wrap" />
-          </Expander>
+    </v:ConfirmationFrame.Side>
+    <StackPanel Spacing="16">
+      <ContentControl Classes="warning" IsVisible="{Binding WarnsLoss}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="wrap" Text="{l:Tr 'Couldn\'t find another identical copy of this mod, in the downloads folder or in the packages folder. Deleted without saving a copy, it may be lost for good.'}" />
+          <WrapPanel ItemSpacing="16" LineSpacing="6">
+            <Button Content="{l:Tr 'Save a copy in…'}" Command="{Binding ChooseBackupCommand}" />
+            <CheckBox Content="{l:Tr 'Delete without saving a copy'}" IsChecked="{Binding AcceptsLoss}" />
+          </WrapPanel>
         </StackPanel>
-      </ScrollViewer>
-    </DockPanel>
-  </Border>
+      </ContentControl>
+      <ContentControl Classes="notice" IsVisible="{Binding CopyText, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Grid ColumnDefinitions="*,Auto">
+          <SelectableTextBlock Text="{Binding CopyText}" TextWrapping="Wrap" />
+          <Button Content="{l:Tr 'Don\'t save'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding ClearBackupCommand}" IsVisible="{Binding HasBackup}" />
+        </Grid>
+      </ContentControl>
+      <ItemsControl ItemsSource="{Binding Notes}" IsVisible="{Binding Notes.Count}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <ContentControl Classes="warning"><TextBlock Text="{Binding}" /></ContentControl>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <StackPanel Spacing="8">
+        <v:SectionTitle Text="{l:Tr 'What leaves the disk'}" />
+        <ItemsControl ItemsSource="{Binding Places}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:DeletedPlace">
+              <v:ChangeRow Text="{Binding Name}" Note="{Binding Note}" Enters="False" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel>
+  </v:ConfirmationFrame>
 </UserControl>

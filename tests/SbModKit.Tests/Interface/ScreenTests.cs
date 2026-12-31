@@ -256,7 +256,7 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
-    [Triggers("InstallView", "CancelCommand")]
+    [Triggers("ConfirmationCard", "CancelCommand")]
     [Triggers("MergeView", "CompareCommand", "GenerateCommand")]
     public async Task Juntar_mods_do_comeco_ao_fim()
     {
@@ -345,16 +345,14 @@ public class ScreenTests
 
         // Enquanto a instalação não acontece, a revisão continua onde estava.
         platform.IsGameRunning = true;
-        screen.Click(screen.Button("Instalar"));
-        await screen.WaitAsync();
+        await screen.HoldAsync("Segure para instalar");
         Assert.NotNull(shell.Dialog);
         Assert.Same(merge, shell.Page);
 
         platform.IsGameRunning = false;
         kit.Packages.Add(new GeneratedPackage($"/saida/{package}", Samples.Manifest(package, PackageKind.Merge, Samples.Build, Aio, Med), true, true));
         kit.Installations.Add(("/r2.sbmodkit.json", new InstallRecord { Package = package, StartedAt = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero), FinishedAt = DateTimeOffset.Now, Disabled = [Aio, Med], Steps = [] }));
-        screen.Click(screen.Button("Instalar"));
-        await screen.WaitAsync();
+        await screen.HoldAsync("Segure para instalar");
 
         Assert.Null(shell.Dialog);
         Assert.Same(packages, shell.Page);
@@ -395,8 +393,7 @@ public class ScreenTests
         await screen.WaitAsync();
         Assert.Equal([package, package], kit.Edits.Select(e => e.Name));
         kit.Installations.Add(("/r2.sbmodkit.json", new InstallRecord { Package = package, StartedAt = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero), FinishedAt = DateTimeOffset.Now, Disabled = [Aio], Steps = [] }));
-        screen.Click(screen.Button("Instalar"));
-        await screen.WaitAsync();
+        await screen.HoldAsync("Segure para instalar");
 
         Assert.Null(shell.Dialog);
         var packages = Assert.IsType<PackagesViewModel>(shell.Page);
@@ -418,7 +415,7 @@ public class ScreenTests
         var dialog = shell.Dialog!;
         Assert.Equal("Desfazer a instalação", dialog.Title);
         Assert.Empty(kit.RolledBack);
-        screen.Click(screen.Find<Button>(b => b.Content is string text && text == "Desfazer"));
+        await screen.HoldAsync("Segure para desfazer");
         Assert.Equal(["/r1.sbmodkit.json"], kit.RolledBack);
         screen.AssertNoBindingErrors();
     }

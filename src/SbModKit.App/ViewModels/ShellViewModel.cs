@@ -577,7 +577,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     private async Task<bool> ShowInstallAsync(
         Func<IReadOnlyList<ModPackage>, DisableMethod, string?, CancellationToken, Task<InstallPreview>> makePlan, Func<InstallPlan, Task> install, IReadOnlyList<string>? notes, PendingPackage? pending = null)
     {
-        var dialog = new InstallViewModel(Tr("Install in the game"), Tr("Install"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod, Pending = pending };
+        var dialog = new InstallViewModel(Tr("Install in the game"), Tr("Install"), Tr("Hold to install"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod, Pending = pending };
         dialog.MethodChanged = ChangeMethodAsync;
         OfferBackup(dialog, Tr("Choose where to save the previous version of the package"), PlanAsync);
         foreach (var note in notes ?? []) dialog.Notes.Add(note);
@@ -624,7 +624,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public async Task InstallDownloadAsync(string archive, IReadOnlyCollection<string> mods)
     {
         DownloadPreview? preview = null;
-        var dialog = new InstallViewModel(Tr("Install in the game"), Tr("Install"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
+        var dialog = new InstallViewModel(Tr("Install in the game"), Tr("Install"), Tr("Hold to install"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
         dialog.MethodChanged = ChangeMethodAsync;
         if (!await PlanAsync()) return;
         foreach (var rival in preview!.Rivals) dialog.Rivals.Add(RivalViewModel.OfDownload(rival, ReplanAsync));
@@ -699,7 +699,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     public Task RollbackAsync(string record) => RunAsync(Tr("Checking what there is to undo…"), async cancellation =>
     {
-        var dialog = new InstallViewModel(Tr("Undo the installation"), Tr("Undo"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Names = _kit.Names };
+        var dialog = new InstallViewModel(Tr("Undo the installation"), Tr("Undo"), Tr("Hold to undo"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Names = _kit.Names };
         dialog.DeletePackageChanged = ReplanAsync;
         OfferBackup(dialog, Tr("Choose where to save the copy of what was installed"), PlanAsync);
         dialog.Show(await _kit.PlanRollbackAsync(record, deletePackage: false, backupFolder: null, cancellation));
@@ -820,7 +820,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         var preview = await _kit!.PlanDeleteAsync(mod, backupFolder, cancellation);
         Notice = null;
-        DeleteDialog = new DeleteViewModel(preview, new GameLayout(_kit.GameFolder), ConfirmAsync, ChooseBackupAsync, () => AskToDeleteAsync(mod, backupFolder: null), () => DeleteDialog = null);
+        DeleteDialog = new DeleteViewModel(preview, new GameLayout(_kit.GameFolder), ConfirmAsync, TurnOffAsync, ChooseBackupAsync, () => AskToDeleteAsync(mod, backupFolder: null), () => DeleteDialog = null);
+
+        Task TurnOffAsync()
+        {
+            DeleteDialog = null;
+            return ToggleModAsync(mod, isOn: false);
+        }
 
         async Task ChooseBackupAsync()
         {

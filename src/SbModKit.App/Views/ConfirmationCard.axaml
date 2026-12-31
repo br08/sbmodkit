@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
+             x:Class="SbModKit.App.Views.ConfirmationCard"
+             x:DataType="vm:IConfirmation">
+  <StackPanel Spacing="10">
+    <Border Classes="footer" Padding="18,16">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="muted small wrap" Text="{Binding Remark}" IsVisible="{Binding Remark, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="vm:Notice">
+              <ContentControl Classes="notice" Classes.error="{Binding IsError}">
+                <SelectableTextBlock Text="{Binding Text}" />
+              </ContentControl>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+        <TextBlock Classes="warn small" Text="{Binding MissingChoice}" IsVisible="{Binding MissingChoice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <v:HoldButton Classes="accent hold" Classes.final="{Binding IsFinal}" Command="{Binding ConfirmCommand}" Content="{Binding HoldText}" />
+        <Button Classes="quiet escape" Content="{l:Tr 'Not now'}" Command="{Binding CancelCommand}" IsCancel="True" HorizontalAlignment="Center" />
+      </StackPanel>
+    </Border>
+    <TextBlock Classes="muted small wrap" Text="{l:Tr 'If Stellar Blade is open, nothing changes.'}" />
+  </StackPanel>
+</UserControl>
