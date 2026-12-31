@@ -73,6 +73,8 @@ git push -u origin "chore/versao-$V"
 gh pr create --base main --head "chore/versao-$V" --title "chore: versão $V" --body-file "$N"
 ```
 
+O merge cancelaria um teste em andamento na `main`: antes dele, `gh run list --branch main --limit 3` não pode mostrar nenhum na fila nem rodando. Se mostrar, espere acabar.
+
 Se o log mostrou só o commit da versão, junte pelo PR e traga a `main` para cá:
 
 ```bash
