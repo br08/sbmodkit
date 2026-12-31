@@ -1973,6 +1973,8 @@
     "{0} mods missing": { "one": "falta {0} mod", "other": "faltam {0} mods" },
     "Save##profile": "Guardar",
     "Saved profiles": "Perfis guardados",
+    "Double-click to switch to this profile": "Clique duas vezes para trocar para este perfil",
+    "Double-click to find what's missing": "Clique duas vezes para procurar o que falta",
     "can't be used now": "não dá para usar agora",
     "mods": { "one": "mod", "other": "mods" }
   }

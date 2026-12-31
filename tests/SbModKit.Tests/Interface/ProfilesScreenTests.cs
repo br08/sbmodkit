@@ -150,6 +150,46 @@ public sealed class ProfilesScreenTests : IDisposable
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
     }
 
+    /// <summary>Dois cliques num perfil da lista fazem o mesmo que o botão dele: a confirmação continua no caminho.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    [Triggers("ProfilesView", "OnItemDoubleTapped")]
+    public async Task Dois_cliques_num_perfil_abrem_a_troca_para_ele()
+    {
+        Add("A_P", "a");
+        await OpenAsync();
+        await SaveAsync("Um");
+        var one = DiskMods.Snapshot(_kit.Game.Mods);
+        Add("B_P", "b");
+        await Page.ReloadCommand.ExecuteAsync(null);
+        await SaveAsync("Dois");
+        var two = DiskMods.Snapshot(_kit.Game.Mods);
+
+        // O que está em uso não tem o que trocar.
+        Assert.Null(ToolTip.GetTip(Row("Dois")));
+        await DoubleClickAsync("Dois");
+        Assert.True(_shell.IsFree);
+
+        Assert.Equal("Clique duas vezes para trocar para este perfil", ToolTip.GetTip(Row("Um")));
+        Screen.Click(Row("Um"));
+        await WaitAsync();
+        Assert.True(_shell.IsFree);
+        await DoubleClickAsync("Um");
+        Assert.Contains("Trocar para o perfil Um", Texts());
+        Assert.Equal(two, DiskMods.Snapshot(_kit.Game.Mods));
+
+        await Screen.HoldAsync("Segure para trocar");
+        Assert.Equal(one, DiskMods.Snapshot(_kit.Game.Mods));
+        Screen.AssertNoBindingErrors();
+
+        Grid Row(string name) => Screen.Find<Grid>(g => g.DataContext is ProfileItem profile && profile.Name == name && AutomationProperties.GetName(g) == name);
+
+        Task DoubleClickAsync(string name)
+        {
+            Screen.DoubleClick(Row(name));
+            return WaitAsync();
+        }
+    }
+
     /// <summary>Um arquivo em uso no meio da troca: nada muda, e o motivo aparece na própria janela.</summary>
     [AvaloniaFact(Timeout = 60000)]
     public async Task Troca_que_falha_devolve_tudo_e_diz_por_que_na_janela()
@@ -351,6 +391,14 @@ public sealed class ProfilesScreenTests : IDisposable
         _kit.AddDownload("Outra coisa.zip", 1, [("Rosa_P", "r")]);
         await Page.ReloadCommand.ExecuteAsync(null);
         Assert.False(Page.Profiles[0].CanUse);
+
+        // Dois cliques fazem o mesmo que o botão, e a dica diz o que é.
+        var row = Screen.Find<Grid>(g => g.DataContext is ProfileItem && AutomationProperties.GetName(g) == "Um");
+        Assert.Equal("Clique duas vezes para procurar o que falta", ToolTip.GetTip(row));
+        Screen.DoubleClick(row);
+        await WaitAsync();
+        Assert.NotNull(_shell.MissingDialog);
+        await ClickAsync("Agora não");
 
         await ClickAsync("Procurar o que falta…");
         // Sem ele, não há o que trocar.

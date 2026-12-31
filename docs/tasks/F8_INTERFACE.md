@@ -189,9 +189,9 @@ Dois cliques num item da lista abrem a tela **Mods** com ele escolhido; de um do
 
 O cartão de baixo diz o que a troca faz e se dá para voltar: em que perfil está o conjunto de agora, ou que ele não está em nenhum. Sem o que trocar, ele diz que esse já é o conjunto ligado, ou que não dá para trocar agora.
 
-**Trocar…** abre a confirmação, com o que entra, o que sai e cada arquivo, e só troca com o jogo fechado. Se o conjunto de agora não está em nenhum perfil, ela oferece guardá-lo antes.
+**Trocar…**, ou dois cliques no perfil, na lista, abre a confirmação, com o que entra, o que sai e cada arquivo, e só troca com o jogo fechado. Se o conjunto de agora não está em nenhum perfil, ela oferece guardá-lo antes.
 
-Se faltam mods do perfil, uma pergunta vem antes da confirmação: **Procurar nos downloads**, **Trocar sem eles** ou **Agora não**. Os achados entram na mesma troca, e a confirmação diz de que arquivo baixado vem cada um e o que continuou faltando. Num perfil em uso com mods faltando, o botão é **Procurar o que falta…**. As regras da troca estão em [F9_PERFIS.md](F9_PERFIS.md).
+Se faltam mods do perfil, uma pergunta vem antes da confirmação: **Procurar nos downloads**, **Trocar sem eles** ou **Agora não**. Os achados entram na mesma troca, e a confirmação diz de que arquivo baixado vem cada um e o que continuou faltando. Num perfil em uso com mods faltando, o botão é **Procurar o que falta…**, e os dois cliques fazem o mesmo que ele. As regras da troca estão em [F9_PERFIS.md](F9_PERFIS.md).
 
 ### As confirmações
 

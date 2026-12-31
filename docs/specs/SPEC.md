@@ -627,6 +627,13 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então a tela mostra "3 → 11", os mods que entram, os que saem, os que mudam de lugar e os que foram atualizados, até sete de cada e a conta do resto, e diz se o conjunto de agora está guardado. Lida de novo, ela continua no mesmo perfil
 - Teste: `ProfilesScreenTests.O_perfil_escolhido_diz_o_que_a_troca_faria` e `ProfilesScreenTests.Cada_parte_do_que_a_troca_faria_mostra_ate_sete_mods`
 
+**Cenário: dois cliques num perfil**
+
+- Dado um perfil da lista que não está em uso
+- Quando o usuário clica duas vezes nele
+- Então abre a mesma confirmação do botão **Trocar…**, ou a pergunta sobre os mods que faltam. No que está em uso e completo, nada acontece
+- Teste: `ProfilesScreenTests.Dois_cliques_num_perfil_abrem_a_troca_para_ele` e `ProfilesScreenTests.No_perfil_em_uso_da_para_procurar_depois_o_que_ficou_faltando`
+
 **Cenário: o nome de um perfil pelo teclado**
 
 - Dado um perfil escolhido
