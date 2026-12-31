@@ -45,6 +45,8 @@ A janela é sempre escura, mesmo com o Windows no tema claro, com o visual do me
 
 Em **Mods**, **Downloads**, **Arquivos em Comum**, **Pacotes** e **Perfis**, a lista fica à esquerda, e o que está escolhido nela, à direita. Nas três últimas, há sempre um escolhido, se há algum: ao abrir, o primeiro da lista ou, em **Perfis**, o que está em uso, se um deles está. Lida de novo, a tela continua no mesmo, enquanto ele existir. Depois de instalar um pacote, o escolhido em **Pacotes** passa a ser ele. Outro item escolhido abre do começo, ainda que o de antes estivesse rolado.
 
+Um leitor de tela recebe, em cada item dessas cinco listas, o nome que se vê nele: o do mod, do download, do pacote ou do perfil e, em **Arquivos em Comum**, os mods do conjunto, na ordem da lista. A situação não entra no nome, porque está sempre escrita no item, onde o leitor também a encontra.
+
 O que se faz com o que está aberto fica num cartão parado embaixo: **Gerar pacote**, em **Mods**; **Instalar…**, em **Downloads**; **Desfazer…**, **Refazer** e **Instalar…**, em **Pacotes**; **Trocar…** ou **Procurar o que falta…**, em **Perfis**. **Arquivos em Comum** não tem esse cartão. Os outros botões que mudam a pasta do jogo, sempre depois de uma confirmação, ficam junto daquilo de que tratam:
 
 - em **Mods**, a chave **Ligado**/**Desligado**, **Apagar…** e **Desligar de vez…**, parados no alto com o nome do mod; **Desfazer a junção…**, no cartão da junção; **Guardar o nome** e, num mod que você renomeou, **Usar o nome do Nexus** ou **Usar o nome do arquivo**, no campo que o lápis abre, porque a pasta do mod muda junto; e **Dar às pastas o nome dos mods…**, em cima da lista;

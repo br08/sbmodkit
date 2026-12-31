@@ -631,6 +631,18 @@ public sealed class ProfilesScreenTests : IDisposable
         }
     }
 
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_leitor_de_tela_diz_o_nome_de_cada_perfil()
+    {
+        Add("A_P", "a");
+        await OpenAsync();
+        await SaveAsync("Combate");
+        await SaveAsync("Fotos");
+
+        Assert.Equal(["Combate", "Fotos"], Screen.SpokenIn(Page));
+        Screen.AssertNoBindingErrors();
+    }
+
     /// <summary>Clica num perfil da lista.</summary>
     private void Choose(string name)
     {

@@ -51,7 +51,7 @@
             <TextBlock Classes="muted" Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text}" />
           </DataTemplate>
           <DataTemplate DataType="vm:SharedGroup">
-            <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Title}">
+            <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Spoken}">
               <StackPanel Spacing="1">
                 <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                 <TextBlock Classes="muted small" Text="{Binding Others}" TextTrimming="CharacterEllipsis" />

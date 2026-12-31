@@ -33,7 +33,7 @@
       <ListBox Name="List" Classes="mods" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:ModItem">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" AutomationProperties.Name="{Binding Name}">
               <v:HexIcon Classes.off="{Binding IsTurnedOff}" Data="{Binding Icon, Converter={x:Static v:HexIcon.ByName}}" ToolTip.Tip="{Binding Kind}" AutomationProperties.Name="{Binding Kind}" />
               <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                 <TextBlock Classes.off="{Binding IsTurnedOff}" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}" />

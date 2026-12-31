@@ -85,7 +85,7 @@
         <ListBox Name="List" Classes="mods" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:DownloadItem">
-              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" AutomationProperties.Name="{Binding Title}">
                 <v:HexIcon Data="{Binding Icon, Converter={x:Static v:HexIcon.ByName}}" />
                 <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tip}" />

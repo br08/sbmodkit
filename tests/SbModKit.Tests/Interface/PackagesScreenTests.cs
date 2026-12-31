@@ -757,6 +757,19 @@ public sealed class PackagesScreenTests : IDisposable
     /// <summary>O que está escrito em cada linha do pacote escolhido que mostra um destes dados, como sai na tela.</summary>
     private IEnumerable<string> Rows<T>() => Screen.All<Border>(b => b.DataContext is T && b.FindAncestorOfType<Border>()?.DataContext is not T).Select(b => string.Join(" | ", TextsIn(b)));
 
+    /// <summary>O nome é o que se vê: o que o usuário deu ou, sem ele, o do arquivo.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_leitor_de_tela_diz_o_nome_de_cada_pacote()
+    {
+        _kit.Given["Outro_P"] = "Minha junção";
+        _kit.Packages.AddRange([Package(Merged, isInstalled: true), Package("Outro_P", isInstalled: false)]);
+        await OpenAsync();
+        ShowPackages();
+
+        Assert.Equal([Merged, "Minha junção"], Screen.SpokenIn(Packages).Order(StringComparer.Ordinal));
+        Screen.AssertNoBindingErrors();
+    }
+
     /// <summary>O sinal de cada linha do que desfazer faria.</summary>
     private IEnumerable<string> Signs() => Screen.All<Border>(b => b.DataContext is UndoneMod && b.Classes.Contains("row")).Select(Screen.SignOf);
 

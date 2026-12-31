@@ -340,6 +340,22 @@ public class SharedScreenTests
         screen.AssertNoBindingErrors();
     }
 
+    /// <summary>Os mods saem na ordem da lista: o que vale primeiro, embora ele não seja o primeiro do conjunto. Os títulos das partes também têm nome.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_leitor_de_tela_diz_os_mods_de_cada_conjunto()
+    {
+        string[] ids = ["2B/Ribbon_P", "2B/Leotard_P"];
+        var kit = new FakeKit();
+        kit.Mods.AddRange(ids.Select(id => Blueprints(Samples.Costume(id), ["/Game/Art/A"]) with { Archive = new SourceArchive("YoRHa.zip", null, 7) { PageName = "YoRHa" } }));
+        kit.Shared = new ConflictReport([.. kit.Mods], [new SharedAsset("/Game/Art/A", ids, ContentComparer.OutcomeOf("/Game/Art/A", inGame: true, [.. ids.Select(id => (id, id))]))]);
+        var (screen, shared) = await OpenAsync(kit);
+        using var _ = screen;
+
+        Assert.StartsWith("YoRHa (Ribbon_P)", shared.Selected!.Title, StringComparison.Ordinal);
+        Assert.Equal(["YoRHa", "Leotard_P × Ribbon_P"], screen.SpokenIn(shared));
+        screen.AssertNoBindingErrors();
+    }
+
     /// <summary>Os mods mudam linhas diferentes da mesma tabela: a frase diz que não há o que decidir.</summary>
     [AvaloniaFact(Timeout = 60000)]
     public async Task Sem_conflitos_a_frase_diz_que_da_para_juntar_assim_mesmo()

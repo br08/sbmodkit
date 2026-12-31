@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Automation;
-using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -498,17 +497,10 @@ public class WheelScreenTests : IDisposable
     {
         await OpenAsync();
         var spoke = SpokeOf(Merge.Current!);
-        Assert.Equal("Bloqueio Perfeito, falta decidir", Spoken(spoke));
+        Assert.Equal("Bloqueio Perfeito, falta decidir", Screen.SpokenBy(spoke));
         Screen.Click(Screen.Find<RadioButton>(r => r.DataContext == Merge.Current!.Options[0]));
-        Assert.Equal("Bloqueio Perfeito, decidido", Spoken(spoke));
-        Assert.All(Merge.Wheel!.Conflicts.Skip(1), c => Assert.Equal($"{c.Title}, falta decidir", Spoken(SpokeOf(c))));
-
-        static string? Spoken(Control control)
-        {
-            var peer = ControlAutomationPeer.CreatePeerForElement(control);
-            Assert.True(peer.IsControlElement());
-            return peer.GetName();
-        }
+        Assert.Equal("Bloqueio Perfeito, decidido", Screen.SpokenBy(spoke));
+        Assert.All(Merge.Wheel!.Conflicts.Skip(1), c => Assert.Equal($"{c.Title}, falta decidir", Screen.SpokenBy(SpokeOf(c))));
     }
 
     [AvaloniaTheory(Timeout = 60000)]
