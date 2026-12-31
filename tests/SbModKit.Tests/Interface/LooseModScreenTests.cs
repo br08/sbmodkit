@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
 using SbModKit.App.ViewModels;
 using SbModKit.Core.Domain;
 using SbModKit.Tests.Support;
@@ -46,10 +45,9 @@ public sealed class LooseModScreenTests : IDisposable
     [InlineData(1280, 820, false)]
     [InlineData(960, 600, true)]
     [Triggers("ModDetailView", "CloseCommand")]
-    public async Task A_tela_diz_que_ele_nao_esta_no_jogo_e_deixa_tirar_da_lista(int width, int height, bool dark)
+    public async Task A_tela_diz_que_ele_nao_esta_no_jogo_e_deixa_tirar_da_lista(int width, int height, bool isNarrow)
     {
         await OpenAsync(width, height);
-        if (dark) Screen.Window.RequestedThemeVariant = ThemeVariant.Dark;
         await SeeDownloadAsync();
         var before = DiskMods.Snapshot(_kit.Game.Root);
 
@@ -57,7 +55,8 @@ public sealed class LooseModScreenTests : IDisposable
         Assert.EndsWith("não instalado, só aberto para ver", Mods.Detail.Item.Subtitle);
         Assert.Equal(["não instalado"], Tags(Damage));
         Assert.DoesNotContain("não instalado", Tags("Eve-All-in-One-Mod_P"));
-        Screen.Save(dark ? "56-aberto-de-um-arquivo-escuro-estreito" : "55-aberto-de-um-arquivo");
+        Screen.Save(isNarrow ? "56-aberto-de-um-arquivo-escuro-estreito" : "55-aberto-de-um-arquivo");
+        Screen.AssertDark();
 
         await ClickAsync("Tirar da lista");
 

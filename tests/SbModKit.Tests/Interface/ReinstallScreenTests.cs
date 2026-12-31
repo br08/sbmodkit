@@ -40,7 +40,7 @@ public sealed class ReinstallScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
-    [Triggers("InstallView", "ChooseBackupCommand", "ConfirmCommand")]
+    [Triggers("InstallView", "ChooseBackupCommand")]
     public async Task A_copia_pedida_na_janela_fica_na_pasta_escolhida()
     {
         await OpenWithAsync("v1");
@@ -51,7 +51,7 @@ public sealed class ReinstallScreenTests : IDisposable
         var backup = Path.Combine(Output, Package + " (2)");
         Assert.Contains($"Ao instalar, a versão anterior vai para {backup}, antes de a nova entrar.", Texts());
         Screen.Save("10-reinstalar-com-copia");
-        await ClickAsync("Instalar");
+        await Screen.HoldAsync("Segure para instalar");
 
         Assert.Equal("v1.ucas", File.ReadAllText(Path.Combine(backup, Package + ".ucas")));
         Assert.Equal(4, Directory.GetFiles(backup).Length);
@@ -73,19 +73,19 @@ public sealed class ReinstallScreenTests : IDisposable
         await ClickAsync("Guardar uma cópia em…");
 
         Assert.Contains(Texts(), t => t.Contains("fica dentro da pasta do jogo. Escolha uma pasta fora dela", StringComparison.Ordinal));
-        Assert.False(Screen.Button("Instalar").IsEffectivelyEnabled);
+        Assert.False(Screen.Button("Segure para instalar").IsEffectivelyEnabled);
         Screen.Save("11-reinstalar-pasta-recusada");
 
         // Desistir da caixa de escolher também não vale como escolha.
         _platform.PickedFolder = null;
         await ClickAsync("Guardar uma cópia em…");
         Assert.Contains(Texts(), t => t.StartsWith("Nenhuma pasta foi escolhida", StringComparison.Ordinal));
-        Assert.False(Screen.Button("Instalar").IsEffectivelyEnabled);
+        Assert.False(Screen.Button("Segure para instalar").IsEffectivelyEnabled);
 
         _platform.PickedFolder = _kit.Outside("cópias");
         await ClickAsync("Guardar uma cópia em…");
         Assert.DoesNotContain(Texts(), t => t.Contains("pasta do jogo. Escolha", StringComparison.Ordinal) || t.StartsWith("Nenhuma pasta", StringComparison.Ordinal));
-        await ClickAsync("Instalar");
+        await Screen.HoldAsync("Segure para instalar");
 
         Assert.Equal("v1.ucas", File.ReadAllText(Path.Combine(_kit.Outside("cópias"), Package, Package + ".ucas")));
         Screen.AssertNoBindingErrors();
@@ -96,13 +96,13 @@ public sealed class ReinstallScreenTests : IDisposable
     {
         await OpenWithAsync("v1");
         await _shell.InstallAsync(_kit.Generate(Output, Package, "v2"));
-        Assert.False(Screen.Button("Instalar").IsEffectivelyEnabled);
+        Assert.False(Screen.Button("Segure para instalar").IsEffectivelyEnabled);
         Assert.Contains("Escolha onde guardar uma cópia, ou marque \"Instalar sem guardar\".", Texts());
         Screen.Save("12-reinstalar-sem-escolha");
 
         Screen.Click(Screen.Find<CheckBox>(c => c.Content is TextBlock { Text: "Instalar sem guardar" }));
         Assert.DoesNotContain(Texts(), t => t.StartsWith("Escolha onde guardar", StringComparison.Ordinal));
-        await ClickAsync("Instalar");
+        await Screen.HoldAsync("Segure para instalar");
 
         Assert.Equal("v2.ucas", File.ReadAllText(Path.Combine(Installed, Package + ".ucas")));
         Assert.Equal($"{Package} foi instalado. A versão anterior foi apagada, sem cópia. Para voltar atrás, use Desfazer na tela Pacotes.", _shell.Notice?.Text);
@@ -115,15 +115,16 @@ public sealed class ReinstallScreenTests : IDisposable
     {
         await OpenWithAsync("v1");
         await _shell.InstallAsync(_kit.Generate(Output, Package, "v2"));
+        Screen.Pump();
         Screen.Click(Screen.Find<CheckBox>(c => c.Content is TextBlock { Text: "Instalar sem guardar" }));
         _platform.PickedFolder = Output;
         await ClickAsync("Guardar uma cópia em…");
-        Assert.True(Screen.Button("Instalar").IsEffectivelyEnabled);
+        Assert.True(Screen.Button("Segure para instalar").IsEffectivelyEnabled);
 
         await ClickAsync("Não guardar");
 
         Assert.False(_shell.Dialog!.AcceptsLoss);
-        Assert.False(Screen.Button("Instalar").IsEffectivelyEnabled);
+        Assert.False(Screen.Button("Segure para instalar").IsEffectivelyEnabled);
     }
 
     /// <summary>
@@ -139,16 +140,19 @@ public sealed class ReinstallScreenTests : IDisposable
         var dialog = _shell.Dialog!;
         Assert.False(dialog.WarnsLoss);
         Assert.Empty(dialog.Rivals);
-        Assert.Equal(["= 00_Merged_P já está em ~mods com os mesmos arquivos de jogo: para o jogo, nada muda"], dialog.Lines.Select(l => $"{l.Sign} {l.Mod} {l.Text}"));
+        Assert.Equal(["00_Merged_P já está em ~mods com os mesmos arquivos de jogo: para o jogo, nada muda"], dialog.Lines.Select(l => $"{l.Mod} {l.Text}"));
+        // Nem entra nem sai: a linha não tem sinal.
+        Screen.Pump();
+        Assert.Equal([""], Screen.All<Border>(b => b.Classes.Contains("row")).Select(Screen.SignOf));
         Assert.Contains($"A versão de {Package} instalada hoje tem os mesmos arquivos de jogo que esta. Instalar de novo não muda nada no jogo.", Texts());
         Screen.Save("13-reinstalar-igual");
-        await ClickAsync("Instalar");
+        await Screen.HoldAsync("Segure para instalar");
 
         var (path, _) = (await _kit.FindInstallationsAsync(TestContext.Current.CancellationToken))[0];
         await _shell.RollbackAsync(path);
-        Assert.Equal(["= 00_Merged_P continua em ~mods: a versão anterior tem os mesmos arquivos de jogo"], _shell.Dialog!.Lines.Select(l => $"{l.Sign} {l.Mod} {l.Text}"));
+        Assert.Equal(["00_Merged_P continua em ~mods: a versão anterior tem os mesmos arquivos de jogo"], _shell.Dialog!.Lines.Select(l => $"{l.Mod} {l.Text}"));
         Screen.Save("14-desfazer-igual");
-        await ClickAsync("Desfazer");
+        await Screen.HoldAsync("Segure para desfazer");
 
         Assert.Equal([$"{Package}.pak", $"{Package}.ucas", $"{Package}.utoc", "manifest.json"], Directory.GetFiles(Installed).Select(Path.GetFileName).Order(StringComparer.Ordinal));
         Assert.Equal($"A instalação de {Package} foi desfeita. O pacote continua no jogo, porque a versão anterior tem os mesmos arquivos de jogo.", _shell.Notice?.Text);
@@ -160,13 +164,14 @@ public sealed class ReinstallScreenTests : IDisposable
     {
         await OpenWithAsync("v1");
         await _shell.InstallAsync(_kit.Generate(Output, Package, "v2"));
+        Screen.Pump();
         Screen.Click(Screen.Find<CheckBox>(c => c.Content is TextBlock { Text: "Instalar sem guardar" }));
-        await ClickAsync("Instalar");
+        await Screen.HoldAsync("Segure para instalar");
 
         var (path, _) = (await _kit.FindInstallationsAsync(TestContext.Current.CancellationToken))[0];
         await _shell.RollbackAsync(path);
         Assert.True(_shell.Dialog!.WarnsMissing);
-        await ClickAsync("Desfazer");
+        await Screen.HoldAsync("Segure para desfazer");
 
         Assert.False(Directory.Exists(Installed));
         Assert.Equal($"A instalação de {Package} foi desfeita. A versão anterior não voltou, porque não ficou uma cópia dela, e o pacote saiu do jogo.", _shell.Notice?.Text);
@@ -178,7 +183,7 @@ public sealed class ReinstallScreenTests : IDisposable
         _screen = new Screen(_shell);
         await _shell.StartAsync();
         await _shell.InstallAsync(_kit.Generate(Output, Package, content));
-        await ClickAsync("Instalar");
+        await Screen.HoldAsync("Segure para instalar");
         Assert.Null(_shell.Dialog);
         Assert.Equal(4, Directory.GetFiles(Installed).Length);
     }

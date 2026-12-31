@@ -1,4 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using SbModKit.App.ViewModels;
 
 namespace SbModKit.App.Views;
 
@@ -10,6 +13,15 @@ public sealed partial class ShellView : UserControl
         InitializeComponent();
         foreach (var (key, text) in ThemeMenus) Resources[key] = text;
     }
+
+    /// <summary>Com o teclado nas abas, ele acompanha a que abriu: senão, as setas partiriam da antiga.</summary>
+    private void OnPageChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (Tabs.IsKeyboardFocusWithin && Tabs.SelectedItem is { } page) Tabs.ContainerFromItem(page)?.Focus(NavigationMethod.Directional);
+    }
+
+    /// <summary>A contagem leva aos perfis. Não é uma ligação do layout porque, ao trocar de idioma, o layout antigo ficaria sem os dados e com um erro.</summary>
+    private void OnStatusClick(object? sender, RoutedEventArgs e) => ((ShellViewModel)DataContext!).ShowProfiles();
 
     /// <summary>Os menus que o tema abre com o botão direito, numa caixa de texto e numa barra de rolagem. Sem estes, saem sempre em inglês.</summary>
     private static Dictionary<string, string> ThemeMenus => new()

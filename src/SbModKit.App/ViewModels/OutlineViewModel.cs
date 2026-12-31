@@ -67,6 +67,9 @@ public sealed partial class OutlineRow(OutlineViewModel owner, OutlineNode node,
 
     public string Value => Node.Value ?? "";
 
+    /// <summary>O valor é novo, no lugar do que o jogo tem.</summary>
+    public bool IsChange => Node.Before is not null;
+
     /// <summary>A nota do nó; num nó fechado que é só uma chave, quantos itens há dentro.</summary>
     public string Note => Node switch
     {

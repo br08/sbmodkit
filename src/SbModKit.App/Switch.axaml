@@ -1,0 +1,88 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    A chave de ligar e desligar: uma linha com um bloco, que anda até a outra ponta. O Avalonia exige os nomes PART_ e põe o
+    bloco na largura do PART_SwitchKnob quando ela liga.
+  -->
+  <ControlTheme x:Key="{x:Type ToggleSwitch}" TargetType="ToggleSwitch">
+    <Setter Property="Foreground" Value="{DynamicResource StrongTextBrush}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="ClipToBounds" Value="False" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="KnobTransitions">
+      <Transitions>
+        <DoubleTransition Property="Canvas.Left" Duration="0:0:0.12" Easing="CubicEaseOut" />
+      </Transitions>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel Background="{TemplateBinding Background}">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" RecognizesAccessKey="True" />
+          <Border Name="Pieces" TemplatedControl.IsTemplateFocusTarget="True">
+            <Grid ColumnDefinitions="Auto,44,Auto" Height="32">
+              <Border Name="SwitchTrack" Grid.Column="1" Height="2" />
+              <Canvas Name="PART_SwitchKnob" Grid.Column="1" Width="33" Height="18" HorizontalAlignment="Left">
+                <Panel Name="PART_MovingKnobs" Width="11" Height="18"><Border Name="SwitchKnob" CornerRadius="1" /></Panel>
+              </Canvas>
+              <ContentPresenter Name="PART_OffContentPresenter" VerticalAlignment="Center" Content="{TemplateBinding OffContent}" ContentTemplate="{TemplateBinding OffContentTemplate}" />
+              <ContentPresenter Name="PART_OnContentPresenter" VerticalAlignment="Center" Content="{TemplateBinding OnContent}" ContentTemplate="{TemplateBinding OnContentTemplate}" Opacity="0" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^ /template/ ContentPresenter#PART_OffContentPresenter, ^ /template/ ContentPresenter#PART_OnContentPresenter">
+      <Setter Property="Grid.Column" Value="2" />
+      <Setter Property="Margin" Value="12,0,0,0" />
+    </Style>
+    <!-- Encostada à direita: o que está escrito fica antes dela. -->
+    <Style Selector="^.end /template/ ContentPresenter#PART_OffContentPresenter, ^.end /template/ ContentPresenter#PART_OnContentPresenter">
+      <Setter Property="Grid.Column" Value="0" />
+      <Setter Property="Margin" Value="0,0,12,0" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <!-- Só a chave: o nome do que ela liga está ao lado. -->
+    <Style Selector="^.bare /template/ ContentPresenter#PART_OffContentPresenter, ^.bare /template/ ContentPresenter#PART_OnContentPresenter">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- O halo do bloco, na ponta da direita, fica dentro da chave: o contorno do teclado vai logo depois dele. -->
+    <Style Selector="^.end /template/ Border#Pieces, ^.bare /template/ Border#Pieces">
+      <Setter Property="Padding" Value="0,0,6,0" />
+    </Style>
+
+    <Style Selector="^ /template/ Border#SwitchTrack">
+      <Setter Property="Background" Value="{DynamicResource SwitchTrackBrush}" />
+    </Style>
+    <Style Selector="^ /template/ Border#SwitchKnob">
+      <Setter Property="Background" Value="{DynamicResource SwitchKnobBrush}" />
+    </Style>
+    <Style Selector="^:pointerover /template/ Border#SwitchKnob">
+      <Setter Property="Background" Value="{DynamicResource SwitchKnobOverBrush}" />
+    </Style>
+    <Style Selector="^:checked">
+      <Style Selector="^ /template/ Border#SwitchTrack">
+        <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+      </Style>
+      <Style Selector="^ /template/ Border#SwitchKnob">
+        <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+        <Setter Property="BoxShadow" Value="{DynamicResource SmallHaloShadow}" />
+      </Style>
+      <Style Selector="^ /template/ ContentPresenter#PART_OffContentPresenter">
+        <Setter Property="Opacity" Value="0" />
+      </Style>
+      <Style Selector="^ /template/ ContentPresenter#PART_OnContentPresenter">
+        <Setter Property="Opacity" Value="1" />
+      </Style>
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Foreground" Value="{DynamicResource OffTextBrush}" />
+      <Style Selector="^ /template/ Border#SwitchTrack, ^ /template/ Border#SwitchKnob">
+        <Setter Property="Background" Value="{DynamicResource SwitchDisabledBrush}" />
+        <Setter Property="BoxShadow" Value="none" />
+      </Style>
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

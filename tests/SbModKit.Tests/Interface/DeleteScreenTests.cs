@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
 using SbModKit.Core.Domain;
 using SbModKit.Tests.Support;
 
@@ -37,7 +39,7 @@ public sealed class DeleteScreenTests : IDisposable
 
     /// <summary>Ninguém mais tem o mod: só dá para confirmar depois de dizer o que fazer com ele.</summary>
     [AvaloniaFact(Timeout = 60000)]
-    [Triggers("DeleteView", "CancelCommand")]
+    [Triggers("ConfirmationCard", "CancelCommand")]
     public async Task Sem_outra_copia_so_apaga_depois_de_aceitar_a_perda()
     {
         _kit.Given["Golpes_P"] = "Golpes mais fortes";
@@ -48,19 +50,23 @@ public sealed class DeleteScreenTests : IDisposable
 
         await ClickAsync("Apagar…");
         Assert.Contains("Apagar o Golpes mais fortes", Texts());
-        Assert.Contains($"Os 3 arquivos dele saem de {Path.Combine("~mods", "Golpes")}. Isso não pode ser desfeito: para só tirar o mod do jogo, desligue-o.", Texts());
+        Assert.Contains($"Os 3 arquivos dele saem de {Path.Combine("~mods", "Golpes")}. Isso não pode ser desfeito.", Texts());
         Assert.True(Dialog.WarnsLoss);
-        Assert.False(Screen.Button("Apagar").IsEffectivelyEnabled);
+        Assert.False(Screen.Button("Segure para apagar").IsEffectivelyEnabled);
+        Assert.Equal(
+            [("Golpes_P.pak", "", "− laranja"), ("Golpes_P.ucas", "", "− laranja"), ("Golpes_P.utoc", "", "− laranja"), (Path.Combine("~mods", "Golpes"), "a pasta, que fica vazia", "− laranja")],
+            Screen.All<ChangeRow>().Select(r => (r.GetVisualDescendants().OfType<TextBlock>().First().Text, string.Concat(r.GetVisualDescendants().OfType<TextBlock>().Skip(1).Where(t => t.IsEffectivelyVisible).Select(t => t.Text)), Screen.SignOf(r.GetVisualDescendants().OfType<Border>().First()))));
         Screen.Save("47-apagar-sem-outra-copia");
-        // Um clique no botão apagado não faz nada, e desistir também não.
-        await ClickAsync("Apagar");
+        Screen.Find<TextBlock>(t => t.Text == "Escolha onde guardar uma cópia, ou marque \"Apagar sem guardar\".");
+        // Um clique no botão bloqueado não faz nada, e desistir também não.
+        await ClickAsync("Segure para apagar");
         await ClickAsync("Agora não");
         Assert.Null(_shell.DeleteDialog);
         Assert.Equal(before, Snapshot());
 
         await ClickAsync("Apagar…");
         Screen.Click(Screen.Find<CheckBox>(c => c.Content is "Apagar sem guardar"));
-        await ClickAsync("Apagar");
+        await Screen.HoldAsync("Segure para apagar");
 
         Assert.Null(_shell.DeleteDialog);
         Assert.Equal(("O Golpes mais fortes foi apagado.", false), (_shell.Notice?.Text, _shell.Notice?.IsError));
@@ -74,16 +80,18 @@ public sealed class DeleteScreenTests : IDisposable
     }
 
     [AvaloniaFact(Timeout = 60000)]
-    [Triggers("DeleteView", "ChooseBackupCommand", "ClearBackupCommand", "ConfirmCommand")]
+    [Triggers("DeleteView", "ChooseBackupCommand", "ClearBackupCommand")]
+    [Triggers("ConfirmationCard", "ConfirmCommand")]
     [Triggers("ModDetailView", "DeleteCommand")]
     public async Task Guardar_uma_copia_antes_de_apagar()
     {
         await OpenAsync(width: 960, height: 600);
-        Screen.Window.RequestedThemeVariant = ThemeVariant.Dark;
         Select("Golpes_P");
         Screen.Save("49-mod-com-o-botao-apagar-escuro-estreito");
+        Screen.AssertDark();
         await ClickAsync("Apagar…");
         Screen.Save("50-apagar-sem-outra-copia-escuro-estreito");
+        Screen.AssertDark();
 
         // Sem escolher uma pasta, ou com uma dentro do jogo, a janela continua como estava e diz por quê.
         await ClickAsync("Guardar uma cópia em…");
@@ -104,7 +112,7 @@ public sealed class DeleteScreenTests : IDisposable
         await ClickAsync("Não guardar");
         Assert.True(Dialog.NeedsChoice);
         await ClickAsync("Guardar uma cópia em…");
-        await ClickAsync("Apagar");
+        await Screen.HoldAsync("Segure para apagar");
 
         Assert.Equal($"O Golpes_P foi apagado. A cópia ficou em {copy}.", _shell.Notice?.Text);
         Assert.Equal("golpes.utoc", File.ReadAllText(Path.Combine(copy, "Golpes_P.utoc")));
@@ -125,7 +133,7 @@ public sealed class DeleteScreenTests : IDisposable
         Assert.DoesNotContain(Screen.All<CheckBox>(), c => c.Content is "Apagar sem guardar");
         Assert.DoesNotContain(Screen.All<Button>(), b => b.Content is "Não guardar");
         Screen.Save("52-apagar-com-o-download");
-        await ClickAsync("Apagar");
+        await Screen.HoldAsync("Segure para apagar");
         Assert.Equal("O Golpes_P foi apagado.", _shell.Notice?.Text);
         Screen.AssertNoBindingErrors();
     }
@@ -149,7 +157,7 @@ public sealed class DeleteScreenTests : IDisposable
             "Este mod faz parte da última mudança dos mods ligados. Sem ele, essa mudança não pode mais ser desfeita na tela Perfis.",
         ], Dialog.Notes);
         // Desligado, não há por que sugerir que ele seja desligado.
-        Assert.EndsWith("Isso não pode ser desfeito.", Dialog.Text);
+        Assert.DoesNotContain("Quer só tirá-lo do jogo?", Texts());
         Screen.Save("53-apagar-com-avisos");
         await ClickAsync("Agora não");
 
@@ -180,6 +188,30 @@ public sealed class DeleteScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
+    /// <summary>Quem só queria tirá-lo do jogo usa a chave da dica. Só o mod que está ligado a tem.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task A_dica_leva_a_desligar()
+    {
+        await OpenAsync();
+        var before = Snapshot();
+        Select("Golpes_P");
+        await ClickAsync("Apagar…");
+        Assert.Contains("Quer só tirá-lo do jogo?", Texts());
+
+        Screen.Click(Screen.Find<ToggleSwitch>(s => s.DataContext == Dialog));
+        await Screen.WaitAsync();
+
+        Assert.Null(_shell.DeleteDialog);
+        Assert.Equal("Desligar o Golpes_P", _shell.SwitchDialog?.Title);
+        Assert.Equal(before, Snapshot());
+
+        await Screen.HoldAsync("Segure para desligar");
+        await ClickAsync("Apagar…");
+        Assert.DoesNotContain("Quer só tirá-lo do jogo?", Texts());
+        Assert.DoesNotContain(Screen.All<ToggleSwitch>(), s => s.DataContext == Dialog);
+        Screen.AssertNoBindingErrors();
+    }
+
     [AvaloniaFact(Timeout = 60000)]
     public async Task Com_o_jogo_aberto_nada_sai_e_a_janela_diz_por_que()
     {
@@ -190,7 +222,7 @@ public sealed class DeleteScreenTests : IDisposable
         await ClickAsync("Apagar…");
         _platform.IsGameRunning = true;
 
-        await ClickAsync("Apagar");
+        await Screen.HoldAsync("Segure para apagar");
         Assert.True(Dialog.Notice?.IsError);
         Assert.Equal(before, Snapshot());
 
@@ -198,7 +230,7 @@ public sealed class DeleteScreenTests : IDisposable
         _platform.IsGameRunning = false;
         File.WriteAllText(Path.Combine(_kit.Game.Mods, "Golpes", "Golpes_P.utoc"), "mudou.utoc");
         before = Snapshot();
-        await ClickAsync("Apagar");
+        await Screen.HoldAsync("Segure para apagar");
         Assert.Contains("nada mudou", Dialog.Notice?.Text);
         Assert.Equal(before, Snapshot());
         Screen.Save("54-apagar-que-falhou");

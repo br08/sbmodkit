@@ -1,7 +1,5 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
 
 namespace SbModKit.App.Views;
@@ -15,15 +13,21 @@ public sealed partial class PackagesView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        _packages?.NewestWanted -= Scroller.ScrollToHome;
+        _packages?.NewestWanted -= ShowFirst;
         _packages = DataContext as PackagesViewModel;
-        _packages?.NewestWanted += Scroller.ScrollToHome;
+        _packages?.NewestWanted += ShowFirst;
     }
 
-    /// <summary>Abre o mod na tela Mods. Dois cliques num botão continuam sendo só dele.</summary>
+    private void ShowFirst() => (List.Scroll as ScrollViewer)?.ScrollToHome();
+
+    /// <summary>Abre o mod na tela Mods.</summary>
     private void OnItemDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is not Control { DataContext: PackageItem package } item || (e.Source as Visual)?.GetSelfAndVisualAncestors().TakeWhile(v => v != item).Any(v => v is Button) == true) return;
-        package.ShowModCommand.Execute(null);
+        if (sender is Control { DataContext: PackageItem package }) package.ShowModCommand.Execute(null);
+    }
+
+    private void OnNameDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: PackageItem { Rename: { IsOpen: false } rename } }) rename.StartCommand.Execute(null);
     }
 }

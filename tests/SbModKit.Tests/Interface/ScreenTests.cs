@@ -5,9 +5,9 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Styling;
 using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
 using SbModKit.Knowledge;
@@ -82,7 +82,7 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
-    [Triggers("ModDetailView", "EditCommand", "GenerateCommand")]
+    [Triggers("ModDetailView", "GenerateCommand")]
     public async Task Mods_com_grupos_desligados_e_valor_trocado()
     {
         var (screen, shell, kit) = await OpenAsync();
@@ -96,6 +96,10 @@ public class ScreenTests
         screen.Click(screen.All<ToggleSwitch>(t => t.DataContext is GroupViewModel).ElementAt(2));
         Assert.False(detail.Groups[2].IsOn);
         Assert.True(detail.HasDependents);
+        screen.Pump();
+        // O que sai junto aparece na hora, com o motivo.
+        screen.Find<TextBlock>(t => t.Text == "Isso também desfaz");
+        screen.Find<TextBlock>(t => t.Text == Assert.Single(detail.Dependents));
         detail.Groups[0].IsOpen = true;
         detail.Groups[0].ShowsChanges = true;
         screen.Pump();
@@ -108,9 +112,12 @@ public class ScreenTests
         Assert.Single(kit.Edits);
         Assert.NotNull(shell.Dialog);
         screen.Save("6-instalar");
+        Assert.StartsWith("O pacote ainda não foi salvo.", shell.Dialog!.PendingText);
+        foreach (var text in new[] { shell.Dialog.PendingText, "Nada muda na pasta do jogo até você confirmar.", "Se o Stellar Blade estiver aberto, nada muda." }) screen.Find<TextBlock>(t => t.Text == text);
+        Assert.Contains(screen.Button("Agora não").GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Esc" && t.IsEffectivelyVisible);
 
         // Com a confirmação aberta, o menu atrás não responde.
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         Assert.IsType<ModsViewModel>(shell.Page);
         screen.AssertNoBindingErrors();
     }
@@ -145,7 +152,7 @@ public class ScreenTests
 
         Assert.True(detail.HasConfig);
         Assert.Equal("Teclas: F9 e Page Up.", detail.KeysText);
-        Assert.Equal(["F9 também é usada pelo LineTraceMod, que está ligado."], detail.Item.SharedKeys);
+        Assert.Equal(["F9 também é usada pelo LineTraceMod, que está ligado."], detail.Keyboard!.Shortcuts.Where(s => s.IsDisputed).Select(s => s.Text));
         Assert.Equal(["Enabled = 1", "Intensity = 0.5", "Temperature = 7500"], detail.ConfigFiles.Single().Settings.Select(s => s.Text));
         Assert.Equal("Brilho, de 0 a 10", detail.ConfigFiles.Single().Settings[1].Comment);
         screen.Save("1c-mods-script-com-configuracao");
@@ -167,14 +174,15 @@ public class ScreenTests
         await shell.StartAsync();
         screen.Pump();
 
-        var tabs = screen.All<TabStripItem>().ToList();
+        var list = screen.Find<TabStrip>(t => t.Classes.Contains("lists"));
+        var tabs = list.GetVisualDescendants().OfType<TabStripItem>().ToList();
         Assert.Equal(["Mods (188)", "Logical Mods (28)", "Scripts e plugins (48)"], tabs.Select(t => t.Content));
         screen.Click(tabs[1]);
         Assert.Equal(28, ((ModsViewModel)shell.Page!).Items.Count);
         screen.Save("1d-mods-abas");
 
         // O que não cabe na linha desce para a de baixo.
-        var width = screen.Find<TabStrip>().Bounds.Width;
+        var width = list.Bounds.Width;
         Assert.True(tabs.All(t => t.Bounds.Y == tabs[0].Bounds.Y) && tabs.Sum(t => t.Bounds.Width) <= width, $"As abas têm {string.Join(" + ", tabs.Select(t => t.Bounds.Width))} de largura, e a lista, {width}.");
         screen.AssertNoBindingErrors();
     }
@@ -241,7 +249,7 @@ public class ScreenTests
     {
         var (screen, shell, _) = await OpenAsync();
         using var _ = screen;
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is SharedViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is SharedViewModel));
         Assert.IsType<SharedViewModel>(shell.Page);
         screen.Save("2-arquivos-em-comum");
 
@@ -252,13 +260,13 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
-    [Triggers("InstallView", "CancelCommand")]
+    [Triggers("ConfirmationCard", "CancelCommand")]
     [Triggers("MergeView", "CompareCommand", "GenerateCommand")]
     public async Task Juntar_mods_do_comeco_ao_fim()
     {
         var (screen, shell, kit) = await OpenAsync();
         using var _ = screen;
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is MergeViewModel));
         var merge = Assert.IsType<MergeViewModel>(shell.Page);
         foreach (var candidate in merge.Candidates.Where(c => c.Item.Mod.Id is Aio or Med)) screen.Click(screen.Find<CheckBox>(b => b.DataContext == candidate));
         Assert.Equal(2, merge.Chosen);
@@ -283,6 +291,7 @@ public class ScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("MergeView", "Classes.off")]
     public async Task Juntar_mods_mostra_os_ligados_os_desligados_e_os_resultados_de_juncao()
     {
         var kit = Kit();
@@ -293,7 +302,7 @@ public class ScreenTests
         using var screen = new Screen(shell);
         await shell.StartAsync();
         screen.Pump();
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is MergeViewModel));
         var merge = Assert.IsType<MergeViewModel>(shell.Page);
 
         Assert.Equal(["ligado", "resultado de junção"], TagsOf("Combate do meu jeito"));
@@ -323,12 +332,14 @@ public class ScreenTests
         await shell.StartAsync();
         screen.Pump();
         // A lista de pacotes ficou rolada até o fim.
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         var packages = Assert.IsType<PackagesViewModel>(shell.Page);
-        var list = screen.Find<ScrollViewer>(s => s.Name == "Scroller");
+        var list = Assert.IsType<ScrollViewer>(screen.Find<ListBox>().Scroll);
+        packages.Selected = packages.Packages[^1];
         list.ScrollToEnd();
         screen.Pump();
         Assert.True(list.Offset.Y > 0);
+        Assert.NotEqual(package, Title());
 
         await shell.MergeAsync([kit.Mods[0], kit.Mods[1]]);
         var merge = Assert.IsType<MergeViewModel>(shell.Page);
@@ -338,25 +349,27 @@ public class ScreenTests
 
         // Enquanto a instalação não acontece, a revisão continua onde estava.
         platform.IsGameRunning = true;
-        screen.Click(screen.Button("Instalar"));
-        await screen.WaitAsync();
+        await screen.HoldAsync("Segure para instalar");
         Assert.NotNull(shell.Dialog);
         Assert.Same(merge, shell.Page);
 
         platform.IsGameRunning = false;
         kit.Packages.Add(new GeneratedPackage($"/saida/{package}", Samples.Manifest(package, PackageKind.Merge, Samples.Build, Aio, Med), true, true));
         kit.Installations.Add(("/r2.sbmodkit.json", new InstallRecord { Package = package, StartedAt = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero), FinishedAt = DateTimeOffset.Now, Disabled = [Aio, Med], Steps = [] }));
-        screen.Click(screen.Button("Instalar"));
-        await screen.WaitAsync();
+        await screen.HoldAsync("Segure para instalar");
 
         Assert.Null(shell.Dialog);
         Assert.Same(packages, shell.Page);
-        Assert.Same(packages, screen.Find<ListBox>(l => l.Classes.Contains("nav")).SelectedItem);
+        Assert.Same(packages, screen.Find<TabStrip>(l => l.Classes.Contains("pages")).SelectedItem);
         Assert.Equal(package, packages.Packages[0].Name);
         Assert.Equal(0, list.Offset.Y);
+        // Ele também é o que está aberto ao lado da lista.
+        Assert.Equal((package, package), (packages.Selected?.Name, Title()));
         Assert.StartsWith($"{package} foi instalado.", shell.Notice?.Text);
         screen.Save("4c-juntar-instalado");
         screen.AssertNoBindingErrors();
+
+        string? Title() => screen.Find<SelectableTextBlock>(t => t.DataContext is PackageItem && t.Classes.Contains("title")).Text;
     }
 
     [AvaloniaFact]
@@ -384,8 +397,7 @@ public class ScreenTests
         await screen.WaitAsync();
         Assert.Equal([package, package], kit.Edits.Select(e => e.Name));
         kit.Installations.Add(("/r2.sbmodkit.json", new InstallRecord { Package = package, StartedAt = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero), FinishedAt = DateTimeOffset.Now, Disabled = [Aio], Steps = [] }));
-        screen.Click(screen.Button("Instalar"));
-        await screen.WaitAsync();
+        await screen.HoldAsync("Segure para instalar");
 
         Assert.Null(shell.Dialog);
         var packages = Assert.IsType<PackagesViewModel>(shell.Page);
@@ -400,14 +412,14 @@ public class ScreenTests
     {
         var (screen, shell, kit) = await OpenAsync();
         using var _ = screen;
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         screen.Save("5-pacotes");
 
         screen.Click(screen.Button("Desfazer…"));
         var dialog = shell.Dialog!;
         Assert.Equal("Desfazer a instalação", dialog.Title);
         Assert.Empty(kit.RolledBack);
-        screen.Click(screen.Find<Button>(b => b.Content is string text && text == "Desfazer"));
+        await screen.HoldAsync("Segure para desfazer");
         Assert.Equal(["/r1.sbmodkit.json"], kit.RolledBack);
         screen.AssertNoBindingErrors();
     }
@@ -459,27 +471,22 @@ public class ScreenTests
     [AvaloniaFact]
     public async Task Tema_escuro()
     {
-        Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
-        try
-        {
-            var (screen, shell, kit) = await OpenAsync();
-            using var _ = screen;
-            var mods = (ModsViewModel)shell.Page!;
-            mods.Selected = mods.Items.Single(i => i.Mod.Id == Aio);
-            screen.Pump();
-            mods.Detail!.Groups[2].IsOn = false;
-            shell.Tell("ZZ_Merged_P foi instalado. Para voltar atrás, use Desfazer na tela Pacotes.");
-            screen.Save("9-escuro-mods");
-            kit.Mods.Add(Samples.Mod("Antigo/ZZ_Merged_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge, Enabled = false, EnabledSource = ModPackage.InDisabledFolder });
-            screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is MergeViewModel));
-            screen.Save("9-escuro-juntar-escolha");
-            await shell.MergeAsync([mods.Items[0].Mod, mods.Items[1].Mod]);
-            screen.Save("9-escuro-juntar");
-            screen.AssertNoBindingErrors();
-        }
-        finally
-        {
-            Application.Current.RequestedThemeVariant = ThemeVariant.Default;
-        }
+        var (screen, shell, kit) = await OpenAsync();
+        using var _ = screen;
+        var mods = (ModsViewModel)shell.Page!;
+        mods.Selected = mods.Items.Single(i => i.Mod.Id == Aio);
+        screen.Pump();
+        mods.Detail!.Groups[2].IsOn = false;
+        shell.Tell("ZZ_Merged_P foi instalado. Para voltar atrás, use Desfazer na tela Pacotes.");
+        screen.Save("9-escuro-mods");
+        screen.AssertDark();
+        kit.Mods.Add(Samples.Mod("Antigo/ZZ_Merged_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge, Enabled = false, EnabledSource = ModPackage.InDisabledFolder });
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is MergeViewModel));
+        screen.Save("9-escuro-juntar-escolha");
+        screen.AssertDark();
+        await shell.MergeAsync([mods.Items[0].Mod, mods.Items[1].Mod]);
+        screen.Save("9-escuro-juntar");
+        screen.AssertDark();
+        screen.AssertNoBindingErrors();
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SbModKit.Core.Domain;
@@ -39,6 +40,9 @@ public sealed partial class GroupViewModel(int number, ChangeGroup group, Action
 
     public string CountText => Plural(Group.Changes.Count, "{0} change", "{0} changes");
 
+    /// <summary>O mesmo sem a palavra, para a linha do grupo: em cima da lista está escrito o que se conta.</summary>
+    public string Count => Group.Changes.Count.ToString(CultureInfo.InvariantCulture);
+
     /// <summary>O que o grupo faz.</summary>
     public OutlineViewModel Explanation { get; } = new(group.Explanation);
 
@@ -46,15 +50,15 @@ public sealed partial class GroupViewModel(int number, ChangeGroup group, Action
     public ObservableCollection<ChangeViewModel> Changes { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Opacity))]
     public partial bool IsOn { get; set; } = true;
-
-    /// <summary>Um grupo desligado fica mais apagado.</summary>
-    public double Opacity => IsOn ? 1 : 0.6;
 
     /// <summary>O cartão começa recolhido, só com o título: a lista de grupos cabe na tela.</summary>
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
+
+    /// <summary>Numa janela larga, o que ele faz aparece ao lado da lista de grupos.</summary>
+    [ObservableProperty]
+    public partial bool IsShown { get; set; }
 
     /// <summary>Dentro do cartão aberto, a lista das mudanças, uma a uma.</summary>
     [ObservableProperty]

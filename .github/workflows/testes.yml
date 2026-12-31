@@ -20,14 +20,26 @@ env:
 
 jobs:
   testes:
-    name: ${{ matrix.sistema }}
+    name: ${{ matrix.nome }}
     runs-on: ${{ matrix.sistema }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
-      # Uma falha num sistema não esconde o resultado do outro
+      # Uma falha num job não esconde o resultado dos outros
       fail-fast: false
       matrix:
-        sistema: [ubuntu-latest, windows-latest]
+        # O Windows leva o dobro do tempo ou mais, e por isso divide os testes em dois jobs: as telas, testadas uma por vez, e o resto.
+        # Um filtro é o contrário do outro. Assim, uma classe nova cai sempre em um deles, e só em um.
+        # O equilíbrio se mede no Windows: no Linux, o resto leva segundos, e lá, vários minutos.
+        include:
+          - nome: ubuntu-latest
+            sistema: ubuntu-latest
+            parte: ""
+          - nome: windows-latest (telas)
+            sistema: windows-latest
+            parte: "&FullyQualifiedName~SbModKit.Tests.Interface."
+          - nome: windows-latest (resto)
+            sistema: windows-latest
+            parte: "&FullyQualifiedName!~SbModKit.Tests.Interface."
     defaults:
       run:
         shell: bash
@@ -48,4 +60,4 @@ jobs:
         run: dotnet build
 
       - name: Testar
-        run: dotnet test --no-build --filter "Categoria!=Integração"
+        run: dotnet test --no-build --filter "Categoria!=Integração${{ matrix.parte }}"

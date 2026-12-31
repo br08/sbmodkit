@@ -6,101 +6,128 @@
              x:Class="SbModKit.App.Views.ModDetailView"
              x:DataType="vm:ModDetailViewModel">
   <UserControl.Styles>
-    <Style Selector="WrapPanel#Actions">
-      <Setter Property="Grid.Column" Value="1" />
-      <Setter Property="Margin" Value="12,0,0,0" />
-    </Style>
-    <!-- Numa janela estreita, os botões não cabem ao lado do nome e vão para baixo dele. -->
-    <ContainerQuery Name="header" Query="max-width:600">
-      <Style Selector="WrapPanel#Actions">
-        <Setter Property="Grid.Row" Value="1" />
-        <Setter Property="Grid.Column" Value="0" />
-        <Setter Property="Grid.ColumnSpan" Value="2" />
-        <Setter Property="Margin" Value="0,6,0,2" />
-      </Style>
-      <!-- E os avisos, mais altos, empurrariam os botões do pacote para fora da janela. -->
-      <Style Selector="ScrollViewer#Warnings">
-        <Setter Property="MaxHeight" Value="96" />
-      </Style>
-    </ContainerQuery>
-    <Style Selector="StackPanel#PackageActions">
+    <Style Selector="Grid#PackageActions">
       <Setter Property="Grid.Column" Value="2" />
       <Setter Property="Margin" Value="10,0,0,0" />
     </Style>
-    <Style Selector="TextBlock#Count">
-      <Setter Property="Grid.Column" Value="1" />
-      <Setter Property="Margin" Value="12,3,10,0" />
+    <Style Selector="TextBlock#PackageLabel">
+      <Setter Property="Margin" Value="0,0,10,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <!-- O mesmo com os botões do pacote e com a contagem de cada grupo. -->
+    <Style Selector="TextBox#PackageBox">
+      <Setter Property="Grid.Column" Value="1" />
+    </Style>
+    <!-- Num cartão estreito, os botões ficam embaixo do campo com o nome do pacote; num mais estreito, o campo também desce. -->
     <ContainerQuery Name="package" Query="max-width:500">
-      <Style Selector="StackPanel#PackageActions">
-        <Setter Property="Grid.Row" Value="1" />
+      <Style Selector="Grid#PackageActions">
+        <Setter Property="Grid.Row" Value="2" />
         <Setter Property="Grid.Column" Value="0" />
         <Setter Property="Grid.ColumnSpan" Value="3" />
         <Setter Property="Margin" Value="0,10,0,0" />
       </Style>
     </ContainerQuery>
-    <ContainerQuery Name="group" Query="max-width:500">
-      <Style Selector="TextBlock#Count">
+    <ContainerQuery Name="package" Query="max-width:400">
+      <Style Selector="TextBlock#PackageLabel">
+        <Setter Property="Grid.ColumnSpan" Value="3" />
+        <Setter Property="Margin" Value="0,0,0,4" />
+      </Style>
+      <Style Selector="TextBox#PackageBox">
         <Setter Property="Grid.Row" Value="1" />
         <Setter Property="Grid.Column" Value="0" />
-        <Setter Property="Margin" Value="0,4,0,0" />
+        <Setter Property="Grid.ColumnSpan" Value="3" />
       </Style>
     </ContainerQuery>
+
+    <!--
+      Numa janela larga, o que o grupo escolhido faz fica ao lado da lista de grupos, com o cartão do pacote embaixo. Numa estreita,
+      ele abre dentro da própria linha, e vários podem ficar abertos.
+    -->
+    <Style Selector="Panel#Side">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border#Package">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <ContainerQuery Name="detail" Query="min-width:780">
+      <Style Selector="Panel#Side">
+        <Setter Property="IsVisible" Value="True" />
+        <Setter Property="Grid.Column" Value="1" />
+      </Style>
+      <Style Selector="Grid#Main.groups">
+        <Setter Property="Grid.RowSpan" Value="2" />
+      </Style>
+      <Style Selector="Border#Package">
+        <Setter Property="Grid.Column" Value="1" />
+        <Setter Property="Grid.ColumnSpan" Value="1" />
+        <Setter Property="Width" Value="352" />
+        <Setter Property="Margin" Value="32,12,0,0" />
+      </Style>
+      <Style Selector="Panel#Inline, PathIcon#Arrow">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="Border.card.shown">
+        <Setter Property="Background" Value="{DynamicResource MarkedCardBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource HaloBrush}" />
+      </Style>
+      <Style Selector="Path.marker.shown">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+    </ContainerQuery>
+    <!--
+      Num grupo desligado, o que está escrito passa para a cor do texto de apoio, também na árvore (OutlineView). O cartão fica igual:
+      mais transparente, ele mostraria mais a borda do planeta, e o texto não daria para ler em cima dela. Os botões e os campos
+      continuam a funcionar, e por isso não mudam.
+    -->
+    <Style Selector="Border.group.off ToggleButton.header TextBlock, Border.group.off TextBlock.warn, Border.group.off TextBlock.title, Border.group.off Border.tag TextBlock, Border.group.off SelectableTextBlock">
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedBrush}" />
+    </Style>
+    <Style Selector="Border.group.off Border.tag">
+      <Setter Property="BorderBrush" Value="{DynamicResource OffTagLineBrush}" />
+    </Style>
   </UserControl.Styles>
-  <DockPanel Margin="12,20,20,14">
-    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12" Container.Name="header" Container.Sizing="Width">
-      <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-        <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. -->
-        <SelectableTextBlock Classes="title" Text="{Binding Item.Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" HorizontalAlignment="Left" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="{l:Tr 'Double-click to rename'}" />
-        <WrapPanel Name="Actions" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top">
-          <Button Content="{l:Tr 'Open the folder'}" Command="{Binding ShowFolderCommand}" IsVisible="{Binding Item.HasFolder}" />
-          <Button Content="{l:Tr 'Delete…'}" Command="{Binding DeleteCommand}" IsVisible="{Binding Item.CanDelete}" ToolTip.Tip="{l:Tr 'Take this mod\'s files out of the game for good, after confirming'}" />
-          <Button Content="{l:Tr 'Turn off for good…'}" Command="{Binding TurnOffForGoodCommand}" IsVisible="{Binding Item.IsStillLoaded}" ToolTip.Tip="{l:Tr 'The game still loads this mod, even in ~mods_disabled'}" />
-          <ToggleSwitch Name="Power" IsChecked="{Binding IsOn}" IsVisible="{Binding Item.CanToggle}" OnContent="{l:Tr 'On##switch'}" OffContent="{l:Tr 'Off##switch'}" VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="{l:Tr 'Mod on'}" ToolTip.Tip="{l:Tr 'Turn this mod on or off in the game, without deleting anything'}" />
-          <Button Content="{l:Tr 'Remove from the list'}" Command="{Binding CloseCommand}" IsVisible="{Binding Item.IsLoose}" ToolTip.Tip="{l:Tr 'This mod isn\'t in the game: it was only opened to view. Its file stays where it is.'}" />
-        </WrapPanel>
+  <Panel Margin="32,16,20,12" Container.Name="detail" Container.Sizing="Width">
+  <Grid ColumnDefinitions="*,Auto" RowDefinitions="*,Auto">
+   <Grid Name="Main" Classes.groups="{Binding HasGroups}" RowDefinitions="Auto,*">
+    <StackPanel Spacing="8" Margin="0,0,0,8">
+      <Grid ColumnDefinitions="*,Auto">
+        <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
+          <!-- Só da largura do nome: dois cliques no espaço vazio ao lado não contam. Um que não cabe quebra em linhas: numa coluna Auto, ele passaria por cima do que está à direita. -->
+          <v:HaloTextBlock Classes="title" Text="{Binding Item.Name}" DoubleTapped="OnNameDoubleTapped" ToolTip.Tip="{l:Tr 'Double-click to rename'}" />
+          <Button Grid.Column="1" Classes="icon" Margin="8,1,0,0" VerticalAlignment="Top" Command="{Binding Rename.StartCommand}" IsVisible="{Binding !Rename.IsOpen}" ToolTip.Tip="{l:Tr 'Rename'}" AutomationProperties.Name="{l:Tr 'Rename'}"><Path Classes="glyph" Data="{StaticResource EditIcon}" /></Button>
+        </Grid>
+        <ToggleSwitch Name="Power" Grid.Column="1" Classes="end" IsChecked="{Binding IsOn}" IsVisible="{Binding Item.CanToggle}" OnContent="{l:Tr 'On##switch'}" OffContent="{l:Tr 'Off##switch'}" VerticalAlignment="Top" Margin="12,2,-6,0" AutomationProperties.Name="{l:Tr 'Mod on'}" ToolTip.Tip="{l:Tr 'Turn this mod on or off in the game, without deleting anything'}" />
       </Grid>
-      <SelectableTextBlock Text="{Binding Item.FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      <v:RenameView DataContext="{Binding Rename}" />
-      <TextBlock Classes="muted wrap" Text="{Binding Item.Subtitle}" />
-      <TextBlock Classes="wrap" Classes.warn="{Binding Item.HasNoEffect}" Text="{Binding Item.Effect}" IsVisible="{Binding Item.Effect, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      <Expander IsVisible="{Binding HasWarnings}" HorizontalAlignment="Stretch" Margin="0,6,0,0">
-        <Expander.Header>
-          <TextBlock Text="{Binding WarningsHeader}" Foreground="{DynamicResource WarnTextBrush}" />
-        </Expander.Header>
-        <ScrollViewer Name="Warnings">
+      <WrapPanel Name="Actions" ItemSpacing="8" LineSpacing="6">
+        <Button Content="{l:Tr 'Open the folder'}" Classes="folder" Command="{Binding ShowFolderCommand}" IsVisible="{Binding Item.HasFolder}" />
+        <Button Content="{l:Tr 'Delete…'}" Classes="delete" Command="{Binding DeleteCommand}" IsVisible="{Binding Item.CanDelete}" ToolTip.Tip="{l:Tr 'Take this mod\'s files out of the game for good, after confirming'}" />
+        <Button Content="{l:Tr 'Turn off for good…'}" Command="{Binding TurnOffForGoodCommand}" IsVisible="{Binding Item.IsStillLoaded}" ToolTip.Tip="{l:Tr 'The game still loads this mod, even in ~mods_disabled'}" />
+        <Button Content="{l:Tr 'Remove from the list'}" Command="{Binding CloseCommand}" IsVisible="{Binding Item.IsLoose}" ToolTip.Tip="{l:Tr 'This mod isn\'t in the game: it was only opened to view. Its file stays where it is.'}" />
+      </WrapPanel>
+    </StackPanel>
+
+    <!-- A folga da esquerda é a da seta que marca o grupo mostrado ao lado. -->
+    <ScrollViewer Name="Scroll" Grid.Row="1" Padding="16,0,0,0" Margin="-16,0,0,0">
+      <StackPanel Spacing="10">
+        <!-- Só ficam parados o nome do mod e os botões dele, no alto, e o cartão do pacote, embaixo: com mais coisa em cima, ele sairia de uma janela baixa. -->
+        <StackPanel Spacing="4">
+          <SelectableTextBlock Classes="muted small" Text="{Binding Item.FileName}" TextWrapping="Wrap" IsVisible="{Binding Item.FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <v:RenameView DataContext="{Binding Rename}" />
+          <TextBlock Classes="muted wrap" Text="{Binding Item.Subtitle}" />
+          <TextBlock Classes="wrap" Classes.warn="{Binding Item.HasNoEffect}" Text="{Binding Item.Effect}" IsVisible="{Binding Item.Effect, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <Expander IsVisible="{Binding HasWarnings}" HorizontalAlignment="Stretch">
+          <Expander.Header>
+            <TextBlock Text="{Binding WarningsHeader}" Foreground="{DynamicResource WarnTextBrush}" />
+          </Expander.Header>
           <ItemsControl ItemsSource="{Binding Warnings}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <SelectableTextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
+                <SelectableTextBlock Classes="small" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,8" />
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-        </ScrollViewer>
-      </Expander>
-    </StackPanel>
-
-    <Border DockPanel.Dock="Bottom" Classes="footer" IsVisible="{Binding CanEdit}">
-      <StackPanel Spacing="10" Container.Name="package" Container.Sizing="Width">
-        <TextBlock Classes="wrap" Text="{Binding Summary}" />
-        <StackPanel Spacing="4" IsVisible="{Binding HasClash}">
-          <TextBlock Classes="warn wrap" Text="{Binding Clash}" />
-          <CheckBox Content="{l:Tr 'Replace what\'s there'}" IsChecked="{Binding Replaces}" />
-        </StackPanel>
-        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
-          <TextBlock Classes="muted" Text="{l:Tr 'Package name'}" VerticalAlignment="Center" Margin="0,0,10,0" />
-          <TextBox Grid.Column="1" Text="{Binding PackageName}" ToolTip.Tip="{l:Tr 'The package and its folder get this name. The files also end in _P: without it, the game prefers the other mods.'}" AutomationProperties.Name="{l:Tr 'Package name'}" />
-          <StackPanel Name="PackageActions" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button Content="{l:Tr 'Undo everything'}" Command="{Binding UndoAllCommand}" />
-            <Button Content="{l:Tr 'Build package'}" Classes="accent" Command="{Binding GenerateCommand}" />
-          </StackPanel>
-        </Grid>
-      </StackPanel>
-    </Border>
-
-    <ScrollViewer>
-      <StackPanel Spacing="10">
+        </Expander>
         <ContentControl Content="{Binding Item.Merge}" IsVisible="{Binding Item.Merge, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.ContentTemplate>
             <DataTemplate x:DataType="vm:MergeDescription">
@@ -110,22 +137,7 @@
                     <PathIcon Data="{StaticResource MergeIcon}" Width="14" Height="14" Foreground="{DynamicResource MutedBrush}" />
                     <TextBlock Classes="subtitle" Text="{Binding Header}" />
                   </StackPanel>
-                  <ItemsControl ItemsSource="{Binding Mods}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:MergedMod">
-                        <Border Name="MergedRow" Background="Transparent" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,8" ToolTip.Tip="{Binding Tip}" DoubleTapped="OnMergedModDoubleTapped">
-                          <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Spacing="1">
-                              <SelectableTextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                              <SelectableTextBlock Text="{Binding FileName}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" IsVisible="{Binding FileName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                              <TextBlock Classes="muted small wrap" Text="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                            </StackPanel>
-                            <Border Grid.Column="1" Classes="tag" Classes.off="{Binding IsOff}" Classes.attention="{Binding IsMissing}" VerticalAlignment="Top" Margin="12,0,0,0"><TextBlock Text="{Binding State}" /></Border>
-                          </Grid>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
+                  <v:MergedModsView Mods="{Binding Mods}" Command="{Binding $parent[v:ModDetailView].((vm:ModDetailViewModel)DataContext).ShowSourceCommand}" />
                   <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,0" IsVisible="{Binding UndoText, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Classes="muted small wrap" Text="{Binding UndoText}" VerticalAlignment="Center" />
@@ -141,51 +153,45 @@
           <TextBlock Classes="muted" Text="{l:Tr 'Comparing with the game…'}" />
           <ProgressBar IsIndeterminate="{Binding IsLoading}" />
         </StackPanel>
-        <Border Classes="warning" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <ContentControl Classes="warning" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}">
           <SelectableTextBlock Text="{Binding Error}" TextWrapping="Wrap" />
-        </Border>
+        </ContentControl>
         <TextBlock Classes="wrap" Text="{Binding Summary}" IsVisible="{Binding !CanEdit}" />
 
-        <Border Classes="card" IsVisible="{Binding KeysText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-          <StackPanel Spacing="4">
-            <SelectableTextBlock Text="{Binding KeysText}" TextWrapping="Wrap" />
-            <ItemsControl ItemsSource="{Binding Item.SharedKeys}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <TextBlock Classes="warn wrap" Text="{Binding}" Margin="0,2" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </Border>
+        <ContentControl Content="{Binding Keyboard}" IsVisible="{Binding Keyboard, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.Name="{Binding KeysText}">
+          <ContentControl.DataTemplates>
+            <DataTemplate DataType="vm:KeyboardViewModel"><v:KeyboardView /></DataTemplate>
+          </ContentControl.DataTemplates>
+        </ContentControl>
 
         <ItemsControl ItemsSource="{Binding ConfigFiles}" IsVisible="{Binding HasConfig}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ScriptFileItem">
-              <Border Classes="card" Margin="0,0,0,10">
-                <StackPanel Spacing="2">
-                  <TextBlock Classes="subtitle" Text="{Binding Header}" Margin="0,0,0,6" />
+              <StackPanel Spacing="8" Margin="0,2,0,10">
+                <v:SectionTitle Text="{Binding File}" Note="{Binding Count}" />
+                <Border Classes="card" Padding="16,4">
                   <ItemsControl ItemsSource="{Binding Settings}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:ScriptSettingItem">
-                        <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,4">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,5">
                           <StackPanel Spacing="2">
                             <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" />
                             <TextBlock Classes="muted small wrap" Text="{Binding Comment}" IsVisible="{Binding HasComment}" />
                           </StackPanel>
-                        </Border>
+                          <ItemsControl Grid.Column="1" Classes="keys" ItemsSource="{Binding Caps}" IsVisible="{Binding Caps.Count}" Margin="14,1,0,0" />
+                        </Grid>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
-                </StackPanel>
-              </Border>
+                </Border>
+              </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <Border Classes="card" IsVisible="{Binding HasDependents}" Background="{DynamicResource WarnBrush}" BorderThickness="0">
+        <ContentControl Classes="warning" Padding="16,12" IsVisible="{Binding HasDependents}">
           <StackPanel Spacing="4">
-            <TextBlock Classes="subtitle" Foreground="{DynamicResource WarnTextBrush}" Text="{l:Tr 'This also undoes'}" />
+            <TextBlock Classes="subtitle" Text="{l:Tr 'This also undoes'}" />
             <TextBlock Classes="warn small" Text="{l:Tr 'These changes are still on, but can\'t stay without what you turned off. They don\'t go into the package.'}" />
             <ItemsControl ItemsSource="{Binding Dependents}">
               <ItemsControl.ItemTemplate>
@@ -195,7 +201,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-        </Border>
+        </ContentControl>
 
         <ContentControl Content="{Binding Fixes}" IsVisible="{Binding Fixes, Converter={x:Static ObjectConverters.IsNotNull}}">
           <ContentControl.DataTemplates>
@@ -203,80 +209,80 @@
           </ContentControl.DataTemplates>
         </ContentControl>
 
-        <ItemsControl ItemsSource="{Binding Groups}">
+        <v:SectionTitle Text="{l:Tr 'What it changes'}" Note="{Binding GroupsNote}" IsVisible="{Binding HasGroups}" Margin="0,4,0,0" />
+        <ItemsControl ItemsSource="{Binding Groups}" IsVisible="{Binding HasGroups}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:GroupViewModel">
-              <Border Classes="card" Margin="0,0,0,8" Padding="16,10" Opacity="{Binding Opacity}">
-                <StackPanel Container.Name="group" Container.Sizing="Width">
-                  <Grid ColumnDefinitions="Auto,*">
-                    <ToggleSwitch IsChecked="{Binding IsOn}" OnContent="{l:Tr 'On##switch'}" OffContent="{l:Tr 'Off##switch'}" VerticalAlignment="Top" Margin="0,-6,16,0" AutomationProperties.Name="{Binding Title}" />
-                    <StackPanel Grid.Column="1" Spacing="4">
-                      <ToggleButton Classes="header" IsChecked="{Binding IsOpen}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{l:Tr 'See what this group does'}">
-                        <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
-                          <WrapPanel ItemSpacing="10" LineSpacing="4">
-                            <TextBlock Classes="subtitle" Text="{Binding Title}" />
-                            <ItemsControl ItemsSource="{Binding Tags}" VerticalAlignment="Center">
-                              <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="4" /></ItemsPanelTemplate>
-                              </ItemsControl.ItemsPanel>
-                              <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="x:String">
-                                  <Border Classes="tag" Margin="0"><TextBlock Text="{Binding}" /></Border>
-                                </DataTemplate>
-                              </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                          </WrapPanel>
-                          <TextBlock Name="Count" Classes="muted small" Text="{Binding CountText}" />
-                          <PathIcon Grid.Column="2" Classes="arrow" Data="{StaticResource ChevronIcon}" VerticalAlignment="Top" Margin="0,6,0,0" />
-                        </Grid>
-                      </ToggleButton>
-                      <TextBlock Classes="warn small wrap" IsVisible="{Binding IsSuspect}" Text="{Binding SuspectText}" />
-                      <TextBlock Classes="warn small" Text="{Binding UndoneText}" IsVisible="{Binding UndoneText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                  </Grid>
-                  <!-- Na largura toda do cartão: recuado sob o título, sobraria pouco espaço para a árvore. -->
-                  <StackPanel IsVisible="{Binding IsOpen}" Spacing="10" Margin="0,10,0,4">
-                    <v:OutlineView DataContext="{Binding Explanation}" />
-                    <ToggleButton Classes="header" IsChecked="{Binding ShowsChanges}">
-                      <StackPanel Orientation="Horizontal" Spacing="6" Margin="5,0,0,0">
-                        <PathIcon Classes="arrow" Data="{StaticResource ChevronIcon}" />
-                        <TextBlock Text="{Binding ChangesHeader}" FontSize="13" />
+              <Panel>
+                <Path Classes="marker" Classes.shown="{Binding IsShown}" Margin="-14,0,0,6" />
+                <Border Classes="card group" Classes.off="{Binding !IsOn}" Classes.shown="{Binding IsShown}" Margin="0,0,0,6" Padding="14,5">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <ToggleButton Classes="header" IsChecked="{Binding IsOpen}" Click="OnGroupClicked" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{l:Tr 'See what this group does'}">
+                          <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="30">
+                            <PathIcon Name="Arrow" Classes="arrow" Data="{StaticResource ChevronIcon}" VerticalAlignment="Top" Margin="0,11,8,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Classes="number muted" Text="{Binding Count}" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip.Tip="{Binding CountText}" AutomationProperties.Name="{Binding CountText}" />
+                          </Grid>
+                        </ToggleButton>
+                        <TextBlock Classes="warn small wrap" IsVisible="{Binding IsSuspect}" Text="{Binding SuspectText}" Margin="0,0,14,4" />
+                        <TextBlock Classes="warn small" Text="{Binding UndoneText}" IsVisible="{Binding UndoneText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,0,14,4" />
                       </StackPanel>
-                    </ToggleButton>
-                    <StackPanel IsVisible="{Binding ShowsChanges}" Spacing="2" Margin="0,-6,0,0">
-                      <ItemsControl ItemsSource="{Binding Changes}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="vm:ChangeViewModel">
-                            <StackPanel>
-                              <SelectableTextBlock Text="{Binding Place}" IsVisible="{Binding Place, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,2" />
-                              <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel Spacing="3">
-                                  <v:OutlineView DataContext="{Binding Outline}" />
-                                  <TextBlock Classes="warn small" Text="{Binding Suspicion}" IsVisible="{Binding Suspicion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="20,0,0,0" />
-                                  <WrapPanel ItemSpacing="8" LineSpacing="6" IsVisible="{Binding IsEditing}" Margin="20,2,0,4">
-                                    <TextBox Text="{Binding Text}" MinWidth="240" AutomationProperties.Name="{l:Tr 'Value in the package'}" />
-                                    <Button Content="{l:Tr 'Back to the mod\'s value'}" Classes="quiet" Command="{Binding ResetCommand}" />
-                                  </WrapPanel>
-                                </StackPanel>
-                                <Button Content="{l:Tr 'Change value'}" Grid.Column="1" Classes="quiet" Command="{Binding EditCommand}" IsVisible="{Binding ShowEditButton}" VerticalAlignment="Top" Margin="12,0,0,2" Padding="8,1" />
-                              </Grid>
-                            </StackPanel>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                      <Button Classes="quiet" Command="{Binding ShowMoreCommand}" IsVisible="{Binding MoreText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,8,0,0"><TextBlock Text="{Binding MoreText}" /></Button>
-                    </StackPanel>
+                      <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding IsOn}" VerticalAlignment="Top" Margin="14,-1,-6,0" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{l:Tr 'Whether this group goes into the package'}" />
+                    </Grid>
+                    <!-- Na largura toda do cartão: recuado sob o título, sobraria pouco espaço para a árvore. -->
+                    <Panel Name="Inline"><v:GroupView IsVisible="{Binding IsOpen}" Margin="0,8,0,6" /></Panel>
                   </StackPanel>
-                </StackPanel>
-              </Border>
+                </Border>
+              </Panel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
         <Expander Header="{Binding FilesHeader}" IsVisible="{Binding HasFiles}" HorizontalAlignment="Stretch">
-          <SelectableTextBlock Text="{Binding FilesText}" FontSize="12" TextWrapping="Wrap" />
+          <SelectableTextBlock Classes="small" Text="{Binding FilesText}" TextWrapping="Wrap" />
         </Expander>
       </StackPanel>
     </ScrollViewer>
-  </DockPanel>
+   </Grid>
+
+   <Panel Name="Side">
+     <Panel Width="352" Margin="32,0,0,0" IsVisible="{Binding HasGroups}">
+       <TextBlock Classes="muted wrap" Text="{l:Tr 'Choose a group to see what it does.'}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Shown, Converter={x:Static ObjectConverters.IsNull}}" />
+       <ContentControl ClipToBounds="False" Content="{Binding Shown}" IsVisible="{Binding Shown, Converter={x:Static ObjectConverters.IsNotNull}}">
+         <ContentControl.ContentTemplate>
+           <DataTemplate x:DataType="vm:GroupViewModel">
+             <Border Classes="group" Classes.off="{Binding !IsOn}">
+               <DockPanel>
+                 <TextBlock DockPanel.Dock="Top" Classes="title part" Text="{Binding Title}" Margin="0,4,0,10" />
+                 <!-- A folga é a do contorno do teclado, que fica do lado de fora das linhas. -->
+                 <ScrollViewer Name="SideScroll" Padding="5,0,0,0" Margin="-5,0,0,0" DataContextChanged="OnShownChanged"><v:GroupView /></ScrollViewer>
+               </DockPanel>
+             </Border>
+           </DataTemplate>
+         </ContentControl.ContentTemplate>
+       </ContentControl>
+     </Panel>
+   </Panel>
+
+   <Border Name="Package" Classes="footer" IsVisible="{Binding CanEdit}">
+      <StackPanel Spacing="10" Container.Name="package" Container.Sizing="Width">
+        <TextBlock Classes="wrap" Text="{Binding Summary}" />
+        <StackPanel Spacing="4" IsVisible="{Binding HasClash}">
+          <TextBlock Classes="warn wrap" Text="{Binding Clash}" />
+          <CheckBox Content="{l:Tr 'Replace what\'s there'}" IsChecked="{Binding Replaces}" />
+        </StackPanel>
+        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto">
+          <TextBlock Name="PackageLabel" Classes="muted" Text="{l:Tr 'Package name'}" />
+          <TextBox Name="PackageBox" Text="{Binding PackageName}" ToolTip.Tip="{l:Tr 'The package and its folder get this name. The files also end in _P: without it, the game prefers the other mods.'}" AutomationProperties.Name="{l:Tr 'Package name'}" />
+          <Grid Name="PackageActions" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+            <Button Content="{l:Tr 'Undo everything'}" Command="{Binding UndoAllCommand}" />
+            <Button Content="{l:Tr 'Build package'}" Grid.Column="1" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding GenerateCommand}" />
+          </Grid>
+        </Grid>
+      </StackPanel>
+    </Border>
+  </Grid>
+  </Panel>
 </UserControl>

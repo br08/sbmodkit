@@ -25,6 +25,9 @@ public sealed record LastSwitch(string Path, SwitchRecord Record, string? Proble
 /// <param name="Interruption">Algo foi interrompido no meio e precisa ser desfeito antes de qualquer troca; nulo se não.</param>
 public sealed record ProfileOverview(IReadOnlyList<ProfileState> Profiles, int ModsOn, LastSwitch? LastSwitch, IReadOnlyList<string> Unreadable, string? Interruption)
 {
+    /// <summary>Quantos mods em pak há na instalação, ligados ou não.</summary>
+    public int ModsTotal { get; init; }
+
     /// <summary>
     /// Os mods de <c>~mods_disabled</c> sem <c>.disabled</c> no nome. O jogo procura <c>.pak</c> em todas as subpastas de
     /// <c>Paks</c> e provavelmente ainda os carrega, qualquer que seja o perfil.
@@ -36,6 +39,9 @@ public sealed record ProfileOverview(IReadOnlyList<ProfileState> Profiles, int M
 
     /// <summary>O conjunto ligado agora está guardado em algum perfil.</summary>
     public bool IsSaved => Profiles.Any(p => p.IsCurrent);
+
+    /// <summary>O perfil do conjunto ligado agora, ou o que só tem diferenças para ele; nulo se nenhum.</summary>
+    public ProfileState? InUse => Profiles.FirstOrDefault(p => p.IsCurrent) ?? Profiles.FirstOrDefault(p => p.IsCurrentWithChanges);
 }
 
 /// <param name="Archives">Arquivos compactados com o nome do mod, em <c>~mods</c> ou <c>~mods_disabled</c>. A troca não os extrai.</param>
@@ -96,6 +102,7 @@ public sealed class ModProfiles(
         }
         return new ProfileOverview(states, mods.Count(m => m.IsMergeable && m.Enabled), CanReadSwitches() ? FindLastSwitch() : null, unreadable, interruption)
         {
+            ModsTotal = mods.Count(m => m.IsMergeable),
             StillLoaded = [.. mods.Where(m => m.IsStillLoaded).Select(m => m.Id)],
         };
 

@@ -6,19 +6,19 @@
              x:Class="SbModKit.App.Views.FixedCellsView"
              x:DataType="vm:FixedCellsViewModel">
   <Border Classes="card">
-    <Grid ColumnDefinitions="Auto,*">
-      <ToggleSwitch IsChecked="{Binding IsOn}" OnContent="{l:Tr 'On##switch'}" OffContent="{l:Tr 'Off##switch'}" VerticalAlignment="Top" Margin="0,-6,16,0" AutomationProperties.Name="{l:Tr 'Repair the malformed cells'}" />
-      <StackPanel Grid.Column="1" Spacing="6">
-        <TextBlock Classes="subtitle" Text="{Binding Title}" />
+    <Grid ColumnDefinitions="*,Auto">
+      <ToggleSwitch Grid.Column="1" Classes="bare" IsChecked="{Binding IsOn}" VerticalAlignment="Top" Margin="14,-4,-8,0" AutomationProperties.Name="{l:Tr 'Repair the malformed cells'}" />
+      <StackPanel Grid.ColumnSpan="2" Spacing="6">
+        <TextBlock Classes="subtitle" Text="{Binding Title}" Margin="0,0,64,0" />
         <TextBlock Classes="wrap" Text="{Binding Text}" />
         <Expander Header="{l:Tr 'See each cell'}" HorizontalAlignment="Stretch">
           <ItemsControl ItemsSource="{Binding Cells}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:FixedCellItem">
                 <StackPanel Spacing="3" Margin="0,0,0,10">
-                  <SelectableTextBlock Text="{Binding Address}" Foreground="{DynamicResource MutedBrush}" FontSize="12" TextWrapping="Wrap" />
+                  <SelectableTextBlock Classes="muted small" Text="{Binding Address}" TextWrapping="Wrap" />
                   <v:OutlineView DataContext="{Binding Outline}" />
-                  <SelectableTextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding Outline, Converter={x:Static ObjectConverters.IsNull}}" />
+                  <SelectableTextBlock Text="{Binding Text}" FontSize="15.5" TextWrapping="Wrap" IsVisible="{Binding Outline, Converter={x:Static ObjectConverters.IsNull}}" />
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

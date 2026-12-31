@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
 using SbModKit.Core.Domain;
 
@@ -58,17 +58,19 @@ public class DownloadsScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("DownloadsView", "ShowFolderCommand")]
     public async Task Mostra_o_que_ha_em_cada_arquivo_baixado()
     {
         var kit = Kit();
-        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        var platform = new FakePlatform(_ => kit);
+        var shell = new ShellViewModel(platform);
         using var screen = new Screen(shell);
         await shell.StartAsync();
         screen.Pump();
         // Só quem abre a tela espera pela leitura dos downloads.
         Assert.Empty(kit.DownloadScans);
 
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadsViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is DownloadsViewModel));
         var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
         Assert.Equal([false], kit.DownloadScans);
         Assert.Equal("6 arquivos em /baixados; 1 não instalado; 1 que não deu para ler", downloads.Summary);
@@ -77,11 +79,145 @@ public class DownloadsScreenTests
         var blue = downloads.Detail!.Mods.Single(m => m.Name == "KasimSignatureBlue_P");
         screen.Click(screen.Find<ToggleButton>(b => b.DataContext == blue && b is not CheckBox));
         Assert.True(blue.IsOpen);
+        screen.Find<TextBlock>(t => t.Text == "O que há nele");
+        // Embaixo da lista, o que ficou de fora dela. No cartão de baixo, em que pasta vai cada tipo.
+        var (list, ignored) = (screen.AreaOf(screen.Find<ListBox>(l => l.DataContext == downloads)), screen.AreaOf(screen.Find<TextBlock>(t => t.Text == "Ficaram de fora, porque não são zip, 7z nem rar: baixando.zip.crdownload, Extraídos/")));
+        Assert.True(ignored.Top >= list.Bottom && ignored.X >= list.X && ignored.X < list.Right, $"{ignored} não está embaixo da lista, em {list}.");
+        var folders = screen.Find<TextBlock>(t => t.Text == @"Ao instalar, mods em pak vão em SB\Content\Paks\~mods.");
+        Assert.Contains(folders.GetVisualAncestors(), a => a is Border border && border.Classes.Contains("footer"));
         screen.Save("10-downloads");
+        screen.Click(screen.Button("Abrir a pasta"));
+        Assert.Equal(["/baixados"], platform.Shown);
 
+        // O último da lista só é desenhado depois de rolar até ele.
+        screen.Find<ListBox>(l => l.DataContext == downloads).ScrollIntoView(downloads.Items.Single(i => i.Title == "Cortado"));
+        screen.Pump();
         screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadItem { Title: "Cortado" }));
         screen.Save("10b-downloads-que-nao-deu-para-ler");
         screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Numa janela larga, os filtros ficam à vista, com quantos downloads cada um deixa. Numa estreita, numa lista que abre.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Cada_filtro_diz_quantos_downloads_deixa()
+    {
+        var kit = Kit();
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        await screen.WaitAsync();
+
+        Assert.Empty(screen.All<ComboBox>(c => c.DataContext == downloads));
+        Assert.Equal(["6", "1", "3", "0", "2", "2"], downloads.Filters.Select(f => f.Count));
+        // Cada um diz o que é, ao lado da lista.
+        var list = screen.AreaOf(screen.Find<ListBox>(l => l.DataContext == downloads));
+        Assert.All(downloads.Filters, f =>
+        {
+            screen.Find<TextBlock>(t => t.DataContext == f && t.Text == f.Text);
+            var tab = screen.AreaOf(screen.Find<TabStripItem>(t => t.DataContext == f));
+            Assert.True(tab.Right <= list.X && tab.Y < list.Bottom, $"{f.Text} está em {tab}, e a lista, em {list}.");
+        });
+        for (var i = downloads.Filters.Count - 1; i >= 0; i--)
+        {
+            var filter = downloads.Filters[i];
+            screen.Click(screen.Find<TabStripItem>(t => t.DataContext == filter));
+            Assert.Equal((i, filter.Count), (downloads.Filter, $"{downloads.Items.Count}"));
+            screen.Find<TextBlock>(t => t.DataContext == filter && t.Text == filter.Count);
+        }
+        // A conta é a da pasta inteira, e a busca não a muda.
+        downloads.Query = "deadenemy";
+        screen.Pump();
+        Assert.Single(downloads.Items);
+        Assert.Equal(["6", "1", "3", "0", "2", "2"], screen.All<TabStripItem>(t => t.DataContext is DownloadFilter).Select(t => t.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Classes.Contains("number")).Text));
+        downloads.Query = "";
+        screen.Pump();
+
+        (screen.Window.Width, screen.Window.Height) = (960, 600);
+        screen.Pump();
+        Assert.Empty(screen.All<TabStripItem>(t => t.DataContext is DownloadFilter));
+        var box = screen.Find<ComboBox>(c => c.DataContext == downloads);
+        Assert.Equal(downloads.Filters, box.Items);
+        box.SelectedIndex = 4;
+        screen.Pump();
+        Assert.Equal((4, 2), (downloads.Filter, downloads.Items.Count));
+        downloads.Selected = downloads.Items[0];
+        screen.Save("10n-downloads-estreita");
+        screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>O nome quebra em linhas no espaço que há, sem sair da janela nem ir para cima do que está em volta.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Um_nome_comprido_quebra_em_linhas_no_cabecalho()
+    {
+        const string Long = "Traje de Noite com Asas, sem Jaqueta e em Alta Resolução, para a Eve e para a Kaya";
+        var kit = Kit();
+        kit.Downloads.Add(Samples.Download($"{Long}-1234-1-0-1750412901.zip", 5, Hairs("Pink")));
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        await screen.WaitAsync();
+        downloads.Selected = downloads.Items.Single(i => i.Title == Long);
+        foreach (var width in new[] { 1280, 960 })
+        {
+            (screen.Window.Width, screen.Window.Height) = (width, 600);
+            screen.Pump();
+            screen.Save($"10o-download-com-nome-comprido-{width}");
+            var name = screen.Find<SelectableTextBlock>(t => t.Text == Long && t.Classes.Contains("title"));
+            Assert.True(name.TextLayout.TextLines.Count > 1);
+            screen.AssertApart(screen.Find<ListBox>(l => l.DataContext == downloads), name, screen.Find<SelectableTextBlock>(t => t.DataContext == downloads.Detail && t.Text == downloads.Detail!.Item.FileName), screen.Button("Abrir a pasta"));
+            screen.AssertBesideList(downloads, name);
+            // O nome tem a largura toda, porque os botões ficam no rodapé: ao lado, eles o apertariam.
+            var footer = screen.Find<Border>(b => b.Classes.Contains("footer"));
+            Assert.Contains(footer, screen.Button("Abrir a pasta").GetVisualAncestors());
+            Assert.Equal(footer.Bounds.Width, name.GetVisualParent<Control>()!.Bounds.Width, 1.0);
+        }
+    }
+
+    /// <summary>
+    /// Num download com vários mods, o que já está no jogo tem uma marca no lugar da caixa de marcar. Com um mod só, não há o que marcar, e
+    /// a etiqueta basta.
+    /// </summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_mod_que_ja_esta_instalado_tem_uma_marca_no_lugar_da_caixa()
+    {
+        var kit = Kit();
+        kit.Downloads.Add(Samples.Download("Sozinho-1234-1-0-1750412901.zip", 5, kit.Mods.Single(m => m.Name == "KasimSignatureOrange_P")));
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        await screen.WaitAsync();
+        downloads.Selected = downloads.Items.Single(d => d.Title.StartsWith("Kasim", StringComparison.Ordinal));
+        screen.Pump();
+        screen.Save("10p-downloads-marca-de-ja-instalado");
+
+        // Na lista de downloads, o desenho é o do tipo dos mods de cada um, ou uma caixa se ele não traz nenhum.
+        Assert.Equal(
+            ["Eve All-in-One Mod: TableIcon", "Kasim's Signature Hair Colors: LookIcon", "Luz: ScriptIcon", "Smooth Combat - No Slow Motion: TableIcon", "Sozinho: LookIcon", "StellarTool-0.6.10: BoxIcon"],
+            screen.All<SbModKit.App.Views.HexIcon>(h => h.DataContext is DownloadItem { IsUnreadable: false }).Select(h => $"{((DownloadItem)h.DataContext!).Title}: {Screen.NameOf(h)}").Order(StringComparer.Ordinal));
+        // O título da lista de mods diz quantos são e quantos já estão no jogo.
+        Assert.Equal("O que há nele | 5 mods em pak · 1 de 5 instalado", string.Join(" | ", screen.Find<SbModKit.App.Views.SectionTitle>(t => t.DataContext == downloads.Detail).GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Text?.Length > 0).Select(t => t.Text)));
+        Assert.Equal(["Blue: caixa", "Green: caixa", "Orange: marca", "Purple: caixa", "Red: caixa"], Marks().Order());
+        var mark = screen.Find<Avalonia.Controls.Shapes.Path>(p => p.Classes.Contains("check") && p.DataContext is DownloadedModItem);
+        Assert.Equal("instalado", ToolTip.GetTip(mark));
+        Assert.True(mark.Bounds.Width > 5 && mark.Bounds.Height > 5, $"A marca saiu com {mark.Bounds}.");
+
+        downloads.Selected = downloads.Items.Single(d => d.Title == "Sozinho");
+        screen.Pump();
+        Assert.Equal("instalado", Assert.Single(downloads.Detail!.Mods).State);
+        Assert.Empty(Marks());
+        screen.AssertNoBindingErrors();
+
+        IEnumerable<string> Marks() => downloads.Detail!.Mods.SelectMany(m => new[]
+        {
+            screen.All<CheckBox>(c => c.DataContext == m).Any() ? "caixa" : null,
+            screen.All<Avalonia.Controls.Shapes.Path>(p => p.DataContext == m && p.Classes.Contains("check")).Any() ? "marca" : null,
+        }.OfType<string>().Select(what => $"{m.Name.Replace("KasimSignature", "").Replace("_P", "")}: {what}"));
     }
 
     [AvaloniaFact]
@@ -101,13 +237,16 @@ public class DownloadsScreenTests
         using var screen = new Screen(shell);
         await shell.StartAsync();
         screen.Pump();
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadsViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is DownloadsViewModel));
         var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
 
         Assert.Equal([("UltraViolence-2.1.1", true), ("CharacterLightControl", false)], downloads.Items.Select(d => (d.Title, d.HasSharedKeys)));
+        // A situação é laranja nos dois lugares: na lista e, depois de escolhido, também no cartão do mod.
+        Assert.Equal([true], AreOrange("instalado, com outra configuração"));
         screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadItem { Title: "CharacterLightControl" }));
         var mod = Assert.Single(downloads.Detail!.Mods);
         Assert.Equal("instalado, com outra configuração", mod.State);
+        Assert.Equal([true, true], AreOrange(mod.State));
         Assert.Contains("só a configuração muda, em 3 valores: Enabled, Temperature e AnglePitch", mod.Difference);
         // Instalar por cima apagaria a configuração do usuário.
         Assert.Equal((false, null), (downloads.Detail.CanInstall, mod.Obstacle));
@@ -120,6 +259,42 @@ public class DownloadsScreenTests
         Assert.Equal("Teclas: F10 e F11.", blood.Keys);
         Assert.Equal("A tecla F10 também é usada pelo CharacterLightControl, que está ligado.", blood.SharedKeys);
         screen.Save("10f-downloads-teclas-em-comum");
+        screen.AssertNoBindingErrors();
+
+        IEnumerable<bool> AreOrange(string tag) => screen.All<TextBlock>(t => t.Text == tag).Select(t => Screen.Drawn(t).First().Color.ToHsv() is { H: > 20 and < 40, S: > 0.3 });
+    }
+
+    /// <summary>
+    /// Num download com mais de um mod: se todos estão no jogo e basta um com outra configuração, a lista diz isso, em laranja. Se só parte
+    /// está, a etiqueta conta quantos, azulada, ainda que o outro esteja no jogo com outro conteúdo.
+    /// </summary>
+    [AvaloniaFact(Timeout = 60000)]
+    [Triggers("DownloadsView", "Classes.attention")]
+    public async Task Com_varios_mods_a_etiqueta_da_lista_e_laranja_se_um_deles_so_muda_a_configuracao()
+    {
+        static ScriptConfig Config(string cfg) => SbModKit.Scanner.ScriptConfigReader.Read([("Luz.cfg", System.Text.Encoding.UTF8.GetBytes(cfg))]);
+        var kit = new FakeKit();
+        var (light, wind) = (Samples.Script("Luz") with { Name = "Luz", Fingerprint = "minha", Config = Config("Enabled=1") }, Samples.Script("Vento") with { Name = "Vento", Fingerprint = "vento" });
+        var (dress, glove) = (Samples.Mod("Traje/Traje_P") with { Fingerprint = "traje" }, Samples.Mod("Luva/Luva_P") with { Fingerprint = "luva antiga" });
+        kit.Mods.AddRange([light, wind, dress, glove]);
+        kit.Downloads.AddRange(
+        [
+            Samples.Download("Todos-1-1-0-1750412901.zip", 5, light with { Fingerprint = "do autor", Config = Config("Enabled=0") }, wind),
+            Samples.Download("Parte-2-1-0-1750412901.zip", 6, dress, glove with { Fingerprint = "luva nova" }),
+        ]);
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        await screen.WaitAsync();
+        downloads.Selected = null;
+        screen.Pump();
+
+        Assert.Equal(
+            ["Parte: 1 de 2 instalado, azul", "Todos: todos instalados, 1 com outra configuração, laranja"],
+            screen.All<TextBlock>(t => t.DataContext is DownloadItem item && t.Text == item.State)
+                .Select(t => $"{((DownloadItem)t.DataContext!).Title}: {t.Text}, {(Screen.Drawn(t).First().Color.ToHsv().H switch { > 20 and < 40 => "laranja", > 190 and < 230 => "azul", var hue => $"{hue:0}" })}").Order(StringComparer.Ordinal));
         screen.AssertNoBindingErrors();
     }
 
@@ -246,7 +421,7 @@ public class DownloadsScreenTests
         using var screen = new Screen(shell);
         await shell.StartAsync();
         screen.Pump();
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadsViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is DownloadsViewModel));
         var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
         Assert.True(downloads.NeedsFolder);
         Assert.Empty(kit.DownloadScans);
@@ -278,22 +453,15 @@ public class DownloadsScreenTests
     [AvaloniaFact]
     public async Task No_tema_escuro()
     {
-        Application.Current!.RequestedThemeVariant = ThemeVariant.Dark;
-        try
-        {
-            var shell = new ShellViewModel(new FakePlatform(_ => Kit()));
-            using var screen = new Screen(shell);
-            await shell.StartAsync();
-            var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
-            shell.Page = downloads;
-            screen.Pump();
-            downloads.Selected = downloads.Items[0];
-            screen.Save("9-escuro-downloads");
-            screen.AssertNoBindingErrors();
-        }
-        finally
-        {
-            Application.Current.RequestedThemeVariant = ThemeVariant.Default;
-        }
+        var shell = new ShellViewModel(new FakePlatform(_ => Kit()));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var downloads = shell.Pages.OfType<DownloadsViewModel>().Single();
+        shell.Page = downloads;
+        screen.Pump();
+        downloads.Selected = downloads.Items[0];
+        screen.Save("9-escuro-downloads");
+        screen.AssertDark();
+        screen.AssertNoBindingErrors();
     }
 }

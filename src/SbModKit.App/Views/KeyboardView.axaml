@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
+             x:Class="SbModKit.App.Views.KeyboardView"
+             x:DataType="vm:KeyboardViewModel">
+  <UserControl.Styles>
+    <!-- Cada tecla escurece o que está atrás, como um cartão. A disputada também tem um ponto no canto, para não depender só da cor. -->
+    <Style Selector="Border.cap">
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Border.cap TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.cap.long TextBlock">
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="Border.cap Ellipse">
+      <Setter Property="Width" Value="5" />
+      <Setter Property="Height" Value="5" />
+      <Setter Property="Fill" Value="{DynamicResource KeyTextBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="0,2,2,0" />
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.cap.other">
+      <Setter Property="Background" Value="{DynamicResource OtherKeyBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HaloBrush}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
+    <Style Selector="Border.cap.other TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource InfoTextBrush}" />
+    </Style>
+    <Style Selector="Border.cap.mine">
+      <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource HaloBrush}" />
+    </Style>
+    <Style Selector="Border.cap.disputed">
+      <Setter Property="Background" Value="{DynamicResource HighlightBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource WarnTextBrush}" />
+    </Style>
+    <Style Selector="Border.cap.mine TextBlock, Border.cap.disputed TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource KeyTextBrush}" />
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Border.cap.disputed Ellipse">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Border.cap.sample">
+      <Setter Property="Width" Value="15" />
+      <Setter Property="Height" Value="15" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="0,2,8,0" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="10">
+    <v:SectionTitle Text="{l:Tr 'Keys'}" Note="{Binding Count}" />
+    <StackPanel Spacing="10" IsVisible="{Binding HasDrawing}">
+      <ItemsControl ItemsSource="{Binding Blocks}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="12" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:KeyBlock">
+            <ItemsControl ItemsSource="{Binding Keys}" Width="{Binding Size.Width}" Height="{Binding Size.Height}" VerticalAlignment="Bottom">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.Styles>
+                <Style Selector="ItemsControl > ContentPresenter" x:DataType="vm:KeyCap">
+                  <Setter Property="Canvas.Left" Value="{Binding Room.X}" />
+                  <Setter Property="Canvas.Top" Value="{Binding Room.Y}" />
+                </Style>
+              </ItemsControl.Styles>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:KeyCap">
+                  <Border Classes="cap" Classes.long="{Binding IsLong}" Classes.mine="{Binding IsMine}" Classes.other="{Binding IsOther}" Classes.disputed="{Binding IsDisputed}" Width="{Binding Room.Width}" Height="{Binding Room.Height}">
+                    <Panel>
+                      <TextBlock Text="{Binding Label}" />
+                      <Ellipse />
+                    </Panel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <WrapPanel ItemSpacing="24" LineSpacing="4">
+        <Grid ColumnDefinitions="Auto,*"><Border Classes="cap sample mine" /><TextBlock Grid.Column="1" Classes="small wrap" Text="{l:Tr 'this script'}" /></Grid>
+        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding OthersText, Converter={x:Static ObjectConverters.IsNotNull}}"><Border Classes="cap sample other" /><TextBlock Grid.Column="1" Classes="small wrap" Text="{Binding OthersText}" /></Grid>
+        <Grid ColumnDefinitions="Auto,*"><Border Classes="cap sample disputed"><Ellipse /></Border><TextBlock Grid.Column="1" Classes="small wrap" Text="{Binding DisputedText}" /></Grid>
+      </WrapPanel>
+    </StackPanel>
+    <Border Classes="card" Padding="16,4">
+      <StackPanel Grid.IsSharedSizeScope="True">
+        <ItemsControl ItemsSource="{Binding Shortcuts}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ShortcutItem">
+              <Grid Margin="0,5">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Caps" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <ItemsControl Classes="keys" ItemsSource="{Binding Caps}" IsVisible="{Binding Caps.Count}" Margin="0,1,16,0" />
+                <TextBlock Grid.Column="1" Classes="wrap" Classes.muted="{Binding !IsDisputed}" Classes.warn="{Binding IsDisputed}" Text="{Binding Text}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="wrap" Text="{Binding AbsentText}" IsVisible="{Binding AbsentText, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,5" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

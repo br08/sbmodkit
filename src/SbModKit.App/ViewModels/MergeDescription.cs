@@ -26,7 +26,7 @@ public sealed class MergeDescription
     {
         _package = package;
         _sources = PackageSource.Find(package, mods);
-        Mods = [.. _sources.Select(s => Describe(s, mods, names))];
+        Mods = Describe(_sources, mods, names);
         Text = Tr($"Merge of {NamesOf(_sources, names)}");
     }
 
@@ -58,6 +58,10 @@ public sealed class MergeDescription
                 + (missing == 0 ? "" : " " + Plural(missing, "One of them is no longer in the game and won't come back.", "{0} of them are no longer in the game and won't come back."));
         }
     }
+
+    /// <param name="mods">Todos os mods da instalação.</param>
+    /// <param name="names">Como chamar os que não estão mais nela.</param>
+    public static IReadOnlyList<MergedMod> Describe(IEnumerable<PackageSource> sources, IReadOnlyList<ModPackage> mods, ModNames names) => [.. sources.Select(s => Describe(s, mods, names))];
 
     private static MergedMod Describe(PackageSource source, IReadOnlyList<ModPackage> mods, ModNames names)
     {

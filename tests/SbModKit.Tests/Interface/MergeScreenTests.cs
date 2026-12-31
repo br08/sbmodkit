@@ -77,7 +77,7 @@ public class MergeScreenTests
         Assert.True(merge.IsReviewing);
         Assert.Equal("Eve-All-in-One-Mod_P + Modified Execution Damage_P", merge.Heading);
         Assert.Equal(2, merge.Conflicts.Count);
-        Assert.Equal("Faltam 2 de 2 conflitos.", merge.Progress);
+        Assert.Equal("0 de 2 conflitos decididos", merge.Progress);
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public class MergeScreenTests
         Assert.False(merge.GenerateCommand.CanExecute(null));
 
         merge.Conflicts[0].Options[1].IsChosen = true;
-        Assert.Equal("Falta 1 de 2 conflitos.", merge.Progress);
+        Assert.Equal("1 de 2 conflitos decididos", merge.Progress);
         Assert.False(merge.GenerateCommand.CanExecute(null));
 
         // Usar o AiO nos que faltam não muda o que já foi decidido.
@@ -342,6 +342,12 @@ public class MergeScreenTests
 
         Assert.Equal(2, merge.Conflicts.Count);
         Assert.Equal(Choice.Of(Med), merge.Conflicts[0].Choice);
+        Assert.True(Assert.Single(merge.Suspects).IsIgnored);
+
+        // Ignorar não é uma decisão: limpar as decisões o deixa como está, sem comparar de novo.
+        merge.ClearDecisionsCommand.Execute(null);
+        Assert.Equal(2, merge.Remaining);
+        Assert.Equal(2, merge.Conflicts.Count);
         Assert.True(Assert.Single(merge.Suspects).IsIgnored);
     }
 

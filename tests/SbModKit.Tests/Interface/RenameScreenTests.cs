@@ -1,5 +1,6 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -130,6 +131,30 @@ public sealed class RenameScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
+    /// <summary>O lápis só aparece com o campo fechado.</summary>
+    [AvaloniaFact]
+    [Triggers("ModDetailView", "StartCommand")]
+    public async Task O_lapis_ao_lado_do_nome_do_mod_abre_o_campo()
+    {
+        await OpenAsync();
+        Select(File);
+        Assert.Empty(Boxes);
+
+        Screen.Click(Assert.Single(Pencils()));
+
+        Assert.Equal((File, true), (Box.Text, Box.IsFocused));
+        Assert.Empty(Pencils());
+        // O nome de agora vem selecionado, e o novo entra no lugar dele.
+        Screen.Window.KeyTextInput("Tudo junto");
+        Screen.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Screen.Pump();
+        Assert.Equal("Tudo junto", _kit.Given[File]);
+        Assert.Single(Pencils());
+        Screen.AssertNoBindingErrors();
+
+        IEnumerable<Button> Pencils() => Screen.All<Button>(b => ToolTip.GetTip(b) is "Mudar o nome");
+    }
+
     [AvaloniaFact]
     [Triggers("RenameView", "GoBackCommand", "GoBackCommand (Escape)")]
     public async Task Desistir_ou_deixar_o_nome_em_branco_nao_muda_nada()
@@ -182,7 +207,7 @@ public sealed class RenameScreenTests : IDisposable
         _kit.Packages.Add(Package(File, isInstalled: true, "EAIO_P"));
         _kit.Installations.Add(("/r/1", new InstallRecord { Package = File, StartedAt = DateTimeOffset.UnixEpoch, Steps = [], Disabled = [] }));
         await OpenAsync();
-        Screen.Click(Screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        Screen.Click(Screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
 
         // Dois cliques no cartão levam à tela Mods, esteja o pacote instalado ou não, e lá mais dois, no nome, o renomeiam.
         foreach (var (file, name) in ((string, string)[])[("ZZ_Solto_P", "Combate e trajes"), (File, "Tudo junto")])
@@ -193,7 +218,7 @@ public sealed class RenameScreenTests : IDisposable
             Screen.Save($"72-renomear-pacote-{file}");
             Screen.Window.KeyTextInput(name);
             Screen.Click(Screen.Button("Guardar o nome"));
-            Screen.Click(Screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+            Screen.Click(Screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         }
 
         Assert.Equal([("Combate e trajes", "ZZ_Solto_P"), ("Tudo junto", File)], Packages.Packages.Select(p => (p.Name, p.FileName)));

@@ -54,6 +54,7 @@ Nada aqui veio de documentação do jogo. O que aparece na explicação foi dedu
 | `knowledge/tables.yaml` | o que é cada tabela, cada coluna e alguns valores |
 | `knowledge/references.yaml` | quais colunas citam linhas de quais tabelas |
 | `knowledge/groups.yaml` | títulos para mudanças que já apareceram em mods reais |
+| `knowledge/moves.yaml` | o nome, no jogo, do golpe de cada linha, que **Juntar Mods** mostra nos conflitos. Só entram nomes que estão nos textos do jogo |
 | `knowledge/tags.yaml` | padrões de nome que viram etiquetas: Traje, Combate, SlowMo… |
 
 Os nomes entre parênteses, como "Traje de Pele", são os que o jogo mostra no idioma escolhido. O programa os lê da instalação do usuário e os guarda no cache local. Se não conseguir, a explicação sai só com os nomes internos.

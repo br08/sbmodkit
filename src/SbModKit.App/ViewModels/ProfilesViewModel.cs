@@ -10,15 +10,39 @@ using SbModKit.Workspace;
 
 namespace SbModKit.App.ViewModels;
 
+/// <summary>Os mods com que a troca faz a mesma coisa, numa coluna.</summary>
+/// <param name="Title">Quantos são e o que acontece com eles.</param>
+/// <param name="More">Quantos não aparecem; nulo se todos aparecem.</param>
+/// <param name="Kind">O que acontece com eles; nulo para os que só foram atualizados, em que a troca não mexe.</param>
+public sealed record ProfileChanges(string Title, IReadOnlyList<string> Names, string? More, SwitchChange? Kind, string? Note = null)
+{
+    private const int NamesShown = 7;
+
+    public bool Enters => Kind == SwitchChange.Enters;
+
+    public bool HasSign => Kind is SwitchChange.Enters or SwitchChange.Leaves;
+
+    internal static ProfileChanges Of(string title, IReadOnlyList<string> mods, ModNames names, SwitchChange? kind, string? note = null) =>
+        new(title, [.. mods.Take(NamesShown).Select(names.Of)], mods.Count > NamesShown ? Tr($"and {mods.Count - NamesShown} more") : null, kind, note);
+}
+
 /// <summary>Um perfil guardado.</summary>
-/// <param name="changed">Lê a lista de novo, depois de um perfil mudar de nome ou ser apagado.</param>
-public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState state, Func<Task> changed) : ObservableObject
+/// <param name="view">Os perfis e os mods ligados agora, da mesma leitura.</param>
+/// <param name="changed">Lê a lista de novo, depois de um perfil mudar de nome ou ser apagado, e deixa escolhido o do nome dado.</param>
+public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState state, ProfileOverview view, Func<string?, Task> changed) : ObservableObject
 {
     private const int NamesShown = 5;
 
     public string Name => state.Profile.Name;
 
-    public string Contents => Plural(state.Profile.Mods.Count(m => m.IsOn), "{0} active mod · saved on {1}", "{0} active mods · saved on {1}", state.Profile.SavedAt.ToLocalTime().ToString("g", Language.Current.Culture));
+    private int ModsOn => state.Profile.Mods.Count(m => m.IsOn);
+
+    /// <summary>Quantos mods o perfil tem ligados.</summary>
+    public string Count => $"{ModsOn}";
+
+    public string CountText => Plural(ModsOn, "mod", "mods");
+
+    public string SavedText => Tr($"saved on {state.Profile.SavedAt.ToLocalTime():g}");
 
     /// <summary>Os mods ligados são os dele, ainda que um falte ou tenha sido atualizado.</summary>
     public bool IsInUse => state.IsCurrent || state.IsCurrentWithChanges;
@@ -28,25 +52,52 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
     /// <summary>Os mods ligados já são os dele, menos os que faltam: não há o que trocar, mas dá para procurá-los nos downloads.</summary>
     public bool CanSearch => state.Plan is { Steps.Count: 0, Missing.Count: > 0 };
 
-    /// <summary>O que trocar para ele faria, ou por que não dá.</summary>
-    public string? Effect
+    /// <summary>O que a troca faz, contado: "2 entram, 1 sai"; nulo se não há o que trocar.</summary>
+    public string? ShortEffect => CanUse ? string.Join(", ", new[] { SwitchChange.Enters, SwitchChange.Leaves, SwitchChange.Moves }.Where(c => state.Plan!.Count(c) > 0).Select(c => TitleOf(c, state.Plan!.Count(c)))) : null;
+
+    /// <summary>O que trocar para ele faria, ou por que não há o que trocar.</summary>
+    public string Effect => ShortEffect is { } effect ? Tr($"Switching to it: {effect}.") : IsInUse ? Tr("This is the set that's on now.") : Tr("You can't switch to it now.");
+
+    /// <summary>Se dá para voltar ao conjunto de agora depois da troca; nulo se não há o que trocar.</summary>
+    public string? SavedNote => !CanUse ? null : view.Profiles.FirstOrDefault(p => p.IsCurrent) is { } current
+        ? Tr($"The current set is saved in {current.Profile.Name}, and you can return to it whenever you want.")
+        : Tr("The current set isn't saved in any profile. You can save it before switching.");
+
+    /// <summary>Quantos mods estão ligados agora, se a troca os muda; senão, nulo.</summary>
+    public string? Before => CanUse ? $"{view.ModsOn}" : null;
+
+    /// <summary>Quantos ficam ligados com a troca. Sem uma, quantos são os do perfil.</summary>
+    public string After => $"{AfterCount}";
+
+    private int AfterCount => CanUse ? view.ModsOn + state.Plan!.Count(SwitchChange.Enters) - state.Plan.Count(SwitchChange.Leaves) : IsInUse ? view.ModsOn : ModsOn;
+
+    public string AfterText => CanUse ? Plural(AfterCount, "mod on after the switch", "mods on after the switch")
+        : IsInUse ? Plural(AfterCount, "mod on now, the one in this profile", "mods on now, the ones in this profile")
+        : Plural(AfterCount, "mod on in this profile", "mods on in this profile");
+
+    /// <summary>Uma coluna para cada coisa que a troca faz, e outra com os mods atualizados desde que o perfil foi guardado.</summary>
+    public IReadOnlyList<ProfileChanges> Changes => state.Plan is not { } plan ? [] :
+    [
+        .. from kind in new[] { SwitchChange.Enters, SwitchChange.Leaves, SwitchChange.Moves }
+           let mods = plan.Mods.Where(m => m.Change == kind).Select(m => m.Mod).ToList()
+           where mods.Count > 0
+           select ProfileChanges.Of(TitleOf(kind, mods.Count), mods, kit.Names, kind),
+        .. plan.Changed is { Count: > 0 } updated ? [ProfileChanges.Of(Plural(updated.Count, "{0} updated", "{0} updated"), updated, kit.Names, null, Tr("Since the profile was saved. The current version is the one that counts."))] : Array.Empty<ProfileChanges>(),
+    ];
+
+    private static string TitleOf(SwitchChange kind, int count) => kind switch
     {
-        get
-        {
-            if (state.Plan is not { Steps.Count: > 0 } plan) return null;
-            var parts = new List<string>();
-            if (plan.Count(SwitchChange.Enters) is > 0 and var entering) parts.Add(Plural(entering, "{0} turned on", "{0} turned on"));
-            if (plan.Count(SwitchChange.Leaves) is > 0 and var leaving) parts.Add(Plural(leaving, "{0} turned off", "{0} turned off"));
-            if (plan.Count(SwitchChange.Moves) is > 0 and var moving) parts.Add(Plural(moving, "{0} moved", "{0} moved"));
-            return Tr($"Switching to it: {string.Join(", ", parts)}.");
-        }
-    }
+        SwitchChange.Enters => Plural(count, "{0} turned on", "{0} turned on"),
+        SwitchChange.Leaves => Plural(count, "{0} turned off", "{0} turned off"),
+        _ => Plural(count, "{0} moved", "{0} moved"),
+    };
 
     public string? Problem => state.Problem;
 
     public string? MissingText => state.Plan is { Missing: { Count: > 0 } missing } ? Plural(missing.Count, "{0} mod is missing: {1}.", "{0} mods are missing: {1}.", Some(missing, kit.Names)) : null;
 
-    public string? ChangedText => state.Plan is { Changed: { Count: > 0 } updated } ? Plural(updated.Count, "{0} mod was updated since it was saved: {1}.", "{0} mods were updated since it was saved: {1}.", Some(updated, kit.Names)) : null;
+    /// <summary>O mesmo, na lista, sem dizer quais.</summary>
+    public string? MissingTag => state.Plan is { Missing.Count: > 0 and var count } ? Plural(count, "{0} mod missing", "{0} mods missing") : null;
 
     /// <summary>O nome está sendo trocado.</summary>
     [ObservableProperty]
@@ -79,7 +130,7 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
     [RelayCommand(CanExecute = nameof(CanRename))]
     private async Task RenameAsync()
     {
-        if (await shell.RunAsync(Tr("Renaming…"), cancellation => kit.RenameProfileAsync(Name, NewName, cancellation))) await changed();
+        if (await shell.RunAsync(Tr("Renaming…"), cancellation => kit.RenameProfileAsync(Name, NewName, cancellation))) await changed(NewName.Trim());
     }
 
     [RelayCommand]
@@ -88,7 +139,7 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
     [RelayCommand]
     private async Task DeleteAsync()
     {
-        if (await shell.RunAsync(Tr("Deleting the profile…"), cancellation => kit.DeleteProfileAsync(Name, cancellation))) await changed();
+        if (await shell.RunAsync(Tr("Deleting the profile…"), cancellation => kit.DeleteProfileAsync(Name, cancellation))) await changed(null);
     }
 
     [RelayCommand]
@@ -104,9 +155,28 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
 /// <summary>Os conjuntos de mods guardados, e a troca de um para outro.</summary>
 public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageViewModel(shell, kit)
 {
+    private ProfileOverview? _view;
+
+    /// <summary>O nome que um perfil acabou de ganhar: na próxima leitura, é ele o escolhido.</summary>
+    private string? _chosen;
+
     public override string Title => Tr("Profiles");
 
     public ObservableCollection<ProfileItem> Profiles { get; } = [];
+
+    /// <summary>O perfil que aparece ao lado da lista.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Shortcuts))]
+    public partial ProfileItem? Selected { get; set; }
+
+    public override IReadOnlyList<Shortcut> Shortcuts => Selected is null ? base.Shortcuts : [new("F2", Tr("Rename"), RenameCommand), .. base.Shortcuts];
+
+    /// <summary>Abre o campo do nome do perfil escolhido. Com ele já aberto, o que foi digitado continua.</summary>
+    [RelayCommand]
+    private void Rename()
+    {
+        if (Selected is { IsIdle: true } profile) profile.StartRenamingCommand.Execute(null);
+    }
 
     /// <summary>O que impede as trocas, e os arquivos de perfil que não puderam ser lidos.</summary>
     public ObservableCollection<string> Problems { get; } = [];
@@ -169,19 +239,27 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
     [RelayCommand]
     private Task UndoAsync() => Shell.UndoSwitchAsync();
 
-    private Task ReadAgainAsync()
+    /// <param name="chosen">O perfil que fica escolhido; nulo para continuar no de agora.</param>
+    private Task ReadAgainAsync(string? chosen = null)
     {
-        Invalidate();
+        _chosen = chosen;
+        Shell.ProfilesChanged();
         return ShowAsync();
     }
 
+    protected override ProfileOverview? LastRead => _view;
+
     protected override Task<bool> LoadAsync(bool refresh) => Shell.RunAsync(Tr("Reading the profiles…"), async cancellation =>
     {
-        var view = await Kit.FindProfilesAsync(refresh, cancellation);
+        var view = _view = await Kit.FindProfilesAsync(refresh, cancellation);
+        // A lista larga o escolhido ao ser esvaziada.
+        var before = _chosen ?? Selected?.Name;
+        _chosen = null;
         Profiles.Clear();
-        foreach (var state in view.Profiles) Profiles.Add(new ProfileItem(Shell, Kit, state, ReadAgainAsync));
+        foreach (var state in view.Profiles) Profiles.Add(new ProfileItem(Shell, Kit, state, view, ReadAgainAsync));
+        Selected = Profiles.FirstOrDefault(p => p.Name.Equals(before, StringComparison.OrdinalIgnoreCase)) ?? Profiles.FirstOrDefault(p => p.IsInUse) ?? Profiles.FirstOrDefault();
         Problems.Clear();
-        foreach (var problem in new[] { view.Interruption }.OfType<string>().Concat(StillLoaded(view.StillLoaded, Kit.Names)).Concat(view.Unreadable)) Problems.Add(problem);
+        foreach (var problem in ProblemsOf(view, Kit.Names)) Problems.Add(problem);
         IsEmpty = Profiles.Count == 0;
         CurrentText = TextOf(view);
         LastSwitchText = view.LastSwitch is not { } last ? null
@@ -192,6 +270,9 @@ public sealed partial class ProfilesViewModel(IShell shell, IModKit kit) : PageV
         // Um perfil pode ter sido apagado ou mudado de nome desde que o nome foi digitado.
         CheckClash();
     });
+
+    /// <summary>O que a tela diz no alto, e o que põe um ponto na aba dela.</summary>
+    public static IEnumerable<string> ProblemsOf(ProfileOverview view, ModNames names) => new[] { view.Interruption }.OfType<string>().Concat(StillLoaded(view.StillLoaded, names)).Concat(view.Unreadable);
 
     private static string TextOf(ProfileOverview view)
     {

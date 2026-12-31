@@ -31,7 +31,7 @@ Os pacotes gerados pelo programa aparecem com o nome digitado ao gerá-los. Cont
 
 ### Dar outro nome a um mod
 
-Na tela **Mods**, dois cliques no nome do mod escolhido abrem um campo para trocar o nome com que ele aparece no programa. Para um pacote da tela **Pacotes**, dois cliques no cartão o abrem lá. Dá para renomear os pacotes feitos aqui, que não têm página no Nexus, e qualquer outro mod. Se ele está em `~mods`, a [pasta dele](#a-pasta-de-cada-mod) também muda de nome, e por isso há uma confirmação antes. Na linha de comando:
+Na tela **Mods**, dois cliques no nome do mod escolhido abrem um campo para trocar o nome com que ele aparece no programa. O lápis ao lado do nome e **F2** fazem o mesmo. Na tela **Pacotes**, isso também vale para o pacote escolhido. Dá para renomear os pacotes feitos aqui, que não têm página no Nexus, e qualquer outro mod. Se ele está em `~mods`, a [pasta dele](#a-pasta-de-cada-mod) também muda de nome, e por isso há uma confirmação antes. Na linha de comando:
 
 ```text
 sbmod rename 00_AllInOne_ESE_P "Combate do meu jeito"

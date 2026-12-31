@@ -6,7 +6,7 @@ A janela e o `sbmod` falam inglês e português do Brasil. O inglês é o idioma
 
 | Onde | Como |
 |---|---|
-| Na janela | A lista ao lado do globo, no pé do menu lateral. Ela também está no cartão que aparece quando o jogo não é encontrado. Vale na hora. |
+| Na janela | A lista ao lado do globo, no rodapé da janela. Ela também está no cartão que aparece quando o jogo não é encontrado. Vale na hora. |
 | No terminal | `sbmod language` mostra os idiomas que há, com um `*` no que está em uso. `sbmod language pt-BR` passa a ele. |
 | Numa execução só | A variável `SBMODKIT_LANGUAGE`, com o código do idioma. Ela vem antes da escolha guardada. |
 

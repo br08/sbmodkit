@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
-using Avalonia.Styling;
 using SbModKit.App.ViewModels;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
@@ -29,7 +28,7 @@ public sealed class UnmergeScreenTests : IDisposable
 
     [AvaloniaFact(Timeout = 60000)]
     [Triggers("ModDetailView", "UndoMergeCommand")]
-    [Triggers("SwitchView", "CancelCommand")]
+    [Triggers("ConfirmationCard", "CancelCommand")]
     public async Task O_pacote_diz_o_que_junta_e_desfazer_traz_os_mods_de_volta()
     {
         Combat();
@@ -60,7 +59,7 @@ public sealed class UnmergeScreenTests : IDisposable
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
 
         await ClickAsync("Desfazer a junção…");
-        await ClickAsync("Desfazer a junção");
+        await Screen.HoldAsync("Segure para desfazer a junção");
         Assert.Null(_shell.SwitchDialog);
         Assert.Equal("A junção do Combate do meu jeito foi desfeita. 3 mods foram ligados e o Combate do meu jeito foi desligado. Para voltar atrás, use Desfazer na tela Perfis.", _shell.Notice?.Text);
         Assert.Equal(["00_SemLenta_P", "ESE-Shield_P", "Golpes_P", "Outro_P"], DiskMods.Scan(_kit.Game).Where(m => m.Enabled).Select(m => m.Name).Order(StringComparer.Ordinal));
@@ -74,7 +73,7 @@ public sealed class UnmergeScreenTests : IDisposable
 
         // Na tela Perfis, a mudança inteira volta de uma vez.
         await _shell.UndoSwitchAsync();
-        await ClickAsync("Desfazer");
+        await Screen.HoldAsync("Segure para desfazer");
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
         Screen.AssertNoBindingErrors();
     }
@@ -93,11 +92,12 @@ public sealed class UnmergeScreenTests : IDisposable
         Assert.Equal(("Golpes sem traje", "AllInOne_SemTraje_P"), (Merge.Mods[0].Name, Merge.Mods[0].FileName));
         Assert.Equal("Veio de Baixado-12-1-0.zip", Merge.Mods[2].Detail);
         Assert.Contains("Desfazer desliga este pacote e liga de volta os mods originais. 2 deles não estão mais no jogo e não voltam.", Texts());
-        Screen.Window.RequestedThemeVariant = ThemeVariant.Dark;
         Screen.Save("43-juncao-sem-dois-originais");
+        Screen.AssertDark();
         await ClickAsync("Desfazer a junção…");
         Assert.Equal(["2 mods não estão mais em ~mods nem em ~mods_disabled e não voltam: Golpes sem traje e Baixado_P. Sem o pacote, as mudanças deles deixam de valer."], _shell.SwitchDialog!.Notes);
         Screen.Save("44-desfazer-sem-dois-originais");
+        Screen.AssertDark();
         Screen.AssertNoBindingErrors();
     }
 
@@ -120,7 +120,8 @@ public sealed class UnmergeScreenTests : IDisposable
 
     /// <summary>Vale na linha inteira do mod, e abre também um que a busca ou o filtro da lista esconde.</summary>
     [AvaloniaFact(Timeout = 60000)]
-    [Triggers("ModDetailView", "OnMergedModDoubleTapped")]
+    [Triggers("MergedModsView", "OnDoubleTapped")]
+    [Triggers("ModDetailView", "ShowSourceCommand")]
     public async Task Dois_cliques_num_dos_originais_abrem_o_mod()
     {
         Combat();

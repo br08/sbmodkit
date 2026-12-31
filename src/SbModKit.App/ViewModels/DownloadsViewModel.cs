@@ -29,14 +29,28 @@ public sealed record DownloadItem(InspectedDownload Inspected)
         DownloadText.SizeOf(Download.Size),
     }.OfType<string>());
 
+    /// <summary>A linha embaixo do nome na lista: o nome do arquivo com a data ou, se ele já está em cima, o que há dentro.</summary>
+    public string Line => FileTitle is null ? Subtitle : string.Join(" · ", new[] { FileTitle, Download.Archive.PublishedAt is { } date ? Tr($"from {date:d}") : null }.OfType<string>());
+
+    /// <summary>O desenho do tipo dos mods dele, pelo nome no <c>App.axaml</c>; uma caixa se há mais de um tipo, ou nenhum mod.</summary>
+    public string Icon => Inspected.Mods.Select(m => new ModItem(m.Mod).Icon).Distinct().ToList() is [var icon] ? icon : "BoxIcon";
+
     /// <summary>A situação, curta o bastante para a lista; nula se não há nada instalado.</summary>
     public string? State => Inspected.Status switch
     {
         DownloadStatus.Installed => DownloadText.StateOf(Inspected),
-        DownloadStatus.Partial when Inspected.Mods.Count(m => m.IsInstalled) is > 0 and var installed => Plural(installed, "{0} of {1} installed", "{0} of {1} installed", Inspected.Mods.Count),
-        DownloadStatus.Partial => Tr("installed with other content"),
+        DownloadStatus.Partial when IsDifferent => Tr("installed with other content"),
+        DownloadStatus.Partial => Plural(Inspected.Mods.Count(m => m.IsInstalled), "{0} of {1} installed", "{0} of {1} installed", Inspected.Mods.Count),
         DownloadStatus.NoMods => Tr("no mods inside"),
         _ => null,
+    };
+
+    /// <summary>A <see cref="State"/> diz que o que está no jogo não é igual ao que há aqui: muda o conteúdo ou a configuração.</summary>
+    public bool IsDifferent => Inspected.Status switch
+    {
+        DownloadStatus.Installed => Inspected.Mods.Any(m => m.State == InstallState.OtherSettings),
+        DownloadStatus.Partial => !Inspected.Mods.Any(m => m.IsInstalled),
+        _ => false,
     };
 
     public bool HasRivals => Inspected.Rivals.Count > 0;
@@ -48,6 +62,16 @@ public sealed record DownloadItem(InspectedDownload Inspected)
     /// <summary>O trecho está no nome da página, no do download ou no de um dos mods dele.</summary>
     public bool Matches(string query) =>
         Title.Contains(query, StringComparison.OrdinalIgnoreCase) || FileName.Contains(query, StringComparison.OrdinalIgnoreCase) || Inspected.Mods.Any(m => m.Mod.Id.Contains(query, StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>Um dos filtros da lista, com quantos downloads ele deixa.</summary>
+/// <param name="text">Escrito de novo a cada vez que a tela se refaz, no idioma dela.</param>
+public sealed partial class DownloadFilter(Func<string> text) : ObservableObject
+{
+    public string Text => text();
+
+    [ObservableProperty]
+    public partial string Count { get; set; } = "";
 }
 
 /// <summary>Um dos mods de um arquivo baixado.</summary>
@@ -62,6 +86,12 @@ public sealed partial class DownloadedModItem(IShell shell, InspectedMod inspect
     public string? Location => _mod.Id.Contains('/') ? _mod.Id : null;
 
     public string Summary => string.Join(" · ", new[] { new ModItem(_mod).Kind, _mod.Detail }.OfType<string>());
+
+    /// <summary>O que ele é e, se diz mais que o nome, onde ele está no download.</summary>
+    public string Line => Location is null ? Summary : $"{Summary} · {Location}";
+
+    /// <summary>Não há o que marcar: ele já está instalado, ou não dá para instalá-lo.</summary>
+    public bool IsInPlace => inspected.IsInstalled && !CanInstall;
 
     public string State => DownloadText.StateOf(inspected.State);
 
@@ -184,6 +214,9 @@ public sealed partial class DownloadDetailViewModel : ObservableObject
     /// <summary>"Nenhum instalado."; nulo se não há mais de um mod: a situação de um só já está no cartão dele.</summary>
     public string? State => Item.Inspected.Mods.Count > 1 && DownloadText.StateOf(Item.Inspected) is var state ? $"{char.ToUpperInvariant(state[0])}{state[1..]}." : null;
 
+    /// <summary>"12 mods em pak · 3 de 12 instalados".</summary>
+    public string Contents => string.Join(" · ", new[] { DownloadText.ContentsOf(Item.Inspected), DownloadText.StateOf(Item.Inspected) }.Where(t => t.Length > 0));
+
     /// <summary>Há algum mod que o programa pode instalar.</summary>
     public bool CanInstall => Mods.Any(m => m.CanInstall);
 
@@ -244,8 +277,11 @@ public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : Page
 
     public override string Title => Tr("Downloads");
 
-    public IReadOnlyList<string> Filters =>
-        [Tr("All"), Tr("Not installed##filter"), Tr("Partly installed, or with other content"), Tr("Installed##filter"), Tr("Sharing files with an active mod"), Tr("No mods, or couldn't be read")];
+    public IReadOnlyList<DownloadFilter> Filters { get; } =
+    [
+        new(() => Tr("All")), new(() => Tr("Not installed##filter")), new(() => Tr("Partly installed, or with other content")), new(() => Tr("Installed##filter")),
+        new(() => Tr("Sharing files with an active mod")), new(() => Tr("No mods, or couldn't be read")),
+    ];
 
     [ObservableProperty]
     public partial int Filter { get; set; }
@@ -279,7 +315,8 @@ public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : Page
         if (NeedsFolder)
         {
             Show(new DownloadReport("", [], []));
-            return Task.FromResult(true);
+            // Sem downloads para ler, o topo da janela ainda diz quantos mods estão ligados.
+            return refresh ? Shell.RunAsync(Tr("Reading the installed mods…"), cancellation => Kit.ScanAsync(true, cancellation)) : Task.FromResult(true);
         }
         return Shell.RunAsync(Tr("Looking inside the downloaded files…"), async cancellation => Show(await Kit.FindDownloadsAsync(refresh, cancellation)));
     }
@@ -296,6 +333,7 @@ public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : Page
             absent == 0 ? null : Plural(absent, "{0} not installed", "{0} not installed"),
             unreadable == 0 ? null : Plural(unreadable, "{0} couldn't be read", "{0} couldn't be read"),
         }.OfType<string>());
+        for (var i = 0; i < Filters.Count; i++) Filters[i].Count = $"{_all.Count(d => IsIn(d, i))}";
         Ignored = report.Ignored.Count == 0 ? null : Tr($"Left out, because they aren't zip, 7z or rar: {string.Join(", ", report.Ignored)}");
         var before = Detail;
         var open = _all.Find(d => d.FileName == before?.Item.FileName);
@@ -311,11 +349,11 @@ public sealed partial class DownloadsViewModel(IShell shell, IModKit kit) : Page
     private void Apply()
     {
         Items.Clear();
-        foreach (var item in _all.Where(d => d.Matches(Query.Trim()) && IsIn(d))) Items.Add(item);
+        foreach (var item in _all.Where(d => d.Matches(Query.Trim()) && IsIn(d, Filter))) Items.Add(item);
         Selected = Items.FirstOrDefault(d => d == Detail?.Item);
     }
 
-    private bool IsIn(DownloadItem item) => (Filter, item.Inspected.Status) switch
+    private static bool IsIn(DownloadItem item, int filter) => (filter, item.Inspected.Status) switch
     {
         (1, var status) => status == DownloadStatus.Absent,
         (2, var status) => status == DownloadStatus.Partial,

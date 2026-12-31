@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using SbModKit.App.ViewModels;
 using SbModKit.Core;
@@ -62,7 +63,7 @@ public class PageNamesScreenTests
             Samples.Download("Solto.zip", 4, Samples.Mod("Solto_P", Samples.Skills)),
         ]));
         using var _ = screen;
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is DownloadsViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is DownloadsViewModel));
         var downloads = Assert.IsType<DownloadsViewModel>(shell.Page);
 
         Assert.Equal([(Colors, "Colors"), (Hair, "KH_v2"), ("Solto", null)], downloads.Items.Select(d => (d.Title, d.FileTitle)));
@@ -96,7 +97,7 @@ public class PageNamesScreenTests
             k.Plan = request => Samples.Plan(request, [], conflict);
         });
         using var _ = screen;
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is SharedViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is SharedViewModel));
         var shared = Assert.IsType<SharedViewModel>(shell.Page);
         var costume = shared.Groups.Single(g => !g.CanMerge);
         Assert.Equal($"{Colors} (Blue_P) × {Hair}", costume.Title);
@@ -108,7 +109,7 @@ public class PageNamesScreenTests
         var merge = Assert.IsType<MergeViewModel>(shell.Page);
         Assert.Equal("Eve All-in-One Mod + Meu_Dano_P", merge.Heading);
         Assert.Equal(["Eve All-in-One Mod", "Meu_Dano_P", "Manter o jogo", "Outro valor"], Assert.Single(merge.Conflicts).Options.Select(o => o.Who));
-        Assert.Equal(["Usar Eve All-in-One Mod nos que faltam", "Usar Meu_Dano_P nos que faltam"], merge.Rivals.Select(r => r.Text));
+        Assert.Equal(["Usar Eve All-in-One Mod", "Usar Meu_Dano_P"], merge.Rivals.Select(r => r.Text));
         screen.Save("63-nomes-merge");
 
         merge.BackCommand.Execute(null);
@@ -135,7 +136,7 @@ public class PageNamesScreenTests
         // Vários de uma vez: os da mesma página aparecem juntos, com o que os distingue.
         kit.Changes = [new(Red.Id, SwitchChange.Leaves), new(Blue.Id, SwitchChange.Leaves), new(Long.Id, SwitchChange.Leaves)];
         await shell.ToggleModAsync(Long, isOn: false);
-        Assert.Equal($"{Hair}, {Colors} (Blue_P, Red_P)", Assert.Single(shell.SwitchDialog!.Groups).Mods);
+        Assert.Equal([Hair, $"{Colors} (Blue_P, Red_P)"], Assert.Single(shell.SwitchDialog!.Groups).Names);
         screen.AssertNoBindingErrors();
     }
 
@@ -157,7 +158,7 @@ public class PageNamesScreenTests
         screen.Save("66-nomes-instalar");
         shell.Dialog.CancelCommand.Execute(null);
 
-        screen.Click(screen.Find<ListBoxItem>(i => i.DataContext is PackagesViewModel));
+        screen.Click(screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));
         var packages = Assert.IsType<PackagesViewModel>(shell.Page);
         var package = Assert.Single(packages.Packages);
         Assert.Equal($"Junção de {Colors} (Red_P, Blue_P), Eve All-in-One Mod", package.Contents);

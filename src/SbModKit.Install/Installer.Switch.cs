@@ -453,9 +453,12 @@ public sealed partial class Installer
     /// O pacote de uma instalação, ou um dos mods de um download, que está desativado porque uma troca de perfil o tirou de
     /// <c>~mods</c>, e a pasta em que ele está; nulo se tudo está no lugar ou não existe mais.
     /// </summary>
-    private (string Mod, string Folder)? FindSwitchedOff(InstallRecord record) => record.FinishedAt is null ? null
+    private (string Mod, string Folder)? FindSwitchedOff(InstallRecord record) => FindAllSwitchedOff(record).Select(f => ((string, string)?)f).FirstOrDefault();
+
+    /// <summary>O mesmo, para todos os mods dela que estão assim.</summary>
+    private IEnumerable<(string Mod, string Folder)> FindAllSwitchedOff(InstallRecord record) => record.FinishedAt is null ? []
         : Copies(record).Where(c => IsForGame(c.Target)).GroupBy(c => c.Mod, StringComparer.OrdinalIgnoreCase)
-            .Select(g => FindSwitchedOff([.. g]) is { } folder ? (g.Key, folder) : ((string, string)?)null).FirstOrDefault(f => f is not null);
+            .Select(g => (Mod: g.Key, Folder: FindSwitchedOff([.. g]))).Where(f => f.Folder is not null).Select(f => (f.Mod, f.Folder!));
 
     private string? FindSwitchedOff(IReadOnlyList<InstallStep> copies)
     {
