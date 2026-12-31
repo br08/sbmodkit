@@ -1,10 +1,17 @@
 # Os testes que não precisam do jogo, no Linux e no Windows. Os de integração só rodam onde o jogo está instalado.
 name: Testes
+# Na lista do Actions, cada rodada aparece com o título do PR. Sem isto, uma chamada à mão mostraria só "Testes".
+run-name: ${{ inputs.titulo }}
 
 # Os minutos do GitHub Actions têm cota mensal: nada aqui roda sozinho. Quem chama é quem vai juntar o PR, depois do OK do usuário para o merge:
-# gh workflow run testes.yml --ref <branch>
+# gh workflow run testes.yml --ref <branch> -f titulo="$(gh pr view <branch> --json title --jq .title)"
 on:
   workflow_dispatch:
+    inputs:
+      titulo:
+        description: O título do PR, que dá nome à rodada
+        type: string
+        required: true
 
 permissions:
   contents: read

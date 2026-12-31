@@ -68,6 +68,20 @@ public partial class DocumentationTests(GameFixture fixture)
         AssertNone(problems);
     }
 
+    /// <summary>Uma rodada chamada à mão leva só o nome do workflow, a não ser que o comando mande o título do PR.</summary>
+    [Fact]
+    public void Todo_comando_que_chama_os_testes_do_GitHub_manda_o_titulo_da_rodada()
+    {
+        var calls = Files().Where(f => f.EndsWith(".md", StringComparison.Ordinal))
+            .SelectMany(f => File.ReadLines(f).Where(l => l.StartsWith("gh workflow run", StringComparison.Ordinal)).Select(l => $"{NameOf(f)}: {l}")).ToList();
+        Assert.NotEmpty(calls);
+        AssertNone([.. calls.Where(c => !c.Contains(" -f titulo=\"", StringComparison.Ordinal))]);
+
+        var workflow = File.ReadAllText(Path.Combine(fixture.RepositoryRoot, ".github", "workflows", "testes.yml"));
+        Assert.Contains("\nrun-name: ${{ inputs.titulo }}\n", workflow);
+        Assert.Matches(@"\n  workflow_dispatch:\n    inputs:\n      titulo:\n(        .+\n)*        required: true\n", workflow);
+    }
+
     private IEnumerable<string> Files()
     {
         Assert.SkipUnless(Directory.Exists(Path.Combine(fixture.RepositoryRoot, "docs")), "Os documentos não estão junto dos testes.");

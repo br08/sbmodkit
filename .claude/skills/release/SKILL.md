@@ -77,7 +77,7 @@ O log deve mostrar só o commit da versão. Se for assim, chame os testes, que n
 
 ```bash
 H=$(command git rev-parse "chore/versao-$V")
-gh workflow run testes.yml --ref "chore/versao-$V"
+gh workflow run testes.yml --ref "chore/versao-$V" -f titulo="chore: versão $V"
 for i in $(seq 75); do
   sleep 20
   R=$(gh run list --commit "$H" --event workflow_dispatch --limit 1 --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"' 2>/dev/null)
