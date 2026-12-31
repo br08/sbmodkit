@@ -726,7 +726,7 @@ A cópia de teste fica em `D:\Modding\Stellar Blade\Tools\SBModKit-teste-iniciar
 
 1. Abra o `SbModKit.exe` da cópia de teste e clique em **Iniciar o jogo**, no rodapé. O recado "O Stellar Blade está abrindo…" some quando o jogo aparece.
 2. Com o jogo aberto, volte à janela e clique em **Iniciar o jogo** de novo. Nada deve abrir.
-3. Na tela **Perfis**, clique duas vezes num perfil que não esteja em uso. A confirmação deve dizer que o Stellar Blade está aberto, sem segurar nada. Se faltam mods nele, uma pergunta vem antes: clique em **Trocar sem eles**.
+3. Na tela **Perfis**, clique duas vezes num perfil que não esteja em uso. A confirmação deve dizer que o Stellar Blade está aberto, sem segurar nada. Se faltam mods nele, uma pergunta vem antes: clique em **Trocar sem eles**, ou **Trocar sem ele**, se falta um só.
 4. Sem segurar o botão, feche o jogo e olhe a confirmação. O aviso deve sumir em uns 2 segundos. Clique em **Agora não**.
 5. Clique no botão da pasta, ao lado de **Iniciar o jogo**, e escolha `C:\Users\braya\Bin\sb.bat`.
 6. Clique em **Iniciar o jogo**. O jogo deve abrir como pelo seu atalho, com o `game4` antes. Feche o jogo e veja se o `restore` rodou.

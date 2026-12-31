@@ -71,7 +71,7 @@ public sealed class StartGameScreenTests : AllScreens
     {
         await OpenAsync();
         Assert.Equal(TimeSpan.FromSeconds(30), Shell.StartLimit);
-        Shell.StartLimit = TimeSpan.FromMilliseconds(300);
+        Shell.StartLimit = TimeSpan.FromSeconds(2);
         Shell.GameCheckInterval = TimeSpan.FromMilliseconds(20);
 
         Screen.Click(Start);
