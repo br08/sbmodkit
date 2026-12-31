@@ -1,6 +1,6 @@
 ---
 name: release
-description: Prepara e publica uma versão do SBModKit no GitHub, com número, notas em inglês, zip conferido, tag e release, e uma parada para o OK do usuário antes de qualquer coisa ir para a main. Use quando pedirem para preparar, fechar, lançar ou publicar uma versão ou um release. Não é para atualizar só a cópia do programa no Windows, que é o scripts/publicar.py.
+description: Prepara e publica uma versão do SBModKit no GitHub, com número, notas em inglês, zip conferido, tag e release, e uma parada para o OK do usuário antes de qualquer coisa ir para a main. No fim, atualiza a cópia que ele usa no Windows. Use quando pedirem para preparar, fechar, lançar ou publicar uma versão ou um release. Não é para atualizar só essa cópia, sem uma versão nova, que é o scripts/publicar.py.
 ---
 
 # Release
@@ -12,7 +12,7 @@ O release sai da `main` do GitHub e só termina quando o zip baixado de lá é i
 ## Antes
 
 1. Trabalhe na pasta principal do repositório, sem nada por commitar. Numa worktree faltam os binários de `tools/`.
-2. Se o usuário não disse o número, proponha: com novidades, sobe o Y; só com correções, o Z.
+2. Se o usuário não disse o número, nem aceitou o que foi sugerido depois do último merge, proponha: com novidades, sobe o Y; só com correções, o Z.
 3. Nos comandos abaixo, `$V` é a versão nova (`X.Y.Z`), `$A` a última publicada, `$N` o arquivo `scratch/NOTAS_X_Y_Z.md` e `$T` uma pasta vazia no scratchpad da sessão. O shell não os guarda de uma chamada para outra: defina-os em cada uma.
 4. Commit, merge, tag e push vão com `git`; o resto, com `command git`. No shell do usuário, `git` é uma função que traz o nome, o e-mail e a credencial dele, mas devolve 0 mesmo quando falha: depois dela, veja o resultado em vez de encadear com `&&`.
 
@@ -143,10 +143,27 @@ gh api "repos/{owner}/{repo}/contents/README.md?ref=v$V" -H "Accept: application
 gh release list --limit 3
 ```
 
-Os dois SHA-256 têm de ser o do passo 4, o `diff` e o `cmp` não mostram nada, e a versão nova aparece como `Latest`. Se algo não bater, conte ao usuário antes de mexer.
+Os dois SHA-256 têm de ser o do passo 4, o `diff` e o `cmp` não mostram nada, e a versão nova aparece como `Latest`. Se algo não bater, conte ao usuário antes de mexer, e deixe o passo 8 para depois.
+
+## 8. A cópia no Windows
+
+É a que o usuário abre no dia a dia, e ele já autorizou atualizá-la depois de cada release. Com a pasta principal ainda no commit da versão:
+
+```bash
+W="/mnt/d/Modding/Stellar Blade/Tools/SBModKit-win-x64"
+[ "$(command git rev-parse HEAD)" = "$C" ] && [ -z "$(command git status --porcelain)" ] \
+  && python3 scripts/publicar.py --destino "$W" \
+  && grep -aqF "$V+$C" "$W/SbModKit.dll" && echo "atualizada para $V"
+```
+
+Só `atualizada para` serve. A versão de antes fica ao lado, com `.anterior` no nome, no lugar da que estava lá.
+
+- **O programa está aberto:** o script para sem mudar nada. Peça ao usuário para fechá-lo e repita; não o feche por ele. O release já está pronto e não depende disto.
+- **"Só existia na anterior":** diga a ele o que é. Pode ser algo dele, que a próxima atualização apagaria.
+- **Outra pasta em `Tools`**, como uma cópia de teste, não muda.
 
 ## No fim
 
 1. Copie o zip para `out/`: a próxima versão é comparada com ele. Apague `$T` e a branch da versão, aqui com `command git branch -D` e no GitHub com `git push origin --delete "chore/versao-$V"`. O `-d` a recusa, porque, depois do squash, os commits dela não estão na `main`.
 2. Dê o link do release e diga se os testes passaram no Linux e no Windows e se o zip baixado confere. A tag faz o GitHub repetir os testes no mesmo commit; não é preciso esperar.
-3. A cópia que o usuário usa no Windows continua na versão anterior. Só a atualize se ele pedir.
+3. Diga se a cópia do Windows já está na versão nova ou o que falta para atualizá-la.

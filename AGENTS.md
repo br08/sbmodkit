@@ -40,6 +40,7 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 - Depois do merge, apague sem perguntar:
   - a branch, aqui (`git branch -D`) e no GitHub, quando o PR dela consta como `MERGED`, nenhum commit ficou de fora e todos os testes passaram, também os do GitHub na `main`;
   - a pasta de trabalho em `scratch/` que não serve para mais nada. Olhe antes o que há nela: se é de outra conversa, ou se tem algo que só existe ali, pergunte. Uma worktree sai com `git worktree remove`.
+- Depois de um merge que mudou código, sugira ao usuário o número da próxima versão e diga por quê: o que quem usa o programa vai notar desde a última publicada, e não só neste merge. Com novidades, sobe o Y; só com correções, o Z. Se ele não notaria nada, como numa mudança só nos testes, diga isso em vez de sugerir um número. Não vale para o merge da própria versão. Quem decide lançar é ele, e só então entra a skill `release`.
 
 ## Onde está cada coisa
 
