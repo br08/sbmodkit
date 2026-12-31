@@ -62,6 +62,15 @@ public sealed record SwitchPreview(SwitchPlan Plan)
     /// <summary>Ao ligar e desligar mods ou mudar as pastas deles, o que o usuário deve saber antes de confirmar.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
 
+    /// <summary>Ao desligar um mod, outro que continua ligado traz um arquivo dele com outro conteúdo, e passa a valer.</summary>
+    public bool HasConflict { get; init; }
+
+    /// <summary>
+    /// Ligar ou desligar mods muda algo além deles, e o usuário precisa ver o plano antes. Sem isso, quem mexeu na chave já
+    /// disse tudo, e a mudança pode ser feita na hora.
+    /// </summary>
+    public bool NeedsConfirmation => Notes.Count > 0 || HasConflict;
+
     /// <summary>Ao mudar o nome de um mod, o nome com que ele vai aparecer.</summary>
     public string? NewName { get; init; }
 
@@ -167,7 +176,7 @@ public sealed class ModProfiles(
     {
         var mods = await scan(true, cancellation);
         var plan = installer.PlanToggle([.. toggles.Select(t => t with { Mod = Now(t.Mod, mods) })]);
-        return new SwitchPreview(plan) { Notes = await AdviseAsync(plan, mods, cancellation) };
+        return new SwitchPreview(plan) { Notes = await AdviseAsync(plan, mods, cancellation), HasConflict = ToggleAdvisor.HasConflict(plan, mods) };
     }
 
     /// <summary>

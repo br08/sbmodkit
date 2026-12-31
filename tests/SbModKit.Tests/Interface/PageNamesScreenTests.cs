@@ -198,7 +198,7 @@ public class PageNamesScreenTests
             Profile = "",
             Steps = [.. mod.Files.Select(f => new InstallStep(StepKind.Move, mod.Id, f, f.Replace("~mods", "~mods_disabled", StringComparison.Ordinal) + GameLayout.DisabledSuffix))],
             Mods = Changes ?? [new SwitchedMod(mod.Id, isOn ? SwitchChange.Enters : SwitchChange.Leaves)],
-        }));
+        }) { Notes = ["um aviso"] });
 
         public override Task SwitchAsync(SwitchPreview confirmed) => Task.CompletedTask;
     }

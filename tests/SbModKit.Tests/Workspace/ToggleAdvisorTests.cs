@@ -193,6 +193,37 @@ public sealed class ToggleAdvisorTests : IDisposable
         Assert.Empty(FolderNotes(("Azul_P", "Zebra"), ("Rosa_P", "Hair"), ("Verde_P", "Ilha")));
     }
 
+    /// <summary>Ao desligar, nenhum aviso diz que outro mod passa a valer: quem conta isso à janela é o conflito.</summary>
+    [Fact]
+    public void Desligar_tem_conflito_so_com_outro_carregado_de_conteudo_diferente()
+    {
+        Add("A/Vale_P", [("/Game/X", 30), ("/Game/Y", 31)]);
+        Add("B/Perde_P", [("/Game/X", 30)]);
+        Add("C/Sozinho_P", [("/Game/Z", 32)]);
+        Add("D/Desligado_P", [("/Game/Z", 32)], disabled: true);
+
+        Assert.True(HasConflict(off: "Vale_P"));
+        Assert.True(HasConflict(off: "Perde_P"));
+        // O outro que tem o arquivo está desligado.
+        Assert.False(HasConflict(off: "Sozinho_P"));
+
+        // Sem .disabled no nome, o jogo ainda o carrega.
+        foreach (var file in Directory.GetFiles(Path.Combine(_game.DisabledMods, "D"))) File.Move(file, GameLayout.ActiveName(file));
+        Assert.True(HasConflict(off: "Sozinho_P"));
+        Assert.True(HasConflict(off: "Desligado_P"));
+
+        // Com o mesmo conteúdo nos dois, tanto faz qual deles vale.
+        _brings["A/Vale_P"] = [.. _brings["A/Vale_P"].Select(a => a with { ContentHash = "igual" })];
+        _brings["B/Perde_P"] = [.. _brings["B/Perde_P"].Select(a => a with { ContentHash = "igual" })];
+        Assert.False(HasConflict(off: "Vale_P"));
+
+        bool HasConflict(string off)
+        {
+            var mods = Scan();
+            return ToggleAdvisor.HasConflict(Plan(mods, [off], null), mods);
+        }
+    }
+
     /// <summary>O que o kit e a linha de comando dizem, com um mod e com vários.</summary>
     [Fact]
     public void As_frases_do_que_muda()

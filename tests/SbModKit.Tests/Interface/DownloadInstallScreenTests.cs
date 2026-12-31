@@ -169,8 +169,10 @@ public class DownloadInstallScreenTests
         screen.Click(screen.Button("Ligar…"));
         await screen.WaitAsync();
 
-        Assert.NotNull(shell.SwitchDialog);
-        Assert.Null(shell.Dialog);
+        // Sem nada a avisar, na hora.
+        Assert.Equal((null, null), (shell.SwitchDialog, shell.Dialog));
+        Assert.Equal("Traje/Traje_P", Assert.Single(DiskMods.Scan(kit.Game), m => m.Enabled).Id);
+        Assert.StartsWith("O Traje_P foi ligado.", shell.Notice?.Text);
         screen.AssertNoBindingErrors();
     }
 

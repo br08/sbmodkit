@@ -151,7 +151,7 @@ Detalhes em [F5_MERGE.md](../tasks/F5_MERGE.md), [F8_INTERFACE.md](../tasks/F8_I
 
 **Cenário: sem confirmação**
 
-- Dado o plano do que vai mudar, na janela ou na linha de comando
+- Dado o plano do que vai mudar, na janela ou na linha de comando, menos o de [ligar ou desligar um mod na hora](#mexer-na-pasta-do-jogo-e-voltar-atrás)
 - Quando o usuário não o confirma
 - Então nada muda
 - Teste: `InstallScreenTests.Agora_nao_fecha_sem_tocar_em_nada` e `ConfirmationTests.Sem_terminal_e_sem_codigo_nada_e_confirmado`
@@ -204,6 +204,34 @@ Detalhes em [F5_MERGE.md](../tasks/F5_MERGE.md), [F8_INTERFACE.md](../tasks/F8_I
 - Quando o usuário o desliga e liga de novo
 - Então a pasta dos mods fica idêntica à de antes, byte a byte
 - Teste: `ToggleTests.Desligar_e_religar_deixa_mods_identica_byte_a_byte`; no jogo, 12
+
+**Cenário: ligar e desligar na hora**
+
+- Dado um mod sem conflito com outro ligado e sem nada a avisar, na janela
+- Quando o usuário muda a chave dele
+- Então ele é ligado ou desligado sem confirmação, um recado diz o que mudou, e a mudança pode ser desfeita como as outras
+- Teste: `ToggleScreenTests.Sem_aviso_nem_conflito_a_chave_muda_o_mod_na_hora`
+
+**Cenário: a tela livre depois da mudança na hora**
+
+- Dado um mod ligado ou desligado na hora
+- Quando a pasta já foi lida de novo, e a contagem do topo ainda não
+- Então a tela já aceita outra mudança, e o topo se acerta em seguida. O andamento só aparece se a mudança passar de meio segundo, e até lá nada na tela recebe cliques
+- Teste: `ToggleScreenTests.O_topo_e_lido_depois_da_mudanca_sem_segurar_a_tela` e `ToggleScreenTests.O_andamento_so_aparece_se_a_mudanca_demora`
+
+**Cenário: ligar ou desligar com aviso ou conflito**
+
+- Dado um mod de que outros dependem, que precisa de um desligado ou que traz um arquivo de outro ligado com outro conteúdo
+- Quando o usuário muda a chave dele
+- Então nada muda até ele ver o plano e segurar o botão
+- Teste: `ToggleScreenTests.Os_avisos_aparecem_antes_de_confirmar_e_desfazer_fica_na_tela_de_perfis`, `ToggleScreenTests.Arquivos_em_comum_desliga_o_mod_que_vale` e `ToggleAdvisorTests.Desligar_tem_conflito_so_com_outro_carregado_de_conteudo_diferente`
+
+**Cenário: a mudança na hora que não dá certo**
+
+- Dado o jogo aberto, ou uma falha no meio
+- Quando o usuário muda a chave de um mod que não pede confirmação
+- Então tudo fica como estava, a chave volta, e um recado no alto diz por quê
+- Teste: `ToggleScreenTests.Sem_confirmacao_o_jogo_aberto_tambem_impede_a_mudanca` e `ToggleScreenTests.Sem_confirmacao_uma_falha_no_meio_devolve_tudo_e_a_chave`
 
 **Cenário: desfazer uma junção**
 
@@ -764,7 +792,7 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 
 - Dado a janela de apagar um mod ligado
 - Quando o usuário usa a chave **Ligado** da dica
-- Então ela fecha sem apagar nada, e abre a confirmação de desligar
+- Então ela fecha sem apagar nada, e o mod é desligado, com a confirmação só se há aviso ou conflito
 - Teste: `DeleteScreenTests.A_dica_leva_a_desligar`
 
 **Cenário: o que não tem volta**

@@ -437,7 +437,14 @@ internal sealed class FakePlatform(Func<string?, IModKit> open) : IPlatform
     /// <summary>A resposta que ainda não chegou; nula para responder na hora.</summary>
     public Task<bool>? Running { get; set; }
 
-    public Task<bool> IsGameRunningAsync() => Running ?? Task.FromResult(IsGameRunning);
+    /// <summary>O que acontece na pasta do jogo depois do plano e antes da mudança.</summary>
+    public Action? WhenAsked { get; set; }
+
+    public Task<bool> IsGameRunningAsync()
+    {
+        WhenAsked?.Invoke();
+        return Running ?? Task.FromResult(IsGameRunning);
+    }
 
     public void SaveGameFolder(string folder) => Saved.Add(folder);
 

@@ -53,10 +53,14 @@ public sealed class ToggleScreenTests : IDisposable
         {
             Select(name);
             await FlipAsync(isOn: false);
-            Assert.Contains($"Desligar o {name}", Texts());
-            // Até aqui, só o plano: nada mudou.
-            Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Mods));
-            await Screen.HoldAsync("Segure para desligar");
+            // Só a pele, de que os trajes dependem, tem o que avisar.
+            if (name == "Pele_P")
+            {
+                Assert.Contains($"Desligar o {name}", Texts());
+                // Até aqui, só o plano: nada mudou.
+                Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Mods));
+                await Screen.HoldAsync("Segure para desligar");
+            }
 
             Assert.Null(_shell.SwitchDialog);
             Assert.Equal($"O {name} foi desligado. Para voltar atrás, ligue-o na tela Mods, ou use Desfazer na tela Perfis.", _shell.Notice?.Text);
@@ -65,8 +69,6 @@ public sealed class ToggleScreenTests : IDisposable
             Assert.Equal((name, true), (Page.Detail!.Item.Name, Page.Detail.Item.IsOff));
 
             await FlipAsync(isOn: true);
-            Assert.Contains($"Ligar o {name}", Texts());
-            await Screen.HoldAsync("Segure para ligar");
             Assert.Equal($"O {name} foi ligado. Para voltar atrás, desligue-o na tela Mods, ou use Desfazer na tela Perfis.", _shell.Notice?.Text);
             Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Mods));
         }
@@ -80,7 +82,7 @@ public sealed class ToggleScreenTests : IDisposable
         Costumes();
         await OpenAsync();
         var before = DiskMods.Snapshot(_kit.Game.Paks);
-        Select("Solto_P");
+        Select("Pele_P");
         _platform.IsGameRunning = true;
 
         await FlipAsync(isOn: false);
@@ -99,7 +101,138 @@ public sealed class ToggleScreenTests : IDisposable
         _platform.IsGameRunning = false;
         await Screen.HoldAsync("Segure para desligar");
         Assert.Null(_shell.SwitchDialog);
+        Assert.DoesNotContain(DiskMods.Scan(_kit.Game), m => m.Enabled && m.Name == "Pele_P");
+        Screen.AssertNoBindingErrors();
+    }
+    /// <summary>Sem nada a avisar, a chave basta: nenhuma janela aparece, e a mudança se desfaz como as outras.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Sem_aviso_nem_conflito_a_chave_muda_o_mod_na_hora()
+    {
+        Costumes();
+        await OpenAsync();
+        var before = DiskMods.Snapshot(_kit.Game.Mods);
+        var dialogs = 0;
+        _shell.PropertyChanged += (_, e) => dialogs += e.PropertyName == nameof(ShellViewModel.SwitchDialog) && _shell.SwitchDialog is not null ? 1 : 0;
+        Select("Solto_P");
+
+        await FlipAsync(isOn: false);
+        Assert.Equal(["Curto_P", "Longo_P", "Pele_P"], DiskMods.Scan(_kit.Game).Where(m => m.Enabled).Select(m => m.Name).Order());
+        Assert.Equal((true, false), (_shell.IsFree, Power.IsChecked));
+        Assert.Contains("O Solto_P foi desligado. Para voltar atrás, ligue-o na tela Mods, ou use Desfazer na tela Perfis.", Texts());
+        Screen.Save("41-desligado-na-hora");
+        await FlipAsync(isOn: true);
+        Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Mods));
+        Assert.True(Power.IsChecked);
+        Assert.Equal(0, dialogs);
+
+        // Desfazer continua pedindo a confirmação.
+        _shell.Page = _shell.Pages.OfType<ProfilesViewModel>().Single();
+        await WaitAsync();
+        await ClickAsync("Desfazer…");
+        await Screen.HoldAsync("Segure para desfazer");
         Assert.DoesNotContain(DiskMods.Scan(_kit.Game), m => m.Enabled && m.Name == "Solto_P");
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Ler os perfis leva mais de um segundo no Windows: a tela fica livre enquanto isso, também para outra chave.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_topo_e_lido_depois_da_mudanca_sem_segurar_a_tela()
+    {
+        Costumes();
+        await OpenAsync();
+        Assert.Equal(4, _shell.Status?.On);
+        var gate = new TaskCompletionSource();
+        _kit.ProfilesGate = gate.Task;
+
+        Select("Solto_P");
+        await FlipAsync(isOn: false);
+        Assert.Equal((true, false), (_shell.IsFree, _shell.StatusReading.IsCompleted));
+        // A leitura dá a vez à outra mudança e recomeça depois dela.
+        Select("Curto_P");
+        await FlipAsync(isOn: false);
+        Assert.True(_shell.IsFree);
+        // Desistir numa confirmação não perde a leitura que ela interrompeu.
+        Select("Pele_P");
+        await FlipAsync(isOn: false);
+        await ClickAsync("Agora não");
+        Assert.False(_shell.StatusReading.IsCompleted);
+
+        gate.SetResult();
+        await _shell.StatusReading;
+        Assert.Equal(2, _shell.Status?.On);
+        Assert.Equal((null, false), (_shell.BusyText, _shell.Notice?.IsError ?? false));
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>O cartão de andamento piscaria por uma fração de segundo. Ele só aparece se a mudança demora, e a tela fica presa desde o começo.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_andamento_so_aparece_se_a_mudanca_demora()
+    {
+        Costumes();
+        await OpenAsync();
+        Select("Solto_P");
+        var gate = new TaskCompletionSource<bool>();
+        _platform.Running = gate.Task;
+
+        Screen.Click(Power);
+        Screen.Pump();
+        Assert.Equal((true, true), (_shell.IsBusy, _shell.IsQuick));
+        Assert.Empty(Screen.All<ProgressBar>(b => b.IsIndeterminate && b.IsEffectivelyVisible));
+        // Por baixo, nada recebe o clique.
+        Screen.Click(Screen.Button("Apagar…"));
+        Assert.Null(_shell.DeleteDialog);
+
+        for (var i = 0; i < 200 && _shell.IsQuick; i++) await Task.Delay(20, TestContext.Current.CancellationToken);
+        Screen.Pump();
+        Assert.Contains("Desligando o mod…", Texts());
+        Assert.Single(Screen.All<ProgressBar>(b => b.IsIndeterminate && b.IsEffectivelyVisible));
+
+        gate.SetResult(false);
+        await WaitAsync();
+        Assert.Equal((false, false), (_shell.IsQuick, Power.IsChecked));
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Não há janela de confirmação para dizer por quê: o aviso fica no alto, e a chave volta.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Sem_confirmacao_o_jogo_aberto_tambem_impede_a_mudanca()
+    {
+        const string Warning = "O Stellar Blade está aberto, e nada foi mudado. Feche o jogo e tente de novo.";
+        Costumes();
+        await OpenAsync();
+        var before = DiskMods.Snapshot(_kit.Game.Paks);
+        Select("Solto_P");
+        _platform.IsGameRunning = true;
+
+        await FlipAsync(isOn: false);
+        Assert.Single(Texts(), Warning);
+        Assert.True(_shell.Notice?.IsError);
+        Assert.Equal((true, true), (_shell.IsFree, Power.IsChecked));
+        Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
+
+        _platform.IsGameRunning = false;
+        await FlipAsync(isOn: false);
+        Assert.DoesNotContain(Warning, Texts());
+        Assert.False(Power.IsChecked);
+        Assert.DoesNotContain(DiskMods.Scan(_kit.Game), m => m.Enabled && m.Name == "Solto_P");
+        Screen.AssertNoBindingErrors();
+    }
+
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Sem_confirmacao_uma_falha_no_meio_devolve_tudo_e_a_chave()
+    {
+        Costumes();
+        await OpenAsync();
+        Select("Solto_P");
+        // Alguém põe um arquivo no lugar entre o plano e a mudança.
+        _platform.WhenAsked = () => DiskMods.Add(_kit.Game, "Solto_P", "outro", "~mods_disabled");
+
+        await FlipAsync(isOn: false);
+
+        Assert.Null(_shell.SwitchDialog);
+        Assert.Contains("falhou e foi desfeita", _shell.Notice?.Text);
+        Assert.True(Power.IsChecked);
+        Assert.Contains(DiskMods.Scan(_kit.Game), m => m.Enabled && m.Name == "Solto_P" && m.Fingerprint == "solto");
         Screen.AssertNoBindingErrors();
     }
 
@@ -125,8 +258,7 @@ public sealed class ToggleScreenTests : IDisposable
         // Sem a pele, ligar um traje diz do que ele precisa.
         Select("Curto_P");
         await FlipAsync(isOn: false);
-        Assert.Empty(_shell.SwitchDialog!.Notes);
-        await Screen.HoldAsync("Segure para desligar");
+        Assert.Null(_shell.SwitchDialog);
         await FlipAsync(isOn: true);
         Assert.Equal(["O Curto_P usa arquivos do Pele_P, que está desligado. Ligue também o Pele_P, ou o Curto_P pode aparecer com defeito."], _shell.SwitchDialog!.Notes);
         Screen.Save("33-ligar-com-aviso");
@@ -157,10 +289,10 @@ public sealed class ToggleScreenTests : IDisposable
     {
         Costumes();
         await OpenAsync();
-        Select("Solto_P");
+        Select("Pele_P");
         await FlipAsync(isOn: false);
         // Alguém põe um arquivo no lugar com a janela aberta.
-        DiskMods.Add(_kit.Game, "Solto_P", "outro", "~mods_disabled");
+        DiskMods.Add(_kit.Game, "Pele/Pele_P", "outro", "~mods_disabled");
         var before = DiskMods.Snapshot(_kit.Game.Paks);
         await Screen.HoldAsync("Segure para desligar");
         Assert.NotNull(_shell.SwitchDialog);
@@ -171,14 +303,14 @@ public sealed class ToggleScreenTests : IDisposable
         // Ligar a outra versão é recusado enquanto esta está no lugar dela.
         Page.Filter = 6;
         Screen.Pump();
-        Assert.Equal(["Solto_P"], Page.Items.Select(i => i.Name));
-        Select("Solto_P");
+        Assert.Equal(["Pele_P"], Page.Items.Select(i => i.Name));
+        Select("Pele_P");
         Assert.True(Page.Detail!.Item.IsOff);
         await FlipAsync(isOn: true);
         Assert.Null(_shell.SwitchDialog);
         // Recusado: a chave volta para como o mod está.
         Assert.False(Power.IsChecked);
-        Assert.StartsWith("Não dá para ligar o Solto_P: já existe outro arquivo em", _shell.Notice?.Text);
+        Assert.StartsWith("Não dá para ligar o Pele_P: já existe outro arquivo em", _shell.Notice?.Text);
 
         // O mod saiu da pasta depois que a lista foi lida.
         Page.Filter = 0;
@@ -200,12 +332,10 @@ public sealed class ToggleScreenTests : IDisposable
         Select("Solto_P");
         Assert.False(Power.IsChecked);
         await ClickAsync("Desligar de vez…");
-        await Screen.HoldAsync("Segure para desligar");
         Assert.Equal(["Solto_P.pak.disabled", "Solto_P.ucas.disabled", "Solto_P.utoc.disabled"], Directory.GetFiles(_kit.Game.DisabledMods).Select(Path.GetFileName).Order());
         Assert.Empty(Buttons("Desligar de vez…"));
 
         await FlipAsync(isOn: true);
-        await Screen.HoldAsync("Segure para ligar");
         Assert.Equal(["Solto_P.pak", "Solto_P.ucas", "Solto_P.utoc"], Directory.GetFiles(_kit.Game.Mods, "Solto_P*").Select(Path.GetFileName).Order());
         Assert.True(Power.IsChecked);
         Assert.Empty(Buttons("Desligar de vez…"));
@@ -218,7 +348,7 @@ public sealed class ToggleScreenTests : IDisposable
         Costumes();
         await OpenAsync();
         var before = DiskMods.Snapshot(_kit.Game.Paks);
-        Select("Solto_P");
+        Select("Pele_P");
 
         // Mais de uma vez: a chave que voltou tem que funcionar de novo.
         for (var i = 0; i < 2; i++)
@@ -259,7 +389,7 @@ public sealed class ToggleScreenTests : IDisposable
         Assert.Equal((true, true), (_shell.SwitchDialog is null, Power.IsChecked));
 
         // Passar para outro mod não mexe em nenhum dos dois.
-        Select("Pele_P");
+        Select("Longo_P");
         Assert.True(Power.IsChecked);
         Assert.Null(_shell.SwitchDialog);
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
@@ -303,7 +433,6 @@ public sealed class ToggleScreenTests : IDisposable
         Assert.Equal([Path.Combine(_kit.Game.Mods, "Trajes")], _platform.Shown);
 
         await FlipAsync(isOn: false);
-        await Screen.HoldAsync("Segure para desligar");
         await ClickAsync("Abrir a pasta");
 
         Assert.Equal(Path.GetDirectoryName(Assert.Single(Directory.GetFiles(_kit.Game.DisabledMods, "Curto_P.pak*", SearchOption.AllDirectories))), _platform.Shown[^1]);

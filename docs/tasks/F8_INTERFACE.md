@@ -66,7 +66,7 @@ A janela abre com 1280 × 820 e aceita até 960 × 600. Quando falta espaço, um
 
 **À direita das abas**, quantos mods em pak estão ligados, de quantos, e o perfil em uso. Se só faltam mods dele, ou se algum foi atualizado, o nome vem com "com diferenças". Se o conjunto não está em nenhum perfil, aparece "conjunto não guardado". Com algo parado no meio, não dá para comparar, e o perfil não aparece. Um clique abre a tela **Perfis**. Quando falta largura, some o perfil, e depois a barrinha.
 
-O topo é lido junto com as telas: ao abrir a janela, depois de cada mudança e com **F5**, e não a cada aba. A leitura planeja uma troca para cada perfil: com 161 mods e 3 perfis, levou 2 segundos no Windows na primeira vez e 1,3 nas outras. Se nessa hora a leitura da tela ou a do topo falha ou é cancelada, a contagem e os pontos somem até a próxima que der certo, para não mostrar um número velho. Na abertura há uma exceção: os pacotes ainda são lidos à parte, por causa do recado, e o ponto de **Pacotes** pode aparecer sem a contagem.
+O topo é lido junto com as telas: ao abrir a janela, depois de cada mudança e com **F5**, e não a cada aba. A leitura planeja uma troca para cada perfil: com 161 mods e 3 perfis, levou 2 segundos no Windows na primeira vez e 1,3 nas outras. Depois de um mod ligado ou desligado sem confirmação, ela é feita sem cobrir a tela, e outra operação a interrompe e a faz recomeçar no fim. Se nessa hora a leitura da tela ou a do topo falha ou é cancelada, a contagem e os pontos somem até a próxima que der certo, para não mostrar um número velho. Na abertura há uma exceção: os pacotes ainda são lidos à parte, por causa do recado, e o ponto de **Pacotes** pode aparecer sem a contagem.
 
 **No rodapé**, a versão do jogo, o idioma e as teclas da tela aberta. Cada tecla do rodapé também é um botão:
 
@@ -195,7 +195,7 @@ Se faltam mods do perfil, uma pergunta vem antes da confirmação: **Procurar no
 
 ### As confirmações
 
-Instalar, desfazer, ligar, desligar, trocar de perfil, desfazer uma junção, mudar o nome das pastas e apagar passam por uma confirmação, que ocupa a janela inteira. À esquerda fica o que há para ler e escolher. À direita, o resumo e um cartão com o botão, que diz o que vai acontecer: **Segure para instalar**, **Segure para desligar**, **Segure para apagar**.
+Instalar, desfazer, ligar, desligar, trocar de perfil, desfazer uma junção, mudar o nome das pastas e apagar passam por uma confirmação, que ocupa a janela inteira. À esquerda fica o que há para ler e escolher. À direita, o resumo e um cartão com o botão, que diz o que vai acontecer: **Segure para instalar**, **Segure para desligar**, **Segure para apagar**. Ligar ou desligar um mod sem aviso nem conflito não passa por ela: muda [na hora](F9_LIGAR.md#quando-a-confirmação-aparece).
 
 - **Um clique não basta.** O botão é segurado por 1 segundo, com o mouse ou com **Enter** ou **Espaço**, e um anel mostra quanto falta. Soltar antes, sair de cima, ir para outra janela ou mudar uma opção cancela. Para confirmar outra vez, é preciso soltar e apertar de novo. Um leitor de tela o aciona direto.
 - **Bloqueado**, ele tem um cadeado no lugar do anel, e uma linha em cima diz o que falta escolher.

@@ -41,7 +41,7 @@ SBModKit speaks English and Brazilian Portuguese, and you can [switch at any tim
 
 ## How it protects your mods
 
-- **Nothing in the game folder changes before you confirm.** You see the plan first, down to each file, and hold a button for a second to confirm. If the game is open, nothing changes until you close it and confirm again.
+- **Nothing in the game folder changes before you confirm.** You see the plan first, down to each file, and hold a button for a second to confirm. The one exception is the switch of a mod that shares nothing with the others and has no warning: it takes effect right away. If the game is open, nothing changes until you close it and try again.
 - **You can go back.** Undoing an installation removes what it copied and brings back the mods it turned off. Switching profiles, turning mods on or off and renaming can be undone too, as long as it was the last change. Deleting a mod has no undo.
 - **You are warned before the only copy is lost.** If what is about to be deleted doesn't exist anywhere else, you can keep a copy first.
 - **The original mods are never changed.** Editing and merging build new packages.

@@ -70,6 +70,9 @@ public abstract class AllScreens : IDisposable
         var none = CancellationToken.None;
         // Um perfil com um mod que já não existe, outro com os de agora, e uma mudança para desfazer.
         DiskMods.Add(_kit.Game, Alfa, "alfa");
+        // O BETA usa um arquivo do ALFA: desligar o ALFA tem o que avisar, e por isso pede a confirmação.
+        _kit.Brings["alfa"] = [("/Game/Art/ALFA", 10)];
+        _kit.Uses["beta"] = [10];
         DiskMods.Add(_kit.Game, "SAIU/SAIU_P", "saiu");
         await _kit.SaveProfileAsync("UM", false, none);
         Directory.Delete(Path.Combine(_kit.Game.Mods, "SAIU"), recursive: true);

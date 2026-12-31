@@ -63,6 +63,17 @@ public sealed class ToggleAdvisor(
         }
     }
 
+    /// <summary>
+    /// Um dos mods que saem traz um arquivo que outro mod carregado também tem, com outro conteúdo. De um que entra, quem diz
+    /// isso são os avisos.
+    /// </summary>
+    /// <param name="mods">Todos os mods da instalação, como estão antes do plano.</param>
+    public static bool HasConflict(SwitchPlan plan, IReadOnlyList<ModPackage> mods)
+    {
+        var leaving = plan.Mods.Where(m => m.Change == SwitchChange.Leaves).Select(m => m.Mod).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return leaving.Count > 0 && Inventory.OverlapsOf(mods.Where(m => m.Enabled || m.IsStillLoaded)).Any(e => !IsSame(e) && e.ProvidedBy.Any(m => leaving.Contains(m.Id)));
+    }
+
     /// <summary>Os avisos de instalar mods baixados.</summary>
     /// <param name="entering">Os que entram, com o ID do lugar em que vão ficar e os arquivos já extraídos.</param>
     /// <param name="leaving">Os instalados que o usuário mandou desligar.</param>
