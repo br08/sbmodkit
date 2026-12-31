@@ -169,7 +169,7 @@ public sealed class ToggleScreenTests : IDisposable
         await ClickAsync("Agora não");
 
         // Ligar a outra versão é recusado enquanto esta está no lugar dela.
-        Page.Filter = 5;
+        Page.Filter = 6;
         Screen.Pump();
         Assert.Equal(["Solto_P"], Page.Items.Select(i => i.Name));
         Select("Solto_P");
