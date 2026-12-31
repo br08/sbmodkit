@@ -79,6 +79,7 @@ Os números, **A**, **D** e as setas não estão no rodapé: os três primeiros 
 | **Esc** | Na revisão de uma junção | Volta à escolha dos mods, sem perder as decisões |
 | **N** | Na revisão de uma junção com conflitos | Vai ao próximo conflito sem decisão, também em outra roda. Depois do último, volta ao primeiro. Sai do rodapé quando não falta decidir nenhum |
 | **1** a **9** | Na revisão de uma junção | Escolhe a opção com esse número. Na de digitar o valor, leva o cursor ao campo |
+| **0** | Na revisão de uma junção | Desfaz a decisão do conflito aberto. Sem nenhuma opção marcada, não faz nada |
 | **A** e **D** | Na revisão de uma junção com mais de uma roda | Roda anterior e seguinte |
 | **Setas** | Na revisão de uma junção | Conflito vizinho, na mesma roda |
 
