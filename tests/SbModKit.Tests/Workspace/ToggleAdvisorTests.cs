@@ -31,6 +31,9 @@ public sealed class ToggleAdvisorTests : IDisposable
     private readonly HashSet<string> _broken = [];
     private readonly List<string> _importsRead = [];
 
+    /// <summary>Os mods que a varredura não conseguiu ler.</summary>
+    private readonly HashSet<string> _unreadable = [];
+
     public ToggleAdvisorTests()
     {
         _game = new GameLayout(_root.Combine("Stellar Blade"));
@@ -195,33 +198,57 @@ public sealed class ToggleAdvisorTests : IDisposable
 
     /// <summary>Ao desligar, nenhum aviso diz que outro mod passa a valer: quem conta isso à janela é o conflito.</summary>
     [Fact]
-    public void Desligar_tem_conflito_so_com_outro_carregado_de_conteudo_diferente()
+    public async Task Desligar_tem_conflito_so_com_outro_carregado_de_conteudo_diferente()
     {
         Add("A/Vale_P", [("/Game/X", 30), ("/Game/Y", 31)]);
         Add("B/Perde_P", [("/Game/X", 30)]);
         Add("C/Sozinho_P", [("/Game/Z", 32)]);
         Add("D/Desligado_P", [("/Game/Z", 32)], disabled: true);
 
-        Assert.True(HasConflict(off: "Vale_P"));
-        Assert.True(HasConflict(off: "Perde_P"));
+        Assert.True(await HasConflictAsync(off: ["Vale_P"]));
+        Assert.True(await HasConflictAsync(off: ["Perde_P"]));
         // O outro que tem o arquivo está desligado.
-        Assert.False(HasConflict(off: "Sozinho_P"));
+        Assert.False(await HasConflictAsync(off: ["Sozinho_P"]));
 
         // Sem .disabled no nome, o jogo ainda o carrega.
         foreach (var file in Directory.GetFiles(Path.Combine(_game.DisabledMods, "D"))) File.Move(file, GameLayout.ActiveName(file));
-        Assert.True(HasConflict(off: "Sozinho_P"));
-        Assert.True(HasConflict(off: "Desligado_P"));
+        Assert.True(await HasConflictAsync(off: ["Sozinho_P"]));
+        Assert.True(await HasConflictAsync(off: ["Desligado_P"]));
 
         // Com o mesmo conteúdo nos dois, tanto faz qual deles vale.
         _brings["A/Vale_P"] = [.. _brings["A/Vale_P"].Select(a => a with { ContentHash = "igual" })];
         _brings["B/Perde_P"] = [.. _brings["B/Perde_P"].Select(a => a with { ContentHash = "igual" })];
-        Assert.False(HasConflict(off: "Vale_P"));
+        Assert.False(await HasConflictAsync(off: ["Vale_P"]));
+    }
 
-        bool HasConflict(string off)
-        {
-            var mods = Scan();
-            return ToggleAdvisor.HasConflict(Plan(mods, [off], null), mods);
-        }
+    /// <summary>Um mod arrastado para <c>~mods_disabled</c> sem <c>.disabled</c> no nome: os avisos o contam como desligado, e o jogo o carrega.</summary>
+    [Fact]
+    public async Task Ligar_tem_conflito_com_um_desligado_que_o_jogo_ainda_carrega()
+    {
+        Add("A/Entra_P", [("/Game/X", 30)], disabled: true);
+        Add("B/Outro_P", [("/Game/X", 30)], disabled: true);
+        // A lista dele só aparece ao abrir.
+        _unread.Add("A/Entra_P");
+        Assert.False(await HasConflictAsync(on: ["Entra_P"]));
+
+        foreach (var file in Directory.GetFiles(Path.Combine(_game.DisabledMods, "B"))) File.Move(file, GameLayout.ActiveName(file));
+        Assert.Empty(await NotesAsync(on: ["Entra_P"]));
+        Assert.True(await HasConflictAsync(on: ["Entra_P"]));
+
+        // O Entra_P continua desligado de verdade, e não disputa nada.
+        Assert.False(await HasConflictAsync(off: ["Outro_P"]));
+    }
+
+    /// <summary>Sem a lista de arquivos, não dá para saber de quem os outros dependem nem com quem ele disputa.</summary>
+    [Fact]
+    public async Task Desligar_um_mod_que_nao_pode_ser_lido_avisa()
+    {
+        Add("Estragado_P", []);
+        Add("Vazio_P", []);
+        _unreadable.Add("Estragado_P");
+
+        Assert.Equal(["Não consegui ver o que há no Estragado_P, e não sei dizer que outros mods mudam com ele: o retoc não abriu"], await NotesAsync(off: ["Estragado_P"]));
+        Assert.Empty(await NotesAsync(off: ["Vazio_P"]));
     }
 
     /// <summary>O que o kit e a linha de comando dizem, com um mod e com vários.</summary>
@@ -246,7 +273,7 @@ public sealed class ToggleAdvisorTests : IDisposable
         (Samples.Manifest(name, PackageKind.Merge, Samples.Build) with { Inputs = [.. inputs.Select(i => new ManifestInput(i, i, null, []))] })
             .Save(Path.Combine(_game.DisabledMods, name, BuildManifest.FileName + GameLayout.DisabledSuffix));
 
-    private List<ModPackage> Scan() => [.. DiskMods.Scan(_game).Select(m => m with { Assets = _unread.Contains(m.Fingerprint) ? [] : _brings[m.Fingerprint] })];
+    private List<ModPackage> Scan() => [.. DiskMods.Scan(_game).Select(m => m with { Assets = _unread.Contains(m.Fingerprint) ? [] : _brings[m.Fingerprint], Detail = _unreadable.Contains(m.Name) ? Message.Raw("o retoc não abriu") : null })];
 
     private SwitchPlan Plan(List<ModPackage> mods, string[]? off, string[]? on) =>
         _installer.PlanToggle([.. (off ?? []).Select(n => new ModToggle(mods.Single(m => m.Name == n), false)), .. (on ?? []).Select(n => new ModToggle(mods.Single(m => m.Name == n), true))]);
@@ -255,6 +282,12 @@ public sealed class ToggleAdvisorTests : IDisposable
     {
         var mods = Scan();
         return _advisor.FindNotesAsync(Plan(mods, off, on), mods, TestContext.Current.CancellationToken);
+    }
+
+    private async Task<bool> HasConflictAsync(string[]? off = null, string[]? on = null)
+    {
+        var mods = Scan();
+        return (await _advisor.AdviseAsync(Plan(mods, off, on), mods, TestContext.Current.CancellationToken)).HasConflict;
     }
 
     /// <summary>Os avisos de dar às pastas estes nomes.</summary>

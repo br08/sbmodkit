@@ -221,10 +221,10 @@ Detalhes em [F5_MERGE.md](../tasks/F5_MERGE.md), [F8_INTERFACE.md](../tasks/F8_I
 
 **Cenário: ligar ou desligar com aviso ou conflito**
 
-- Dado um mod de que outros dependem, que precisa de um desligado ou que traz um arquivo de outro ligado com outro conteúdo
+- Dado um mod de que outros dependem, que precisa de um desligado, que não pôde ser lido ou que traz, com outro conteúdo, um arquivo de outro que o jogo carrega
 - Quando o usuário muda a chave dele
 - Então nada muda até ele ver o plano e segurar o botão
-- Teste: `ToggleScreenTests.Os_avisos_aparecem_antes_de_confirmar_e_desfazer_fica_na_tela_de_perfis`, `ToggleScreenTests.Arquivos_em_comum_desliga_o_mod_que_vale` e `ToggleAdvisorTests.Desligar_tem_conflito_so_com_outro_carregado_de_conteudo_diferente`
+- Teste: `ToggleScreenTests.Os_avisos_aparecem_antes_de_confirmar_e_desfazer_fica_na_tela_de_perfis`, `ToggleScreenTests.Arquivos_em_comum_desliga_o_mod_que_vale`, `ToggleScreenTests.Ligar_contra_um_mod_que_o_jogo_ainda_carrega_pede_confirmacao`, `ToggleAdvisorTests.Desligar_tem_conflito_so_com_outro_carregado_de_conteudo_diferente` e `ToggleAdvisorTests.Desligar_um_mod_que_nao_pode_ser_lido_avisa`
 
 **Cenário: a mudança na hora que não dá certo**
 

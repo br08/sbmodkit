@@ -50,7 +50,7 @@ Não é o mesmo que **Desfazer…**, na tela **Pacotes**, que volta ao que havia
 
 ## Quando a confirmação aparece
 
-Na janela, ela só aparece ao ligar ou desligar se há um dos [avisos abaixo](#os-avisos-antes-de-confirmar) ou um conflito: outro mod carregado traz o mesmo arquivo com outro conteúdo. Ao ligar, o conflito já é um aviso. Ao desligar, a confirmação aparece sem aviso, com o plano. Sem nenhum dos dois, o plano é feito e conferido do mesmo jeito e executado em seguida, com o mesmo registro e o mesmo **Desfazer**.
+Na janela, ela só aparece ao ligar ou desligar se há um dos [avisos abaixo](#os-avisos-antes-de-confirmar) ou um conflito: outro mod que o jogo carrega traz o mesmo arquivo com outro conteúdo. Conta também o que está em `~mods_disabled` sem `.disabled` no nome. Ao ligar, o conflito com um mod ligado já é um aviso. Nos outros casos, a confirmação aparece só com o plano. Sem nenhum dos dois, o plano é feito e conferido do mesmo jeito e executado em seguida, com o mesmo registro e o mesmo **Desfazer**.
 
 Medido no Windows, com a instalação real e sem mudar nada: 61 dos 88 mods ligados são desligados sem confirmação. O plano leva de 0,1 a 0,4 s, e a releitura da pasta, uns 0,1 s. O andamento só aparece se a mudança passar de meio segundo. A contagem do topo, que compara os mods com cada perfil e leva mais de 1 s, é lida depois, com a tela já livre.
 
@@ -65,6 +65,7 @@ Desfazer uma mudança, desfazer uma junção, trocar de perfil e o `sbmod toggle
 | Ligar | Em que arquivos ele passa a valer no lugar de outro mod, em quais continua valendo o outro, e se ele não vai ter efeito nenhum. Arquivos iguais nos dois não contam. |
 | Ligar um pacote, ou um mod de que ele foi feito | Que as mudanças não se somam com os dois ligados. |
 | Desligar um pacote | Que mods, desligados, só valem por meio dele. |
+| Ligar ou desligar um mod que não pôde ser lido | Que não dá para saber que outros mudam com ele, e por quê. |
 
 Os avisos não impedem nada. No [teste 12](../TESTES_NO_JOGO.md), um traje sem a pele de que depende apareceu com a pele cinza, e voltou ao normal com o mod ligado de novo.
 

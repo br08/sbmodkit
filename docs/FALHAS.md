@@ -15,6 +15,17 @@ Leia antes de escolher uma abordagem. O que está aqui já foi tentado, ou presu
 - Não repetir: apagar o que está na tela antes de ter o que pôr no lugar
 - Próxima ideia: trocar tudo de uma vez, quando o plano novo chega, e quebrar de propósito o que cada teste novo confere
 
+### Ligar e desligar na hora, tentativa 1: FALHOU
+
+- Mudança: a chave de um mod sem aviso nem conflito dispensa a confirmação (`ToggleModAsync` e `ToggleAdvisor`)
+- Resultado: o `revisor` reprovou os itens 2.1, 2.5 e 2.12
+- Causa:
+  - O conflito só era visto ao desligar. Ao ligar, valiam os avisos, que contam como desligado um mod de `~mods_disabled` que o jogo ainda carrega
+  - Um mod que não pôde ser lido não tem lista de arquivos, e "não sei" passou por "não há conflito"
+  - A leitura do topo que uma operação interrompia recomeçava, e outra começava por cima dela, sem ninguém para interromper a primeira
+- Não repetir: tratar a falta de aviso como prova de que nada mais muda
+- Próxima ideia: o conflito vale para quem entra e para quem sai, o ilegível avisa, e uma leitura só começa depois de parar a anterior
+
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
 ```markdown

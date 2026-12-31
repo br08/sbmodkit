@@ -5,6 +5,10 @@ using SbModKit.Toolchain;
 
 namespace SbModKit.Workspace;
 
+/// <param name="Notes">Uma frase por aviso, para qualquer tela; vazio se não há o que dizer.</param>
+/// <param name="HasConflict">Um dos mods que mudam e outro que o jogo carrega trazem o mesmo arquivo com outro conteúdo.</param>
+public sealed record ToggleAdvice(IReadOnlyList<string> Notes, bool HasConflict);
+
 /// <summary>
 /// O que o usuário precisa saber antes de ligar, desligar ou instalar mods: quem fica sem um arquivo de que precisa, quem passa a
 /// valer nos arquivos que mais de um mod traz, e o que já está dentro de um pacote. Só lê.
@@ -24,7 +28,10 @@ public sealed class ToggleAdvisor(
     /// <param name="plan">Um plano de ligar e desligar mods.</param>
     /// <param name="mods">Todos os mods da instalação, como estão antes dele.</param>
     /// <returns>Uma frase por aviso, para qualquer tela; vazio se não há o que dizer.</returns>
-    public async Task<IReadOnlyList<string>> FindNotesAsync(SwitchPlan plan, IReadOnlyList<ModPackage> mods, CancellationToken cancellation = default)
+    public async Task<IReadOnlyList<string>> FindNotesAsync(SwitchPlan plan, IReadOnlyList<ModPackage> mods, CancellationToken cancellation = default) => (await AdviseAsync(plan, mods, cancellation)).Notes;
+
+    /// <summary>Os avisos de <see cref="FindNotesAsync"/> e se um dos mods que mudam disputa um arquivo com outro.</summary>
+    public async Task<ToggleAdvice> AdviseAsync(SwitchPlan plan, IReadOnlyList<ModPackage> mods, CancellationToken cancellation = default)
     {
         var targets = plan.Moves.ToDictionary(m => m.Source, m => m.Target, StringComparer.OrdinalIgnoreCase);
         var notes = new List<string>();
@@ -32,6 +39,8 @@ public sealed class ToggleAdvisor(
         foreach (var mod in mods)
         {
             var target = mod.Files.Where(f => Path.GetExtension(GameLayout.ActiveName(f)).Equals(".pak", StringComparison.OrdinalIgnoreCase)).Select(targets.GetValueOrDefault).FirstOrDefault(t => t is not null);
+            // Lido na varredura e sem a lista do que traz, ele pode mudar outros mods sem que se saiba.
+            if (target is not null && mod.Detail is { } reason) notes.Add(Unknown(mod, reason.ToString()));
             if (target is null) (mod.Enabled ? staying : off).Add(mod);
             else if (GameLayout.IsDisabledName(target)) leaving.Add(mod);
             else entering.Add(await EnterAsync(mod, target));
@@ -44,7 +53,11 @@ public sealed class ToggleAdvisor(
         notes.AddRange(await FindNeedsAsync(entering, off, provided, cancellation));
         notes.AddRange(DescribePackages(entering, leaving, staying, off));
         notes.AddRange(entering.SelectMany(m => DescribeRivals(m, after)));
-        return notes;
+        // Os avisos não falam de um mod que parece desligado e o jogo ainda carrega, nem de quem passa a valer no lugar do que sai.
+        List<ModPackage> loaded = [.. staying, .. off.Where(m => m.IsStillLoaded)];
+        return new ToggleAdvice(notes, HasConflict(leaving, loaded) || HasConflict(entering, loaded));
+
+        static string Unknown(ModPackage mod, string reason) => Tr($"Couldn't see what's in {mod.Label}, so there's no way to tell which other mods change with it: {reason}");
 
         async Task<ModPackage> EnterAsync(ModPackage mod, string target)
         {
@@ -56,23 +69,16 @@ public sealed class ToggleAdvisor(
             }
             catch (Exception e) when (e is ToolchainException or WorkspaceException or IOException)
             {
-                notes.Add(Tr($"Couldn't see what's in {mod.Label}, so there's no way to tell which other mods change with it: {e.Message}"));
+                notes.Add(Unknown(mod, e.Message));
             }
             // No lugar em que ele vai ficar, que é o que decide quem vale.
             return mod with { Id = IdOf(game, target), Enabled = true, Assets = opened.Assets };
         }
     }
 
-    /// <summary>
-    /// Um dos mods que saem traz um arquivo que outro mod carregado também tem, com outro conteúdo. De um que entra, quem diz
-    /// isso são os avisos.
-    /// </summary>
-    /// <param name="mods">Todos os mods da instalação, como estão antes do plano.</param>
-    public static bool HasConflict(SwitchPlan plan, IReadOnlyList<ModPackage> mods)
-    {
-        var leaving = plan.Mods.Where(m => m.Change == SwitchChange.Leaves).Select(m => m.Mod).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return leaving.Count > 0 && Inventory.OverlapsOf(mods.Where(m => m.Enabled || m.IsStillLoaded)).Any(e => !IsSame(e) && e.ProvidedBy.Any(m => leaving.Contains(m.Id)));
-    }
+    /// <summary>Um dos mods que mudam e um dos que o jogo carrega e que ficam trazem o mesmo arquivo com outro conteúdo.</summary>
+    private static bool HasConflict(IReadOnlyList<ModPackage> changed, IReadOnlyList<ModPackage> loaded) =>
+        changed.Any(mod => Inventory.OverlapsOf([.. loaded, mod]).Any(e => e.ProvidedBy.Contains(mod, ReferenceEqualityComparer.Instance) && !IsSame(e)));
 
     /// <summary>Os avisos de instalar mods baixados.</summary>
     /// <param name="entering">Os que entram, com o ID do lugar em que vão ficar e os arquivos já extraídos.</param>

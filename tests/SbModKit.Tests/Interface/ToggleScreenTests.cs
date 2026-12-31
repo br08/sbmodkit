@@ -141,6 +141,7 @@ public sealed class ToggleScreenTests : IDisposable
         Costumes();
         await OpenAsync();
         Assert.Equal(4, _shell.Status?.On);
+        var reads = _kit.ProfileReads;
         var gate = new TaskCompletionSource();
         _kit.ProfilesGate = gate.Task;
 
@@ -160,6 +161,9 @@ public sealed class ToggleScreenTests : IDisposable
         gate.SetResult();
         await _shell.StatusReading;
         Assert.Equal(2, _shell.Status?.On);
+        // As interrompidas não continuam por trás: no kit de verdade, cada uma faria a mudança seguinte esperar.
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.Equal(reads + 1, _kit.ProfileReads);
         Assert.Equal((null, false), (_shell.BusyText, _shell.Notice?.IsError ?? false));
         Screen.AssertNoBindingErrors();
     }
@@ -190,6 +194,25 @@ public sealed class ToggleScreenTests : IDisposable
         gate.SetResult(false);
         await WaitAsync();
         Assert.Equal((false, false), (_shell.IsQuick, Power.IsChecked));
+        Screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>O outro parece desligado, mas o jogo ainda o carrega: a mudança não é só do mod da chave.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Ligar_contra_um_mod_que_o_jogo_ainda_carrega_pede_confirmacao()
+    {
+        Add("A/Entra_P", "a", ("/Game/X", 5));
+        Add("B/Outro_P", "b", ("/Game/X", 5));
+        Directory.CreateDirectory(_kit.Game.DisabledMods);
+        foreach (var name in new[] { "A", "B" }) Directory.Move(Path.Combine(_kit.Game.Mods, name), Path.Combine(_kit.Game.DisabledMods, name));
+        await OpenAsync();
+        var before = DiskMods.Snapshot(_kit.Game.Paks);
+        Select("Entra_P");
+        await FlipAsync(isOn: true);
+        Assert.NotNull(_shell.SwitchDialog);
+        Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
+        await Screen.HoldAsync("Segure para ligar");
+        Assert.Contains(DiskMods.Scan(_kit.Game), m => m.Enabled && m.Name == "Entra_P");
         Screen.AssertNoBindingErrors();
     }
 

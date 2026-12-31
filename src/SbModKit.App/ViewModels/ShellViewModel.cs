@@ -369,7 +369,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         _isStatusOld = false;
         if (isRead && _readsStatusLater)
         {
-            StatusReading = ReadStatusLaterAsync();
+            StartStatusReading();
             return;
         }
         if (isRead && await RunAsync(Tr("Reading the profiles…"), cancellation => ReadStatusAsync(profiles, cancellation))) return;
@@ -397,6 +397,14 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     /// <summary>Uma operação interrompeu a <see cref="StatusReading"/>, que recomeça quando a janela ficar livre.</summary>
     private bool _isStatusWaiting;
+
+    /// <summary>Nunca há duas ao mesmo tempo: a de antes seguraria a vez do kit, e ninguém mais teria como interrompê-la.</summary>
+    private void StartStatusReading()
+    {
+        StopStatusReading();
+        _isStatusWaiting = false;
+        StatusReading = ReadStatusLaterAsync();
+    }
 
     private async Task ReadStatusLaterAsync()
     {
@@ -491,11 +499,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             {
                 _running = null;
                 running.Dispose();
-                if (_isStatusWaiting)
-                {
-                    _isStatusWaiting = false;
-                    StatusReading = ReadStatusLaterAsync();
-                }
+                if (_isStatusWaiting) StartStatusReading();
             }
         }
         return false;
