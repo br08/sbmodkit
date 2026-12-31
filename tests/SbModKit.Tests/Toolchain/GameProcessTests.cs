@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using SbModKit.Core;
 using SbModKit.Toolchain;
@@ -34,6 +35,23 @@ public class GameProcessTests
         while (!File.Exists(folder.Combine("pronto.txt"))) await Task.Delay(20, TestContext.Current.CancellationToken);
         // Ele ainda pode estar com a pasta aberta, e o Windows não a apagaria.
         await Task.Delay(300, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>O arquivo existe, e o sistema não o abre: um .exe vazio no Windows; no Linux, um script de um interpretador que não há.</summary>
+    [Fact(Timeout = 60000)]
+    public async Task Um_arquivo_que_o_sistema_nao_abre_diz_qual_e_e_por_que()
+    {
+        using var folder = new TempDirectory(Path.GetTempPath(), "sbmodkit-abrir");
+        var isWindows = OperatingSystem.IsWindows();
+        var file = folder.Combine(isWindows ? "ruim.exe" : "ruim.sh");
+        await File.WriteAllTextAsync(file, isWindows ? "" : "#!/sbmodkit/nao-existe\n", TestContext.Current.CancellationToken);
+        if (!isWindows) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+        var error = Assert.Throws<ToolchainException>(() => GameProcess.Start(file));
+
+        var cause = Assert.IsType<Win32Exception>(error.InnerException);
+        Assert.Contains(file, error.Message);
+        Assert.EndsWith(cause.Message, error.Message);
     }
 
     [Fact]

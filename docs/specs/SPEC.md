@@ -277,7 +277,14 @@ Detalhes em [F8_INTERFACE.md](../tasks/F8_INTERFACE.md#em-volta-das-telas).
 - Dado um arquivo que não existe mais, ou que o Windows não deixa abrir
 - Quando o usuário clica em **Iniciar o jogo**
 - Então a janela diz qual é o arquivo e por que ele não abriu
-- Teste: `StartGameScreenTests.Se_nao_abre_a_janela_diz_por_que_e_o_botao_volta` e `GameProcessTests.Um_arquivo_que_nao_existe_diz_qual_e`
+- Teste: `StartGameScreenTests.Se_nao_abre_a_janela_diz_por_que_e_o_botao_volta`, `GameProcessTests.Um_arquivo_que_nao_existe_diz_qual_e` e `GameProcessTests.Um_arquivo_que_o_sistema_nao_abre_diz_qual_e_e_por_que`
+
+**Cenário: o jogo não aparece**
+
+- Dado um arquivo que abre, mas não inicia o jogo
+- Quando passam 30 segundos
+- Então o botão volta a valer, e o recado de que o jogo está abrindo some
+- Teste: `StartGameScreenTests.Se_o_jogo_nunca_aparece_o_botao_volta_a_valer`
 
 ### Olhar os downloads
 

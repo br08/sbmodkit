@@ -65,6 +65,26 @@ public sealed class StartGameScreenTests : AllScreens
         Assert.True(Start.IsEffectivelyEnabled);
     }
 
+    /// <summary>O arquivo escolhido pode não abrir o jogo: a espera acaba, e dá para tentar de novo.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Se_o_jogo_nunca_aparece_o_botao_volta_a_valer()
+    {
+        await OpenAsync();
+        Assert.Equal(TimeSpan.FromSeconds(30), Shell.StartLimit);
+        Shell.StartLimit = TimeSpan.FromMilliseconds(300);
+        Shell.GameCheckInterval = TimeSpan.FromMilliseconds(20);
+
+        Screen.Click(Start);
+        await Screen.WaitAsync();
+        Assert.False(Start.IsEffectivelyEnabled);
+        while (!Start.IsEffectivelyEnabled) await Screen.WaitAsync();
+
+        Assert.Null(Shell.Notice);
+        Screen.Click(Start);
+        await Screen.WaitAsync();
+        Assert.Equal([Default, Default], _platform!.Started);
+    }
+
     [AvaloniaFact(Timeout = 60000)]
     [Triggers("ShellView", "ChooseLauncherCommand")]
     public async Task Da_para_escolher_outro_arquivo_e_voltar_ao_do_jogo()

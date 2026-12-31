@@ -82,7 +82,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public string LauncherTip => _kit is null ? "" : Tr($"Choose the file that starts the game. Now it's {Path.GetFileName(Starter)}.");
 
     /// <summary>Quanto se espera o jogo aparecer, antes de o botão valer de novo. Um arquivo do usuário pode fazer outra coisa antes.</summary>
-    private static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(30);
+    public TimeSpan StartLimit { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>Abre o jogo, se ele não está aberto. Até ele aparecer, o botão fica bloqueado: outro clique abriria dois.</summary>
     [RelayCommand]
