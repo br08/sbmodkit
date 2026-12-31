@@ -14,7 +14,7 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
 
     public override string Title => Tr("Mods");
 
-    public IReadOnlyList<string> Filters => [Tr("All"), Tr("Change tables or shows"), Tr("With files in common"), Tr("No effect now"), Tr("With warnings"), Tr("Off##filter")];
+    public IReadOnlyList<string> Filters => [Tr("All"), Tr("On##filter"), Tr("Change tables or shows"), Tr("With files in common"), Tr("No effect now"), Tr("With warnings"), Tr("Off##filter")];
 
     /// <summary>
     /// A aba da lista: 0 mostra os mods em pak de <c>~mods</c>; 1, os Blueprints de <c>LogicMods</c>; e 2, os scripts do
@@ -128,7 +128,7 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
 
     private bool Matches(ModItem item) =>
         item.Matches(Query.Trim())
-        && Filter switch { 1 => item.HasValues, 2 => item.SharedFiles > 0, 3 => item.HasNoEffect, 4 => item.HasWarnings, 5 => item.IsTurnedOff, _ => true };
+        && Filter switch { 1 => !item.IsOff, 2 => item.HasValues, 3 => item.SharedFiles > 0, 4 => item.HasNoEffect, 5 => item.HasWarnings, 6 => item.IsTurnedOff, _ => true };
 
     partial void OnSelectedChanged(ModItem? value)
     {

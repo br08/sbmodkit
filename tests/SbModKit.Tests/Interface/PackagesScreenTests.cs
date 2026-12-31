@@ -44,7 +44,7 @@ public sealed class PackagesScreenTests : IDisposable
         await OpenAsync();
         // O filtro e a busca de antes esconderiam o mod.
         Mods.Query = "Outro";
-        Mods.Filter = 5;
+        Mods.Filter = 6;
         ShowPackages();
 
         Screen.Click(Card(Merged));

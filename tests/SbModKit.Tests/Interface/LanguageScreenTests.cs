@@ -96,7 +96,7 @@ public sealed partial class LanguageScreenTests : AllScreens
         await FillAsync();
         await OpenAsync(LanguageCollection.All);
         Mods.Query = "ALFA";
-        Mods.Filter = 1;
+        Mods.Filter = 2;
         Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
         await Screen.WaitAsync();
         var before = Mods.Detail!;
@@ -117,7 +117,7 @@ public sealed partial class LanguageScreenTests : AllScreens
         await ChooseAsync("Português (Brasil)");
 
         Assert.Same(Mods, Shell.Page);
-        Assert.Equal(("ALFA", 1, 0), (Mods.Query, Mods.Filter, Mods.Tab));
+        Assert.Equal(("ALFA", 2, 0), (Mods.Query, Mods.Filter, Mods.Tab));
         var after = Mods.Detail!;
         Assert.NotSame(before, after);
         Assert.Same(after.Item, Mods.Selected);

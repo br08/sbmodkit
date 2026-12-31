@@ -113,7 +113,7 @@ public class ModsScreenTests
         Assert.Equal("Em 2 dos 3 arquivos dele, vale o Eve-All-in-One-Mod_P.", zeta.Effect);
         Assert.Null(mods.Items.Single(i => i.Name == "Eve-All-in-One-Mod_P").Effect);
 
-        mods.Filter = 3;
+        mods.Filter = 4;
         Assert.Equal(["CombatOverhaul_P"], mods.Items.Select(i => i.Name));
     }
 
@@ -129,10 +129,45 @@ public class ModsScreenTests
         Assert.Same(detail, mods.Detail);
 
         mods.Query = "";
-        mods.Filter = 1;
+        mods.Filter = 2;
         Assert.Equal(["CombatOverhaul_P", "Eve-All-in-One-Mod_P"], mods.Items.Select(i => i.Name));
         Assert.Same(detail.Item, mods.Selected);
         Assert.False(mods.Detail!.Groups[0].IsOn);
+    }
+
+    /// <summary>A lista que abre diz a ordem, e cada opção deixa só os dela. Um aberto de um arquivo não está ligado nem desligado.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Cada_filtro_deixa_so_os_mods_dele()
+    {
+        var (shell, mods, _) = await OpenAsync(kit =>
+        {
+            kit.Mods.Add(Samples.Mod("Velho_P", Samples.Skills) with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder });
+            kit.Warnings.Add(new ScanWarning("Outfit_P", Message.Of("Incomplete trio: the .pak is missing. Without it the game doesn't mount the container.")));
+        });
+        using var screen = new Screen(shell);
+        await shell.ShowModAsync(Samples.Mod("Avulso_P", Samples.Effects) with { Enabled = false, EnabledSource = ModPackage.NotInstalled });
+        await screen.WaitAsync();
+
+        var list = screen.Find<ComboBox>(c => c.DataContext == mods);
+        var shown = new List<string>();
+        for (var i = 0; i < list.ItemCount; i++)
+        {
+            list.SelectedIndex = i;
+            screen.Pump();
+            shown.Add($"{list.SelectedItem}: {string.Join(", ", screen.SpokenIn(mods).Order(StringComparer.Ordinal))}");
+        }
+
+        Assert.Equal(
+        [
+            "Todos: Avulso_P, CombatOverhaul_P, Eve-All-in-One-Mod_P, Outfit_P, Velho_P",
+            "Ligados: CombatOverhaul_P, Eve-All-in-One-Mod_P, Outfit_P",
+            "Que mudam tabelas ou shows: Avulso_P, CombatOverhaul_P, Eve-All-in-One-Mod_P, Velho_P",
+            "Com arquivos em comum: CombatOverhaul_P, Eve-All-in-One-Mod_P",
+            "Sem efeito hoje: CombatOverhaul_P",
+            "Com avisos: Outfit_P",
+            "Desligados: Velho_P",
+        ], shown);
+        screen.AssertNoBindingErrors();
     }
 
     [Fact]
