@@ -33,6 +33,10 @@ SBModKit speaks English and Brazilian Portuguese, and you can [switch at any tim
 - **Undo a merge:** the package is turned off, and the mods it was made from are turned back on.
 - **Delete a mod** from the game for good.
 
+### Start the game
+
+- **Start the game** from the bottom of any screen. It opens the game's `SB.exe`; the folder button next to it chooses another file, such as a `.bat` of yours.
+
 ## What it doesn't do
 
 - **Combine two versions of a mesh, texture, material or sound.** When two mods replace the same one, you choose which to keep.

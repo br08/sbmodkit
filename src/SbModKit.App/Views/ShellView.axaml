@@ -107,11 +107,15 @@
         </DockPanel>
 
         <Border Grid.Row="2" Background="{DynamicResource FootBrush}" Padding="40,6,32,8">
-          <Grid ColumnDefinitions="Auto,Auto,Auto,*">
+          <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*">
             <TextBlock Classes="name small" Text="{Binding GameText}" VerticalAlignment="Center" />
-            <PathIcon Grid.Column="1" Data="{StaticResource LanguageIcon}" Width="16" Height="16" Margin="24,0,10,0" />
-            <ComboBox Grid.Column="2" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name}" MinWidth="0" FontSize="15" Padding="10,3,0,4" ToolTip.Tip="{l:Tr 'The language of this window and of sbmod'}" AutomationProperties.Name="{l:Tr 'Language'}" />
-            <ContentControl Grid.Column="3" Content="{Binding Page}" HorizontalAlignment="Right">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="16,0,0,0">
+              <Button Content="{l:Tr 'Start the game'}" Classes="quiet start" VerticalAlignment="Center" Command="{Binding StartGameCommand}" ToolTip.Tip="{Binding StartTip}" />
+              <Button Classes="icon" VerticalAlignment="Center" Command="{Binding ChooseLauncherCommand}" ToolTip.Tip="{Binding LauncherTip}" AutomationProperties.Name="{l:Tr 'Choose the file that starts the game'}"><Path Classes="glyph" Data="{StaticResource FolderIcon}" /></Button>
+            </StackPanel>
+            <PathIcon Grid.Column="2" Data="{StaticResource LanguageIcon}" Width="16" Height="16" Margin="16,0,10,0" />
+            <ComboBox Grid.Column="3" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name}" MinWidth="0" FontSize="15" Padding="10,3,0,4" ToolTip.Tip="{l:Tr 'The language of this window and of sbmod'}" AutomationProperties.Name="{l:Tr 'Language'}" />
+            <ContentControl Grid.Column="4" Content="{Binding Page}" HorizontalAlignment="Right">
               <ContentControl.ContentTemplate>
                 <DataTemplate x:DataType="vm:PageViewModel">
                   <ItemsControl ItemsSource="{Binding Shortcuts, Converter={x:Static vm:PageViewModel.InFooter}}">

@@ -247,6 +247,38 @@ Detalhes em [F5_MERGE.md](../tasks/F5_MERGE.md), [F8_INTERFACE.md](../tasks/F8_I
 - Então só dá para confirmar depois de guardar uma cópia ou de aceitar a perda, e só saem os arquivos desse mod
 - Teste: `DeleteScreenTests.Sem_outra_copia_so_apaga_depois_de_aceitar_a_perda`, `DeleteScreenTests.Guardar_uma_copia_antes_de_apagar` e `DeleteTests.Planejar_nao_toca_em_nada_e_apagar_tira_so_o_mod_e_a_pasta_dele`
 
+### Iniciar o jogo
+
+Detalhes em [F8_INTERFACE.md](../tasks/F8_INTERFACE.md#em-volta-das-telas).
+
+**Cenário: iniciar o jogo pela janela**
+
+- Dado qualquer tela, com o Stellar Blade fechado
+- Quando o usuário clica em **Iniciar o jogo**, no rodapé
+- Então o `SB.exe` da pasta do jogo abre, nada muda nela, e até o jogo aparecer o botão não abre um segundo
+- Teste: `StartGameScreenTests.O_botao_abre_o_jogo_em_qualquer_tela_sem_mudar_nada_nele` e `GameProcessTests.Abre_um_arquivo_na_pasta_dele`
+
+**Cenário: o jogo já aberto**
+
+- Dado o Stellar Blade aberto
+- Quando o usuário clica em **Iniciar o jogo**
+- Então nenhum outro abre, e um recado diz que ele já está aberto
+- Teste: `StartGameScreenTests.Com_o_jogo_aberto_nao_abre_outro`
+
+**Cenário: iniciar por outro arquivo**
+
+- Dado um `.bat` do usuário, que faz algo antes de abrir o jogo
+- Quando ele o escolhe no botão da pasta, ao lado
+- Então é esse arquivo que **Iniciar o jogo** abre, também das próximas vezes em que a janela abrir. Escolher o `SB.exe` do jogo volta ao padrão
+- Teste: `StartGameScreenTests.Da_para_escolher_outro_arquivo_e_voltar_ao_do_jogo`, `StartGameScreenTests.A_escolha_guardada_vale_ao_abrir_a_janela` e `SharedRecordTests.O_que_inicia_o_jogo_e_guardado_sem_mexer_no_resto`
+
+**Cenário: o jogo não abre**
+
+- Dado um arquivo que não existe mais, ou que o Windows não deixa abrir
+- Quando o usuário clica em **Iniciar o jogo**
+- Então a janela diz qual é o arquivo e por que ele não abriu
+- Teste: `StartGameScreenTests.Se_nao_abre_a_janela_diz_por_que_e_o_botao_volta` e `GameProcessTests.Um_arquivo_que_nao_existe_diz_qual_e`
+
 ### Olhar os downloads
 
 Detalhes em [F9_DOWNLOADS.md](../tasks/F9_DOWNLOADS.md).

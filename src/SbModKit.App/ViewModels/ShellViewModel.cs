@@ -71,6 +71,80 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     /// <summary>A versão do jogo; vazio enquanto ele não abre.</summary>
     public string GameText => _kit is null ? "" : Tr($"Game version: {_kit.GameDate:d}");
 
+    /// <summary>O arquivo que o usuário escolheu para iniciar o jogo; nulo para o da pasta do jogo.</summary>
+    private string? _launcher;
+
+    private string Starter => _launcher ?? new GameLayout(_kit!.GameFolder).Starter;
+
+    /// <summary>O que o botão de iniciar o jogo abre.</summary>
+    public string StartTip => _kit is null ? "" : Tr($"Opens {Path.GetFileName(Starter)}");
+
+    public string LauncherTip => _kit is null ? "" : Tr($"Choose the file that starts the game. Now it's {Path.GetFileName(Starter)}.");
+
+    /// <summary>Quanto se espera o jogo aparecer, antes de o botão valer de novo. Um arquivo do usuário pode fazer outra coisa antes.</summary>
+    private static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(30);
+
+    /// <summary>Abre o jogo, se ele não está aberto. Até ele aparecer, o botão fica bloqueado: outro clique abriria dois.</summary>
+    [RelayCommand]
+    private async Task StartGameAsync()
+    {
+        Notice = null;
+        var isOpen = false;
+        var isStarted = false;
+        await RunQuicklyAsync(async () => isStarted = await RunAsync(
+            Tr("Starting the game…"),
+            async _ =>
+            {
+                isOpen = await _platform.IsGameRunningAsync();
+                if (!isOpen) await _platform.StartGameAsync(Starter);
+            },
+            canCancel: false));
+        if (!isStarted) return;
+        if (isOpen)
+        {
+            Tell(Tr("Stellar Blade is already open."));
+            return;
+        }
+        var starting = Notice = new Notice(Tr("Stellar Blade is starting…"), IsError: false);
+        var start = TimeProvider.System.GetTimestamp();
+        try
+        {
+            while (!await _platform.IsGameRunningAsync() && TimeProvider.System.GetElapsedTime(start) < StartLimit) await Task.Delay(GameCheckInterval);
+        }
+        catch (Exception)
+        {
+            // Ele já foi aberto: não saber se apareceu só faz o botão valer antes.
+        }
+        if (ReferenceEquals(Notice, starting)) Notice = null;
+    }
+
+    /// <summary>Pede ao usuário outro arquivo para iniciar o jogo, como um .bat que faz algo antes. Escolher o da pasta do jogo volta ao padrão.</summary>
+    [RelayCommand]
+    private async Task ChooseLauncherAsync()
+    {
+        var usual = new GameLayout(_kit!.GameFolder);
+        if (await _platform.PickLauncherAsync(usual.Root) is not { } file) return;
+        var chosen = Path.GetFullPath(file).Equals(Path.GetFullPath(usual.Starter), StringComparison.OrdinalIgnoreCase) ? null : file;
+        var isSaved = await RunAsync(
+            Tr("Saving the choice…"),
+            _ =>
+            {
+                _platform.Launcher = chosen;
+                return Task.CompletedTask;
+            },
+            canCancel: false);
+        if (!isSaved) return;
+        _launcher = chosen;
+        LauncherChanged();
+        Tell(Tr($"Start the game now opens {file}."));
+    }
+
+    private void LauncherChanged()
+    {
+        OnPropertyChanged(nameof(StartTip));
+        OnPropertyChanged(nameof(LauncherTip));
+    }
+
     /// <summary>Os idiomas que há, cada um com o nome escrito nele mesmo.</summary>
     public IReadOnlyList<Language> Languages => _platform.Languages.All;
 
@@ -340,6 +414,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             _kit = await _platform.OpenGameAsync(folder, _progress, CancellationToken.None);
             if (folder is not null) _platform.SaveGameFolder(folder);
+            _launcher = _platform.Launcher;
         }
         catch (Exception e)
         {
@@ -352,6 +427,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             End(opening);
         }
         OnPropertyChanged(nameof(GameText));
+        LauncherChanged();
         // Antes de a primeira tela aparecer, porque é aí que ela começa a ser lida.
         var before = Notice;
         Pages = [new ModsViewModel(this, _kit), new DownloadsViewModel(this, _kit), new SharedViewModel(this, _kit), new MergeViewModel(this, _kit), new PackagesViewModel(this, _kit), new ProfilesViewModel(this, _kit)];
@@ -904,14 +980,17 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             : Tr($"There's nothing to move: the active mods are already the ones in the profile {preview.Plan.Profile}."));
     }
 
-    public async Task ToggleModAsync(ModPackage mod, bool isOn, Action? givenUp = null)
+    public Task ToggleModAsync(ModPackage mod, bool isOn, Action? givenUp = null) => RunQuicklyAsync(() => ToggleAsync(mod, isOn, givenUp));
+
+    /// <summary>Executa algo que costuma acabar num instante: o andamento só cobre a tela se demorar.</summary>
+    private async Task RunQuicklyAsync(Func<Task> action)
     {
         using var over = new CancellationTokenSource();
         IsQuick = true;
         _ = ShowIfSlowAsync(over.Token);
         try
         {
-            await ToggleAsync(mod, isOn, givenUp);
+            await action();
         }
         finally
         {

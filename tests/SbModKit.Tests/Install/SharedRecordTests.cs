@@ -26,6 +26,24 @@ public sealed class SharedRecordTests : IDisposable
         if (HostPath.IsWsl) Assert.Matches("^/mnt/[a-z]/.+/AppData/Roaming/SbModKit$", folder);
     }
 
+    /// <summary>O que inicia o jogo fica com o caminho do Windows, sem mexer no resto, e apagar a escolha tira só ela.</summary>
+    [Fact]
+    public void O_que_inicia_o_jogo_e_guardado_sem_mexer_no_resto()
+    {
+        var file = _root.Combine("settings.json");
+        File.WriteAllText(file, """{ "language": "pt-BR" }""");
+        Assert.Null(WorkspaceOptions.ReadLauncher(file));
+
+        var launcher = HostPath.FromRecord(@"C:\Bin\sb.bat");
+        WorkspaceOptions.SaveLauncher(file, launcher);
+        Assert.Equal((@"C:\Bin\sb.bat", "pt-BR"), (WorkspaceOptions.ReadSettings(file)!.Launcher, WorkspaceOptions.ReadSettings(file)!.Language));
+        Assert.Equal(launcher, WorkspaceOptions.ReadLauncher(file));
+
+        WorkspaceOptions.SaveLauncher(file, null);
+        Assert.Null(WorkspaceOptions.ReadLauncher(file));
+        Assert.Equal("pt-BR", WorkspaceOptions.ReadSettings(file)!.Language);
+    }
+
     [Fact]
     public void A_instalacao_e_guardada_com_os_caminhos_do_Windows_e_lida_com_os_daqui()
     {

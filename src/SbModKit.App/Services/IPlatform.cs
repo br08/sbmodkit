@@ -16,6 +16,16 @@ public interface IPlatform
     /// <summary>Verdadeiro se o jogo está aberto agora.</summary>
     Task<bool> IsGameRunningAsync();
 
+    /// <summary>Abre o arquivo que inicia o jogo, sem esperar que ele abra.</summary>
+    Task StartGameAsync(string file);
+
+    /// <summary>O arquivo que o usuário escolheu para iniciar o jogo, que fica guardado; nulo para o da pasta do jogo.</summary>
+    string? Launcher { get; set; }
+
+    /// <param name="folder">Onde a caixa abre.</param>
+    /// <returns>Nulo se o usuário desistiu.</returns>
+    Task<string?> PickLauncherAsync(string folder);
+
     void SaveGameFolder(string folder);
 
     /// <summary>Guarda a pasta dos pacotes gerados, para as próximas vezes.</summary>

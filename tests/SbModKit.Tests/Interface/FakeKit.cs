@@ -446,6 +446,25 @@ internal sealed class FakePlatform(Func<string?, IModKit> open) : IPlatform
         return Running ?? Task.FromResult(IsGameRunning);
     }
 
+    /// <summary>Os arquivos abertos para iniciar o jogo.</summary>
+    public List<string> Started { get; } = [];
+
+    /// <summary>Por que o jogo não abre; nulo se abre.</summary>
+    public Exception? StartError { get; set; }
+
+    public Task StartGameAsync(string file)
+    {
+        if (StartError is not null) throw StartError;
+        Started.Add(file);
+        return Task.CompletedTask;
+    }
+
+    public string? Launcher { get; set; }
+
+    public string? PickedLauncher { get; set; }
+
+    public Task<string?> PickLauncherAsync(string folder) => Task.FromResult(PickedLauncher);
+
     public void SaveGameFolder(string folder) => Saved.Add(folder);
 
     public List<string> SavedDownloads { get; } = [];
