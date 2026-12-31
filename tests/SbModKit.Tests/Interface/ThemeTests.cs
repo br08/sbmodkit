@@ -188,6 +188,48 @@ public sealed partial class ThemeTests(GameFixture fixture) : AllScreens
         Assert.Superset(new HashSet<string> { "added", "removed", "key", "changed", "quiet", "number" }, pieces);
     }
 
+    /// <summary>O bloco de uma chave anda pelo relógio. Medido no caminho, ele já saiu do lugar quando a janela é desenhada.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public void Uma_chave_so_e_medida_depois_de_parar()
+    {
+        var power = new ToggleSwitch { OnContent = "Ligado", OffContent = "Desligado", IsChecked = true };
+        var window = new Window { Width = 300, Height = 120, Content = new StackPanel { Margin = new Thickness(24), Children = { power } } };
+        window.Show();
+        var knob = power.GetVisualDescendants().OfType<Panel>().Single(p => p.Name == "PART_MovingKnobs");
+        var places = new HashSet<double>();
+        for (var i = 0; i < 6; i++)
+        {
+            power.IsChecked = !power.IsChecked;
+            var (seen, problems) = Contrast.Measure(window);
+            Assert.True(seen >= 3, $"Só {seen} partes da chave foram medidas.");
+            Assert.Empty(problems);
+            places.Add(Canvas.GetLeft(knob));
+        }
+        window.Close();
+        Assert.Equal([0, 33], places.Order());
+    }
+
+    /// <summary>O Avalonia só anima o que está visível: escondido no caminho, o bloco não chega nunca, e também não é medido.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public void Uma_chave_escondida_no_caminho_nao_prende_a_medicao()
+    {
+        var power = new ToggleSwitch { OnContent = "Ligado", OffContent = "Desligado", IsChecked = true };
+        var window = new Window { Width = 300, Height = 120, Content = new StackPanel { Children = { new TextBlock { Text = "ALFA" }, power } } };
+        window.Show();
+        var knob = power.GetVisualDescendants().OfType<Panel>().Single(p => p.Name == "PART_MovingKnobs");
+        Contrast.Measure(window);
+        power.IsChecked = false;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        power.IsVisible = false;
+        var (seen, problems) = Contrast.Measure(window);
+        var place = Canvas.GetLeft(knob);
+        window.Close();
+        Assert.Equal(1, seen);
+        Assert.Empty(problems);
+        Assert.InRange(place, 0.1, 32.9);
+    }
+
     [AvaloniaTheory(Timeout = 60000)]
     [MemberData(nameof(States))]
     public void Cada_peca_tem_contraste_em_cada_estado(string state, string[] marks)
