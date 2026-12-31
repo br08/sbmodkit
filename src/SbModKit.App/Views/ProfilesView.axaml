@@ -59,7 +59,7 @@
           <ListBox Name="List" Classes="mods" Margin="-11" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}" IsVisible="{Binding !IsEmpty}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:ProfileItem">
-                <Grid ColumnDefinitions="52,*">
+                <Grid ColumnDefinitions="52,*" AutomationProperties.Name="{Binding Name}">
                   <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" MinWidth="36">
                     <TextBlock Classes="number" Text="{Binding Count}" FontSize="25" LineHeight="28" HorizontalAlignment="Center" />
                     <TextBlock Classes="muted small" Text="{Binding CountText}" HorizontalAlignment="Center" />

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
@@ -94,6 +95,21 @@ internal sealed class Screen : IDisposable
 
     public IEnumerable<T> All<T>(Func<T, bool>? where = null)
         where T : Control => Window.GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible && (where?.Invoke(c) ?? true));
+
+    /// <summary>O nome que o leitor de tela recebe de um controle.</summary>
+    public static string? SpokenBy(Control control)
+    {
+        var peer = ControlAutomationPeer.CreatePeerForElement(control);
+        Assert.True(peer.IsControlElement());
+        return peer.GetName();
+    }
+
+    /// <summary>O nome que o leitor de tela recebe de cada item da lista de uma tela, na ordem dela.</summary>
+    public IEnumerable<string?> SpokenIn(object page)
+    {
+        var list = Find<ListBox>(l => l.Name == "List" && l.DataContext == page);
+        return Enumerable.Range(0, list.ItemCount).Select(i => SpokenBy(list.ContainerFromIndex(i)!));
+    }
 
     /// <summary>
     /// Espera o botão voltar ao tamanho dele: ao ser apertado, ele encolhe a 98%, e a volta é uma animação, que segue o relógio.

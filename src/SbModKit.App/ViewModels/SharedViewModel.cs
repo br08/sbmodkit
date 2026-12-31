@@ -118,6 +118,9 @@ public sealed partial class SharedGroup : ObservableObject
     /// <summary>"× B × C".</summary>
     public string Others { get; }
 
+    /// <summary>O que o leitor de tela diz do item: os mods, na ordem em que a lista os mostra.</summary>
+    public string Spoken => $"{Name} {Others}";
+
     public string Count { get; }
 
     public string CountText { get; }

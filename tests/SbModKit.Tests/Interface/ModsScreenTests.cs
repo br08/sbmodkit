@@ -38,6 +38,26 @@ public class ModsScreenTests
         return mods.Detail!;
     }
 
+    /// <summary>O nome é o que se vê, e não o do arquivo. Um desligado o mantém: a situação está escrita na linha dele.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_leitor_de_tela_diz_o_nome_de_cada_mod()
+    {
+        var (shell, mods, _) = await OpenAsync(kit =>
+        {
+            kit.Mods[2] = kit.Mods[2] with { CustomName = "Traje de gala", IsOnlyOfName = true };
+            kit.Mods.Add(Samples.Mod("Velho_P", Samples.Skills) with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder });
+        });
+        using var screen = new Screen(shell);
+        await screen.WaitAsync();
+        Assert.Equal(["CombatOverhaul_P", "Eve-All-in-One-Mod_P", "Traje de gala", "Velho_P"], screen.SpokenIn(mods).Order(StringComparer.Ordinal));
+        Assert.Equal("desligado · Tabelas", Screen.SpokenBy(screen.Find<TextBlock>(t => t.DataContext is ModItem { Name: "Velho_P" } && t.Text != "Velho_P")));
+
+        mods.Tab = 2;
+        screen.Pump();
+        Assert.Equal(["Teleport"], screen.SpokenIn(mods));
+        screen.AssertNoBindingErrors();
+    }
+
     /// <summary>
     /// O que se lê na lista, sem abrir o mod: o desenho e a linha dizem o tipo, e a linha diz também se ele está desligado e o nome do
     /// arquivo. Com o arquivo na linha, o tipo fica no desenho e na dica dele.

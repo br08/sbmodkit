@@ -450,6 +450,23 @@ public class DownloadsScreenTests
         Assert.Equal("Smooth Combat - No Slow Motion", downloads.Selected?.Title);
     }
 
+    /// <summary>O nome é o da página do Nexus, se ela é conhecida, e o do arquivo sem a parte que o site acrescenta, se não é.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_leitor_de_tela_diz_o_nome_de_cada_download()
+    {
+        var kit = Kit();
+        var named = kit.Downloads[1];
+        kit.Downloads[1] = named with { Archive = named.Archive with { PageName = "All-in-One da Eve" } };
+        var (shell, downloads, _, _) = await OpenAsync(kit);
+        using var screen = new Screen(shell);
+        await screen.WaitAsync();
+
+        Assert.Equal(
+            ["All-in-One da Eve", "Cortado", "Kasim's Signature Hair Colors", "Luz", "Smooth Combat - No Slow Motion", "StellarTool-0.6.10"],
+            screen.SpokenIn(downloads).Order(StringComparer.Ordinal));
+        screen.AssertNoBindingErrors();
+    }
+
     [AvaloniaFact]
     public async Task No_tema_escuro()
     {
