@@ -283,7 +283,10 @@ public abstract class AllScreens : IDisposable
         await Shell.MergeAsync([.. _kit.Mods.Where(m => m.Id is Alfa or Beta)]);
         Assert.True(Merge.HasConflicts);
 
+        // Com o jogo aberto, cada confirmação o diz, embaixo de um erro de outra coisa.
+        _platform!.IsGameRunning = true;
         foreach (var (what, open) in Dialogs()) await LookAtDialogAsync(what, open());
+        _platform.IsGameRunning = false;
 
         // O último erro das janelas continua no alto: com uma linha e, depois, com outra embaixo.
         Look("um erro no alto da janela");
@@ -327,7 +330,7 @@ public abstract class AllScreens : IDisposable
             await opening;
             await Screen.WaitAsync();
             Assert.False(Shell.IsFree, $"A janela para {what} não abriu: {Shell.Notice?.Text}");
-            // Ela mostra um erro acima dos botões, como quando o jogo está aberto na hora de confirmar.
+            // Ela mostra um erro acima dos botões, como o de uma mudança que falhou.
             Shell.Notice = null;
             Shell.Notice = new Notice(Texts.Tr("Stellar Blade is open, and nothing was changed. Close the game and confirm again."), IsError: true);
             Look($"a janela para {what}");

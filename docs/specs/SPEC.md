@@ -767,6 +767,13 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então nada é gravado, e o anel volta ao começo
 - Teste: `HoldButtonTests.Soltar_antes_nao_faz_nada`
 
+**Cenário: jogo aberto antes de segurar**
+
+- Dado uma confirmação que muda a pasta do jogo
+- Quando o Stellar Blade está aberto, ou é aberto com ela na tela
+- Então ela diz para fechá-lo antes de confirmar, sem o usuário segurar nada, e o aviso some sozinho quando ele fecha
+- Teste: `HoldButtonTests.O_aviso_do_jogo_aberto_aparece_e_some_sozinho` e `HoldButtonTests.Com_o_jogo_aberto_nada_muda`
+
 **Cenário: jogo aberto ao confirmar**
 
 - Dado o Stellar Blade aberto

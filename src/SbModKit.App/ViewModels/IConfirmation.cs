@@ -13,6 +13,9 @@ public interface IConfirmation : INotifyPropertyChanged
     /// <summary>O recado que chegou com a janela aberta, como o de uma pasta recusada: a tela de trás fica coberta, e ali ele não seria visto.</summary>
     Notice? Notice { get; }
 
+    /// <summary>O jogo está aberto, e confirmar não mudaria nada; nulo com ele fechado. Separado do <see cref="Notice"/>: um não tira o outro da tela.</summary>
+    Notice? GameNotice { get; set; }
+
     /// <summary>O que mais confirmar faz, em cima do botão; nulo se nada.</summary>
     string? Remark => null;
 

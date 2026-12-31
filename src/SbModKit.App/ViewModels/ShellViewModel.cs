@@ -152,11 +152,43 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         if (Page is not null) await Page.ShowAsync();
     }
 
-    /// <summary>A janela fechou. Com a confirmação de uma instalação aberta, é o mesmo que desistir dela.</summary>
+    /// <summary>A janela fechou. Com uma confirmação aberta, é o mesmo que desistir dela.</summary>
     public void Closed()
     {
         StopStatusReading();
         Dialog = null;
+        SwitchDialog = null;
+        DeleteDialog = null;
+    }
+
+    /// <summary>De quanto em quanto tempo se olha se o jogo está aberto, com uma confirmação na tela.</summary>
+    public TimeSpan GameCheckInterval { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>A confirmação aberta; nula se nenhuma. A pergunta sobre os mods que faltam não é uma: ela não muda nada.</summary>
+    private IConfirmation? Confirmation => (IConfirmation?)Dialog ?? (IConfirmation?)SwitchDialog ?? DeleteDialog;
+
+    /// <summary>
+    /// Enquanto a confirmação está aberta, ela diz se o jogo também está: o usuário não precisa segurar o botão para descobrir.
+    /// É só um aviso. Quem decide se a mudança acontece é a conferência feita ao confirmar.
+    /// </summary>
+    private async Task WatchGameAsync(IConfirmation? dialog)
+    {
+        while (dialog is not null && Confirmation == dialog)
+        {
+            bool isOpen;
+            try
+            {
+                isOpen = await _platform.IsGameRunningAsync();
+            }
+            catch (Exception)
+            {
+                // Ao confirmar, olha-se de novo, e aí o motivo aparece.
+                return;
+            }
+            // O aviso de quem já segurou o botão diz mais, e continua.
+            dialog.GameNotice = isOpen ? dialog.GameNotice ?? new Notice(Tr("Stellar Blade is open. Close the game before confirming."), IsError: true) : null;
+            await Task.Delay(GameCheckInterval);
+        }
     }
 
     /// <summary>
@@ -192,10 +224,12 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             // Só na janela de confirmação: se o usuário desistir da mudança, o aviso sai junto com ela. Uma mudança que não
             // passou por uma janela avisa no alto da tela.
-            if (HasDialog) TellDialog(new Notice(Tr("Stellar Blade is open, and nothing was changed. Close the game and confirm again."), IsError: true));
+            if (Confirmation is { } dialog) dialog.GameNotice = new Notice(Tr("Stellar Blade is open, and nothing was changed. Close the game and confirm again."), IsError: true);
             else Notice = new Notice(Tr("Stellar Blade is open, and nothing was changed. Close the game and try again."), IsError: true);
             return false;
         }
+        // O jogo pode ter sido fechado depois da última vez que se olhou.
+        Confirmation?.GameNotice = null;
         if (!isDone && failed is not null) await failed();
         return isDone;
     }
@@ -226,12 +260,18 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public partial InstallViewModel? Dialog { get; set; }
 
     /// <summary>Fechada a janela, o pacote que esperava por ela já foi instalado ou não vai ser.</summary>
-    partial void OnDialogChanged(InstallViewModel? oldValue, InstallViewModel? newValue) => oldValue?.Pending?.Dispose();
+    partial void OnDialogChanged(InstallViewModel? oldValue, InstallViewModel? newValue)
+    {
+        oldValue?.Pending?.Dispose();
+        _ = WatchGameAsync(newValue);
+    }
 
     /// <summary>A confirmação de uma troca de perfil, ou de ligar ou desligar um mod. Nunca está aberta junto com a de uma instalação.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial SwitchViewModel? SwitchDialog { get; set; }
+
+    partial void OnSwitchDialogChanged(SwitchViewModel? value) => _ = WatchGameAsync(value);
 
     /// <summary>A pergunta sobre os mods que faltam no perfil para o qual se quer trocar. Nunca está aberta junto com as outras.</summary>
     [ObservableProperty]
@@ -242,6 +282,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial DeleteViewModel? DeleteDialog { get; set; }
+
+    partial void OnDeleteDialogChanged(DeleteViewModel? value) => _ = WatchGameAsync(value);
 
     public IReadOnlyList<ModPackage> LooseMods => _looseMods;
 
