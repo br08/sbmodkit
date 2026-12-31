@@ -1,6 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
 using SbModKit.Core.Domain;
 using SbModKit.Tests.Support;
 
@@ -50,6 +53,9 @@ public sealed class DeleteScreenTests : IDisposable
         Assert.Contains($"Os 3 arquivos dele saem de {Path.Combine("~mods", "Golpes")}. Isso não pode ser desfeito.", Texts());
         Assert.True(Dialog.WarnsLoss);
         Assert.False(Screen.Button("Segure para apagar").IsEffectivelyEnabled);
+        Assert.Equal(
+            [("Golpes_P.pak", "", "− laranja"), ("Golpes_P.ucas", "", "− laranja"), ("Golpes_P.utoc", "", "− laranja"), (Path.Combine("~mods", "Golpes"), "a pasta, que fica vazia", "− laranja")],
+            Screen.All<ChangeRow>().Select(r => (r.GetVisualDescendants().OfType<TextBlock>().First().Text, string.Concat(r.GetVisualDescendants().OfType<TextBlock>().Skip(1).Where(t => t.IsEffectivelyVisible).Select(t => t.Text)), Screen.SignOf(r.GetVisualDescendants().OfType<Border>().First()))));
         Screen.Save("47-apagar-sem-outra-copia");
         Screen.Find<TextBlock>(t => t.Text == "Escolha onde guardar uma cópia, ou marque \"Apagar sem guardar\".");
         // Um clique no botão bloqueado não faz nada, e desistir também não.

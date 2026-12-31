@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
 using SbModKit.Core.Domain;
 using SbModKit.Install;
 using SbModKit.Knowledge;
@@ -111,6 +112,9 @@ public class ScreenTests
         Assert.Single(kit.Edits);
         Assert.NotNull(shell.Dialog);
         screen.Save("6-instalar");
+        Assert.StartsWith("O pacote ainda não foi salvo.", shell.Dialog!.PendingText);
+        foreach (var text in new[] { shell.Dialog.PendingText, "Nada muda na pasta do jogo até você confirmar.", "Se o Stellar Blade estiver aberto, nada muda." }) screen.Find<TextBlock>(t => t.Text == text);
+        Assert.Contains(screen.Button("Agora não").GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Esc" && t.IsEffectivelyVisible);
 
         // Com a confirmação aberta, o menu atrás não responde.
         screen.Click(screen.Find<TabStripItem>(i => i.DataContext is PackagesViewModel));

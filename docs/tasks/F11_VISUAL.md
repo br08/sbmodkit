@@ -229,7 +229,7 @@ O que saiu diferente dos protótipos, e por quê:
 - **O que acontece com cada mod fica embaixo do nome**, e não à direita dele. As frases de verdade são maiores que as do protótipo, e em 960 px não caberiam ao lado.
 - **A tecla Esc aparece no próprio botão "Agora não"**, porque a confirmação cobre o rodapé. O **Enter** não é anunciado: ele só vale com o teclado no botão, como em qualquer outro.
 - **O que entra e o que sai aparece uma vez só**, à direita. No protótipo, o pacote estava nas duas colunas.
-- **Numa troca, o que vem dos downloads fica à direita**, e os outros grupos, à esquerda, lado a lado.
+- **Numa troca, o que vem dos downloads fica à direita**, e os outros grupos, à esquerda, lado a lado. Se falta largura, como em 960 px, eles ficam um embaixo do outro.
 
 ## Etapas
 

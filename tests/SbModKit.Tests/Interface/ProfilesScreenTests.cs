@@ -298,6 +298,25 @@ public sealed class ProfilesScreenTests : IDisposable
         Assert.Contains("2 mods que faltavam vêm dos downloads", Texts());
         Assert.Contains("Azul_P, de Cabelos.zip", Texts());
         Assert.Contains("Traje_P, de Traje-2.zip", Texts());
+        // O que entra e o que sai ficam lado a lado, ou um embaixo do outro se falta largura. O que vem dos downloads fica à direita.
+        var (enters, leaves, downloads) = Places();
+        Assert.True(leaves.X > enters.Right && Math.Abs(leaves.Y - enters.Y) < 1 && downloads.X > leaves.Right, $"{enters} {leaves} {downloads}");
+        Screen.Window.Width = 960;
+        Screen.Pump();
+        (enters, leaves, downloads) = Places();
+        Assert.True(leaves.Y > enters.Bottom && Math.Abs(leaves.X - enters.X) < 1 && downloads.X > enters.Right, $"{enters} {leaves} {downloads}");
+        Screen.Save("28-trocar-com-os-achados-estreita");
+        Screen.Window.Width = 1280;
+        Screen.Pump();
+
+        (Rect Enters, Rect Leaves, Rect Downloads) Places() => (PlaceOf("2 mods passam a valer"), PlaceOf("1 mod deixa de valer"), PlaceOf("2 mods que faltavam vêm dos downloads"));
+
+        Rect PlaceOf(string title)
+        {
+            var text = Screen.Find<TextBlock>(t => t.Text == title);
+            return new Rect(text.TranslatePoint(default, Screen.Window)!.Value, text.Bounds.Size);
+        }
+
         Assert.Equal(
             [
                 "A versão do Traje_P que o perfil guardou não está nos downloads. Entra a de Traje-2.zip, que tem o mesmo nome e outro conteúdo.",
