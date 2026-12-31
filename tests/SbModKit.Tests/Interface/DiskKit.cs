@@ -191,8 +191,12 @@ internal sealed class DiskKit : FakeKit, IDisposable
     /// <summary>O que foi interrompido no meio, sem que nada disso esteja no disco; nulo se nada.</summary>
     public string? Interruption { get; set; }
 
+    /// <summary>O que segura a leitura dos perfis; nulo para ler na hora.</summary>
+    public Task? ProfilesGate { get; set; }
+
     public override async Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation)
     {
+        if (ProfilesGate is { } gate) await gate.WaitAsync(cancellation);
         CountReread(refresh);
         ProfileReads++;
         var view = await _profiles.ViewAsync(refresh, cancellation);

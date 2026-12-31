@@ -99,12 +99,12 @@ Cada roda é uma tabela. No centro ficam o nome dela, quantas mudanças se junta
 - **Arquivos em Comum.** O mesmo desenho, com o mod que vale hoje no alto e os que não valem embaixo.
 - **Teclado de Scripts e plugins.** Só aparece se o script tem teclas. Branco para as dele, contorno azul para as de outro mod ligado, laranja para as disputadas. Mouse, controle e teclas que não estão no desenho ficam na lista, que continua completa.
 - **Pacotes.** A lista fica à esquerda e o pacote escolhido à direita. O que aconteceria ao desfazer sai do registro já lido; o plano exato continua sendo o da confirmação.
-- **Ao apagar um mod ligado**, a dica ao lado oferece a chave **Ligado**. Usá-la fecha a janela de apagar e abre a confirmação de desligar.
+- **Ao apagar um mod ligado**, a dica ao lado oferece a chave **Ligado**. Usá-la fecha a janela de apagar e desliga o mod, com a confirmação só se há aviso ou conflito.
 - **Telas sem protótipo**, feitas com as mesmas peças: o jogo não encontrado, o andamento com **Cancelar**, os recados, a pergunta sobre os mods que faltam num perfil, as listas vazias, a reinstalação com cópia, **Substituir o que está lá** e mudar o nome.
 
 ## Segurar para confirmar
 
-Vale em toda confirmação que muda a pasta do jogo: instalar, desfazer, ligar, desligar, trocar de perfil, desfazer uma junção, mudar o nome das pastas e apagar. A pergunta sobre os mods que faltam não muda nada, e continua com um clique.
+Vale em toda confirmação que muda a pasta do jogo: instalar, desfazer, ligar, desligar, trocar de perfil, desfazer uma junção, mudar o nome das pastas e apagar. Ligar e desligar só têm confirmação [se há aviso ou conflito](F9_LIGAR.md#quando-a-confirmação-aparece). A pergunta sobre os mods que faltam não muda nada, e continua com um clique.
 
 - Segura-se por 1 segundo, com o mouse ou com Enter ou Espaço no botão. O anel mostra quanto falta.
 - Soltar antes, sair de cima do botão, trocar de janela, passar o teclado a outro lugar ou mudar uma opção que refaz o plano cancela, e nada acontece.

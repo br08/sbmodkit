@@ -72,8 +72,10 @@ public interface IShell
     /// </summary>
     Task SwitchProfileAsync(string name);
 
-    /// <summary>Mostra o que ligar ou desligar um mod faria e, se o usuário confirmar, o liga ou desliga.</summary>
-    /// <param name="givenUp">O que fazer se nada mudou: o plano foi recusado, ou o usuário desistiu na confirmação.</param>
+    /// <summary>
+    /// Liga ou desliga um mod. Se isso muda algo em outros mods, mostra antes o que faria, e só muda se o usuário confirmar.
+    /// </summary>
+    /// <param name="givenUp">O que fazer se nada mudou: o plano foi recusado, o jogo está aberto, a mudança falhou ou o usuário desistiu na confirmação.</param>
     Task ToggleModAsync(ModPackage mod, bool isOn, Action? givenUp = null);
 
     /// <summary>Mostra o que desfazer a junção de um pacote faria e, se o usuário confirmar, o desliga e liga os mods de que ele foi feito.</summary>

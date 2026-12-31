@@ -53,7 +53,7 @@ O revisor recebe o último commit revisto e os "não" que reprovaram. Ele respon
 
 **Se grava na pasta do jogo**
 
-- 2.12 Nada é gravado antes do plano e da confirmação, nem com o jogo aberto.
+- 2.12 Nada é gravado antes do plano e da confirmação, nem com o jogo aberto. Na janela, a chave de um mod sem aviso nem conflito já é a confirmação ([decisão 191](DECISOES.md)).
 - 2.13 Um teste faz, desfaz e compara a pasta byte a byte com a de antes.
 - 2.14 Um teste falha ou para no meio, e tudo volta ao lugar.
 - 2.15 `~mods_disabled` só recebe mods desativados.

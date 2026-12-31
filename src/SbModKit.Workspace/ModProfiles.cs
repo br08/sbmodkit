@@ -62,6 +62,15 @@ public sealed record SwitchPreview(SwitchPlan Plan)
     /// <summary>Ao ligar e desligar mods ou mudar as pastas deles, o que o usuário deve saber antes de confirmar.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
 
+    /// <summary>Ao ligar ou desligar, um dos mods e outro que o jogo carrega trazem o mesmo arquivo com outro conteúdo.</summary>
+    public bool HasConflict { get; init; }
+
+    /// <summary>
+    /// Ligar ou desligar mods muda algo além deles, e o usuário precisa ver o plano antes. Sem isso, quem mexeu na chave já
+    /// disse tudo, e a mudança pode ser feita na hora.
+    /// </summary>
+    public bool NeedsConfirmation => Notes.Count > 0 || HasConflict;
+
     /// <summary>Ao mudar o nome de um mod, o nome com que ele vai aparecer.</summary>
     public string? NewName { get; init; }
 
@@ -167,7 +176,8 @@ public sealed class ModProfiles(
     {
         var mods = await scan(true, cancellation);
         var plan = installer.PlanToggle([.. toggles.Select(t => t with { Mod = Now(t.Mod, mods) })]);
-        return new SwitchPreview(plan) { Notes = await AdviseAsync(plan, mods, cancellation) };
+        var advice = await AdviseAsync(plan, mods, cancellation);
+        return new SwitchPreview(plan) { Notes = advice.Notes, HasConflict = advice.HasConflict };
     }
 
     /// <summary>
@@ -187,14 +197,14 @@ public sealed class ModProfiles(
         IReadOnlyList<string> notes = [.. UnmergeText.NotesOf(sources, new ModNames(mods.OrderByDescending(m => m.Enabled), given?.Invoke()), FindElsewhere)];
         if (sources.All(s => s.Mod is null)) throw UnmergeText.NothingToRestore(package, notes);
         var plan = installer.PlanToggle([new ModToggle(package, IsOn: false), .. sources.Where(s => s.Mod is not null).Select(s => new ModToggle(s.Mod!, IsOn: true))]);
-        return new SwitchPreview(plan) { Unmerged = package.Id, Notes = [.. notes, .. await AdviseAsync(plan, mods, cancellation)] };
+        return new SwitchPreview(plan) { Unmerged = package.Id, Notes = [.. notes, .. (await AdviseAsync(plan, mods, cancellation)).Notes] };
     }
 
     /// <summary>O mod como está agora. A tela pode tê-lo lido antes; se ele não está mais lá, o plano diz isso.</summary>
     internal static ModPackage Now(ModPackage mod, IReadOnlyList<ModPackage> mods) => mods.FirstOrDefault(m => m.Files.Intersect(mod.Files, StringComparer.OrdinalIgnoreCase).Any()) ?? mod;
 
-    private async Task<IReadOnlyList<string>> AdviseAsync(SwitchPlan plan, IReadOnlyList<ModPackage> mods, CancellationToken cancellation) =>
-        advisor is null || plan.Steps.Count == 0 ? [] : await advisor.FindNotesAsync(plan, mods, cancellation);
+    private async Task<ToggleAdvice> AdviseAsync(SwitchPlan plan, IReadOnlyList<ModPackage> mods, CancellationToken cancellation) =>
+        advisor is null || plan.Steps.Count == 0 ? new ToggleAdvice([], HasConflict: false) : await advisor.AdviseAsync(plan, mods, cancellation);
 
     /// <summary>Uma cópia compactada na própria pasta de mods, como a que a instalação faz se o usuário escolheu zip, ou uma fora dela.</summary>
     private string? FindElsewhere(PackageInput input) => Rebaser.ZippedCopies(game, ModReference.NameOf(input.Mod)).FirstOrDefault() is { } zip

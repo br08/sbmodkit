@@ -170,14 +170,16 @@
         <v:DeleteView DataContext="{Binding DeleteDialog}" />
       </Panel>
 
-      <Panel Classes="layer" Background="{DynamicResource ScrimBrush}" IsVisible="{Binding IsBusy}">
+      <!-- Prende a tela desde o começo; o que é rápido não chega a escurecê-la. -->
+      <Panel Classes="layer" Background="Transparent" IsVisible="{Binding IsBusy}" />
+      <Panel Classes="layer" Background="{DynamicResource ScrimBrush}" IsVisible="{Binding ShowsBusy}">
         <Border Classes="card dialog" Padding="24" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
           <StackPanel Spacing="14">
             <StackPanel Spacing="4">
               <TextBlock Classes="wrap" Text="{Binding BusyText}" />
               <TextBlock Classes="muted small wrap" Text="{Binding BusyDetail}" IsVisible="{Binding BusyDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
-            <ProgressBar IsIndeterminate="{Binding IsBusy}" />
+            <ProgressBar IsIndeterminate="{Binding ShowsBusy}" />
             <Button Content="{l:Tr 'Cancel'}" Command="{Binding CancelRunningCommand}" IsVisible="{Binding CanCancel}" HorizontalAlignment="Right" />
           </StackPanel>
         </Border>

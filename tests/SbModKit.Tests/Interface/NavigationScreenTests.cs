@@ -204,9 +204,9 @@ public sealed class NavigationScreenTests : AllScreens
 
         Mods.Selected = Mods.Items.Single(i => i.Mod.Name == "M001_P");
         await Screen.WaitAsync();
-        await FlipAsync("Segure para desligar");
+        await FlipAsync();
         Assert.Equal(["87", "de 144 ligados", Unsaved], TopTexts());
-        await FlipAsync("Segure para ligar");
+        await FlipAsync();
         Assert.Equal(["88", "de 144 ligados", Saved], TopTexts());
 
         // Falta um mod do perfil: o conjunto é o dele, com uma diferença. Quem mexeu na pasta não foi a janela, e F5 lê de novo.
@@ -227,11 +227,13 @@ public sealed class NavigationScreenTests : AllScreens
         Assert.Equal(["87", "de 143 ligados", "OUTRO"], TopTexts());
         Screen.AssertNoBindingErrors();
 
-        async Task FlipAsync(string confirm)
+        async Task FlipAsync()
         {
             Screen.Click(Screen.Find<ToggleSwitch>(t => t.Name == "Power"));
             await Screen.WaitAsync();
-            await Screen.HoldAsync(confirm);
+            // O topo é lido depois, sem cobrir a tela.
+            await Shell.StatusReading;
+            Screen.Pump();
         }
     }
 

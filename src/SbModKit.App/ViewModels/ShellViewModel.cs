@@ -64,7 +64,9 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public partial string? StartError { get; set; }
 
     /// <summary>Nada cobre as telas: dá para usá-las.</summary>
-    public bool IsFree => !IsBusy && Dialog is null && SwitchDialog is null && MissingDialog is null && DeleteDialog is null && StartError is null;
+    public bool IsFree => !IsBusy && !HasDialog && StartError is null;
+
+    private bool HasDialog => Dialog is not null || SwitchDialog is not null || MissingDialog is not null || DeleteDialog is not null;
 
     /// <summary>A versão do jogo; vazio enquanto ele não abre.</summary>
     public string GameText => _kit is null ? "" : Tr($"Game version: {_kit.GameDate:d}");
@@ -87,10 +89,21 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     /// <summary>O que está sendo feito; nulo quando a janela está livre.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsBusy), nameof(IsFree))]
+    [NotifyPropertyChangedFor(nameof(IsBusy), nameof(IsFree), nameof(ShowsBusy))]
     public partial string? BusyText { get; set; }
 
     public bool IsBusy => BusyText is not null;
+
+    /// <summary>O que está sendo feito costuma acabar num instante: a tela já não aceita cliques, mas o andamento só aparece se demorar.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsBusy))]
+    public partial bool IsQuick { get; set; }
+
+    /// <summary>O andamento cobre as telas.</summary>
+    public bool ShowsBusy => IsBusy && !IsQuick;
+
+    /// <summary>A partir de quanto tempo o andamento aparece.</summary>
+    private static readonly TimeSpan QuickLimit = TimeSpan.FromMilliseconds(500);
 
     /// <summary>A etapa da operação, quando ela avisa.</summary>
     [ObservableProperty]
@@ -140,11 +153,15 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     }
 
     /// <summary>A janela fechou. Com a confirmação de uma instalação aberta, é o mesmo que desistir dela.</summary>
-    public void Closed() => Dialog = null;
+    public void Closed()
+    {
+        StopStatusReading();
+        Dialog = null;
+    }
 
     /// <summary>
-    /// Executa o plano que o usuário confirmou. Com o jogo aberto, nada é feito: a janela de confirmação continua aberta e
-    /// diz por quê, e confirmar de novo olha outra vez.
+    /// Executa o plano que o usuário confirmou, ou o de uma mudança que não precisa de confirmação. Com o jogo aberto, nada é
+    /// feito: a janela de confirmação continua aberta e diz por quê, e confirmar de novo olha outra vez.
     /// </summary>
     /// <param name="failed">O que fazer se a mudança começou e não terminou.</param>
     /// <returns>Verdadeiro se terminou.</returns>
@@ -173,8 +190,10 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         }
         if (isOpen)
         {
-            // Só na janela de confirmação: se o usuário desistir da mudança, o aviso sai junto com ela.
-            TellDialog(new Notice(Tr("Stellar Blade is open, and nothing was changed. Close the game and confirm again."), IsError: true));
+            // Só na janela de confirmação: se o usuário desistir da mudança, o aviso sai junto com ela. Uma mudança que não
+            // passou por uma janela avisa no alto da tela.
+            if (HasDialog) TellDialog(new Notice(Tr("Stellar Blade is open, and nothing was changed. Close the game and confirm again."), IsError: true));
+            else Notice = new Notice(Tr("Stellar Blade is open, and nothing was changed. Close the game and try again."), IsError: true);
             return false;
         }
         if (!isDone && failed is not null) await failed();
@@ -348,10 +367,76 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         if (Status is not null && !_isStatusOld && !isAgain) return;
         _isStatusOld = false;
+        if (isRead && _readsStatusLater)
+        {
+            StartStatusReading();
+            return;
+        }
         if (isRead && await RunAsync(Tr("Reading the profiles…"), cancellation => ReadStatusAsync(profiles, cancellation))) return;
-        // Um número velho enganaria mais do que nenhum.
+        ForgetStatus();
+    }
+
+    /// <summary>Um número velho enganaria mais do que nenhum.</summary>
+    private void ForgetStatus()
+    {
         Status = null;
         foreach (var page in Pages) page.Attention = null;
+    }
+
+    /// <summary>
+    /// A leitura do topo que não cobre a tela, depois de um mod ligado ou desligado na hora. Até ela terminar, o topo diz o de
+    /// antes. Terminada, se nenhuma está em andamento.
+    /// </summary>
+    public Task StatusReading { get; private set; } = Task.CompletedTask;
+
+    /// <summary>A mudança em andamento deixa o topo para depois.</summary>
+    private bool _readsStatusLater;
+
+    /// <summary>Interrompe a <see cref="StatusReading"/>; nulo se não há o que interromper.</summary>
+    private CancellationTokenSource? _statusReading;
+
+    /// <summary>Uma operação interrompeu a <see cref="StatusReading"/>, que recomeça quando a janela ficar livre.</summary>
+    private bool _isStatusWaiting;
+
+    /// <summary>Nunca há duas ao mesmo tempo: a de antes seguraria a vez do kit, e ninguém mais teria como interrompê-la.</summary>
+    private void StartStatusReading()
+    {
+        StopStatusReading();
+        _isStatusWaiting = false;
+        StatusReading = ReadStatusLaterAsync();
+    }
+
+    private async Task ReadStatusLaterAsync()
+    {
+        using var reading = new CancellationTokenSource();
+        _statusReading = reading;
+        try
+        {
+            // Uma mudança são várias operações em seguida, e o kit só faz uma por vez: começar entre duas atrasaria a segunda.
+            await Task.Delay(100, reading.Token);
+            await ReadStatusAsync(profiles: null, reading.Token);
+        }
+        catch (Exception) when (reading.IsCancellationRequested)
+        {
+            // Quem interrompeu cuida de recomeçar.
+        }
+        catch (Exception e)
+        {
+            ForgetStatus();
+            if (!e.IsForUser()) Fail(e);
+        }
+        finally
+        {
+            if (_statusReading == reading) _statusReading = null;
+        }
+    }
+
+    private void StopStatusReading()
+    {
+        if (_statusReading is not { } reading) return;
+        _statusReading = null;
+        _isStatusWaiting = true;
+        reading.Cancel();
     }
 
     /// <param name="profiles">Os perfis, se a tela aberta já os leu: cada leitura planeja uma troca para cada um, e leva um ou dois segundos.</param>
@@ -361,6 +446,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         await ReadPackagesAsync(cancellation);
         PageOf<ProfilesViewModel>().Attention = ProfilesViewModel.ProblemsOf(view, _kit!.Names).ToList() is { Count: > 0 } problems ? string.Join(' ', problems) : null;
         Status = new ModsStatus(view);
+        _isStatusWaiting = false;
     }
 
     private async Task ReadPackagesAsync(CancellationToken cancellation)
@@ -387,6 +473,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         // Uma operação pode chamar outra, como gerar o pacote e depois planejar a instalação dele; cancelar vale para todas.
         var running = _running ??= new CancellationTokenSource();
+        StopStatusReading();
         var operation = Begin(text, canCancel);
         try
         {
@@ -412,6 +499,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             {
                 _running = null;
                 running.Dispose();
+                if (_isStatusWaiting) StartStatusReading();
             }
         }
         return false;
@@ -776,7 +864,31 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     public async Task ToggleModAsync(ModPackage mod, bool isOn, Action? givenUp = null)
     {
+        using var over = new CancellationTokenSource();
+        IsQuick = true;
+        _ = ShowIfSlowAsync(over.Token);
+        try
+        {
+            await ToggleAsync(mod, isOn, givenUp);
+        }
+        finally
+        {
+            over.Cancel();
+            IsQuick = false;
+        }
+
+        async Task ShowIfSlowAsync(CancellationToken cancellation)
+        {
+            await Task.Delay(QuickLimit, cancellation).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+            if (!cancellation.IsCancellationRequested) IsQuick = false;
+        }
+    }
+
+    private async Task ToggleAsync(ModPackage mod, bool isOn, Action? givenUp)
+    {
+        SwitchPreview? ready = null;
         var isAsking = false;
+        var writing = isOn ? Tr("Turning the mod on…") : Tr("Turning the mod off…");
         await RunAsync(Tr("Checking what changes…"), async cancellation =>
         {
             var preview = await _kit!.PlanToggleAsync(mod, isOn, cancellation);
@@ -788,15 +900,34 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
                 Tell(isOn ? Tr($"{mod.Label} is already on.") : Tr($"{mod.Label} is already off."));
                 return;
             }
-            var done = ToggleText.Done(preview.Plan.Mods, _kit.Names);
-            Confirm(
-                preview,
-                isOn ? Tr("Turning the mod on…") : Tr("Turning the mod off…"),
-                isOn ? Tr($"{done}. To go back, turn it off on the Mods screen, or use Undo on the Profiles screen.") : Tr($"{done}. To go back, turn it on again on the Mods screen, or use Undo on the Profiles screen."),
-                givenUp: givenUp);
+            if (!preview.NeedsConfirmation)
+            {
+                ready = preview;
+                return;
+            }
+            Confirm(preview, writing, DoneText(preview), givenUp: givenUp);
             isAsking = true;
         });
+        if (ready is not null && await WriteGameAsync(writing, () => _kit!.SwitchAsync(ready), ShowFolderAsItIsAsync))
+        {
+            _readsStatusLater = true;
+            try
+            {
+                await FinishAsync(DoneText(ready));
+            }
+            finally
+            {
+                _readsStatusLater = false;
+            }
+            return;
+        }
         if (!isAsking) givenUp?.Invoke();
+
+        string DoneText(SwitchPreview preview)
+        {
+            var done = ToggleText.Done(preview.Plan.Mods, _kit!.Names);
+            return isOn ? Tr($"{done}. To go back, turn it off on the Mods screen, or use Undo on the Profiles screen.") : Tr($"{done}. To go back, turn it on again on the Mods screen, or use Undo on the Profiles screen.");
+        }
     }
 
     public Task UndoMergeAsync(ModPackage package) => RunAsync(Tr("Checking what changes…"), async cancellation =>

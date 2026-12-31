@@ -202,10 +202,12 @@ public sealed class DeleteScreenTests : IDisposable
         await Screen.WaitAsync();
 
         Assert.Null(_shell.DeleteDialog);
-        Assert.Equal("Desligar o Golpes_P", _shell.SwitchDialog?.Title);
-        Assert.Equal(before, Snapshot());
+        Assert.Null(_shell.SwitchDialog);
+        Assert.StartsWith("O Golpes_P foi desligado.", _shell.Notice?.Text);
+        Assert.DoesNotContain(DiskMods.Scan(_kit.Game), m => m.Enabled && m.Name == "Golpes_P");
+        // Nada foi apagado: só mudou de lugar.
+        Assert.Equal(before.Values.Where(v => v != "pasta").Order(), Snapshot().Values.Where(v => v != "pasta").Order());
 
-        await Screen.HoldAsync("Segure para desligar");
         await ClickAsync("Apagar…");
         Assert.DoesNotContain("Quer só tirá-lo do jogo?", Texts());
         Assert.DoesNotContain(Screen.All<ToggleSwitch>(), s => s.DataContext == Dialog);

@@ -53,8 +53,8 @@ public sealed partial class ModDetailViewModel : ObservableObject
     }
 
     /// <summary>
-    /// A chave do mod. Mudá-la abre a confirmação, e ela fica onde o usuário a pôs enquanto a janela está aberta. Se nada
-    /// muda, porque ele desistiu ou o plano foi recusado, ela volta para como o mod está.
+    /// A chave do mod. Mudá-la liga ou desliga o mod na hora ou, se há o que avisar, abre a confirmação, e ela fica onde o
+    /// usuário a pôs enquanto a janela está aberta. Se nada muda, ela volta para como o mod está.
     /// </summary>
     public bool IsOn
     {

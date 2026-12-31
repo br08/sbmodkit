@@ -92,7 +92,6 @@ public sealed class LooseModScreenTests : IDisposable
 
         // Desligá-lo também não traz o outro de volta.
         await _shell.ToggleModAsync(Mods.Detail.Item.Mod, isOn: false);
-        await _shell.SwitchDialog!.ConfirmCommand.ExecuteAsync(null);
         await Screen.WaitAsync();
         Assert.Equal(["desligado", "desligado"], Mods.Items.Select(i => i.State));
         Screen.AssertNoBindingErrors();
