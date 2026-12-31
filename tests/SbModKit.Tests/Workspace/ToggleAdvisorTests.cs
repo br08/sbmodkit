@@ -239,6 +239,34 @@ public sealed class ToggleAdvisorTests : IDisposable
         Assert.False(await HasConflictAsync(off: ["Outro_P"]));
     }
 
+    /// <summary>A versão antiga, arrastada para <c>~mods_disabled</c> sem mudar o nome, tem o mesmo ID da nova, e o jogo carrega as duas.</summary>
+    [Fact]
+    public async Task Duas_versoes_no_mesmo_lugar_das_duas_pastas_tem_conflito()
+    {
+        Add("X/Versao_P", [("/Game/X", 30)]);
+        DiskMods.Add(_game, "X/Versao_P", "antiga", "~mods_disabled");
+        foreach (var file in Directory.GetFiles(Path.Combine(_game.DisabledMods, "X"), "*" + GameLayout.DisabledSuffix)) File.Move(file, GameLayout.ActiveName(file));
+        _brings["antiga"] = [.. _brings["X/Versao_P"].Select(a => a with { ContentHash = "antiga" })];
+        _uses["antiga"] = [];
+        Assert.Single(Scan().Select(m => m.Id).Distinct());
+
+        Assert.True(await HasConflictAsync(isOn: false));
+        // Desligada ali mesmo, só com o final no nome.
+        foreach (var file in Directory.GetFiles(Path.Combine(_game.Mods, "X"))) File.Move(file, file + GameLayout.DisabledSuffix);
+        Assert.True(await HasConflictAsync(isOn: true));
+
+        // Com o mesmo conteúdo, tanto faz.
+        _brings["antiga"] = _brings["X/Versao_P"];
+        Assert.False(await HasConflictAsync(isOn: true));
+
+        async Task<bool> HasConflictAsync(bool isOn)
+        {
+            var mods = Scan();
+            var plan = _installer.PlanToggle([new ModToggle(mods.Single(m => m.Fingerprint == "X/Versao_P"), isOn)]);
+            return (await _advisor.AdviseAsync(plan, mods, TestContext.Current.CancellationToken)).HasConflict;
+        }
+    }
+
     /// <summary>Sem a lista de arquivos, não dá para saber de quem os outros dependem nem com quem ele disputa.</summary>
     [Fact]
     public async Task Desligar_um_mod_que_nao_pode_ser_lido_avisa()

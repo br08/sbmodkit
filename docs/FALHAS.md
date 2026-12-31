@@ -26,6 +26,14 @@ Leia antes de escolher uma abordagem. O que está aqui já foi tentado, ou presu
 - Não repetir: tratar a falta de aviso como prova de que nada mais muda
 - Próxima ideia: o conflito vale para quem entra e para quem sai, o ilegível avisa, e uma leitura só começa depois de parar a anterior
 
+### Ligar e desligar na hora, tentativa 2: FALHOU
+
+- Mudança: o conflito visto também ao ligar, com os mods de `~mods_disabled` que o jogo ainda carrega (`ToggleAdvisor.HasConflict`)
+- Resultado: o `revisor` reprovou o item 2.12
+- Causa: `Inventory.OverlapsOf` junta os mods de mesmo ID, e o ID não diz em qual das duas pastas o mod está. Duas versões no mesmo lugar das duas contavam como um mod só
+- Não repetir: usar o ID para distinguir um mod de `~mods` de um de `~mods_disabled`
+- Próxima ideia: comparar os arquivos de quem muda direto com os de quem fica
+
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
 ```markdown

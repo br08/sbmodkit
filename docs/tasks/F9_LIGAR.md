@@ -9,7 +9,7 @@ Uma chave na tela **Mods**, e um comando, para ligar e desligar cada mod sem mex
 Na janela, tela **Mods**:
 
 1. Escolha o mod e mude a chave **Ligado**/**Desligado**, ao lado do nome dele. O filtro **Desligados** mostra só os que estão desligados.
-2. Se o mod não tem conflito com outro ligado nem nada a avisar, ele muda na hora. Senão, a confirmação diz o que muda em outros mods e mostra cada arquivo. Com o jogo aberto, a janela avisa e nada muda. Se você desistir, ou se não der certo, a chave volta para onde estava.
+2. Se o mod não tem conflito com outro que o jogo carrega nem nada a avisar, ele muda na hora. Senão, a confirmação diz o que muda em outros mods e mostra cada arquivo. Com o jogo aberto, a janela avisa e nada muda. Se você desistir, ou se não der certo, a chave volta para onde estava.
 3. Para voltar atrás, mude a chave de novo, ou **Desfazer…** em **Última mudança**, na tela **Perfis**.
 
 Na tela **Arquivos em Comum**, quando a frase sobre um conjunto diz qual mod desligar, há um botão que faz isso, menos para um que o programa não desliga, como os de `LogicMods`.

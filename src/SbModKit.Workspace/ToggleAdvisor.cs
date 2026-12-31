@@ -76,9 +76,16 @@ public sealed class ToggleAdvisor(
         }
     }
 
-    /// <summary>Um dos mods que mudam e um dos que o jogo carrega e que ficam trazem o mesmo arquivo com outro conteúdo.</summary>
-    private static bool HasConflict(IReadOnlyList<ModPackage> changed, IReadOnlyList<ModPackage> loaded) =>
-        changed.Any(mod => Inventory.OverlapsOf([.. loaded, mod]).Any(e => e.ProvidedBy.Contains(mod, ReferenceEqualityComparer.Instance) && !IsSame(e)));
+    /// <summary>
+    /// Um dos mods que mudam e um dos que o jogo carrega e que ficam trazem o mesmo arquivo com outro conteúdo. Os arquivos são
+    /// comparados sem passar pelo ID: duas versões no mesmo lugar de <c>~mods</c> e de <c>~mods_disabled</c> têm o mesmo.
+    /// </summary>
+    private static bool HasConflict(IReadOnlyList<ModPackage> changed, IReadOnlyList<ModPackage> loaded)
+    {
+        var others = loaded.SelectMany(m => m.Assets).ToLookup(a => a.GamePath, a => a.ContentHash, StringComparer.OrdinalIgnoreCase);
+        // Sem o hash de um dos dois, não dá para dizer que são iguais.
+        return changed.SelectMany(m => m.Assets).Any(a => others[a.GamePath].Any(hash => hash is null || hash != a.ContentHash));
+    }
 
     /// <summary>Os avisos de instalar mods baixados.</summary>
     /// <param name="entering">Os que entram, com o ID do lugar em que vão ficar e os arquivos já extraídos.</param>

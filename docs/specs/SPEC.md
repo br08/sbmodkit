@@ -207,7 +207,7 @@ Detalhes em [F5_MERGE.md](../tasks/F5_MERGE.md), [F8_INTERFACE.md](../tasks/F8_I
 
 **Cenário: ligar e desligar na hora**
 
-- Dado um mod sem conflito com outro ligado e sem nada a avisar, na janela
+- Dado um mod sem conflito com outro que o jogo carrega e sem nada a avisar, na janela
 - Quando o usuário muda a chave dele
 - Então ele é ligado ou desligado sem confirmação, um recado diz o que mudou, e a mudança pode ser desfeita como as outras
 - Teste: `ToggleScreenTests.Sem_aviso_nem_conflito_a_chave_muda_o_mod_na_hora`
@@ -224,7 +224,7 @@ Detalhes em [F5_MERGE.md](../tasks/F5_MERGE.md), [F8_INTERFACE.md](../tasks/F8_I
 - Dado um mod de que outros dependem, que precisa de um desligado, que não pôde ser lido ou que traz, com outro conteúdo, um arquivo de outro que o jogo carrega
 - Quando o usuário muda a chave dele
 - Então nada muda até ele ver o plano e segurar o botão
-- Teste: `ToggleScreenTests.Os_avisos_aparecem_antes_de_confirmar_e_desfazer_fica_na_tela_de_perfis`, `ToggleScreenTests.Arquivos_em_comum_desliga_o_mod_que_vale`, `ToggleScreenTests.Ligar_contra_um_mod_que_o_jogo_ainda_carrega_pede_confirmacao`, `ToggleAdvisorTests.Desligar_tem_conflito_so_com_outro_carregado_de_conteudo_diferente` e `ToggleAdvisorTests.Desligar_um_mod_que_nao_pode_ser_lido_avisa`
+- Teste: `ToggleScreenTests.Os_avisos_aparecem_antes_de_confirmar_e_desfazer_fica_na_tela_de_perfis`, `ToggleScreenTests.Arquivos_em_comum_desliga_o_mod_que_vale`, `ToggleScreenTests.Ligar_contra_um_mod_que_o_jogo_ainda_carrega_pede_confirmacao`, `ToggleAdvisorTests.Desligar_tem_conflito_so_com_outro_carregado_de_conteudo_diferente`, `ToggleAdvisorTests.Duas_versoes_no_mesmo_lugar_das_duas_pastas_tem_conflito` e `ToggleAdvisorTests.Desligar_um_mod_que_nao_pode_ser_lido_avisa`
 
 **Cenário: a mudança na hora que não dá certo**
 
