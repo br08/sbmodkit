@@ -79,7 +79,7 @@ Os números, **A**, **D** e as setas não estão no rodapé: os três primeiros 
 | **Esc** | Na revisão de uma junção | Volta à escolha dos mods, sem perder as decisões |
 | **N** | Na revisão de uma junção com conflitos | Vai ao próximo conflito sem decisão, também em outra roda. Depois do último, volta ao primeiro. Sai do rodapé quando não falta decidir nenhum |
 | **1** a **9** | Na revisão de uma junção | Escolhe a opção com esse número. Na de digitar o valor, leva o cursor ao campo |
-| **0** | Na revisão de uma junção | Desfaz a decisão do conflito aberto. Sem nenhuma opção marcada, não faz nada |
+| **0** | Na revisão de uma junção | Limpa a decisão do conflito aberto. Sem nenhuma opção marcada, não faz nada |
 | **A** e **D** | Na revisão de uma junção com mais de uma roda | Roda anterior e seguinte |
 | **Setas** | Na revisão de uma junção | Conflito vizinho, na mesma roda |
 
@@ -151,7 +151,7 @@ Entram todos os mods ligados que trazem arquivos, inclusive os de `LogicMods`: �
    - A próxima roda aparece na borda, se couber. As setas ao lado, com **A** e **D**, passam de uma a outra.
    - À esquerda, o conflito aberto: o nome do golpe no jogo ou, sem um, o da linha; do que se trata, se der para saber; o endereço técnico; e as opções. São o valor de cada mod, o do jogo e, num valor simples, um campo para digitar outro. O lado sugerido leva a marca **sugerido**, sem vir escolhido.
    - Embaixo delas, os botões para usar um mod em todos os que faltam ou para aceitar as sugestões, e quantos já foram decididos.
-   - **Desfazer decisão**, ao lado de **Qual vale**, ou a tecla **0** deixa o conflito aberto de novo sem decisão. **Limpar decisões**, ao lado de quantos já foram decididos, faz o mesmo com todos, em todas as rodas, sem pedir confirmação. Os dois apagam também o valor digitado, e só aparecem havendo uma opção marcada: o primeiro, no conflito aberto; o segundo, em qualquer um. As caixas das mudanças suspeitas e das células consertadas ficam como estão.
+   - **Limpar decisão**, ao lado de **Qual vale**, ou a tecla **0** deixa o conflito aberto de novo sem decisão. **Limpar decisões**, ao lado de quantos já foram decididos, faz o mesmo com todos, em todas as rodas, sem pedir confirmação. Os dois apagam também o valor digitado, e só aparecem havendo uma opção marcada: o primeiro, no conflito aberto; o segundo, em qualquer um. As caixas das mudanças suspeitas e das células consertadas ficam como estão.
    - O leitor de tela diz, em cada hexágono, o nome do conflito e se ele já foi decidido.
    - Se você manda juntar outros mods, por **Arquivos em Comum**, e essa comparação falha ou é cancelada, a revisão de antes continua na tela, com as decisões dela. Se dá certo, a nova começa sem nenhuma.
    - Embaixo da roda, as células malformadas dos mods, consertadas, com a mesma chave da tela **Mods**; as mudanças com cara de tabela velha, com uma caixa para ignorá-las, que refaz a comparação sem perder as decisões; os avisos; e os arquivos que se juntam sozinhos.

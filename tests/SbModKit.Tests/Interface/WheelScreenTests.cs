@@ -315,22 +315,22 @@ public class WheelScreenTests : IDisposable
     /// <summary>O botão com este texto, também com a tecla dele dentro; nulo se ele não está à vista.</summary>
     private Button? Seen(string text) => Screen.All<Button>(b => b.IsEffectivelyVisible && b.GetSelfAndVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text)).SingleOrDefault();
 
-    /// <summary>Desfazer deixa o conflito como ele chegou, sem mexer nos outros, também com o que foi digitado.</summary>
+    /// <summary>Limpar deixa o conflito como ele chegou, sem mexer nos outros, também com o que foi digitado.</summary>
     [AvaloniaTheory(Timeout = 60000)]
     [InlineData("tecla")]
     [InlineData("teclado numérico")]
     [InlineData("mouse")]
-    [Triggers("MergeView", "UndoDecisionCommand")]
-    public async Task Desfazer_uma_decisao_so_mexe_nela(string how)
+    [Triggers("MergeView", "ClearDecisionCommand")]
+    public async Task Limpar_uma_decisao_so_mexe_nela(string how)
     {
         await OpenAsync();
         var conflict = Merge.Current!;
         var spoke = SpokeOf(conflict);
         var (drawing, size) = (HexOf(spoke).Data, HexOf(spoke).Bounds.Width);
-        Assert.Null(Seen("Desfazer decisão"));
+        Assert.Null(Seen("Limpar decisão"));
         var place = Screen.AreaOf(Screen.Find<RadioButton>(r => r.DataContext == conflict.Options[0]));
-        // Sem nada a desfazer, a tecla não faz nada.
-        Undo(byMouse: false);
+        // Sem nada a limpar, a tecla não faz nada.
+        Clear(byMouse: false);
         Assert.Equal("0 de 8 conflitos decididos", Merge.Progress);
 
         Merge.Prefer(Aio);
@@ -341,15 +341,15 @@ public class WheelScreenTests : IDisposable
         Assert.NotSame(drawing, HexOf(spoke).Data);
         // O botão aparece sem empurrar as opções para baixo.
         Assert.Equal(place, Screen.AreaOf(Screen.Find<RadioButton>(r => r.DataContext == conflict.Options[0])));
-        Screen.Save("roda-desfazer");
+        Screen.Save("roda-limpar-uma");
 
-        Undo(byMouse: how == "mouse");
+        Clear(byMouse: how == "mouse");
         Assert.Equal("7 de 8 conflitos decididos", Merge.Progress);
         Assert.Equal([conflict], Merge.Conflicts.Where(c => !c.IsDecided));
         Assert.Same(conflict, Merge.Current);
         Assert.All(Screen.All<RadioButton>(r => r.DataContext is OptionViewModel), r => Assert.False(r.IsChecked));
         Assert.Equal((drawing, size), (HexOf(spoke).Data, HexOf(spoke).Bounds.Width));
-        Assert.Null(Seen("Desfazer decisão"));
+        Assert.Null(Seen("Limpar decisão"));
         Assert.False(Screen.Button("Gerar pacote").IsEffectivelyEnabled);
         Assert.Contains(Merge.Shortcuts, k => k.Key == "N");
 
@@ -359,13 +359,13 @@ public class WheelScreenTests : IDisposable
         Press(PhysicalKey.Digit0);
         Assert.Equal(Choice.Typed("-10"), conflict.Choice);
         Press(PhysicalKey.Escape);
-        Undo(byMouse: how == "mouse");
+        Clear(byMouse: how == "mouse");
         Press(PhysicalKey.Digit4);
         Assert.Equal("", Screen.Find<TextBox>(b => b.DataContext == conflict.Options[3]).Text ?? "");
         Assert.False(conflict.IsDecided);
         Press(PhysicalKey.Escape);
-        // Uma opção marcada sem valor ainda não decide nada, e também se desfaz.
-        Undo(byMouse: true);
+        // Uma opção marcada sem valor ainda não decide nada, e também se limpa.
+        Clear(byMouse: true);
         Assert.DoesNotContain(conflict.Options, o => o.IsChosen);
 
         Press(PhysicalKey.Digit2);
@@ -373,9 +373,9 @@ public class WheelScreenTests : IDisposable
         Assert.Same(conflict.Options[1], conflict.Options.Single(o => o.IsChosen));
         Screen.AssertNoBindingErrors();
 
-        void Undo(bool byMouse)
+        void Clear(bool byMouse)
         {
-            if (byMouse) Screen.Click(Seen("Desfazer decisão")!);
+            if (byMouse) Screen.Click(Seen("Limpar decisão")!);
             else Press(how == "teclado numérico" ? PhysicalKey.NumPad0 : PhysicalKey.Digit0);
         }
     }
@@ -402,7 +402,7 @@ public class WheelScreenTests : IDisposable
         Assert.All(Merge.Conflicts.SelectMany(c => c.Options), o => Assert.Equal((false, ""), (o.IsChosen, o.Typed)));
         Assert.Same(open, Merge.Current);
         Assert.Null(Seen("Limpar decisões"));
-        Assert.Null(Seen("Desfazer decisão"));
+        Assert.Null(Seen("Limpar decisão"));
         Assert.False(Screen.Button("Gerar pacote").IsEffectivelyEnabled);
         Assert.Contains(Screen.All<SectionTitle>(t => t.IsEffectivelyVisible), t => t.Text == "Nos 8 que faltam");
 
@@ -449,8 +449,8 @@ public class WheelScreenTests : IDisposable
         Screen.Save("roda-960-decidida");
         Assert.Equal(line, count.Bounds.Height);
         Screen.AssertApart(count, Seen("Limpar decisões")!);
-        Screen.AssertApart(Screen.Find<SectionTitle>(t => t.Text == "Qual vale").GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Qual vale"), Seen("Desfazer decisão")!);
-        Assert.True(Screen.AreaOf(left).Contains(Screen.AreaOf(Seen("Desfazer decisão")!)));
+        Screen.AssertApart(Screen.Find<SectionTitle>(t => t.Text == "Qual vale").GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Qual vale"), Seen("Limpar decisão")!);
+        Assert.True(Screen.AreaOf(left).Contains(Screen.AreaOf(Seen("Limpar decisão")!)));
     }
 
     /// <summary>Quem mandou juntar outros mods e não chegou a vê-los comparados continua na revisão de antes, com as decisões dela.</summary>

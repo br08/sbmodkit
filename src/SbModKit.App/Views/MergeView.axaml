@@ -139,10 +139,10 @@
                     <SelectableTextBlock Classes="muted small" Text="{Binding Address}" TextWrapping="Wrap" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinHeight="30" Margin="0,4,0,0">
                       <v:SectionTitle Text="{l:Tr 'Which one wins'}" VerticalAlignment="Center" />
-                      <Button Grid.Column="1" Classes="key" VerticalAlignment="Center" Command="{Binding $parent[v:MergeView].((vm:MergeViewModel)DataContext).UndoDecisionCommand}" IsVisible="{Binding IsAnswered}" AutomationProperties.Name="{l:Tr 'Undo the decision'}">
+                      <Button Grid.Column="1" Classes="key" VerticalAlignment="Center" Command="{Binding $parent[v:MergeView].((vm:MergeViewModel)DataContext).ClearDecisionCommand}" IsVisible="{Binding IsAnswered}" AutomationProperties.Name="{l:Tr 'Clear the decision'}">
                         <StackPanel Orientation="Horizontal" Spacing="7">
                           <Border Classes="key"><TextBlock Text="0" /></Border>
-                          <TextBlock Text="{l:Tr 'Undo the decision'}" VerticalAlignment="Center" />
+                          <TextBlock Text="{l:Tr 'Clear the decision'}" VerticalAlignment="Center" />
                         </StackPanel>
                       </Button>
                     </Grid>

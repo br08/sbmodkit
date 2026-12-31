@@ -69,7 +69,7 @@ Nada disso pede um pacote NuGet novo.
 | **A** e **D** | Roda | Roda anterior e seguinte |
 | Setas, **N** | Roda | Outro conflito, ou o próximo sem decisão |
 | **1** a **9** | Roda | Escolhe uma das opções |
-| **0** | Roda | Desfaz a decisão do conflito aberto |
+| **0** | Roda | Limpa a decisão do conflito aberto |
 
 Elas só valem quando não atrapalham: num campo de texto, a letra é digitada, e só vale o Esc, que sai dele, como um clique fora dele; com uma confirmação aberta, só valem as dela; com algo em andamento, nenhuma vale. Tudo o que uma tecla faz também dá para fazer com o mouse.
 
@@ -208,7 +208,7 @@ O que saiu diferente dos protótipos e do plano, e por quê:
 - **Os quadros de baixo** (células consertadas, mudanças suspeitas, avisos e arquivos que se juntam sozinhos) ficam em duas colunas embaixo da roda, ou numa só, quando falta largura.
 - **A opção escolhida tem o halo menor**, o das caixas de marcar. Com o grande, a borda dela ficaria em 2,78 para 1 em cima da parte mais clara do fundo.
 
-Depois do teste no Windows, em 2026-12-31, o usuário aceitou a etapa e pediu duas coisas, que entraram: **Desfazer seleção**, na escolha dos mods, e, na revisão, desfazer uma decisão ou limpar todas.
+Depois do teste no Windows, em 2026-12-31, o usuário aceitou a etapa e pediu duas coisas, que entraram: **Desfazer seleção**, na escolha dos mods, e, na revisão, limpar uma decisão ou todas.
 
 ## Etapas
 

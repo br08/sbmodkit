@@ -669,12 +669,12 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então os três continuam decididos, com os mesmos valores
 - Teste: `WheelScreenTests.As_decisoes_ficam`
 
-**Cenário: desfazer uma decisão**
+**Cenário: limpar uma decisão**
 
 - Dado todos os conflitos decididos
-- Quando o usuário aperta 0, ou clica em **Desfazer decisão**, num deles
+- Quando o usuário aperta 0, ou clica em **Limpar decisão**, num deles
 - Então só ele volta a ficar sem decisão, com o hexágono de antes e sem o valor que tenha sido digitado, e **Gerar pacote** é bloqueado. Num conflito sem nenhuma opção marcada, o botão não aparece, e a tecla não faz nada
-- Teste: `WheelScreenTests.Desfazer_uma_decisao_so_mexe_nela`
+- Teste: `WheelScreenTests.Limpar_uma_decisao_so_mexe_nela`
 
 **Cenário: limpar as decisões**
 

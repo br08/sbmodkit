@@ -101,7 +101,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
             yield return new("D", "", GoToNextWheelCommand) { IsShownInPlace = true };
             foreach (var key in new[] { "D", "NumPad" })
             {
-                yield return new(key + "0", "", UndoDecisionCommand) { IsShownInPlace = true };
+                yield return new(key + "0", "", ClearDecisionCommand) { IsShownInPlace = true };
                 for (var number = 1; number <= 9; number++) yield return new(key + number, "", ChooseCommand) { Parameter = number, IsShownInPlace = true };
             }
         }
@@ -452,7 +452,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
 
     /// <summary>O conflito aberto volta a ficar sem decisão.</summary>
     [RelayCommand]
-    private void UndoDecision() => ChangeAll(() => Current?.Clear());
+    private void ClearDecision() => ChangeAll(() => Current?.Clear());
 
     /// <summary>Todos os conflitos, de todas as rodas, voltam a ficar sem decisão.</summary>
     [RelayCommand]
