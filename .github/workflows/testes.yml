@@ -20,14 +20,26 @@ env:
 
 jobs:
   testes:
-    name: ${{ matrix.sistema }}
+    name: ${{ matrix.nome }}
     runs-on: ${{ matrix.sistema }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
-      # Uma falha num sistema não esconde o resultado do outro
+      # Uma falha num job não esconde o resultado dos outros
       fail-fast: false
       matrix:
-        sistema: [ubuntu-latest, windows-latest]
+        # O Windows leva o dobro do tempo ou mais, e por isso divide os testes em dois jobs. As telas são testadas uma por vez e
+        # levam a maior parte dele: duas classes delas vão com o resto, para os dois jobs levarem um tempo parecido.
+        # Um filtro é o contrário do outro. Assim, uma classe nova cai sempre em um deles, e só em um.
+        include:
+          - nome: ubuntu-latest
+            sistema: ubuntu-latest
+            parte: ""
+          - nome: windows-latest (telas)
+            sistema: windows-latest
+            parte: "&FullyQualifiedName~Tests.Interface.&FullyQualifiedName!~Interface.ThemeTests&FullyQualifiedName!~Interface.LanguageScreenTests"
+          - nome: windows-latest (resto)
+            sistema: windows-latest
+            parte: "&(FullyQualifiedName!~Tests.Interface.|FullyQualifiedName~Interface.ThemeTests|FullyQualifiedName~Interface.LanguageScreenTests)"
     defaults:
       run:
         shell: bash
@@ -48,4 +60,4 @@ jobs:
         run: dotnet build
 
       - name: Testar
-        run: dotnet test --no-build --filter "Categoria!=Integração"
+        run: dotnet test --no-build --filter "Categoria!=Integração${{ matrix.parte }}"
