@@ -35,6 +35,7 @@ internal static class Contrast
     public static (int Seen, IReadOnlyList<string> Problems) Measure(IReadOnlyList<Visual> roots, Func<Control, bool>? where = null)
     {
         var window = TopLevel.GetTopLevel(roots[0])!;
+        Settle(window);
         var visible = roots.SelectMany(r => r.GetVisualDescendants()).OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
         var measured = visible.Where(c => where?.Invoke(c) ?? true).ToList();
         var inks = measured.SelectMany(c => InksOf(c, window)).ToList();
@@ -280,6 +281,22 @@ internal static class Contrast
 
     private static string NameOf(Control control) => control.GetSelfAndVisualAncestors().OfType<Control>()
         .Select(c => Avalonia.Automation.AutomationProperties.GetName(c) ?? (c as ContentControl)?.Content as string ?? (c is TemplatedControl and not PathIcon ? c.GetType().Name : null)).FirstOrDefault(n => n is not null) ?? "?";
+
+    /// <summary>
+    /// Espera o bloco de cada chave chegar à outra ponta. Ele anda pelo relógio, e entre anotar o lugar dele e desenhar a janela passa
+    /// um tempo, que numa máquina lenta basta para ele sair dali.
+    /// </summary>
+    private static void Settle(TopLevel window)
+    {
+        Draw();
+        var knobs = window.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "PART_MovingKnobs").ToList();
+        for (var i = 0; knobs.Exists(k => Canvas.GetLeft(k) != k.GetBaseValue(Canvas.LeftProperty).GetValueOrDefault()); i++)
+        {
+            if (i == 500) throw new InvalidOperationException("Uma chave não para de andar.");
+            Thread.Sleep(10);
+            Draw();
+        }
+    }
 
     private static void Draw()
     {
