@@ -90,4 +90,34 @@ public class DiagramScreenTests : IDisposable
         Screen.Save("juntar-diagrama-cheio-960");
         Screen.AssertNoBindingErrors();
     }
+
+    /// <summary>Desfazer a seleção desmarca todos, também os que a busca esconderia, e não tira nenhum da lista.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    [Triggers("MergeView", "UndoSelectionCommand")]
+    public async Task Desfazer_a_selecao_desmarca_todos()
+    {
+        _kit.Mods.AddRange([Samples.Mod("Um_P", Samples.Effects, Samples.Skills), Samples.Mod("Dois_P", Samples.Skills), Samples.Mod("Tres_P", Samples.Skills)]);
+        var merge = await OpenAsync();
+        Assert.False(IsUndoSeen());
+
+        Screen.Click(Screen.Find<CheckBox>(b => b.DataContext == merge.Candidates[0]));
+        Assert.True(IsUndoSeen());
+        Screen.Click(Screen.Find<CheckBox>(b => b.DataContext == merge.Candidates[1]));
+        merge.Query = "Um";
+        Screen.Pump();
+        Assert.Equal(3, merge.Candidates.Count);
+        Assert.Equal("2 mods escolhidos", merge.ChosenText);
+        Screen.Save("juntar-desfazer");
+
+        Screen.Click(Screen.Button("Desfazer seleção"));
+        Assert.All(Screen.All<CheckBox>(b => b.DataContext is CandidateViewModel), b => Assert.False(b.IsChecked));
+        Assert.Equal(3, merge.Candidates.Count);
+        Assert.Equal("Escolha pelo menos dois mods", merge.ChosenText);
+        Assert.Null(merge.Diagram);
+        Assert.False(Screen.Button("Comparar").IsEffectivelyEnabled);
+        Assert.False(IsUndoSeen());
+        Screen.AssertNoBindingErrors();
+
+        bool IsUndoSeen() => Screen.All<Button>(b => b.IsEffectivelyVisible).Any(b => b.Content is "Desfazer seleção");
+    }
 }

@@ -77,12 +77,13 @@
 
       <DockPanel Grid.Column="1" Margin="24,16,20,12">
         <Border DockPanel.Dock="Bottom" Classes="footer">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
             <StackPanel VerticalAlignment="Center">
               <TextBlock Classes="title part" Text="{Binding ChosenText}" />
               <TextBlock Classes="muted small wrap" Text="{l:Tr 'Comparing only shows what each one changes. Nothing is written.'}" />
             </StackPanel>
-            <Button Content="{l:Tr 'Compare'}" Grid.Column="1" Classes="accent" VerticalAlignment="Center" Command="{Binding CompareCommand}" />
+            <Button Content="{l:Tr 'Undo the selection'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Command="{Binding UndoSelectionCommand}" IsVisible="{Binding HasChosen}" />
+            <Button Content="{l:Tr 'Compare'}" Grid.Column="2" Classes="accent" VerticalAlignment="Center" Command="{Binding CompareCommand}" />
           </Grid>
         </Border>
         <Panel>
@@ -105,7 +106,11 @@
         <Border DockPanel.Dock="Bottom" Classes="footer">
           <StackPanel Spacing="8">
             <StackPanel Spacing="6" IsVisible="{Binding HasConflicts}">
-              <TextBlock Classes="wrap" Text="{Binding Progress}" FontWeight="SemiBold" />
+              <!-- A altura é a do botão, que só aparece havendo o que limpar. -->
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinHeight="30">
+                <TextBlock Classes="wrap" Text="{Binding Progress}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="{l:Tr 'Clear the decisions'}" Classes="quiet" VerticalAlignment="Center" Command="{Binding ClearDecisionsCommand}" IsVisible="{Binding HasAnswers}" ToolTip.Tip="{l:Tr 'All the conflicts go back to undecided, in every wheel'}" />
+              </Grid>
               <ProgressBar Classes="decided" Maximum="{Binding Conflicts.Count}" Value="{Binding Decided}" AutomationProperties.Name="{Binding Progress}" />
             </StackPanel>
             <StackPanel Spacing="4" IsVisible="{Binding HasClash}">
@@ -132,7 +137,15 @@
                     <v:HaloTextBlock Classes="title" Text="{Binding Title}" HorizontalAlignment="Left" />
                     <TextBlock Classes="wrap" Text="{Binding About}" IsVisible="{Binding About, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <SelectableTextBlock Classes="muted small" Text="{Binding Address}" TextWrapping="Wrap" />
-                    <v:SectionTitle Text="{l:Tr 'Which one wins'}" Margin="0,8,0,2" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinHeight="30" Margin="0,4,0,0">
+                      <v:SectionTitle Text="{l:Tr 'Which one wins'}" VerticalAlignment="Center" />
+                      <Button Grid.Column="1" Classes="key" VerticalAlignment="Center" Command="{Binding $parent[v:MergeView].((vm:MergeViewModel)DataContext).UndoDecisionCommand}" IsVisible="{Binding IsAnswered}" AutomationProperties.Name="{l:Tr 'Undo the decision'}">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                          <Border Classes="key"><TextBlock Text="0" /></Border>
+                          <TextBlock Text="{l:Tr 'Undo the decision'}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Button>
+                    </Grid>
                     <ItemsControl ItemsSource="{Binding Options}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:OptionViewModel">

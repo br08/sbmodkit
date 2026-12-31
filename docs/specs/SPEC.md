@@ -627,6 +627,13 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então ele mostra seis e diz "e mais 3"
 - Teste: `DiagramScreenTests.O_que_nao_cabe_vira_uma_contagem`
 
+**Cenário: desfazer a seleção dos mods**
+
+- Dado dois mods marcados em **Juntar Mods**, um deles fora do que a busca acha
+- Quando o usuário clica em **Desfazer seleção**
+- Então os dois são desmarcados, continuam na lista, o desenho some, e **Comparar** fica bloqueado. Sem nenhum mod marcado, o botão não aparece
+- Teste: `DiagramScreenTests.Desfazer_a_selecao_desmarca_todos`
+
 **Cenário: decidir na roda**
 
 - Dado uma junção com 8 conflitos em 2 tabelas
@@ -661,6 +668,20 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando o usuário troca de roda, de tela e de idioma, e depois refaz a comparação
 - Então os três continuam decididos, com os mesmos valores
 - Teste: `WheelScreenTests.As_decisoes_ficam`
+
+**Cenário: desfazer uma decisão**
+
+- Dado todos os conflitos decididos
+- Quando o usuário aperta 0, ou clica em **Desfazer decisão**, num deles
+- Então só ele volta a ficar sem decisão, com o hexágono de antes e sem o valor que tenha sido digitado, e **Gerar pacote** é bloqueado. Num conflito sem nenhuma opção marcada, o botão não aparece, e a tecla não faz nada
+- Teste: `WheelScreenTests.Desfazer_uma_decisao_so_mexe_nela`
+
+**Cenário: limpar as decisões**
+
+- Dado conflitos decididos em mais de uma roda
+- Quando o usuário clica em **Limpar decisões**
+- Então todos voltam a ficar sem decisão, o conflito aberto continua aberto, e comparar de novo os mesmos mods não traz as decisões de volta
+- Teste: `WheelScreenTests.Limpar_as_decisoes_deixa_todos_por_decidir`
 
 **Cenário: outra junção que não chega a ser comparada**
 

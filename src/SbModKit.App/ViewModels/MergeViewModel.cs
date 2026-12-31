@@ -101,6 +101,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
             yield return new("D", "", GoToNextWheelCommand) { IsShownInPlace = true };
             foreach (var key in new[] { "D", "NumPad" })
             {
+                yield return new(key + "0", "", UndoDecisionCommand) { IsShownInPlace = true };
                 for (var number = 1; number <= 9; number++) yield return new(key + number, "", ChooseCommand) { Parameter = number, IsShownInPlace = true };
             }
         }
@@ -120,8 +121,10 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CompareCommand))]
-    [NotifyPropertyChangedFor(nameof(ChosenText))]
+    [NotifyPropertyChangedFor(nameof(ChosenText), nameof(HasChosen))]
     public partial int Chosen { get; set; }
+
+    public bool HasChosen => Chosen > 0;
 
     public string ChosenText => Chosen switch
     {
@@ -216,6 +219,10 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
     [ObservableProperty]
     public partial int Decided { get; set; }
 
+    /// <summary>Há o que limpar: alguma opção marcada, em qualquer roda.</summary>
+    [ObservableProperty]
+    public partial bool HasAnswers { get; set; }
+
     [ObservableProperty]
     public partial string Progress { get; set; } = "";
 
@@ -289,6 +296,13 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         // Em outro idioma, a revisão é escrita de novo, com as mesmas decisões.
         if (_plan is not null && _language != Language.Current) await CompareAgainAsync(cancellation);
     });
+
+    /// <summary>Desmarca todos os mods. Nenhum sai da lista, nem os que a busca esconderia, como ao desmarcar um por um.</summary>
+    [RelayCommand]
+    private void UndoSelection()
+    {
+        foreach (var candidate in _all) candidate.IsChosen = false;
+    }
 
     private void Count()
     {
@@ -436,6 +450,17 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         if (option.IsTyped) TypingStarted?.Invoke();
     }
 
+    /// <summary>O conflito aberto volta a ficar sem decisão.</summary>
+    [RelayCommand]
+    private void UndoDecision() => ChangeAll(() => Current?.Clear());
+
+    /// <summary>Todos os conflitos, de todas as rodas, voltam a ficar sem decisão.</summary>
+    [RelayCommand]
+    private void ClearDecisions() => ChangeAll(() =>
+    {
+        foreach (var conflict in Conflicts) conflict.Clear();
+    });
+
     private static void Replace<T>(ObservableCollection<T> collection, IEnumerable<T> items)
     {
         var now = items.ToList();
@@ -456,6 +481,7 @@ public sealed partial class MergeViewModel(IShell shell, IModKit kit) : PageView
         if (_isChangingAll) return;
         Remaining = Conflicts.Count(c => !c.IsDecided);
         Decided = Conflicts.Count - Remaining;
+        HasAnswers = Conflicts.Any(c => c.IsAnswered);
         Progress = Conflicts.Count == 0 ? Tr("Everything merges by itself: just give the package a name.") : Plural(Conflicts.Count, "{1} of {0} conflict decided", "{1} of {0} conflicts decided", Decided);
         GenerateCommand.NotifyCanExecuteChanged();
         AcceptSuggestionsCommand.NotifyCanExecuteChanged();

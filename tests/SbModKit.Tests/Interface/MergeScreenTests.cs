@@ -343,6 +343,12 @@ public class MergeScreenTests
         Assert.Equal(2, merge.Conflicts.Count);
         Assert.Equal(Choice.Of(Med), merge.Conflicts[0].Choice);
         Assert.True(Assert.Single(merge.Suspects).IsIgnored);
+
+        // Ignorar não é uma decisão: limpar as decisões o deixa como está, sem comparar de novo.
+        merge.ClearDecisionsCommand.Execute(null);
+        Assert.Equal(2, merge.Remaining);
+        Assert.Equal(2, merge.Conflicts.Count);
+        Assert.True(Assert.Single(merge.Suspects).IsIgnored);
     }
 
     [Fact]

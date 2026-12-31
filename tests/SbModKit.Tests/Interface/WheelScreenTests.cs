@@ -312,6 +312,110 @@ public class WheelScreenTests : IDisposable
         Screen.AssertNoBindingErrors();
     }
 
+    /// <summary>O botão com este texto, também com a tecla dele dentro; nulo se ele não está à vista.</summary>
+    private Button? Seen(string text) => Screen.All<Button>(b => b.IsEffectivelyVisible && b.GetSelfAndVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text)).SingleOrDefault();
+
+    /// <summary>Desfazer deixa o conflito como ele chegou, sem mexer nos outros, também com o que foi digitado.</summary>
+    [AvaloniaTheory(Timeout = 60000)]
+    [InlineData("tecla")]
+    [InlineData("teclado numérico")]
+    [InlineData("mouse")]
+    [Triggers("MergeView", "UndoDecisionCommand")]
+    public async Task Desfazer_uma_decisao_so_mexe_nela(string how)
+    {
+        await OpenAsync();
+        var conflict = Merge.Current!;
+        var spoke = SpokeOf(conflict);
+        var (drawing, size) = (HexOf(spoke).Data, HexOf(spoke).Bounds.Width);
+        Assert.Null(Seen("Desfazer decisão"));
+        var place = Screen.AreaOf(Screen.Find<RadioButton>(r => r.DataContext == conflict.Options[0]));
+        // Sem nada a desfazer, a tecla não faz nada.
+        Undo(byMouse: false);
+        Assert.Equal("0 de 8 conflitos decididos", Merge.Progress);
+
+        Merge.Prefer(Aio);
+        Merge.Prefer(Ese);
+        Screen.Pump();
+        Assert.Equal(0, Merge.Remaining);
+        Assert.True(Screen.Button("Gerar pacote").IsEffectivelyEnabled);
+        Assert.NotSame(drawing, HexOf(spoke).Data);
+        // O botão aparece sem empurrar as opções para baixo.
+        Assert.Equal(place, Screen.AreaOf(Screen.Find<RadioButton>(r => r.DataContext == conflict.Options[0])));
+        Screen.Save("roda-desfazer");
+
+        Undo(byMouse: how == "mouse");
+        Assert.Equal("7 de 8 conflitos decididos", Merge.Progress);
+        Assert.Equal([conflict], Merge.Conflicts.Where(c => !c.IsDecided));
+        Assert.Same(conflict, Merge.Current);
+        Assert.All(Screen.All<RadioButton>(r => r.DataContext is OptionViewModel), r => Assert.False(r.IsChecked));
+        Assert.Equal((drawing, size), (HexOf(spoke).Data, HexOf(spoke).Bounds.Width));
+        Assert.Null(Seen("Desfazer decisão"));
+        Assert.False(Screen.Button("Gerar pacote").IsEffectivelyEnabled);
+        Assert.Contains(Merge.Shortcuts, k => k.Key == "N");
+
+        // O valor digitado sai do campo; escolher essa opção de novo não o traz de volta.
+        Press(PhysicalKey.Digit4);
+        Screen.Window.KeyTextInput("-10");
+        Press(PhysicalKey.Digit0);
+        Assert.Equal(Choice.Typed("-10"), conflict.Choice);
+        Press(PhysicalKey.Escape);
+        Undo(byMouse: how == "mouse");
+        Press(PhysicalKey.Digit4);
+        Assert.Equal("", Screen.Find<TextBox>(b => b.DataContext == conflict.Options[3]).Text ?? "");
+        Assert.False(conflict.IsDecided);
+        Press(PhysicalKey.Escape);
+        // Uma opção marcada sem valor ainda não decide nada, e também se desfaz.
+        Undo(byMouse: true);
+        Assert.DoesNotContain(conflict.Options, o => o.IsChosen);
+
+        Press(PhysicalKey.Digit2);
+        Assert.Equal(0, Merge.Remaining);
+        Assert.Same(conflict.Options[1], conflict.Options.Single(o => o.IsChosen));
+        Screen.AssertNoBindingErrors();
+
+        void Undo(bool byMouse)
+        {
+            if (byMouse) Screen.Click(Seen("Desfazer decisão")!);
+            else Press(how == "teclado numérico" ? PhysicalKey.NumPad0 : PhysicalKey.Digit0);
+        }
+    }
+
+    [AvaloniaFact(Timeout = 60000)]
+    [Triggers("MergeView", "ClearDecisionsCommand")]
+    public async Task Limpar_as_decisoes_deixa_todos_por_decidir()
+    {
+        await OpenAsync();
+        Assert.Null(Seen("Limpar decisões"));
+        // Uma só, em outra roda, já basta para o botão aparecer.
+        Merge.Wheels[1].Conflicts[0].Options[0].IsChosen = true;
+        Screen.Pump();
+        Assert.NotNull(Seen("Limpar decisões"));
+        Merge.Conflicts[2].Options[3].Typed = "-7";
+        Merge.Prefer(Aio);
+        Screen.Click(SpokeOf(Merge.Wheels[0].Conflicts[2]));
+        var open = Merge.Current;
+        Assert.Equal("8 de 8 conflitos decididos", Merge.Progress);
+        Screen.Save("roda-limpar");
+
+        Screen.Click(Seen("Limpar decisões")!);
+        Assert.Equal("0 de 8 conflitos decididos", Merge.Progress);
+        Assert.All(Merge.Conflicts.SelectMany(c => c.Options), o => Assert.Equal((false, ""), (o.IsChosen, o.Typed)));
+        Assert.Same(open, Merge.Current);
+        Assert.Null(Seen("Limpar decisões"));
+        Assert.Null(Seen("Desfazer decisão"));
+        Assert.False(Screen.Button("Gerar pacote").IsEffectivelyEnabled);
+        Assert.Contains(Screen.All<SectionTitle>(t => t.IsEffectivelyVisible), t => t.Text == "Nos 8 que faltam");
+
+        // Comparar de novo os mesmos mods não as traz de volta.
+        Press(PhysicalKey.Escape);
+        Screen.Click(Screen.Button("Comparar"));
+        await Screen.WaitAsync();
+        Assert.Equal("0 de 8 conflitos decididos", Merge.Progress);
+        Press(PhysicalKey.Digit1);
+        Assert.Equal("1 de 8 conflitos decididos", Merge.Progress);
+        Screen.AssertNoBindingErrors();
+    }
+
     /// <summary>Numa janela pequena, a próxima roda some da borda, e a que está à vista continua inteira, com os botões ao lado.</summary>
     [AvaloniaFact(Timeout = 60000)]
     public async Task Numa_janela_pequena_a_roda_encolhe_e_a_proxima_some()
@@ -336,6 +440,17 @@ public class WheelScreenTests : IDisposable
         Assert.True(new Rect(Screen.Window.ClientSize).Contains(area) && Screen.AreaOf(scroll).Contains(area), $"A roda está em {area}, e o lugar dela, em {Screen.AreaOf(scroll)}.");
         Assert.True(scroll.Extent.Height <= scroll.Viewport.Height, $"Com a legenda, a roda de {face.Bounds.Width} pede {scroll.Extent.Height}, e há {scroll.Viewport.Height}.");
         Assert.All(Screen.All<ListBoxItem>(s => s.DataContext is ConflictViewModel), s => Assert.True(area.Contains(Screen.AreaOf(s))));
+
+        // Os botões de voltar atrás cabem ao lado dos textos, sem os quebrar.
+        var (left, count) = (Screen.Find<ScrollViewer>(s => s.Name == "AnswersScroll"), Screen.Find<TextBlock>(t => t.Text == Merge.Progress));
+        var line = count.Bounds.Height;
+        Merge.Prefer(Aio);
+        Screen.Pump();
+        Screen.Save("roda-960-decidida");
+        Assert.Equal(line, count.Bounds.Height);
+        Screen.AssertApart(count, Seen("Limpar decisões")!);
+        Screen.AssertApart(Screen.Find<SectionTitle>(t => t.Text == "Qual vale").GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Qual vale"), Seen("Desfazer decisão")!);
+        Assert.True(Screen.AreaOf(left).Contains(Screen.AreaOf(Seen("Desfazer decisão")!)));
     }
 
     /// <summary>Quem mandou juntar outros mods e não chegou a vê-los comparados continua na revisão de antes, com as decisões dela.</summary>

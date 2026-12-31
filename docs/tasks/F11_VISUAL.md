@@ -69,6 +69,7 @@ Nada disso pede um pacote NuGet novo.
 | **A** e **D** | Roda | Roda anterior e seguinte |
 | Setas, **N** | Roda | Outro conflito, ou o próximo sem decisão |
 | **1** a **9** | Roda | Escolhe uma das opções |
+| **0** | Roda | Desfaz a decisão do conflito aberto |
 
 Elas só valem quando não atrapalham: num campo de texto, a letra é digitada, e só vale o Esc, que sai dele, como um clique fora dele; com uma confirmação aberta, só valem as dela; com algo em andamento, nenhuma vale. Tudo o que uma tecla faz também dá para fazer com o mouse.
 
@@ -201,11 +202,13 @@ O que saiu diferente dos protótipos e do plano, e por quê:
 
 - **Todos os conflitos ficam num círculo só**, na mesma distância do centro, a partir do alto. No protótipo, os da mesma família formavam galhos em distâncias diferentes, o que não caberia com 12 numa roda de 340 px. Uma linha liga os vizinhos do mesmo golpe, e o nome deles aparece uma vez só.
 - **O desenho dentro do hexágono diz se o conflito foi decidido**, com um visto ou com dois caminhos. No protótipo, ele mudava com o tipo do golpe, e só a cor separava o decidido do que falta.
-- **As teclas A, D e 1 a 9 aparecem ao lado do que fazem**, e não no rodapé, que fica com **N** e **Esc**.
+- **As teclas A, D e 0 a 9 aparecem ao lado do que fazem**, e não no rodapé, que fica com **N** e **Esc**.
 - **A roda não tem os raios** do protótipo: com os pontos e as linhas entre os golpes, eles só enchiam o desenho.
 - **O nome dos mods em cima da revisão ocupa uma linha.** O que não cabe aparece com o mouse em cima, e cada opção também diz o mod dela. Numa janela de 600 px de altura, cada linha a mais ali tira uma opção da vista.
 - **Os quadros de baixo** (células consertadas, mudanças suspeitas, avisos e arquivos que se juntam sozinhos) ficam em duas colunas embaixo da roda, ou numa só, quando falta largura.
 - **A opção escolhida tem o halo menor**, o das caixas de marcar. Com o grande, a borda dela ficaria em 2,78 para 1 em cima da parte mais clara do fundo.
+
+Depois do teste no Windows, em 2026-12-31, o usuário aceitou a etapa e pediu duas coisas, que entraram: **Desfazer seleção**, na escolha dos mods, e, na revisão, desfazer uma decisão ou limpar todas.
 
 ## Etapas
 

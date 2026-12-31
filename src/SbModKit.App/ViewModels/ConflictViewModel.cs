@@ -97,6 +97,19 @@ public sealed partial class ConflictViewModel : ObservableObject
 
     public bool IsDecided => Choice is not null;
 
+    /// <summary>Uma opção está marcada, mesmo a de digitar o valor, ainda sem ele.</summary>
+    public bool IsAnswered => Options.Any(o => o.IsChosen);
+
+    /// <summary>Volta a ficar sem decisão, e sem o valor digitado.</summary>
+    public void Clear()
+    {
+        foreach (var option in Options)
+        {
+            option.IsChosen = false;
+            option.Typed = "";
+        }
+    }
+
     /// <summary>Escolhe a versão de um mod, se ele participa deste conflito.</summary>
     /// <param name="mod">ID do mod.</param>
     public void Choose(string mod) => Choose(Choice.Of(mod));
@@ -122,6 +135,7 @@ public sealed partial class ConflictViewModel : ObservableObject
             foreach (var other in Options.Where(o => o != option)) other.IsChosen = false;
         }
         OnPropertyChanged(nameof(IsDecided));
+        OnPropertyChanged(nameof(IsAnswered));
         OnPropertyChanged(nameof(Spoken));
         _changed();
     }
