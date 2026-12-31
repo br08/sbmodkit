@@ -1,18 +1,18 @@
 # Os testes que não precisam do jogo, no Linux e no Windows. Os de integração só rodam onde o jogo está instalado.
 name: Testes
 
+# Os minutos do GitHub Actions têm cota mensal: nada aqui roda sozinho. Quem chama é quem vai juntar o PR, logo antes do merge:
+# gh workflow run testes.yml --ref <branch>
 on:
-  push:
-    paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Um push novo na mesma branch cancela o que ainda estava rodando
+# Uma segunda chamada na mesma branch espera a primeira acabar, em vez de cancelá-la
 concurrency:
   group: testes-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   DOTNET_NOLOGO: "true"

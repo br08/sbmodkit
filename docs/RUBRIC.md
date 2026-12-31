@@ -72,12 +72,25 @@ Uma vez, antes do merge na `main`. A suíte completa troca os mods ligados do us
 | 3.1 | A suíte completa passa, sem nenhum teste pulado, e os mods do usuário voltaram ao que eram | skill `suite` |
 | 3.2 | O que só aparece no jogo tem um roteiro em [TESTES_NO_JOGO.md](TESTES_NO_JOGO.md) | skill `roteiro-de-teste` |
 | 3.3 | O usuário fez o teste, e o resultado está anotado | o próprio roteiro |
-| 3.4 | Os testes do GitHub passaram na branch, no Linux e no Windows, e nenhum código mudou depois | `gh run list --branch <branch> --limit 1`, depois de abrir o PR |
+| 3.4 | Os testes do GitHub passaram na branch, no Linux e no Windows, e nenhum código mudou depois | [os comandos abaixo](#testes-do-github), por último, com os outros itens prontos |
 | 3.5 | O revisor viu todo o código que vai para a `main` | [o comando abaixo](#nenhum-código-sem-revisão) não lista nada |
 
 Um "não" só no 3.3 não impede o merge ([decisão 4](DECISOES.md)). O teste que falta entra nas [pendências](tasks/PLANO.md#pendências).
 
-O 3.4 não se aplica a uma mudança só de documentação, que não roda os testes lá, nem à branch da skill `release`, que só muda o número da versão e cujos testes rodam na `main` antes da tag.
+O 3.4 não se aplica a uma mudança só de `docs/` e de `.md`. Na branch da skill `release`, ele vem depois do OK, que lá é um só para o PR, o merge e a publicação.
+
+### Testes do GitHub
+
+Uma rodada gasta uns 50 minutos da cota mensal, e por isso nada os dispara sozinho. Com o PR aberto e o resto da camada 3 pronto, chame-os uma vez:
+
+```bash
+gh workflow run testes.yml --ref <branch>
+gh run list --commit "$(git rev-parse origin/<branch>)" --event workflow_dispatch --limit 1
+```
+
+A rodada leva alguns segundos para aparecer na lista e de 8 a 14 minutos para acabar: espere em segundo plano. O resultado vale para aquele commit. Se depois dele mudar código, por uma correção ou pela `main` trazida para a branch, chame-os de novo.
+
+Se nenhum job começou, e o `gh run view <número>` fala em *spending limit*, a cota acabou. Isso não conta como "passou": conte ao usuário, e ele decide entre esperar a cota voltar e juntar sem esses testes.
 
 ### Nenhum código sem revisão
 
