@@ -422,6 +422,7 @@ public sealed class NavigationScreenTests : AllScreens
         HeaderOf(groups[1]).BringIntoView();
         Screen.Pump();
         ClickAt(AreaOf(HeaderOf(groups[1])).Center);
+        await Screen.ReleaseAsync(HeaderOf(groups[1]));
         Assert.Equal([groups[0], groups[1]], Shown().OrderBy(v => AreaOf(v).Y).Select(v => v.DataContext));
         // Cada um fica logo abaixo da linha dele, e o primeiro, acima da linha do seguinte.
         Assert.All(Shown(), v => Assert.InRange(AreaOf(v).Y - AreaOf(HeaderOf((GroupViewModel)v.DataContext!)).Bottom, 0, 30));

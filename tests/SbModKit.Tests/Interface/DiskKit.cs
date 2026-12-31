@@ -52,7 +52,10 @@ internal sealed class DiskKit : FakeKit, IDisposable
     public override Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation) =>
         Mods.Count > 0 ? base.ScanAsync(refresh, cancellation) : Task.FromResult(new Inventory(Game, Samples.Build, Scan(), []));
 
-    private List<ModPackage> Scan() => [.. new GivenNames(Given).ApplyTo(DiskMods.Scan(Game).Select(m => m with
+    /// <summary>Os mods da última leitura do disco.</summary>
+    private List<ModPackage> _scanned = [];
+
+    private List<ModPackage> Scan() => _scanned = [.. new GivenNames(Given).ApplyTo(DiskMods.Scan(Game).Select(m => m with
     {
         Assets = AssetsOf(m.Fingerprint),
         Archive = Pages.TryGetValue(m.Name, out var page) ? new SourceArchive("baixado.zip", null, null) { PageName = page } : null,
@@ -61,7 +64,8 @@ internal sealed class DiskKit : FakeKit, IDisposable
     /// <summary>O nome da página do Nexus de cada mod, pelo nome do arquivo.</summary>
     public Dictionary<string, string> Pages { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public override ModNames Names => new(Scan().OrderByDescending(m => m.Enabled), new GivenNames(Given));
+    /// <summary>Os da última leitura, como no workspace. As telas os pedem uma vez por mod, e reler o disco a cada uma levava minutos no Windows.</summary>
+    public override ModNames Names => new(new GivenNames(Given).ApplyTo(_scanned).OrderByDescending(m => m.Enabled), new GivenNames(Given));
 
     private void SetName(string file, string? name)
     {
