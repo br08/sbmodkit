@@ -15,25 +15,6 @@ Leia antes de escolher uma abordagem. O que está aqui já foi tentado, ou presu
 - Não repetir: apagar o que está na tela antes de ter o que pôr no lugar
 - Próxima ideia: trocar tudo de uma vez, quando o plano novo chega, e quebrar de propósito o que cada teste novo confere
 
-### Ligar e desligar na hora, tentativa 1: FALHOU
-
-- Mudança: a chave de um mod sem aviso nem conflito dispensa a confirmação (`ToggleModAsync` e `ToggleAdvisor`)
-- Resultado: o `revisor` reprovou os itens 2.1, 2.5 e 2.12
-- Causa:
-  - O conflito só era visto ao desligar. Ao ligar, valiam os avisos, que contam como desligado um mod de `~mods_disabled` que o jogo ainda carrega
-  - Um mod que não pôde ser lido não tem lista de arquivos, e "não sei" passou por "não há conflito"
-  - A leitura do topo que uma operação interrompia recomeçava, e outra começava por cima dela, sem ninguém para interromper a primeira
-- Não repetir: tratar a falta de aviso como prova de que nada mais muda
-- Próxima ideia: o conflito vale para quem entra e para quem sai, o ilegível avisa, e uma leitura só começa depois de parar a anterior
-
-### Ligar e desligar na hora, tentativa 2: FALHOU
-
-- Mudança: o conflito visto também ao ligar, com os mods de `~mods_disabled` que o jogo ainda carrega (`ToggleAdvisor.HasConflict`)
-- Resultado: o `revisor` reprovou o item 2.12
-- Causa: `Inventory.OverlapsOf` junta os mods de mesmo ID, e o ID não diz em qual das duas pastas o mod está. Duas versões no mesmo lugar das duas contavam como um mod só
-- Não repetir: usar o ID para distinguir um mod de `~mods` de um de `~mods_disabled`
-- Próxima ideia: comparar os arquivos de quem muda direto com os de quem fica
-
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
 ```markdown
@@ -97,6 +78,9 @@ Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas 
 - **Contar que o Windows abre o menu da barra de título só por ela dizer que é uma.** O Avalonia prende o mouse à janela ao apertar o botão direito, e o soltar, que abriria o menu, deixa de contar na barra. Com dois cliques, abria. *Hoje:* a barra solta o mouse ao apertar. (`NavigationScreenTests.O_botao_direito_na_barra_de_titulo_nao_prende_o_mouse`)
 - **Pôr o nome aberto numa coluna do tamanho dele, com o lápis ao lado.** Uma coluna `Auto` mede o texto sem limite, e um nome comprido passava por cima da chave **Ligado** em vez de ir para a linha de baixo. O teste dos textos cortados não viu, porque nada saía cortado: só ficava em cima de outra coisa. Apareceu ao olhar as imagens. *Hoje:* o nome fica com o que sobra ao lado do lápis, e um teste confere que ele não encosta em nada. (`ToggleScreenTests` e `PackagesScreenTests`)
 - **Contar que outro item da lista abre do começo.** O Avalonia aproveita a mesma rolagem para o item seguinte, e ele abria já rolado até onde o anterior estava, no grupo ao lado da lista de **Mods**, em **Downloads**, em **Arquivos em Comum** e em **Pacotes**. O primeiro caso foi o revisor que apontou; os outros apareceram ao procurar o mesmo defeito nas telas vizinhas. *Hoje:* a rolagem volta ao começo quando o item é outro. (`NavigationScreenTests.Outro_item_da_lista_abre_no_comeco`)
+- **Tratar a falta de aviso como prova de que nada mais muda.** Sem a confirmação ao ligar e desligar, um mod que não pôde ser lido e um de `~mods_disabled` que o jogo ainda carrega passavam por "sem conflito". *Hoje:* o ilegível avisa, e o conflito é procurado entre todos os que o jogo carrega. (`ToggleAdvisorTests`, decisão 191)
+- **Distinguir pelo ID um mod de `~mods` de um de `~mods_disabled`.** O ID não diz em qual das duas pastas ele está, e `Inventory.OverlapsOf` junta os de mesmo ID: duas versões no mesmo lugar das duas contavam como uma. *Hoje:* o conflito compara os arquivos direto. (`ToggleAdvisorTests.Duas_versoes_no_mesmo_lugar_das_duas_pastas_tem_conflito`)
+- **Recomeçar uma leitura interrompida sem parar a que já havia.** A primeira seguia sozinha e fazia a mudança seguinte esperar. *Hoje:* só há uma leitura do topo por vez. (`ToggleScreenTests.O_topo_e_lido_depois_da_mudanca_sem_segurar_a_tela`)
 
 ## Testes
 
