@@ -1,7 +1,7 @@
 # Os testes que não precisam do jogo, no Linux e no Windows. Os de integração só rodam onde o jogo está instalado.
 name: Testes
 
-# Os minutos do GitHub Actions têm cota mensal: nada aqui roda sozinho. Quem chama é quem vai juntar o PR, logo antes do merge:
+# Os minutos do GitHub Actions têm cota mensal: nada aqui roda sozinho. Quem chama é quem vai juntar o PR, depois do OK do usuário para o merge:
 # gh workflow run testes.yml --ref <branch>
 on:
   workflow_dispatch:
