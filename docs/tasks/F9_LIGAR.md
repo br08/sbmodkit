@@ -12,7 +12,7 @@ Na janela, tela **Mods**:
 2. A confirmação diz o que muda em outros mods e mostra cada arquivo. Se o jogo estiver aberto quando você confirmar, a janela avisa e nada muda. Se você desistir, a chave volta para onde estava.
 3. Para voltar atrás, mude a chave de novo, ou **Desfazer…** em **Última mudança**, na tela **Perfis**.
 
-Na tela **Arquivos em Comum**, quando a frase do cartão diz para desligar um mod, há um botão que faz isso.
+Na tela **Arquivos em Comum**, quando a frase sobre um conjunto diz qual mod desligar, há um botão que faz isso, menos para um que o programa não desliga, como os de `LogicMods`.
 
 Na linha de comando:
 

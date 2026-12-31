@@ -138,9 +138,13 @@ public sealed partial class Installer
     /// Os caminhos de um registro de instalação como estão agora. As trocas feitas depois dela, inclusive as que mudaram o
     /// nome de uma pasta, levaram os arquivos para outro lugar, e é de lá que eles saem ou voltam ao desfazê-la.
     /// </summary>
-    private InstallRecord Located(InstallRecord record)
+    private InstallRecord Located(InstallRecord record) => Located(record, Switches());
+
+    /// <inheritdoc cref="Located(InstallRecord)"/>
+    /// <param name="switches">As trocas de <see cref="Switches"/>, já lidas.</param>
+    private InstallRecord Located(InstallRecord record, IReadOnlyList<(string Path, SwitchRecord Record)> switches)
     {
-        var later = Switches().Where(s => s.Record is { UndoneAt: null, FinishedAt: not null } && s.Record.StartedAt > record.StartedAt).Reverse()
+        var later = switches.Where(s => s.Record is { UndoneAt: null, FinishedAt: not null } && s.Record.StartedAt > record.StartedAt).Reverse()
             .SelectMany(s => s.Record.Steps).ToList();
         if (later.Count == 0) return record;
         // Para onde foi cada pasta com arquivos copiados: a versão anterior de um pacote estava nas mesmas.

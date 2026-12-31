@@ -21,6 +21,8 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
 
     public string OutputFolder => workspace.OutputDirectory;
 
+    public KnowledgeBase Knowledge => workspace.Knowledge;
+
     public Task ChangeOutputFolderAsync(string folder, CancellationToken cancellation) => RunAsync(
         () =>
         {
@@ -116,6 +118,8 @@ public sealed class WorkspaceModKit(SbWorkspace workspace) : IModKit, IDisposabl
         RunAsync(() => workspace.PlanDownloadAsync(archive, mods, alsoDisable, method, cancellation), cancellation);
 
     public Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Installer.Records()), cancellation);
+
+    public Task<IReadOnlyList<UndoOutlook>> ForeseeUndoAsync(IReadOnlyList<InstallRecord> records, CancellationToken cancellation) => RunAsync(() => Task.FromResult(workspace.Installer.ForeseeUndo(records)), cancellation);
 
     public Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation) =>
         RunAsync(() => Task.FromResult(workspace.Installer.PlanRollback(record, deletePackage, backupFolder)), cancellation);

@@ -52,7 +52,10 @@ internal sealed class DiskKit : FakeKit, IDisposable
     public override Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation) =>
         Mods.Count > 0 ? base.ScanAsync(refresh, cancellation) : Task.FromResult(new Inventory(Game, Samples.Build, Scan(), []));
 
-    private List<ModPackage> Scan() => [.. new GivenNames(Given).ApplyTo(DiskMods.Scan(Game).Select(m => m with
+    /// <summary>Os mods da última leitura do disco.</summary>
+    private List<ModPackage> _scanned = [];
+
+    private List<ModPackage> Scan() => _scanned = [.. new GivenNames(Given).ApplyTo(DiskMods.Scan(Game).Select(m => m with
     {
         Assets = AssetsOf(m.Fingerprint),
         Archive = Pages.TryGetValue(m.Name, out var page) ? new SourceArchive("baixado.zip", null, null) { PageName = page } : null,
@@ -61,7 +64,8 @@ internal sealed class DiskKit : FakeKit, IDisposable
     /// <summary>O nome da página do Nexus de cada mod, pelo nome do arquivo.</summary>
     public Dictionary<string, string> Pages { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public override ModNames Names => new(Scan().OrderByDescending(m => m.Enabled), new GivenNames(Given));
+    /// <summary>Os da última leitura, como no workspace. As telas os pedem uma vez por mod, e reler o disco a cada uma levava minutos no Windows.</summary>
+    public override ModNames Names => new(new GivenNames(Given).ApplyTo(_scanned).OrderByDescending(m => m.Enabled), new GivenNames(Given));
 
     private void SetName(string file, string? name)
     {
@@ -174,7 +178,9 @@ internal sealed class DiskKit : FakeKit, IDisposable
         return Task.CompletedTask;
     }
 
-    public override Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) => Task.FromResult(_installer.Records());
+    public override Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<(string Path, InstallRecord Record)>>([.. _installer.Records(), .. Installations]);
+
+    public override Task<IReadOnlyList<UndoOutlook>> ForeseeUndoAsync(IReadOnlyList<InstallRecord> records, CancellationToken cancellation) => Task.FromResult(_installer.ForeseeUndo(records));
 
     public override Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation) =>
         Task.FromResult(_installer.PlanRollback(record, deletePackage, backupFolder));
@@ -182,7 +188,17 @@ internal sealed class DiskKit : FakeKit, IDisposable
     public override Task<RollbackResult> RollbackAsync(string record, InstallPlan confirmed) =>
         Task.FromResult(_installer.Rollback(record, confirmed.Code, confirmed.PackageFiles.Count > 0, confirmed.BackupFolder));
 
-    public override Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation) => _profiles.ViewAsync(refresh, cancellation);
+    /// <summary>O que foi interrompido no meio, sem que nada disso esteja no disco; nulo se nada.</summary>
+    public string? Interruption { get; set; }
+
+    public override async Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation)
+    {
+        CountReread(refresh);
+        ProfileReads++;
+        var view = await _profiles.ViewAsync(refresh, cancellation);
+        // Como o workspace: nada se compara com os perfis antes de desfazer o que parou.
+        return Interruption is null ? view : view with { Interruption = Interruption, Profiles = [.. view.Profiles.Select(p => new ProfileState(p.Profile, Plan: null))] };
+    }
 
     public override string? FindProfileName(string name) => _profiles.FindName(name);
 

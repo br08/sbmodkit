@@ -5,46 +5,117 @@
              xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.SharedView"
              x:DataType="vm:SharedViewModel">
-  <DockPanel Margin="20,20,20,12">
-    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,14">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Classes="title" Text="{Binding Title}" />
-        <Button Grid.Column="1" Classes="icon" Command="{Binding ReloadCommand}" ToolTip.Tip="{l:Tr 'Read the mods folder again'}" AutomationProperties.Name="{l:Tr 'Read the mods folder again'}"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
-      </Grid>
-      <TextBlock Classes="muted wrap" Text="{Binding Summary}" />
-    </StackPanel>
-    <ScrollViewer>
-      <ItemsControl ItemsSource="{Binding Groups}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:SharedGroup">
-            <Border Classes="card" Margin="0,0,0,10">
-              <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="subtitle" Text="{Binding Title}" VerticalAlignment="Center" />
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
-                    <Button Command="{Binding TurnOffCommand}" IsVisible="{Binding CanTurnOff}"><TextBlock Text="{Binding TurnOffText}" /></Button>
-                    <Button Content="{l:Tr 'Merge these mods'}" Classes="accent" Command="{Binding MergeCommand}" IsVisible="{Binding CanMerge}" />
-                  </StackPanel>
-                </Grid>
-                <TextBlock Classes="wrap" Text="{Binding Verdict}" />
-                <TextBlock Classes="muted small wrap" Text="{Binding Doubt}" IsVisible="{Binding Doubt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <TextBlock Classes="muted small wrap" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                <ItemsControl ItemsSource="{Binding Files}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:SharedFile">
-                      <Grid ColumnDefinitions="260,*" Margin="0,2">
-                        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="1" Classes="muted wrap" Text="{Binding Summary}" />
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Classes="muted small" Text="{Binding More}" IsVisible="{Binding More, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-              </StackPanel>
-            </Border>
+  <UserControl.Styles>
+    <!-- Um título no meio da lista: não é um cartão, e não se escolhe. -->
+    <Style Selector="ListBox.mods > ListBoxItem.heading">
+      <Setter Property="IsEnabled" Value="False" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="1,4,1,1" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+
+    <!-- Numa janela larga, o desenho fica no meio e o que ele quer dizer, à direita. Numa estreita, o texto vem primeiro, com o desenho embaixo. -->
+    <Style Selector="StackPanel#Words">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="v|DiagramView#Drawing">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+      <Setter Property="Margin" Value="0,24,0,12" />
+    </Style>
+    <ContainerQuery Name="shared" Query="min-width:760">
+      <Style Selector="StackPanel#Words">
+        <Setter Property="Grid.Column" Value="1" />
+        <Setter Property="Grid.ColumnSpan" Value="1" />
+        <Setter Property="Width" Value="330" />
+        <Setter Property="Margin" Value="24,0,0,0" />
+      </Style>
+      <Style Selector="v|DiagramView#Drawing">
+        <Setter Property="Grid.Row" Value="0" />
+        <Setter Property="Grid.RowSpan" Value="2" />
+        <Setter Property="Grid.ColumnSpan" Value="1" />
+        <Setter Property="Margin" Value="0" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+  <Grid ColumnDefinitions="Auto,*">
+    <DockPanel Width="336" Margin="20,16,0,12">
+      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+        <v:SectionTitle Text="{l:Tr 'Mods that share files'}" Note="{Binding CountText}" />
+        <TextBlock Classes="muted small wrap" Text="{Binding Summary}" />
+      </StackPanel>
+      <ListBox Name="List" Classes="mods" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
+        <ListBox.DataTemplates>
+          <DataTemplate DataType="vm:SharedHeading">
+            <TextBlock Classes="muted" Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text}" />
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
-  </DockPanel>
+          <DataTemplate DataType="vm:SharedGroup">
+            <Grid ColumnDefinitions="*,Auto" ToolTip.Tip="{Binding Title}">
+              <StackPanel Spacing="1">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="muted small" Text="{Binding Others}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <TextBlock Grid.Column="1" Classes="number warn" FontSize="22" Text="{Binding Count}" VerticalAlignment="Center" Margin="12,0,2,0" ToolTip.Tip="{Binding CountText}" AutomationProperties.Name="{Binding CountText}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.DataTemplates>
+      </ListBox>
+    </DockPanel>
+
+    <Panel Grid.Column="1" Margin="24,16,20,12" Container.Name="shared" Container.Sizing="Width">
+      <ScrollViewer Name="Scroll" v:Scrolling.Item="{Binding Selected?.Key}">
+        <ContentControl Content="{Binding Selected}">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="vm:SharedGroup">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,*">
+                <v:DiagramView Name="Drawing" DataContext="{Binding Diagram}" />
+                <StackPanel Name="Words" Spacing="12">
+                  <TextBlock Classes="title part" Text="{Binding Headline}" />
+                  <TextBlock Classes="wrap" Text="{Binding Verdict}" />
+                  <TextBlock Classes="muted small wrap" Text="{Binding Doubt}" IsVisible="{Binding Doubt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock Classes="muted small wrap" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <Button Content="{l:Tr 'Merge these mods'}" Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding MergeCommand}" IsVisible="{Binding CanMerge}" />
+
+                  <StackPanel Spacing="8" IsVisible="{Binding CanTurnOff}">
+                    <v:SectionTitle Text="{l:Tr 'If you turn this mod off'}" IsVisible="{Binding Next, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <ContentControl Content="{Binding Next}" IsVisible="{Binding Next, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:DiagramNode">
+                          <Border Classes="card" ToolTip.Tip="{Binding Tip}">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                              <v:HexIcon Data="{Binding Icon, Converter={x:Static v:HexIcon.ByName}}" />
+                              <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="muted small wrap" Text="{Binding Note}" />
+                              </StackPanel>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ContentControl.ContentTemplate>
+                    </ContentControl>
+                    <Button Classes="accent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding TurnOffCommand}"><TextBlock Text="{Binding TurnOffText}" TextTrimming="CharacterEllipsis" /></Button>
+                    <TextBlock Classes="muted small wrap" Text="{l:Tr 'Nothing is deleted: you can turn it back on in Mods.'}" />
+                  </StackPanel>
+
+                  <v:SectionTitle Text="{l:Tr 'The files'}" Margin="0,4,0,-4" />
+                  <ItemsControl ItemsSource="{Binding Files}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SharedFile">
+                        <StackPanel Margin="0,0,0,6">
+                          <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                          <TextBlock Classes="muted small wrap" Text="{Binding Summary}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="muted small" Text="{Binding More}" IsVisible="{Binding More, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+      </ScrollViewer>
+    </Panel>
+  </Grid>
 </UserControl>

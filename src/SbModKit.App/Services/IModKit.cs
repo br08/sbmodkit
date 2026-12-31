@@ -19,6 +19,9 @@ public interface IModKit
 
     string OutputFolder { get; }
 
+    /// <summary>O que se sabe das tabelas do jogo, de onde sai o nome de cada conflito.</summary>
+    KnowledgeBase Knowledge { get; }
+
     /// <summary>Passa a gravar os pacotes em outra pasta, fora da pasta do jogo.</summary>
     Task ChangeOutputFolderAsync(string folder, CancellationToken cancellation);
 
@@ -113,6 +116,9 @@ public interface IModKit
     Task<DownloadPreview> PlanDownloadAsync(string archive, IReadOnlyCollection<string> mods, IReadOnlyList<ModPackage> alsoDisable, DisableMethod method, CancellationToken cancellation);
 
     Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation);
+
+    /// <summary>O que desfazer cada uma destas instalações faria com cada mod, na mesma ordem. Só lê.</summary>
+    Task<IReadOnlyList<UndoOutlook>> ForeseeUndoAsync(IReadOnlyList<InstallRecord> records, CancellationToken cancellation);
 
     /// <param name="deletePackage">Tira o pacote também da pasta de saída.</param>
     /// <param name="backupFolder">Guarda nesta pasta uma cópia da versão instalada antes de apagá-la; nula para não guardar.</param>

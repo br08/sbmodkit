@@ -63,6 +63,11 @@ internal static class Conhecimento
           match: ["SkillTable:Duracao"]
         """;
 
+    private const string Moves = """
+        - title: Bloqueio Perfeito
+          match: ["SkillTable:Bloqueio*"]
+        """;
+
     private const string Tags = """
         Traje: ["*Traje*"]
         Combate: ["*Dano*"]
@@ -71,7 +76,7 @@ internal static class Conhecimento
     private static readonly Lazy<KnowledgeBase> Loaded = new(() =>
     {
         using var directory = new TempDirectory(Path.GetTempPath(), "sbmodkit-conhecimento");
-        foreach (var (name, text) in new[] { ("arrays", Arrays), ("tables", Tables), ("references", References), ("assets", Assets), ("groups", Groups), ("tags", Tags) })
+        foreach (var (name, text) in new[] { ("arrays", Arrays), ("tables", Tables), ("references", References), ("assets", Assets), ("groups", Groups), ("moves", Moves), ("tags", Tags) })
         {
             File.WriteAllText(directory.Combine(name + ".yaml"), text);
         }

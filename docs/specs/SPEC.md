@@ -299,6 +299,477 @@ Detalhes em [F10_IDIOMAS.md](../tasks/F10_IDIOMAS.md). O programa fala inglês e
 
 ## Feature nova
 
-Nenhuma especificada. Uma ideia começa em `scratch/`. Quando o usuário decide construí-la, ela ganha aqui, antes do código, o problema que resolve, o que fica de fora e os cenários. Os passos vão para o plano, no modelo de [fase nova](../tasks/PLANO.md#fase-nova).
+Uma ideia começa em `scratch/`. Quando o usuário decide construí-la, ela ganha aqui, antes do código, o problema que resolve, o que fica de fora e os cenários. Os passos vão para o plano, no modelo de [fase nova](../tasks/PLANO.md#fase-nova).
 
 Escreva cada cenário junto com o teste dele, que no começo falha. O `DocumentationTests` reprova um cenário que não cita um teste existente.
+
+### A interface com a cara do jogo
+
+Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os cenários estão em [F11_VISUAL.md](../tasks/F11_VISUAL.md). Os cenários vieram para cá com os testes deles, etapa por etapa.
+
+**Problema.** A janela funciona, mas parece um programa de escritório ao lado do jogo. E decidir os conflitos de uma junção é percorrer uma lista de endereços técnicos, sem ver quantos faltam em cada tabela nem de que golpe cada um trata.
+
+**O que se quer.** A janela com o visual do menu do Stellar Blade, um tema só, o escuro, e os conflitos numa roda como a das Habilidades. Antes de mudar a pasta do jogo, segura-se o botão, em vez de clicar.
+
+**Fica de fora:**
+
+- Mudar o que a janela faz: as regras do merge, os planos, as confirmações e os registros continuam iguais. O `sbmod` não muda.
+- O tema claro e a escolha de cores.
+- Imagens, letras ou sons extraídos do jogo.
+- Uso com controle.
+- Uma lista de conflitos ao lado da roda.
+
+**Cenário: um tema só**
+
+- Dado o Windows no tema claro
+- Quando a janela abre
+- Então todas as telas aparecem no tema escuro
+- Teste: `ThemeTests.O_tema_e_sempre_o_escuro`
+
+**Cenário: dá para ler tudo**
+
+- Dado cada par de texto e fundo da interface
+- Quando o contraste é medido
+- Então nenhum fica abaixo de 4,5 para 1, nem de 3 para 1 em ícones e contornos
+- Teste: `ThemeTests.Todo_texto_tem_contraste_com_o_fundo`, `ThemeTests.Todo_texto_tem_contraste_em_qualquer_posicao_da_rolagem`, `ThemeTests.Todo_texto_selecionado_tem_contraste`, `ThemeTests.Cada_peca_tem_contraste_em_cada_estado`, `ThemeTests.O_que_abre_por_cima_tambem_tem_contraste`, `ThemeTests.Toda_barra_tem_contraste` e `ThemeTests.O_contorno_do_teclado_aparece_e_nao_cobre_nada`
+
+**Cenário: letras embutidas**
+
+- Dado um computador sem as letras instaladas
+- Quando a janela abre em português
+- Então ela usa as que vêm no executável, com todos os acentos: Rajdhani no texto, Michroma no nome da janela e na versão do jogo e Saira Extra Condensed SemiBold nos números. Número é uma contagem ou uma data que aparece sozinha (quantos mods estão ligados, no topo; quantas mudanças um grupo tem; quantos downloads há em cada filtro; quantos arquivos um conjunto tem em comum; os números de um pacote, com a versão do jogo; quantos mods um perfil tem; e, na troca para ele, quantos estão ligados e quantos ficariam) e o valor de uma mudança que é um número: na árvore de um mod, também na das células consertadas, e nas opções de um conflito, em **Juntar Mods**. Uma contagem no meio de uma frase e o que se digita num campo continuam na letra do texto. A licença de cada uma está na pasta publicada
+- Teste: `ThemeTests.Cada_texto_sai_na_letra_do_lugar_dele` e `ThemeTests.As_letras_vem_na_janela_com_a_licenca`
+
+**Cenário: passar de aba pelo teclado**
+
+- Dado a tela **Mods** aberta, com um mod escolhido
+- Quando o usuário aperta E e depois Q
+- Então a janela vai a **Downloads** e volta, com o mesmo mod escolhido. Depois da última aba vem a primeira
+- Teste: `NavigationScreenTests.Q_e_E_passam_de_aba`
+
+**Cenário: digitar não troca de aba**
+
+- Dado um campo de texto em uso, uma lista aberta, uma confirmação aberta, algo em andamento ou o jogo não encontrado
+- Quando o usuário aperta Q, E, F2 ou F5
+- Então a letra vai para o campo, e nada mais acontece. Numa confirmação, Esc é o **Agora não**
+- Teste: `NavigationScreenTests.As_teclas_nao_valem_onde_atrapalham`
+
+**Cenário: sair de um campo de texto**
+
+- Dado um campo de texto em uso, como a busca
+- Quando o usuário clica em outro lugar da janela, mesmo vazio, ou na barra de título com o botão direito, ou aperta Esc
+- Então o cursor sai do campo, e Q e E voltam a trocar de aba. Um clique dentro do campo ou no menu dele, como em **Colar**, não o tira dali. Na revisão de uma junção, só o Esc seguinte volta à escolha dos mods
+- Teste: `NavigationScreenTests.Sai_se_do_campo_com_um_clique_fora_dele_ou_com_Esc`
+
+**Cenário: as teclas da tela aberta**
+
+- Dado cada tela, e a revisão de uma junção
+- Quando o usuário aperta uma tecla que o rodapé mostra, ou clica nela
+- Então as duas fazem o mesmo: F5 lê de novo, F2 abre o nome do que está aberto, em **Mods**, em **Pacotes** e em **Perfis**, e Esc volta à escolha dos mods
+- Teste: `NavigationScreenTests.O_rodape_mostra_as_teclas_da_tela_e_cada_uma_e_um_botao`
+
+**Cenário: quantos mods estão ligados**
+
+- Dado 88 mods em pak ligados de 144, no conjunto de um perfil
+- Quando um deles é desligado
+- Então o topo passa a 87 de 144 e a "conjunto não guardado". Com o mod de volta, volta a dizer o perfil; se falta um mod dele, "com diferenças"
+- Teste: `NavigationScreenTests.O_topo_diz_quantos_estao_ligados_e_o_perfil` e `NavigationScreenTests.Guardar_o_conjunto_antes_de_trocar_muda_o_perfil_do_topo`
+
+**Cenário: o topo não diz um número velho**
+
+- Dado a contagem no topo
+- Quando o usuário aperta F5, e a leitura falha ou é cancelada
+- Então a contagem some, e volta com a próxima leitura que der certo
+- Teste: `NavigationScreenTests.Uma_leitura_que_nao_termina_tira_a_contagem_do_topo`
+
+**Cenário: o topo não atrasa a troca de aba**
+
+- Dado que ler os perfis leva de um a dois segundos
+- Quando o usuário passa pelas abas, sem que nada tenha mudado
+- Então o topo não os lê de novo. Depois de uma mudança ou de F5, ele os lê uma vez
+- Teste: `NavigationScreenTests.O_topo_le_os_perfis_uma_vez_por_mudanca`
+
+**Cenário: algo pede atenção noutra tela**
+
+- Dado um pacote feito para uma versão anterior do jogo, ou uma instalação que parou no meio
+- Quando a janela abre em **Mods**
+- Então a aba da tela em que se resolve isso tem um ponto laranja, e a dica e o nome dela para o leitor de tela dizem o que é
+- Teste: `NavigationScreenTests.Um_ponto_marca_a_aba_que_pede_atencao` e `AppearanceTests.O_topo_tem_a_tela_aberta_em_branco_e_a_atencao_em_laranja`
+
+**Cenário: um pacote já refeito**
+
+- Dado um pacote instalado, de uma versão anterior do jogo, e outra cópia dele, mais nova, na pasta dos pacotes
+- Quando a janela abre
+- Então, se a mais nova é da versão atual, nem o recado da abertura nem o ponto da aba **Pacotes** contam o pacote, e a tela oferece **Instalar…**. Se ela também é antiga, os dois o contam uma vez só, e a tela oferece **Refazer**
+- Teste: `PackagesScreenTests.Um_pacote_ja_refeito_nao_pede_atencao`
+
+**Cenário: janela pequena**
+
+- Dado a janela com 1280 × 820 ou com 960 × 600, em inglês ou em português
+- Quando cada tela é aberta
+- Então as seis abas aparecem inteiras, e nenhum texto sai cortado. Faltando largura, some o perfil e depois a barrinha
+- Teste: `LanguageScreenTests.Nenhum_texto_sai_cortado` e `NavigationScreenTests.Em_janela_estreita_o_perfil_sai_antes_da_barrinha_e_as_abas_ficam`
+
+**Cenário: abrir outro mod**
+
+- Dado um mod aberto e rolado até o fim
+- Quando o usuário aperta F2, ou escolhe outro mod
+- Então o campo do nome aparece à vista, e o outro mod abre do começo
+- Teste: `NavigationScreenTests.Outro_mod_abre_no_comeco_e_F2_mostra_o_campo_do_nome`
+
+**Cenário: a barra de título**
+
+- Dado a janela com uma confirmação aberta
+- Quando o usuário usa a barra de título
+- Então minimizar, maximizar, restaurar e fechar funcionam, e o Windows reconhece onde se arrasta. Com arquivos sendo movidos, fechar não fecha
+- Teste: `NavigationScreenTests.A_barra_de_titulo_e_da_janela_e_fica_por_cima_de_tudo`
+
+**Cenário: o menu da barra de título**
+
+- Dado a janela aberta
+- Quando o usuário clica uma vez com o botão direito na barra de título
+- Então o Windows abre o menu da janela, com **Mover** e **Fechar**
+- Teste: `NavigationScreenTests.O_botao_direito_na_barra_de_titulo_nao_prende_o_mouse`, que confere o que faltava para o menu abrir. O menu em si só se vê no Windows
+
+**Cenário: o que um grupo faz, ao lado da lista**
+
+- Dado um mod aberto numa janela larga
+- Quando o usuário clica num grupo de mudanças
+- Então o que ele faz aparece ao lado da lista, um grupo por vez, e a linha dele fica marcada. Numa janela estreita, ele abre dentro da própria lista, e vários podem ficar abertos
+- Teste: `NavigationScreenTests.O_grupo_escolhido_abre_ao_lado_e_na_janela_estreita_dentro_da_lista` e `AppearanceTests.So_o_grupo_mostrado_ao_lado_e_um_cartao_azul_com_uma_seta`, que lê a marca
+
+**Cenário: abrir outro grupo**
+
+- Dado um grupo de mudanças ao lado da lista, rolado até o fim
+- Quando o usuário clica em outro
+- Então o outro abre do começo. Clicado de novo, o mesmo grupo fica onde está
+- Teste: `NavigationScreenTests.Outro_grupo_abre_no_comeco`
+
+**Cenário: abrir outro item da lista**
+
+- Dado um download, um conjunto de **Arquivos em Comum**, um pacote ou um perfil aberto ao lado da lista, rolado até o fim
+- Quando o usuário escolhe outro na lista
+- Então o outro abre do começo
+- Teste: `NavigationScreenTests.Outro_item_da_lista_abre_no_comeco`
+
+**Cenário: as teclas de um script no desenho**
+
+- Dado um script ligado com três teclas, uma delas também usada por outro mod ligado
+- Quando o usuário o escolhe
+- Então o teclado marca as três, com a disputada em laranja, e a lista embaixo diz de quem é cada uma
+- Teste: `KeyboardScreenTests.O_teclado_mostra_as_teclas_e_a_disputada`
+
+**Cenário: a tecla ao lado da configuração**
+
+- Dado um script com um `.ini` em que duas seções têm uma tecla com o mesmo nome
+- Quando o usuário o escolhe
+- Então cada uma tem ao lado a tecla dela, desenhada com os modificadores, e uma configuração que não é uma tecla não tem nada
+- Teste: `KeyboardScreenTests.Cada_configuracao_que_e_uma_tecla_a_tem_ao_lado`
+
+**Cenário: tecla que não está no desenho**
+
+- Dado um script que usa um botão do mouse
+- Quando o usuário o escolhe
+- Então a lista mostra o botão, e a tela diz que ele não está no desenho
+- Teste: `KeyboardScreenTests.Tecla_fora_do_desenho_aparece_na_lista`
+
+**Cenário: script sem teclas**
+
+- Dado um script sem nenhuma tecla
+- Quando o usuário o escolhe
+- Então o teclado não aparece
+- Teste: `KeyboardScreenTests.Sem_teclas_nao_ha_teclado`
+
+**Cenário: script que só escolhe as teclas ao rodar**
+
+- Dado um script em que não dá para ler quais são as teclas, porque ele as escolhe ao rodar
+- Quando o usuário o escolhe
+- Então aparece só a lista, que diz isso, sem o desenho e sem uma contagem
+- Teste: `KeyboardScreenTests.Teclas_que_o_script_escolhe_ao_rodar_aparecem_so_na_lista`
+
+**Cenário: quem vale hoje, no desenho**
+
+- Dado três mods que trazem os mesmos dois arquivos
+- Quando o usuário escolhe o conjunto em **Arquivos em Comum**
+- Então o que vale hoje aparece no alto, ligado aos dois arquivos, e os outros aparecem como "não vale". Ao lado, a tela diz qual passa a valer se ele for desligado
+- Teste: `SharedScreenTests.O_desenho_mostra_quem_vale` e `AppearanceTests.O_desenho_separa_quem_vale_dos_arquivos_e_de_quem_nao_vale`, que lê as cores e as linhas
+
+**Cenário: não dá para saber quem vale**
+
+- Dado dois mods com o mesmo arquivo e nomes que nenhum teste no jogo comparou
+- Quando o usuário escolhe o conjunto
+- Então nenhum fica no alto, e os dois aparecem como "não dá para saber"
+- Teste: `SharedScreenTests.Sem_saber_quem_vale_o_desenho_nao_escolhe_um`
+
+**Cenário: mais do que cabe no desenho**
+
+- Dado nove mods que trazem os mesmos oito arquivos
+- Quando o usuário escolhe o conjunto
+- Então o desenho mostra seis de cada, diz "e mais 3 mods" e "e mais 2 arquivos", e nada fica em cima de nada
+- Teste: `SharedScreenTests.O_que_nao_cabe_no_desenho_vira_uma_contagem`
+
+**Cenário: os conjuntos em partes**
+
+- Dado conjuntos que dá para juntar, outros só com mods de uma página do Nexus e outros com mods de páginas diferentes
+- Quando a tela abre
+- Então a lista tem uma parte para os que dá para juntar, uma para cada página, com o nome dela, e uma para os outros, nessa ordem, com o primeiro conjunto já aberto. Lida de novo, ela continua no mesmo
+- Teste: `SharedScreenTests.A_lista_junta_os_conjuntos_da_mesma_pagina`
+
+**Cenário: os filtros dos downloads**
+
+- Dado downloads em situações diferentes
+- Quando o usuário abre **Downloads** numa janela larga
+- Então cada filtro aparece ao lado da lista, com quantos downloads ele deixa, e um clique o escolhe. Numa janela estreita, eles ficam numa lista que abre
+- Teste: `DownloadsScreenTests.Cada_filtro_diz_quantos_downloads_deixa` e `AppearanceTests.Cada_outra_escolha_tem_uma_marca_branca`, que lê a marca do escolhido
+
+**Cenário: o que já está instalado num download**
+
+- Dado um download com cinco mods, um deles já instalado
+- Quando o usuário o escolhe
+- Então o que já está no jogo tem uma marca no lugar da caixa de marcar, e o título da lista diz "1 de 5 instalado". Num download com um mod só, não há caixa nem marca
+- Teste: `DownloadsScreenTests.O_mod_que_ja_esta_instalado_tem_uma_marca_no_lugar_da_caixa`
+
+**Cenário: o tipo de cada mod na lista**
+
+- Dado mods de tabelas, de aparência e scripts, um deles desligado, um renomeado e um que é uma junção
+- Quando o usuário olha a lista de **Mods**
+- Então o desenho de cada um é o do tipo dele, e a linha embaixo do nome diz se está desligado e o nome do arquivo ou, sem ele, o tipo. A junção tem a etiqueta dela
+- Teste: `ModsScreenTests.Cada_linha_da_lista_diz_o_tipo_do_mod_e_a_situacao`, `AppearanceTests.Um_mod_desligado_tem_o_hexagono_avermelhado_e_o_nome_apagado` e `AppearanceTests.Cada_etiqueta_da_lista_tem_a_cor_do_que_diz`, que leem as cores
+
+**Cenário: o pacote escolhido**
+
+- Dado um pacote instalado no lugar de dois mods, um que continua desligado e outro que foi apagado depois
+- Quando o usuário abre **Pacotes**
+- Então o pacote que mudou por último aparece ao lado da lista, com quantas mudanças ele traz, quantas suspeitas foram ignoradas, a versão do jogo e como está cada mod de que é feito. Lida de novo, a tela continua no mesmo pacote
+- Teste: `PackagesScreenTests.O_pacote_escolhido_diz_de_que_e_feito_e_o_que_desfazer_faria`
+
+**Cenário: o que desfazer uma instalação faria**
+
+- Dado um pacote instalado
+- Quando o usuário o escolhe
+- Então a tela diz o que sai do jogo e o que volta a ele, pelas regras do plano de desfazer, sem prometer a volta de um mod que já não existe. De um pacote desligado, diz que é preciso ligá-lo antes. O plano exato continua sendo o da confirmação
+- Teste: `PackagesScreenTests.O_que_desfazer_faria_depende_de_como_o_pacote_esta`, que confere a tela e a confirmação, e `PackagesScreenTests.O_pacote_so_sai_na_tela_se_o_plano_o_tira`, que compara a tela com o plano
+
+**Cenário: um mod que saiu e já não está onde a instalação o deixou**
+
+- Dado um pacote que tirou um mod, movido, renomeado no lugar ou compactado em zip
+- Quando esse mod, ou o zip dele, é apagado, trocado, posto de volta à mão ou levado para outra pasta, ou quando outro arquivo ocupa o lugar dele
+- Então a tela só diz "volta ao jogo" se o plano o traria de volta. Senão, diz se ele já está no jogo, se continua desligado ou se não está mais lá. Com o lugar ocupado, diz por que não dá para desfazer, com a frase do próprio plano
+- Teste: `PackagesScreenTests.O_mod_que_saiu_so_volta_na_tela_se_o_plano_o_traz_de_volta`
+
+**Cenário: um pacote que desfazer não tira do jogo**
+
+- Dado um pacote reinstalado, com ou sem uma cópia da versão anterior, ou levado para outra pasta à mão, ou um download com um dos mods levado para outra pasta
+- Quando o usuário o escolhe em **Pacotes**
+- Então a tela diz "sai do jogo" só do que o plano apagaria, e "volta à versão anterior" só se há uma cópia dela. Se nada está onde a instalação deixou, diz que não há o que desfazer
+- Teste: `PackagesScreenTests.O_pacote_so_sai_na_tela_se_o_plano_o_tira` e `PackagesScreenTests.Um_mod_do_download_levado_para_outra_pasta_nao_sai_ao_desfazer`
+
+**Cenário: instalar de novo depois de desfazer**
+
+- Dado um pacote instalado, com outra versão dele na pasta dos pacotes ou feito para outra versão do jogo
+- Quando o usuário o escolhe
+- Então a tela não diz que dá para instalá-lo de novo. Ela só diz isso se a pasta tem a mesma versão, e se ela serve para o jogo de agora
+- Teste: `PackagesScreenTests.O_pacote_so_pode_ser_instalado_de_novo_se_a_pasta_ainda_tem_essa_versao`
+
+**Cenário: os números de um pacote**
+
+- Dado um pacote que muda só tabelas, só shows de skill ou os dois, ou que copia arquivos inteiros de um mod ou de vários
+- Quando o usuário o escolhe
+- Então a tela diz quantas são tabelas e quantos são shows, sem chamar um show de tabela, e só fala em vários mods se os arquivos vieram de mais de um
+- Teste: `PackagesScreenTests.Os_numeros_do_pacote_distinguem_os_shows_das_tabelas` e `PackagesScreenTests.Os_arquivos_copiados_so_sao_de_varios_mods_se_vieram_de_mais_de_um`
+
+**Cenário: desfazer um download com vários mods**
+
+- Dado um download instalado com dois mods, e um deles apagado ou desligado depois
+- Quando o usuário o escolhe em **Pacotes**
+- Então cada mod é visto à parte. O apagado aparece como "não está mais no jogo", e só o outro sai ao desfazer. Com um desligado, nenhum aparece como o que sai, porque o plano recusaria, e a tela diz qual é preciso ligar antes
+- Teste: `PackagesScreenTests.Desfazer_um_download_de_varios_mods_olha_um_por_um`
+
+**Cenário: o nome de um pacote, na própria tela**
+
+- Dado um pacote escolhido em **Pacotes**
+- Quando o usuário aperta F2 e escreve outro nome
+- Então ele passa a aparecer com esse nome, e o do arquivo não muda. Um download não tem essa tecla
+- Teste: `PackagesScreenTests.F2_muda_o_nome_do_pacote_escolhido_e_um_download_nao_tem_essa_tecla`
+
+**Cenário: o perfil escolhido**
+
+- Dado o perfil Trajes, guardado com 11 mods, e outro conjunto ligado agora, de 3
+- Quando o usuário o escolhe em **Perfis**
+- Então a tela mostra "3 → 11", os mods que entram, os que saem, os que mudam de lugar e os que foram atualizados, até sete de cada e a conta do resto, e diz se o conjunto de agora está guardado. Lida de novo, ela continua no mesmo perfil
+- Teste: `ProfilesScreenTests.O_perfil_escolhido_diz_o_que_a_troca_faria` e `ProfilesScreenTests.Cada_parte_do_que_a_troca_faria_mostra_ate_sete_mods`
+
+**Cenário: o nome de um perfil pelo teclado**
+
+- Dado um perfil escolhido
+- Quando o usuário aperta F2, escreve outro nome e aperta Enter
+- Então o perfil muda de nome e continua escolhido. Com Esc, nada muda
+- Teste: `ProfilesScreenTests.F2_muda_o_nome_do_perfil_escolhido`
+
+**Cenário: nome comprido**
+
+- Dado um mod, um download, um pacote ou um perfil com um nome que não cabe numa linha
+- Quando o usuário o abre, em 1280 ou em 960 px de largura
+- Então o nome quebra em linhas, dentro da janela, sem passar por cima da chave, dos botões ou da lista. Em **Mods** e em **Pacotes**, o lápis fica logo ao lado dele. Em **Downloads**, ele tem a largura toda, porque os botões ficam no rodapé
+- Teste: `ToggleScreenTests.Os_botoes_do_mod_cabem_na_janela_mais_estreita`, `DownloadsScreenTests.Um_nome_comprido_quebra_em_linhas_no_cabecalho`, `PackagesScreenTests.Um_nome_comprido_nao_passa_por_cima_do_botao` e `ProfilesScreenTests.Um_nome_comprido_nao_passa_por_cima_dos_botoes`
+
+**Cenário: o diagrama antes de comparar**
+
+- Dado três mods marcados em **Juntar Mods**, dois deles na mesma tabela
+- Quando o usuário olha o desenho ao lado da lista
+- Então ele mostra cada mod ligado às tabelas em que mexe e destaca a que os dois disputam, sem extrair nem gravar nada
+- Teste: `DiagramScreenTests.O_diagrama_mostra_os_mods_e_as_tabelas`
+
+**Cenário: mods demais para o diagrama**
+
+- Dado nove mods marcados
+- Quando o diagrama é desenhado
+- Então ele mostra seis e diz "e mais 3"
+- Teste: `DiagramScreenTests.O_que_nao_cabe_vira_uma_contagem`
+
+**Cenário: desfazer a seleção dos mods**
+
+- Dado dois mods marcados em **Juntar Mods**, um deles fora do que a busca acha
+- Quando o usuário clica em **Desfazer seleção**
+- Então os dois são desmarcados, continuam na lista, o desenho some, e **Comparar** fica bloqueado. Sem nenhum mod marcado, o botão não aparece
+- Teste: `DiagramScreenTests.Desfazer_a_selecao_desmarca_todos`
+
+**Cenário: decidir na roda**
+
+- Dado uma junção com 8 conflitos em 2 tabelas
+- Quando o usuário decide todos, só com o mouse ou só com o teclado
+- Então cada hexágono muda de desenho e de tamanho ao ser decidido, a contagem chega a 8 de 8, e **Gerar pacote** é liberado
+- Teste: `WheelScreenTests.Decidir_todos_libera_o_pacote` e `WheelScreenTests.Os_botoes_ao_lado_trocam_de_roda`; com mods de verdade, `RealScreenTests.Os_casos_reais_se_decidem_na_roda`
+
+**Cenário: ir ao que falta**
+
+- Dado um conflito sem decisão em outra roda
+- Quando o usuário aperta N
+- Então a janela passa a essa roda, com ele escolhido
+- Teste: `WheelScreenTests.N_vai_ao_proximo_sem_decisao`
+
+**Cenário: tabela com muitos conflitos**
+
+- Dado uma tabela com 30 conflitos
+- Quando a roda é montada
+- Então eles se dividem em três rodas de até 12, nenhum fica de fora nem repetido, e os hexágonos não se sobrepõem
+- Teste: `WheelLayoutTests.Muitos_conflitos_viram_varias_rodas`
+
+**Cenário: arquivos inteiros e nenhum conflito**
+
+- Dado uma junção em que só há arquivos inteiros em disputa, e outra sem nenhum conflito
+- Quando cada uma é comparada
+- Então a primeira tem a roda "Arquivos inteiros", e a segunda diz "Nenhum conflito", com o pacote liberado
+- Teste: `WheelScreenTests.Arquivos_inteiros_e_nenhum_conflito`
+
+**Cenário: as decisões ficam**
+
+- Dado três conflitos decididos, um deles com um valor digitado
+- Quando o usuário troca de roda, de tela e de idioma, e depois refaz a comparação
+- Então os três continuam decididos, com os mesmos valores
+- Teste: `WheelScreenTests.As_decisoes_ficam`
+
+**Cenário: limpar uma decisão**
+
+- Dado todos os conflitos decididos
+- Quando o usuário aperta 0, ou clica em **Limpar decisão**, num deles
+- Então só ele volta a ficar sem decisão, com o hexágono de antes e sem o valor que tenha sido digitado, e **Gerar pacote** é bloqueado. Num conflito sem nenhuma opção marcada, o botão não aparece, e a tecla não faz nada
+- Teste: `WheelScreenTests.Limpar_uma_decisao_so_mexe_nela`
+
+**Cenário: limpar as decisões**
+
+- Dado conflitos decididos em mais de uma roda
+- Quando o usuário clica em **Limpar decisões**
+- Então todos voltam a ficar sem decisão, o conflito aberto continua aberto, e comparar de novo os mesmos mods não traz as decisões de volta
+- Teste: `WheelScreenTests.Limpar_as_decisoes_deixa_todos_por_decidir`
+
+**Cenário: outra junção que não chega a ser comparada**
+
+- Dado uma revisão aberta, com uma decisão tomada
+- Quando o usuário manda juntar outros mods, e a comparação falha ou é cancelada
+- Então a revisão de antes continua inteira, com a decisão, e o pacote só é liberado com todos os conflitos dela decididos
+- Teste: `WheelScreenTests.Uma_comparacao_que_nao_termina_deixa_a_revisao_como_estava`
+
+**Cenário: a roda no leitor de tela**
+
+- Dado uma roda com conflitos
+- Quando o leitor de tela passa por um hexágono
+- Então ele recebe o nome do conflito e se já foi decidido, também depois de uma decisão
+- Teste: `WheelScreenTests.O_leitor_de_tela_diz_o_nome_e_a_situacao_de_cada_conflito`
+
+**Cenário: o nome do golpe**
+
+- Dado um conflito numa linha que `moves.yaml` conhece, e outro numa que não conhece
+- Quando a roda os mostra
+- Então o primeiro leva o nome do golpe no idioma da janela, o segundo leva o nome da linha, e os dois mostram o endereço técnico
+- Teste: `WheelScreenTests.O_conflito_aberto_diz_o_golpe_do_que_se_trata_e_o_endereco` e `MoveNamesTests.O_conflito_leva_o_nome_do_golpe`; com o jogo, `MoveNamesTests.Cada_nome_esta_nos_textos_do_jogo`
+
+**Cenário: digitar outro valor pelo teclado**
+
+- Dado um conflito de um valor simples
+- Quando o usuário aperta o número de **Outro valor**
+- Então o cursor vai para o campo, e os números seguintes são digitados nele, sem escolher outra opção
+- Teste: `WheelScreenTests.O_numero_de_outro_valor_leva_o_cursor_ao_campo`
+
+**Cenário: decidir o que falta de uma vez**
+
+- Dado três conflitos, um deles com um lado sugerido
+- Quando o usuário aceita as sugestões e depois manda usar um dos mods nos que faltam
+- Então o que já estava decidido fica como estava, e os outros levam a versão do mod
+- Teste: `WheelScreenTests.Os_botoes_decidem_o_que_falta_de_uma_vez`
+
+**Cenário: a roda numa janela pequena**
+
+- Dado a janela com 960 × 600
+- Quando os conflitos são abertos
+- Então a roda encolhe até 340 px, sem sair da janela, a próxima some da borda, e o botão que leva a ela continua
+- Teste: `WheelScreenTests.Numa_janela_pequena_a_roda_encolhe_e_a_proxima_some`
+
+**Cenário: segurar até o fim**
+
+- Dado uma confirmação de instalação
+- Quando o usuário segura o botão por 1 segundo, com o mouse ou com Enter
+- Então a instalação acontece uma vez só, mesmo que ele continue segurando
+- Teste: `HoldButtonTests.Segurar_ate_o_fim_confirma_uma_vez`
+
+**Cenário: soltar antes**
+
+- Dado o anel pela metade
+- Quando o usuário solta, sai de cima do botão, troca de janela, passa o teclado a outro lugar ou muda uma opção do plano
+- Então nada é gravado, e o anel volta ao começo
+- Teste: `HoldButtonTests.Soltar_antes_nao_faz_nada`
+
+**Cenário: jogo aberto ao confirmar**
+
+- Dado o Stellar Blade aberto
+- Quando o anel se completa
+- Então nada muda na pasta do jogo, e a janela diz para fechá-lo e confirmar de novo
+- Teste: `HoldButtonTests.Com_o_jogo_aberto_nada_muda`
+
+**Cenário: um clique não basta**
+
+- Dado cada confirmação que muda a pasta do jogo
+- Quando o usuário só clica no botão
+- Então nada é gravado
+- Teste: `HoldButtonTests.Um_clique_nao_confirma_nada`
+
+**Cenário: leitor de tela**
+
+- Dado um leitor de tela, que não tem como segurar
+- Quando ele aciona o botão
+- Então a confirmação acontece
+- Teste: `HoldButtonTests.O_leitor_de_tela_confirma_direto`
+
+**Cenário: era só para desligar**
+
+- Dado a janela de apagar um mod ligado
+- Quando o usuário usa a chave **Ligado** da dica
+- Então ela fecha sem apagar nada, e abre a confirmação de desligar
+- Teste: `DeleteScreenTests.A_dica_leva_a_desligar`
+
+**Cenário: o que não tem volta**
+
+- Dado as confirmações da janela
+- Quando cada uma abre
+- Então só o botão de apagar é vermelho, e, enquanto falta escolher o que fazer com a única cópia, ele tem um cadeado no lugar do anel
+- Teste: `HoldButtonTests.So_o_botao_de_apagar_e_vermelho_e_o_bloqueado_tem_um_cadeado`

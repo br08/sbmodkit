@@ -2,91 +2,191 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="using:SbModKit.App"
              xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.ProfilesView"
              x:DataType="vm:ProfilesViewModel">
-  <DockPanel Margin="20,20,20,12">
-    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,14">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Classes="title" Text="{Binding Title}" />
-        <Button Grid.Column="1" Classes="icon" Command="{Binding ReloadCommand}" ToolTip.Tip="{l:Tr 'Read again'}" AutomationProperties.Name="{l:Tr 'Read again'}"><PathIcon Data="{StaticResource ReloadIcon}" /></Button>
-      </Grid>
-      <TextBlock Classes="muted wrap" Text="{l:Tr 'A profile saves which mods in ~mods are on and where each one is, so you can return to the same set later. LogicMods, UE4SS and CPS mods aren\'t included.'}" />
-    </StackPanel>
-    <ScrollViewer>
-      <StackPanel Spacing="10">
-        <ItemsControl ItemsSource="{Binding Problems}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="x:String">
-              <Border Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <Border Classes="card">
-          <StackPanel Spacing="10">
-            <TextBlock Classes="wrap" Text="{Binding CurrentText}" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBox Text="{Binding NewName}" Width="300" PlaceholderText="{l:Tr 'Profile name'}" AutomationProperties.Name="{l:Tr 'Profile name'}" />
-              <Button Content="{l:Tr 'Save the current set'}" Classes="accent" Command="{Binding SaveCommand}" />
+  <UserControl.Styles>
+    <Style Selector="ScrollViewer#Side">
+      <Setter Property="Width" Value="350" />
+    </Style>
+    <ContainerQuery Name="page" Query="min-width:1140">
+      <Style Selector="ScrollViewer#Side">
+        <Setter Property="Width" Value="410" />
+      </Style>
+    </ContainerQuery>
+    <!-- As colunas do que entra, sai, muda de lugar e foi atualizado: lado a lado ou, numa janela estreita, duas a duas. -->
+    <Style Selector="ItemsControl#Changes UniformGrid">
+      <Setter Property="Columns" Value="2" />
+    </Style>
+    <ContainerQuery Name="profile" Query="min-width:680">
+      <Style Selector="ItemsControl#Changes UniformGrid">
+        <Setter Property="Columns" Value="0" />
+        <Setter Property="Rows" Value="1" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+  <DockPanel Container.Name="page" Container.Sizing="Width">
+    <!-- O que impede as trocas vale para todos os perfis, e por isso fica acima da lista e do escolhido. -->
+    <ScrollViewer DockPanel.Dock="Top" MaxHeight="170" Margin="20,16,20,0" IsVisible="{Binding Problems.Count}">
+      <ItemsControl ItemsSource="{Binding Problems}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <ContentControl Classes="warning" Margin="0,0,0,6"><TextBlock Text="{Binding}" /></ContentControl>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+    <Grid ColumnDefinitions="Auto,*">
+      <!-- A folga em volta é a do halo do escolhido, que sairia cortado na borda da rolagem. -->
+      <ScrollViewer Name="Side" Margin="9,16,0,12" Padding="11,0">
+        <StackPanel Spacing="14">
+          <Border Classes="card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="wrap" Text="{Binding CurrentText}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox Text="{Binding NewName}" PlaceholderText="{l:Tr 'Profile name'}" AutomationProperties.Name="{l:Tr 'Profile name'}" />
+                <Button Grid.Column="1" Content="{l:Tr 'Save##profile'}" Classes="accent" VerticalAlignment="Stretch" Command="{Binding SaveCommand}" ToolTip.Tip="{l:Tr 'Save the current set'}" />
+              </Grid>
+              <StackPanel Spacing="2" IsVisible="{Binding HasClash}">
+                <TextBlock Classes="warn" Text="{Binding Clash}" />
+                <CheckBox Content="{l:Tr 'Save over it'}" IsChecked="{Binding Replaces}" />
+              </StackPanel>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="16" IsVisible="{Binding HasClash}">
-              <TextBlock Classes="warn" VerticalAlignment="Center" Text="{Binding Clash}" />
-              <CheckBox Content="{l:Tr 'Save over it'}" IsChecked="{Binding Replaces}" />
-            </StackPanel>
-          </StackPanel>
-        </Border>
+          </Border>
 
-        <Border Classes="card" IsVisible="{Binding HasLastSwitch}">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Spacing="2">
-              <TextBlock Text="{Binding LastSwitchTitle}" FontWeight="SemiBold" />
-              <TextBlock Classes="muted small wrap" Text="{Binding LastSwitchText}" />
-            </StackPanel>
-            <Button Content="{l:Tr 'Undo…'}" Grid.Column="1" Classes="quiet" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
-          </Grid>
-        </Border>
+          <v:SectionTitle Text="{l:Tr 'Saved profiles'}" />
+          <TextBlock Classes="muted wrap" IsVisible="{Binding IsEmpty}" Text="{l:Tr 'No profile saved yet. Save the current set, change the mods as you like and save the new set with another name: from then on, you can switch from one to the other.'}" />
+          <ListBox Name="List" Classes="mods" Margin="-11" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Selected}" IsVisible="{Binding !IsEmpty}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProfileItem">
+                <Grid ColumnDefinitions="52,*">
+                  <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left" MinWidth="36">
+                    <TextBlock Classes="number" Text="{Binding Count}" FontSize="25" LineHeight="28" HorizontalAlignment="Center" />
+                    <TextBlock Classes="muted small" Text="{Binding CountText}" HorizontalAlignment="Center" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="muted small" Text="{Binding SavedText}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="small wrap" Text="{Binding ShortEffect}" IsVisible="{Binding CanUse}" />
+                    <WrapPanel ItemSpacing="6" LineSpacing="3">
+                      <Border Classes="tag" Margin="0,2,0,0" IsVisible="{Binding IsInUse}"><TextBlock Text="{l:Tr 'In use'}" /></Border>
+                      <Border Classes="tag attention" Margin="0,2,0,0" IsVisible="{Binding MissingTag, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding MissingTag}" /></Border>
+                      <Border Classes="tag attention" Margin="0,2,0,0" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{l:Tr 'can\'t be used now'}" /></Border>
+                    </WrapPanel>
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Classes="muted small wrap" Text="{l:Tr 'A profile saves which mods in ~mods are on and where each one is, so you can return to the same set later. LogicMods, UE4SS and CPS mods aren\'t included.'}" />
 
-        <TextBlock Classes="muted wrap" IsVisible="{Binding IsEmpty}" Text="{l:Tr 'No profile saved yet. Save the current set, change the mods as you like and save the new set with another name: from then on, you can switch from one to the other.'}" />
-        <ItemsControl ItemsSource="{Binding Profiles}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:ProfileItem">
-              <Border Classes="card" Margin="0,0,0,10">
-                <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Spacing="4">
-                    <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding !IsRenaming}">
-                      <TextBlock Classes="subtitle" Text="{Binding Name}" />
-                      <Border Classes="tag" Margin="0" IsVisible="{Binding IsInUse}"><TextBlock Text="{l:Tr 'In use'}" /></Border>
+          <Border Classes="card" IsVisible="{Binding HasLastSwitch}">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding LastSwitchTitle}" FontWeight="Bold" />
+                <TextBlock Classes="muted small wrap" Text="{Binding LastSwitchText}" />
+              </StackPanel>
+              <Button Content="{l:Tr 'Undo…'}" Grid.Column="1" Classes="undo" VerticalAlignment="Center" Margin="12,0,0,0" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <ContentControl Grid.Column="1" Content="{Binding Selected}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate x:DataType="vm:ProfileItem">
+            <Panel Margin="17,16,20,12" Container.Name="profile" Container.Sizing="Width">
+              <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                  <v:HaloTextBlock Classes="title" Text="{Binding Name}" HorizontalAlignment="Left" />
+                  <WrapPanel Grid.Column="1" ItemSpacing="8" LineSpacing="6" VerticalAlignment="Top" Margin="12,2,0,0" IsVisible="{Binding IsIdle}">
+                    <Button Content="{l:Tr 'Rename'}" Classes="edit" Command="{Binding StartRenamingCommand}" />
+                    <Button Content="{l:Tr 'Delete'}" Classes="delete" Command="{Binding StartDeletingCommand}" />
+                  </WrapPanel>
+                </Grid>
+
+                <!-- Num cartão: bloqueado e solto, o texto apagado do botão não daria para ler em cima da borda do planeta. -->
+                <Border DockPanel.Dock="Bottom" Classes="footer">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="1" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Effect}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Classes="muted small wrap" Text="{Binding SavedNote}" IsVisible="{Binding CanUse}" />
                     </StackPanel>
-                    <TextBox Text="{Binding NewName}" IsVisible="{Binding IsRenaming}" Width="300" HorizontalAlignment="Left" AutomationProperties.Name="{l:Tr 'New profile name'}" />
-                    <TextBlock Classes="muted small" Text="{Binding Contents}" />
-                    <TextBlock Classes="wrap" Text="{Binding Effect}" IsVisible="{Binding Effect, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <Panel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0">
+                      <Button Content="{l:Tr 'Switch…'}" Classes="accent" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" ToolTip.Tip="{l:Tr 'See what changes in the game before confirming'}" />
+                      <Button Content="{l:Tr 'Find what\'s missing…'}" Classes="accent" Command="{Binding UseCommand}" IsVisible="{Binding CanSearch}" />
+                    </Panel>
+                  </Grid>
+                </Border>
+
+                <ScrollViewer Name="Scroll" v:Scrolling.Item="{Binding Name}">
+                  <StackPanel Spacing="14">
+                    <StackPanel Spacing="8" IsVisible="{Binding IsRenaming}">
+                      <TextBox Name="NameBox" Text="{Binding NewName}" IsVisible="{Binding IsRenaming}" PropertyChanged="OnNameBoxChanged" AutomationProperties.Name="{l:Tr 'New profile name'}">
+                        <TextBox.KeyBindings>
+                          <KeyBinding Gesture="Enter" Command="{Binding RenameCommand}" />
+                          <KeyBinding Gesture="Escape" Command="{Binding GoBackCommand}" />
+                        </TextBox.KeyBindings>
+                      </TextBox>
+                      <WrapPanel ItemSpacing="8" LineSpacing="6">
+                        <Button Content="{l:Tr 'Save the name'}" Classes="accent" Command="{Binding RenameCommand}" />
+                        <Button Content="{l:Tr 'Leave it as it is'}" Classes="quiet" Command="{Binding GoBackCommand}" />
+                      </WrapPanel>
+                    </StackPanel>
+                    <Border Classes="card" IsVisible="{Binding IsDeleting}">
+                      <StackPanel Spacing="10">
+                        <TextBlock Classes="wrap" Text="{l:Tr 'Delete this profile? The mods stay where they are.'}" />
+                        <WrapPanel ItemSpacing="8" LineSpacing="6">
+                          <Button Content="{l:Tr 'Delete the profile'}" Classes="accent" Command="{Binding DeleteCommand}" />
+                          <Button Content="{l:Tr 'Don\'t delete'}" Classes="quiet" Command="{Binding GoBackCommand}" />
+                        </WrapPanel>
+                      </StackPanel>
+                    </Border>
+
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,*" Margin="0,4,0,0">
+                      <TextBlock Classes="count before" Text="{Binding Before}" IsVisible="{Binding CanUse}" />
+                      <Path Grid.Column="1" Data="M0,6 H16 M10.5,0.5 L16,6 L10.5,11.5" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" Margin="16,0" IsVisible="{Binding CanUse}" />
+                      <TextBlock Grid.Column="2" Classes="count" Text="{Binding After}" />
+                      <TextBlock Grid.Column="3" Classes="muted wrap" Text="{Binding AfterText}" VerticalAlignment="Center" Margin="16,0,0,0" />
+                    </Grid>
                     <TextBlock Classes="warn" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <TextBlock Classes="warn" Text="{Binding MissingText}" IsVisible="{Binding MissingText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <TextBlock Classes="warn" Text="{Binding ChangedText}" IsVisible="{Binding ChangedText, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                    <TextBlock Classes="wrap" Text="{l:Tr 'Delete this profile? The mods stay where they are.'}" IsVisible="{Binding IsDeleting}" />
+
+                    <ItemsControl Name="Changes" ItemsSource="{Binding Changes}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid ColumnSpacing="28" RowSpacing="18" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ProfileChanges">
+                          <StackPanel Spacing="8">
+                            <v:SectionTitle Text="{Binding Title}" />
+                            <ItemsControl ItemsSource="{Binding Names}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                  <Border Classes="row">
+                                    <Grid ColumnDefinitions="Auto,*">
+                                      <Panel Width="20" IsVisible="{Binding $parent[ItemsControl].((vm:ProfileChanges)DataContext).HasSign}">
+                                        <Path Classes="leaves" Classes.enters="{Binding $parent[ItemsControl].((vm:ProfileChanges)DataContext).Enters}" />
+                                      </Panel>
+                                      <TextBlock Grid.Column="1" Text="{Binding}" TextWrapping="Wrap" />
+                                    </Grid>
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="muted small wrap" Text="{Binding More}" IsVisible="{Binding More, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Classes="muted small wrap" Text="{Binding Note}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                   </StackPanel>
-                  <Panel Grid.Column="1" VerticalAlignment="Top" Margin="12,0,0,0">
-                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsIdle}">
-                      <Button Content="{l:Tr 'Rename'}" Classes="quiet" Command="{Binding StartRenamingCommand}" />
-                      <Button Content="{l:Tr 'Delete'}" Classes="quiet" Command="{Binding StartDeletingCommand}" />
-                      <Button Content="{l:Tr 'Switch…'}" Classes="accent" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" />
-                      <Button Content="{l:Tr 'Find what\'s missing…'}" Classes="accent" Command="{Binding UseCommand}" IsVisible="{Binding CanSearch}" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsRenaming}">
-                      <Button Content="{l:Tr 'Leave it as it is'}" Classes="quiet" Command="{Binding GoBackCommand}" />
-                      <Button Content="{l:Tr 'Save the name'}" Classes="accent" Command="{Binding RenameCommand}" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsDeleting}">
-                      <Button Content="{l:Tr 'Don\'t delete'}" Classes="quiet" Command="{Binding GoBackCommand}" />
-                      <Button Content="{l:Tr 'Delete the profile'}" Classes="accent" Command="{Binding DeleteCommand}" />
-                    </StackPanel>
-                  </Panel>
-                </Grid>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </ScrollViewer>
+                </ScrollViewer>
+              </DockPanel>
+            </Panel>
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
+    </Grid>
   </DockPanel>
 </UserControl>

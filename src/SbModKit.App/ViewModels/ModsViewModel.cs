@@ -46,7 +46,17 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
 
     /// <summary>O mod aberto. Continua na tela quando um filtro o tira da lista, para não perder o que foi desligado nele.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Shortcuts))]
     public partial ModDetailViewModel? Detail { get; set; }
+
+    public override IReadOnlyList<Shortcut> Shortcuts => Detail is null ? base.Shortcuts : [new("F2", Tr("Rename"), RenameCommand), .. base.Shortcuts];
+
+    /// <summary>Abre o campo do nome do mod aberto. Com ele já aberto, o que foi digitado continua.</summary>
+    [RelayCommand]
+    private void Rename()
+    {
+        if (Detail is { Rename: { IsOpen: false } rename }) rename.StartCommand.Execute(null);
+    }
 
     [ObservableProperty]
     public partial string Summary { get; set; } = "";
@@ -63,15 +73,13 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
         var shared = overlaps.SelectMany(o => o.ProvidedBy).CountBy(m => m.Id).ToDictionary();
         var losses = LoadOrder.LossesOf(overlaps);
         var warnings = inventory.Warnings.ToLookup(w => Path.ChangeExtension(w.Subject, null), w => w.Message.ToString(), StringComparer.OrdinalIgnoreCase);
-        var keys = inventory.KeyClashes()
-            .SelectMany(c => c.Mods.Select(m => (m.Id, Text: KeyText(c.Key, [.. c.Mods.Where(o => o.Id != m.Id).Select(o => o.Label)]))))
-            .ToLookup(x => x.Id, x => x.Text);
+        var keys = inventory.Mods.Where(m => m is { Enabled: true, Config: not null }).SelectMany(m => m.Config!.KnownKeys.DistinctBy(k => k.Identity).Select(k => (Key: k, Mod: m))).ToList();
         _all =
         [
             .. Shell.LooseMods.Select(m => new ModItem(m).Among(inventory.Mods, Kit.Names)),
             .. inventory.Mods.OrderBy(m => m.Title, StringComparer.OrdinalIgnoreCase).ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase).Select(m => (m.Enabled
-                ? new ModItem(m, shared.GetValueOrDefault(m.Id), [.. warnings[m.Id]], losses.GetValueOrDefault(m.Id)) { SharedKeys = [.. keys[m.Id]] }
-                : new ModItem(m, 0, [.. warnings[m.Id]])).Among(inventory.Mods, Kit.Names)),
+                ? new ModItem(m, shared.GetValueOrDefault(m.Id), [.. warnings[m.Id]], losses.GetValueOrDefault(m.Id))
+                : new ModItem(m, 0, [.. warnings[m.Id]])).Among(inventory.Mods, Kit.Names) with { OtherKeys = m.Config is null ? [] : [.. keys.Where(k => k.Mod.Id != m.Id)] }),
         ];
         var sharing = _all.Count(m => m.SharedFiles > 0);
         var idle = _all.Count(m => m.HasNoEffect);
@@ -115,10 +123,6 @@ public sealed partial class ModsViewModel(IShell shell, IModKit kit) : PageViewM
         foreach (var item in tabs[Tab]) Items.Add(item);
         Selected = Items.FirstOrDefault(i => i == Detail?.Item);
     }
-
-    /// <summary>"F9 também é usada pelo Azul, que está ligado."</summary>
-    private static string KeyText(ScriptKey key, IReadOnlyList<string> mods) =>
-        Plural(mods.Count, "{1} is also used by {2}, which is on.", "{1} is also used by {2}, which are on.", key.Text, ListOf(mods));
 
     private static int TabOf(ModItem item) => item.Mod.IsMergeable ? 0 : item.Mod.Kind == ModKind.LogicMod ? 1 : 2;
 

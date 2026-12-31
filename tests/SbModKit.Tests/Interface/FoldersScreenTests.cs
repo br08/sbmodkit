@@ -50,12 +50,14 @@ public sealed class FoldersScreenTests : IDisposable
         await ClickAsync("Dar às pastas o nome dos mods…");
 
         var dialog = _shell.SwitchDialog!;
-        Assert.Equal(("Dar às pastas o nome dos mods", "Mudar as pastas", false), (dialog.Title, dialog.Action, dialog.OffersSave));
+        Assert.Equal(("Dar às pastas o nome dos mods", "Segure para mudar as pastas", false), (dialog.Title, dialog.HoldText, dialog.OffersSave));
         Assert.Equal(["Em 1 arquivo, passa a valer o A Pink Hair no lugar do Hair in Blue, por causa da ordem das pastas. O Hair in Blue deixa de ter efeito no jogo."], dialog.Notes);
-        Assert.Equal(new SwitchGroup("3 pastas mudam de nome", "9_Trajes → Night Dress, em ~mods_disabled\nAzul → Hair in Blue\nRosa → A Pink Hair"), Assert.Single(dialog.Groups));
+        var folders = Assert.Single(dialog.Groups);
+        Assert.Equal("3 pastas mudam de nome", folders.Title);
+        Assert.Equal(["9_Trajes → Night Dress, em ~mods_disabled", "Azul → Hair in Blue", "Rosa → A Pink Hair"], folders.Names);
         Assert.Equal(before, DiskMods.Snapshot(_kit.Game.Paks));
         Screen.Save("81-pastas-plano");
-        await ClickAsync("Mudar as pastas");
+        await Screen.HoldAsync("Segure para mudar as pastas");
 
         Assert.Null(_shell.SwitchDialog);
         Assert.Equal("A pasta de cada mod agora tem o nome dele. Para voltar atrás, use Desfazer na tela Perfis.", _shell.Notice?.Text);
@@ -90,8 +92,8 @@ public sealed class FoldersScreenTests : IDisposable
         Mods.Detail.Rename.NewName = "AllInOne + ESE Shield";
         Screen.Pump();
         await ClickAsync("Guardar o nome");
-        Assert.Equal(($"Mudar o nome do {File} para AllInOne + ESE Shield", "Mudar o nome"), (_shell.SwitchDialog!.Title, _shell.SwitchDialog.Action));
-        Assert.Equal($"{File} → AllInOne + ESE Shield", Assert.Single(_shell.SwitchDialog.Groups).Mods);
+        Assert.Equal(($"Mudar o nome do {File} para AllInOne + ESE Shield", "Segure para mudar o nome"), (_shell.SwitchDialog!.Title, _shell.SwitchDialog.HoldText));
+        Assert.Equal($"{File} → AllInOne + ESE Shield", Assert.Single(Assert.Single(_shell.SwitchDialog.Groups).Names));
         Assert.Empty(_shell.SwitchDialog.Notes);
         Screen.Save("83-renomear-com-pasta");
         await ClickAsync("Agora não");

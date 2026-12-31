@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SbModKit.App.Services;
@@ -29,8 +28,11 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     /// <summary>A pasta com que se tentou abrir o jogo por último; nula para detectar.</summary>
     private string? _folder;
 
-    /// <summary>Quantos pacotes, vistos ao abrir, são de antes da última atualização do jogo.</summary>
+    /// <summary>Quantos pacotes, na última leitura, são de antes da última atualização do jogo.</summary>
     private int _outdated;
+
+    /// <summary>Algo mudou desde que o topo foi lido.</summary>
+    private bool _isStatusOld;
 
     /// <summary>O recado da abertura, como ficou no alto da janela.</summary>
     private Notice? _news;
@@ -45,10 +47,16 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         });
     }
 
-    public ObservableCollection<PageViewModel> Pages { get; } = [];
+    /// <summary>As telas, na ordem das abas; vazia enquanto o jogo não abre. Entram juntas: as abas escolhem a primeira assim que há uma.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<PageViewModel> Pages { get; private set; } = [];
 
     [ObservableProperty]
     public partial PageViewModel? Page { get; set; }
+
+    /// <summary>Os mods ligados e o perfil; nulo enquanto não se sabe, como depois de uma leitura que não terminou.</summary>
+    [ObservableProperty]
+    public partial ModsStatus? Status { get; set; }
 
     /// <summary>Por que o jogo não pôde ser aberto; nulo se está tudo certo.</summary>
     [ObservableProperty]
@@ -283,19 +291,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             End(opening);
         }
         OnPropertyChanged(nameof(GameText));
-        Pages.Add(new ModsViewModel(this, _kit));
-        Pages.Add(new DownloadsViewModel(this, _kit));
-        Pages.Add(new SharedViewModel(this, _kit));
-        Pages.Add(new MergeViewModel(this, _kit));
-        Pages.Add(new PackagesViewModel(this, _kit));
-        Pages.Add(new ProfilesViewModel(this, _kit));
         // Antes de a primeira tela aparecer, porque é aí que ela começa a ser lida.
         var before = Notice;
+        Pages = [new ModsViewModel(this, _kit), new DownloadsViewModel(this, _kit), new SharedViewModel(this, _kit), new MergeViewModel(this, _kit), new PackagesViewModel(this, _kit), new ProfilesViewModel(this, _kit)];
         Page = Pages[0];
         await Pages[0].ShowAsync();
-        await RunAsync(
-            Tr("Reading the packages…"),
-            async cancellation => _outdated = (await _kit.FindPackagesAsync(cancellation)).Where(p => !p.IsCurrent).Select(p => p.Manifest.Package).Distinct().Count());
+        // Com a leitura da tela cancelada, o aviso sobre os pacotes ainda pode ser dado.
+        if (Status is null) await RunAsync(Tr("Reading the packages…"), ReadPackagesAsync);
         TellAgain(before);
         TellNews();
     }
@@ -341,6 +343,37 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         if (await _platform.PickFolderAsync(Tr("Choose the Stellar Blade folder")) is { } folder) await StartAsync(folder);
     }
+
+    public async Task PageReadAsync(bool isRead, bool isAgain, ProfileOverview? profiles)
+    {
+        if (Status is not null && !_isStatusOld && !isAgain) return;
+        _isStatusOld = false;
+        if (isRead && await RunAsync(Tr("Reading the profiles…"), cancellation => ReadStatusAsync(profiles, cancellation))) return;
+        // Um número velho enganaria mais do que nenhum.
+        Status = null;
+        foreach (var page in Pages) page.Attention = null;
+    }
+
+    /// <param name="profiles">Os perfis, se a tela aberta já os leu: cada leitura planeja uma troca para cada um, e leva um ou dois segundos.</param>
+    private async Task ReadStatusAsync(ProfileOverview? profiles, CancellationToken cancellation)
+    {
+        var view = profiles ?? await _kit!.FindProfilesAsync(false, cancellation);
+        await ReadPackagesAsync(cancellation);
+        PageOf<ProfilesViewModel>().Attention = ProfilesViewModel.ProblemsOf(view, _kit!.Names).ToList() is { Count: > 0 } problems ? string.Join(' ', problems) : null;
+        Status = new ModsStatus(view);
+    }
+
+    private async Task ReadPackagesAsync(CancellationToken cancellation)
+    {
+        _outdated = PackagesViewModel.CountOutdated(await _kit!.FindPackagesAsync(cancellation));
+        PageOf<PackagesViewModel>().Attention = PackagesViewModel.AttentionOf(_outdated, (await _kit.FindInstallationsAsync(cancellation)).Select(i => i.Record));
+    }
+
+    public void ShowProfiles() => Page = PageOf<ProfilesViewModel>();
+
+    /// <summary>Vai à aba ao lado. Depois da última vem a primeira, e o contrário.</summary>
+    /// <param name="step">1 para a seguinte, -1 para a anterior.</param>
+    public void TurnPage(int step) => Page = Pages[(Pages.Index().Single(p => p.Item == Page).Index + step + Pages.Count) % Pages.Count];
 
     partial void OnPageChanged(PageViewModel? oldValue, PageViewModel? newValue)
     {
@@ -427,6 +460,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public void Refresh()
     {
         foreach (var page in Pages) page.Invalidate();
+        _isStatusOld = true;
+    }
+
+    public void ProfilesChanged()
+    {
+        PageOf<ProfilesViewModel>().Invalidate();
+        _isStatusOld = true;
     }
 
     public async Task<ModPackage?> OpenModAsync()
@@ -537,7 +577,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     private async Task<bool> ShowInstallAsync(
         Func<IReadOnlyList<ModPackage>, DisableMethod, string?, CancellationToken, Task<InstallPreview>> makePlan, Func<InstallPlan, Task> install, IReadOnlyList<string>? notes, PendingPackage? pending = null)
     {
-        var dialog = new InstallViewModel(Tr("Install in the game"), Tr("Install"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod, Pending = pending };
+        var dialog = new InstallViewModel(Tr("Install in the game"), Tr("Install"), Tr("Hold to install"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod, Pending = pending };
         dialog.MethodChanged = ChangeMethodAsync;
         OfferBackup(dialog, Tr("Choose where to save the previous version of the package"), PlanAsync);
         foreach (var note in notes ?? []) dialog.Notes.Add(note);
@@ -584,7 +624,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public async Task InstallDownloadAsync(string archive, IReadOnlyCollection<string> mods)
     {
         DownloadPreview? preview = null;
-        var dialog = new InstallViewModel(Tr("Install in the game"), Tr("Install"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
+        var dialog = new InstallViewModel(Tr("Install in the game"), Tr("Install"), Tr("Hold to install"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Method = _platform.DisableMethod };
         dialog.MethodChanged = ChangeMethodAsync;
         if (!await PlanAsync()) return;
         foreach (var rival in preview!.Rivals) dialog.Rivals.Add(RivalViewModel.OfDownload(rival, ReplanAsync));
@@ -659,7 +699,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
 
     public Task RollbackAsync(string record) => RunAsync(Tr("Checking what there is to undo…"), async cancellation =>
     {
-        var dialog = new InstallViewModel(Tr("Undo the installation"), Tr("Undo"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Names = _kit.Names };
+        var dialog = new InstallViewModel(Tr("Undo the installation"), Tr("Undo"), Tr("Hold to undo"), _kit!.GameFolder, ConfirmAsync, () => Dialog = null) { Names = _kit.Names };
         dialog.DeletePackageChanged = ReplanAsync;
         OfferBackup(dialog, Tr("Choose where to save the copy of what was installed"), PlanAsync);
         dialog.Show(await _kit.PlanRollbackAsync(record, deletePackage: false, backupFolder: null, cancellation));
@@ -780,7 +820,13 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     {
         var preview = await _kit!.PlanDeleteAsync(mod, backupFolder, cancellation);
         Notice = null;
-        DeleteDialog = new DeleteViewModel(preview, new GameLayout(_kit.GameFolder), ConfirmAsync, ChooseBackupAsync, () => AskToDeleteAsync(mod, backupFolder: null), () => DeleteDialog = null);
+        DeleteDialog = new DeleteViewModel(preview, new GameLayout(_kit.GameFolder), ConfirmAsync, TurnOffAsync, ChooseBackupAsync, () => AskToDeleteAsync(mod, backupFolder: null), () => DeleteDialog = null);
+
+        Task TurnOffAsync()
+        {
+            DeleteDialog = null;
+            return ToggleModAsync(mod, isOn: false);
+        }
 
         async Task ChooseBackupAsync()
         {
@@ -849,8 +895,9 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             if (!await RunAsync(Tr("Saving the profile…"), async cancellation => name = (await _kit!.SaveProfileAsync(name, replace: false, cancellation)).Name)) return false;
             // Se o usuário desistir da troca, a tela Perfis já mostra o perfil novo.
-            PageOf<ProfilesViewModel>().Invalidate();
+            ProfilesChanged();
             if (Page is ProfilesViewModel page) await page.ShowAsync();
+            else await PageReadAsync(isRead: true, isAgain: false, profiles: null);
             Tell(Tr($"The current set is saved in the profile {name}."));
             return true;
         }

@@ -10,6 +10,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using SbModKit.App.Services;
 using SbModKit.App.ViewModels;
@@ -26,17 +27,10 @@ using SbModKit.Workspace;
 
 namespace SbModKit.Tests.Interface;
 
-/// <summary>
-/// A janela em cada idioma, e a troca de um para outro com algo aberto. Os nomes de mods, perfis e arquivos daqui são todos em
-/// maiúsculas: assim, uma palavra em minúsculas na tela só pode ser um texto do programa.
-/// </summary>
+/// <summary>A janela em cada idioma, e a troca de um para outro com algo aberto.</summary>
 [Collection(LanguageCollection.Name)]
-public sealed partial class LanguageScreenTests : IDisposable
+public sealed partial class LanguageScreenTests : AllScreens
 {
-    private const string Alfa = "ALFA/ALFA_P";
-    private const string Beta = "ZZ_BETA_P/ZZ_BETA_P";
-    private const string Delta = "00_DELTA_P/00_DELTA_P";
-
     /// <summary>Um <c>settings.json</c> que não dá para ler, e em que por isso não dá para guardar a escolha.</summary>
     private const string Broken = "{ isto não é JSON";
 
@@ -44,41 +38,6 @@ public sealed partial class LanguageScreenTests : IDisposable
     private const string Unsaved = "O idioma que você escolheu não foi guardado e só vale até você fechar a janela. Resolva isso e escolha-o de novo na próxima vez em que abrir a janela.";
 
     private const string OldPackage = "O jogo foi atualizado, e 1 pacote foi feito para uma versão anterior. Refaça esse pacote na tela Pacotes.";
-
-    private static readonly Change Execution = Samples.Set(Samples.Skills, "P_Eve_Sword_Execution1_Hit1", "ResultTargetCommonEffect[Alias=SkillDamage_Eve].CalculationValue", 100, 150);
-    private static readonly Change Parry = Samples.Set(Samples.Skills, "P_Eve_Sword_Normal_Guard2_1_JustParry1", "ResultTargetCommonEffect[Alias=P_Eve_SkillTree_JustParry_StaminaDamage].CalculationValue", -1, -2) with
-    {
-        Suspicion = new Suspicion(SuspicionReason.MissingRow, Message.Of("The row exists in the current game and is missing from the mod. That almost always means that the mod started from an older table.")),
-    };
-
-    private static readonly Change Suit = Samples.AddRow(Samples.Effects, "BlockShieldRegenWhenShieldZero_PC");
-    private static readonly Change UsesSuit = Samples.Set("/Game/Local/Data/CharacterTable", "PLAYER", "PassiveEffect", "NADA", "BlockShieldRegenWhenShieldZero_PC");
-
-    private static readonly KnowledgeBase Knowledge = KnowledgeBase.Load();
-
-    private readonly TempDirectory _folder = new(Path.GetTempPath(), "sbmodkit-idioma");
-    private readonly IDisposable _language = LanguageCollection.Use(Language.Current);
-    private readonly DiskKit _kit = new();
-    private Screen? _screen;
-    private ShellViewModel? _shell;
-
-    private Screen Screen => _screen!;
-
-    private ShellViewModel Shell => _shell!;
-
-    private string SettingsFile => _folder.Combine("settings.json");
-
-    private ModsViewModel Mods => PageOf<ModsViewModel>();
-
-    private MergeViewModel Merge => PageOf<MergeViewModel>();
-
-    public void Dispose()
-    {
-        _screen?.Dispose();
-        _kit.Dispose();
-        _language.Dispose();
-        _folder.Dispose();
-    }
 
     [AvaloniaFact(Timeout = 120000)]
     public async Task Sem_escolha_as_telas_aparecem_em_ingles()
@@ -127,7 +86,7 @@ public sealed partial class LanguageScreenTests : IDisposable
         Assert.Equal("xx", LanguageSetting.Load(WithMarks(), null, () => SettingsFile).Chosen.Code);
         LookAtMenu(Screen.Find<TextBox>());
         LookAtMenu(Screen.Find<ScrollBar>(b => b.Orientation == Avalonia.Layout.Orientation.Vertical));
-        await VisitAllAsync(text => UnmarkedRegex().IsMatch(Unmarked(text)));
+        await VisitAllAsync(() => TextsOf(Screen, IsKeyName).Where(text => UnmarkedRegex().IsMatch(Unmarked(text))));
         Screen.AssertNoBindingErrors();
     }
 
@@ -201,16 +160,17 @@ public sealed partial class LanguageScreenTests : IDisposable
         await Screen.WaitAsync();
         var typed = Merge.Conflicts.Single(c => c.Conflict.Path == Execution.Path);
         typed.Options.Single(o => o.IsTyped).Typed = "777";
+        Merge.Wheel!.Selected = typed;
         Merge.PackageName = "REPETIDO";
         Merge.Replaces = true;
         Screen.Pump();
-        Assert.Equal("1 of 2 conflicts left to decide.", Merge.Progress);
+        Assert.Equal("1 of 2 conflicts decided", Merge.Progress);
 
         await ChooseAsync("Português (Brasil)");
 
         Assert.Same(Merge, Shell.Page);
         Assert.True(Merge.IsReviewing);
-        Assert.Equal("Falta 1 de 2 conflitos.", Merge.Progress);
+        Assert.Equal("1 de 2 conflitos decididos", Merge.Progress);
         Assert.True(Merge.Suspects[0].IsIgnored);
         Assert.StartsWith("Ignorar", Merge.Suspects[0].Text);
         Assert.False(Merge.Fixes!.IsOn);
@@ -446,124 +406,27 @@ public sealed partial class LanguageScreenTests : IDisposable
         Assert.Null(Shell.Notice);
     }
 
-    /// <summary>Cada idioma na largura em que a janela abre e na menor que ela aceita.</summary>
-    public static TheoryData<string, int> Widths => new(LanguageCollection.All.All.SelectMany(l => new[] { (l.Code, 1280), (l.Code, 960) }));
+    /// <summary>Cada idioma no tamanho em que a janela abre e no menor que ela aceita.</summary>
+    public static TheoryData<string, int, int> Sizes => new(LanguageCollection.All.All.SelectMany(l => new[] { (l.Code, 1280, 820), (l.Code, 960, 600) }));
 
     /// <summary>Um texto que cabe num idioma pode não caber em outro. O que pode terminar em reticências diz isso no layout.</summary>
     [AvaloniaTheory(Timeout = 120000)]
-    [MemberData(nameof(Widths))]
-    public async Task Nenhum_texto_sai_cortado(string code, int width)
+    [MemberData(nameof(Sizes))]
+    public async Task Nenhum_texto_sai_cortado(string code, int width, int height)
     {
         File.WriteAllText(SettingsFile, $$"""{ "language": "{{code}}" }""");
-        await OpenAsync(LanguageCollection.All, open: _ => throw new WorkspaceException(Texts.Tr("Couldn't find Stellar Blade. Give its folder with --game or in the SBMODKIT_GAME variable.")), width: width);
+        await OpenAsync(LanguageCollection.All, open: _ => throw new WorkspaceException(Texts.Tr("Couldn't find Stellar Blade. Give its folder with --game or in the SBMODKIT_GAME variable.")), width: width, height: height);
         Assert.Equal(code, Language.Current.Code);
         Assert.NotNull(Shell.StartError);
         Assert.Empty(Screen.All<TextBlock>(IsCut).Select(TextOf));
         Screen.Dispose();
 
         await FillAsync();
-        await OpenAsync(LanguageCollection.All, width: width);
+        await OpenAsync(LanguageCollection.All, width: width, height: height);
+        Mods.Selected = Mods.Items.Single(i => i.Mod.Id == Alfa);
+        await Screen.WaitAsync();
+        Screen.Save($"92-um-mod-{code}-{width}");
         await VisitAllAsync(() => Screen.All<TextBlock>(IsCut).Select(TextOf));
-    }
-
-    /// <summary>Os dados de todas as telas: mods de cada tipo e em cada situação, e o que há para juntar, instalar, trocar e desfazer.</summary>
-    private async Task FillAsync()
-    {
-        var none = CancellationToken.None;
-        // Um perfil com um mod que já não existe, outro com os de agora, e uma mudança para desfazer.
-        DiskMods.Add(_kit.Game, Alfa, "alfa");
-        DiskMods.Add(_kit.Game, "SAIU/SAIU_P", "saiu");
-        await _kit.SaveProfileAsync("UM", false, none);
-        Directory.Delete(Path.Combine(_kit.Game.Mods, "SAIU"), recursive: true);
-        DiskMods.Add(_kit.Game, Beta, "beta");
-        DiskMods.Add(_kit.Game, "GAMA/GAMA_P", "gama");
-        DiskMods.AddMerge(_kit.Game, Delta, "delta", [("GAMA/GAMA_P", "gama", null), (Alfa, "alfa antigo", null), ("SAIU/SAIU_P", "saiu", "SAIU-12-1-0.zip")]);
-        await _kit.SaveProfileAsync("DOIS", false, none);
-        await _kit.SwitchAsync(await _kit.PlanToggleAsync(DiskMods.Scan(_kit.Game).Single(m => m.Id == "GAMA/GAMA_P"), false, none));
-        // Um pacote instalado, um por instalar e um feito para outra versão do jogo.
-        var output = Directory.CreateDirectory(_kit.Outside("PACOTES")).FullName;
-        await _kit.ChangeOutputFolderAsync(output, none);
-        var ready = _kit.Generate(output, "OMEGA_P", "omega");
-        await _kit.InstallAsync((await _kit.PlanInstallAsync(ready, [], DisableMethod.Move, null, none)).Plan);
-        _kit.Installed.Clear();
-        var old = new GameBuild(new string('b', 64), new DateTimeOffset(2025, 6, 1, 0, 0, 0, TimeSpan.Zero));
-        _kit.Packages.AddRange(
-        [
-            new GeneratedPackage(ready, BuildManifest.Load(Path.Combine(ready, BuildManifest.FileName)), true, false),
-            new GeneratedPackage(Path.Combine(output, "NOVO_P"), Samples.Manifest("NOVO_P", PackageKind.Edit, Samples.Build, Alfa), true, false),
-            new GeneratedPackage(Path.Combine(output, "VELHO_P"), Samples.Manifest("VELHO_P", PackageKind.Merge, old, Alfa, Beta), false, false),
-        ]);
-
-        static ScriptConfig Config(string main) => SbModKit.Scanner.ScriptConfigReader.Read([("LUZ.cfg", "LIGADA=1\n; ACESA\nPODER=0.5"u8.ToArray()), ("Scripts/main.lua", System.Text.Encoding.UTF8.GetBytes(main))]);
-        const string f9 = "RegisterKeyBind(Key.F9, function() end)";
-        _kit.Mods.AddRange(
-        [
-            .. DiskMods.Scan(_kit.Game).Select(m => m with
-            {
-                Archive = new SourceArchive(m.Name + ".zip", new DateTimeOffset(2025, 7, 1, 0, 0, 0, TimeSpan.Zero), null),
-                Assets = [.. (m.Name switch { "ALFA_P" => [Samples.Effects, Samples.Skills], "OMEGA_P" => [], _ => new[] { Samples.Skills } }).Select(t => new ProvidedAsset(t, t, 1, "DataTable", false, 1000, false))],
-            }),
-            Samples.Costume("TRAJE/TRAJE_P"),
-            Samples.Mod("SHOW/SHOW_P") with { Assets = [new ProvidedAsset("/Game/Art/Show/A", "x", 9, "SBShow", false, 1000, false)], Enabled = false, EnabledSource = Message.Of("incomplete trio") },
-            Samples.Mod("AINDA/AINDA_P", Samples.Skills) with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder },
-            Samples.Mod("BLUEPRINT") with { Kind = ModKind.LogicMod },
-            Samples.Script("LUZ") with { Config = Config(f9) },
-            Samples.Script("TECLA") with { Config = SbModKit.Scanner.ScriptConfigReader.Read([("Scripts/main.lua", System.Text.Encoding.UTF8.GetBytes(f9))]), Enabled = false, EnabledSource = Message.Of("not in mods.txt") },
-            Samples.Script("OUTRA") with { Config = Config(f9), Detail = Message.Of("C++ mod") },
-            Samples.Script("PLUGIN") with { Kind = ModKind.CpsPlugin },
-            Samples.Script("CARREGADOR") with { Kind = ModKind.DllProxy, Detail = Message.Of("the UE4SS loader") },
-        ]);
-        _kit.Warnings.Add(new ScanWarning(Alfa, Message.Of("Incomplete trio: the .pak is missing. Without it the game doesn't mount the container.")));
-
-        var (added, broken) = Samples.Fix("P_Eve_Sword_Normal_Attack1", 5);
-        _kit.Compare = mod => mod.Id != Alfa ? null : Group(Samples.WithFixes(Samples.Diff(mod, new ChangeGroup { Title = "", Changes = [Execution, Parry, Suit, UsesSuit, added] }).Diff, broken) is var diff
-            ? diff with { Assets = [.. diff.Assets.Select(a => a with { Warnings = [Message.Of("The mod also changes the order of the game's rows. Edited or merged packages keep the game's order.")] })] }
-            : throw new InvalidOperationException());
-        _kit.Dependents = (accepted, rejected) => rejected.Contains(Suit) && accepted.Contains(UsesSuit) ? [new Dependent(UsesSuit, "MOTIVO")] : [];
-        _kit.Clashes["ALFA_edited_P"] = new PackageClash("/saida/ALFA_edited_P", null);
-        _kit.Clashes["REPETIDO"] = new PackageClash("/saida/REPETIDO", Samples.Manifest("REPETIDO", PackageKind.Merge, Samples.Build, "A_P", "B_P"));
-        _kit.Shared = new ConflictReport(
-            [.. _kit.Mods.Where(m => m.Id is Alfa or Beta or Delta or "BLUEPRINT")],
-            [
-                new SharedAsset(Samples.Skills, [Alfa, Beta], new MergeOutcome([new MergedChange(Execution, [Alfa])], [Samples.Conflict(Parry, Alfa, Parry with { Value = Samples.Node(-6) }, Beta)])),
-                new SharedAsset("/Game/Art/A", ["BLUEPRINT", Alfa], ContentComparer.OutcomeOf("/Game/Art/A", inGame: true, [("BLUEPRINT", "a"), (Alfa, "b")])),
-                new SharedAsset("/Game/Art/B", [Delta, Beta], ContentComparer.OutcomeOf("/Game/Art/B", inGame: true, [(Delta, "a"), (Beta, "a")])),
-            ]);
-        _kit.Plan = request => Samples.Plan(
-            request,
-            [new MergedChange(Suit, [Alfa])],
-            Samples.Conflict(Parry, Alfa, Parry with { Value = Samples.Node(-6), Suspicion = null }, Beta),
-            Samples.Conflict(Execution, Alfa, Execution with { Value = Samples.Node(300) }, Beta)) with
-        {
-            Diffs = [.. request.Mods.Select(m => Samples.WithFixes(Samples.Diff(m, new ChangeGroup { Title = "", Changes = [Parry] }).Diff, broken))],
-            // Como no programa: os avisos do plano já vêm escritos, no idioma em que ele foi feito.
-            Warnings = [Message.Of("The mod also changes the order of the game's rows. Edited or merged packages keep the game's order.").ToString()],
-        };
-
-        // Cada situação de um download: instalado, pela metade, com outro conteúdo, sem mods e que não dá para ler.
-        _kit.AddDownload("NOVO-12-1-0-1755820800.zip", 5, [("AZUL/AZUL_P", "azul"), ("ROSA/ROSA_P", "rosa"), (Alfa, "alfa")], "LEIA.txt");
-        _kit.AddDownload("ALFA-13-1-0-1755820800.zip", 6, [(Alfa, "outra versão")]);
-        _kit.AddDownload("BETA-14-1-0-1755820800.zip", 7, [(Beta, "beta")]);
-        _kit.Downloads.Add(Samples.Download("LUZ-15-1-0-1755820800.zip", 8, _kit.Mods.Single(m => m.Id == "LUZ") with { Fingerprint = "do autor", Config = Config(f9 + "\nRegisterKeyBind(Key.F10, function() end)") }));
-        _kit.Downloads.Add(Samples.Download("RUIM.rar", 3) with { Problem = Message.Of("it's password-protected.") });
-        _kit.Downloads.Add(Samples.Download("DENTRO.zip", 4, Samples.Mod("SOLTO_P", Samples.Skills)) with { Others = [new ArchivedFile("OUTRO.zip", 1000, null) { IsArchive = true }] });
-        _kit.Ignored.Add("PASTA/");
-    }
-
-    /// <summary>O que o programa faz com o diff de um mod: os grupos com os títulos e as explicações, no idioma em uso.</summary>
-    private static GroupedDiff Group(ModDiff diff) => new(diff, new ChangeGrouper(Knowledge).Group(diff, [], new GameNames(Knowledge.Catalog, new Dictionary<string, string>())));
-
-    /// <param name="variable">O que há em <c>SBMODKIT_LANGUAGE</c>.</param>
-    /// <param name="open">Como o jogo abre; nulo para abrir com os dados do teste.</param>
-    private async Task OpenAsync(Languages languages, string? variable = null, Func<string?, IModKit>? open = null, int width = 1280)
-    {
-        var setting = LanguageSetting.Load(languages, variable, () => SettingsFile);
-        // Como o App.axaml.cs, antes de a janela existir.
-        Language.Current = setting.Chosen;
-        _shell = new ShellViewModel(new FakePlatform(open ?? (_ => _kit)) { Languages = setting });
-        _screen = new Screen(_shell, width);
-        await _shell.StartAsync();
-        _screen.Pump();
     }
 
     /// <summary>Os idiomas de sempre e mais um, num arquivo como o de qualquer outro, em que cada texto é o inglês entre marcas.</summary>
@@ -611,161 +474,36 @@ public sealed partial class LanguageScreenTests : IDisposable
         Screen.Pump();
     }
 
-    private T PageOf<T>()
-        where T : PageViewModel => Shell.Pages.OfType<T>().Single();
-
-    private async Task ShowAsync(PageViewModel page)
-    {
-        Shell.Page = page;
-        await Screen.WaitAsync();
-    }
-
     private Task VisitAllAsync(Func<string, bool> isWrong) => VisitAllAsync(() => TextsOf(Screen).Where(isWrong));
-
-    /// <summary>Passa por todas as telas e janelas de confirmação, com tudo aberto, e junta os textos que estão errados em cada uma.</summary>
-    private async Task VisitAllAsync(Func<IEnumerable<string>> findWrong)
-    {
-        var wrong = new SortedSet<string>(StringComparer.Ordinal);
-        var seen = 0;
-
-        await ShowAsync(Mods);
-        _kit.Loose = Samples.Mod("SOLTO/SOLTO_P", Samples.Effects) with { Enabled = false, EnabledSource = ModPackage.NotInstalled };
-        Look("a tela Mods");
-        for (var tab = 0; tab < 3; tab++)
-        {
-            Mods.Tab = tab;
-            Screen.Pump();
-            foreach (var id in Mods.Items.Select(i => i.Mod.Id).ToList())
-            {
-                Mods.Selected = Mods.Items.First(i => i.Mod.Id == id);
-                await Screen.WaitAsync();
-                Mods.Detail!.Rename.StartCommand.Execute(null);
-                if (id == Alfa)
-                {
-                    Look($"o mod {id}, sem nada desligado");
-                    foreach (var group in Mods.Detail.Groups.Where(g => g.Group.Changes.Contains(Suit))) group.IsOn = false;
-                    foreach (var change in Mods.Detail.Groups.SelectMany(g => g.Changes).Where(c => c.CanEdit)) change.IsEditing = true;
-                    Mods.Detail.Fixes!.IsOn = false;
-                }
-                Look($"o mod {id}");
-            }
-        }
-
-        foreach (var page in Shell.Pages.Where(p => p is not ModsViewModel and not MergeViewModel))
-        {
-            await ShowAsync(page);
-            Look($"a tela {page.GetType().Name}");
-        }
-        var downloads = PageOf<DownloadsViewModel>();
-        await ShowAsync(downloads);
-        foreach (var name in downloads.Items.Select(i => i.FileName).ToList())
-        {
-            downloads.Selected = downloads.Items.Single(i => i.FileName == name);
-            Screen.Pump();
-            foreach (var mod in downloads.Detail!.Mods) mod.IsOpen = mod.IsConfigOpen = true;
-            Look($"o download {name}");
-        }
-        var profiles = PageOf<ProfilesViewModel>();
-        await ShowAsync(profiles);
-        profiles.NewName = "UM";
-        profiles.Profiles[0].StartRenamingCommand.Execute(null);
-        profiles.Profiles[1].StartDeletingCommand.Execute(null);
-        Look("a tela de perfis, mudando um e apagando outro");
-
-        await ShowAsync(Merge);
-        Merge.BackCommand.Execute(null);
-        Look("a escolha do que juntar");
-        await Shell.MergeAsync([.. _kit.Mods.Where(m => m.Id is Alfa or Beta)]);
-        Merge.PackageName = "REPETIDO";
-        Look("a revisão de uma junção");
-
-        await LookAtDialogAsync("trocar de perfil", Shell.SwitchProfileAsync("DOIS"));
-        await LookAtDialogAsync("trocar para um perfil a que falta um mod", Shell.SwitchProfileAsync("UM"));
-        await LookAtDialogAsync("desligar um mod", Shell.ToggleModAsync(_kit.Mods.Single(m => m.Id == Alfa), isOn: false));
-        await LookAtDialogAsync("desfazer uma junção", Shell.UndoMergeAsync(_kit.Mods.Single(m => m.Id == Delta)));
-        await LookAtDialogAsync("apagar um mod", Shell.DeleteModAsync(_kit.Mods.Single(m => m.Id == Alfa)));
-        await LookAtDialogAsync("mudar o nome de um mod", Shell.RenameAsync("ALFA_P", "OUTRO NOME"));
-        await LookAtDialogAsync("mudar o nome das pastas", Shell.NameFoldersAsync());
-        await LookAtDialogAsync("desfazer a última mudança", Shell.UndoSwitchAsync());
-        await LookAtDialogAsync("instalar um pacote", Shell.InstallAsync(Path.Combine(_kit.OutputFolder, "OMEGA_P"), ["NOTA"]));
-        await LookAtDialogAsync("desfazer uma instalação", Shell.RollbackAsync((await _kit.FindInstallationsAsync(CancellationToken.None))[0].Path));
-        await LookAtDialogAsync("instalar um download", Shell.InstallDownloadAsync(_kit.Downloads[0].File, ["AZUL/AZUL_P", "ROSA/ROSA_P"]));
-
-        var gate = new TaskCompletionSource();
-        var busy = Shell.RunAsync("…", _ => gate.Task);
-        Look("a espera");
-        gate.SetResult();
-        await busy;
-
-        Assert.True(seen > 1000, $"Só {seen} textos foram vistos.");
-        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
-
-        void Look(string place)
-        {
-            OpenEverything();
-            seen += TextsOf(Screen).Count();
-            wrong.UnionWith(findWrong().Select(text => $"{place}: {text}"));
-        }
-
-        async Task LookAtDialogAsync(string what, Task opening)
-        {
-            await opening;
-            await Screen.WaitAsync();
-            Assert.False(Shell.IsFree, $"A janela para {what} não abriu: {Shell.Notice?.Text}");
-            Look($"a janela para {what}");
-            Shell.Closed();
-            Shell.SwitchDialog = null;
-            Shell.MissingDialog = null;
-            Shell.DeleteDialog = null;
-        }
-    }
-
-    /// <summary>Abre o que está recolhido: o que não se vê até clicar também tem textos.</summary>
-    private void OpenEverything()
-    {
-        Screen.Pump();
-        for (var level = 0; level < 4; level++)
-        {
-            var closed = Screen.All<Expander>(e => !e.IsExpanded).ToList();
-            var arrows = Screen.All<ToggleButton>(b => b.IsChecked == false && (b.Classes.Contains("header") || b.Classes.Contains("chevron"))).ToList();
-            if (closed.Count + arrows.Count == 0) return;
-            foreach (var expander in closed) expander.IsExpanded = true;
-            foreach (var arrow in arrows) arrow.IsChecked = true;
-            Screen.Pump();
-        }
-    }
-
-    /// <summary>Tudo o que o usuário lê na tela, as dicas e os nomes que o leitor de tela diz.</summary>
-    private static IEnumerable<string> TextsOf(Screen screen)
-    {
-        foreach (var control in screen.All<Control>())
-        {
-            if (control is TextBlock block && TextOf(block) is { } text && !string.IsNullOrWhiteSpace(text)) yield return text;
-            if (ToolTip.GetTip(control) is string tip) yield return tip;
-            // Os das partes de uma barra de rolagem são do tema, que não os deixa trocar.
-            if (control.TemplatedParent is not ScrollBar && AutomationProperties.GetName(control) is { } name) yield return name;
-            // O que há numa lista fechada, como a dos filtros.
-            if (control is ComboBox { ItemsSource: IEnumerable<string> options })
-            {
-                foreach (var option in options) yield return option;
-            }
-        }
-    }
-
-    private static string TextOf(TextBlock block) => (block.Inlines is { Count: > 0 } inlines ? inlines.Text : block.Text) ?? "";
 
     /// <summary>O texto é maior que o lugar dele, sai do painel em que está ou quebra uma palavra no meio.</summary>
     private static bool IsCut(TextBlock block)
     {
         if (block.TextTrimming != TextTrimming.None) return false;
         var text = block.TextLayout;
-        return text.Width > block.Bounds.Width + 1 || text.Height > block.Bounds.Height + 1
+        return text.Width > block.Bounds.Width + 1 || text.Height > block.Bounds.Height + 1 || LettersLeave(block)
             || text.TextLines.Skip(1).Any(line => BreaksWord(TextOf(block), line.FirstTextSourceIndex))
             || block.GetVisualAncestors().OfType<Control>().TakeWhile(p => p is not ScrollContentPresenter { CanHorizontallyScroll: true })
                 .Any(p => block.TranslatePoint(new Point(text.Width, 0), p)?.X > p.Bounds.Width + 1)
             // Para baixo, o que está numa área com rolagem não conta.
             || block.GetVisualAncestors().OfType<Control>().TakeWhile(p => p is not ScrollContentPresenter)
                 .Any(p => block.TranslatePoint(new Point(0, text.Height), p)?.Y > p.Bounds.Height + 1);
+    }
+
+    /// <summary>Numa linha mais baixa que a letra, o que se desenha passa do lugar do texto, que o corta.</summary>
+    private static bool LettersLeave(TextBlock block)
+    {
+        var top = block.Padding.Top;
+        foreach (var line in block.TextLayout.TextLines)
+        {
+            foreach (var run in line.TextRuns.OfType<ShapedTextRun>().Where(r => !string.IsNullOrWhiteSpace(r.Text.ToString())))
+            {
+                var ink = run.GlyphRun.InkBounds.Translate(new Vector(0, top + line.Baseline - run.GlyphRun.BaselineOrigin.Y));
+                if (ink.Top < -1 || ink.Bottom > block.Bounds.Height + 1) return true;
+            }
+            top += line.Height;
+        }
+        return false;
     }
 
     /// <summary>Um código do jogo ou um caminho não conta: sem espaços, ele às vezes só cabe quebrado.</summary>
@@ -778,6 +516,13 @@ public sealed partial class LanguageScreenTests : IDisposable
         while (end < text.Length && !char.IsWhiteSpace(text[end])) end++;
         return !DataRegex().IsMatch(text[start..end]);
     }
+
+    /// <summary>
+    /// O nome de uma tecla, igual em qualquer idioma, numa tecla desenhada: no teclado, num atalho ou no rodapé. Um botão do mouse também é
+    /// desenhado assim, mas o nome dele se traduz.
+    /// </summary>
+    private static bool IsKeyName(TextBlock block) =>
+        block.FindAncestorOfType<Border>() is { } border && (border.Classes.Contains("cap") || border.Classes.Contains("key")) && KeyNameRegex().IsMatch(TextOf(block));
 
     /// <summary>O que fica fora das marcas, sem o que não se traduz: caminhos, nomes de arquivo e códigos do jogo.</summary>
     private static string Unmarked(string text)
@@ -805,6 +550,9 @@ public sealed partial class LanguageScreenTests : IDisposable
     /// </summary>
     [GeneratedRegex(@"\S*([/\\_~=]|\.\w|[a-z][A-Z]|[A-Z]{2}[a-z])\S*|\b(Alias|Valor)\b")]
     private static partial Regex DataRegex();
+
+    [GeneratedRegex("^(Esc|Tab|Caps|Enter|Shift|Ctrl|Win|Alt|Menu|Pause|Ins|Home|Del|End|Num)$")]
+    private static partial Regex KeyNameRegex();
 
     [GeneratedRegex(@"\p{Ll}{2,}")]
     private static partial Regex UnmarkedRegex();

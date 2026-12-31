@@ -1,4 +1,10 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
 using SbModKit.Core.Domain;
 using SbModKit.Knowledge;
 using SbModKit.Workspace;
@@ -30,6 +36,47 @@ public class ModsScreenTests
         mods.Selected = mods.Items.Single(i => i.Name == name);
         await Task.Yield();
         return mods.Detail!;
+    }
+
+    /// <summary>
+    /// O que se lê na lista, sem abrir o mod: o desenho e a linha dizem o tipo, e a linha diz também se ele está desligado e o nome do
+    /// arquivo. Com o arquivo na linha, o tipo fica no desenho e na dica dele.
+    /// </summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Cada_linha_da_lista_diz_o_tipo_do_mod_e_a_situacao()
+    {
+        var (shell, mods, _) = await OpenAsync(kit =>
+        {
+            kit.Given["Outfit_P"] = "Traje de gala";
+            kit.Mods[2] = kit.Mods[2] with { CustomName = "Traje de gala", IsOnlyOfName = true };
+            kit.Mods.Add(Samples.Mod("Velho_P", Samples.Skills) with { Enabled = false, EnabledSource = ModPackage.InDisabledFolder });
+            kit.Mods.Add(Samples.Mod("00_Merged_P", Samples.Skills) with { GeneratedAs = PackageKind.Merge });
+        });
+        using var screen = new Screen(shell);
+        await screen.WaitAsync();
+        await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        await screen.WaitAsync();
+        screen.Save("1j-mods-linhas-da-lista");
+
+        Assert.Equal(
+        [
+            "TableIcon Tabelas: 00_Merged_P | Tabelas | junção", "TableIcon Tabelas: CombatOverhaul_P | Tabelas", "TableIcon Tabelas: Eve-All-in-One-Mod_P | Tabelas",
+            "LookIcon Aparência e outros arquivos: Traje de gala | Outfit_P", "TableIcon Tabelas: Velho_P | desligado · Tabelas",
+        ], screen.All<ListBoxItem>(i => i.DataContext is ModItem).Select(RowOf).Order(StringComparer.Ordinal).Select(r => r.Split(" # ")[1]));
+        Assert.Equal(["O que ele muda | 3 grupos, 3 mudanças"], screen.All<SectionTitle>(t => t.DataContext is ModDetailViewModel).Select(t => string.Join(" | ", TextsIn(t))).Where(t => t.StartsWith("O que ele muda", StringComparison.Ordinal)));
+
+        mods.Tab = 2;
+        screen.Pump();
+        Assert.Equal(["ScriptIcon Script (UE4SS): Teleport | Script (UE4SS)"], screen.All<ListBoxItem>(i => i.DataContext is ModItem).Select(i => RowOf(i).Split(" # ")[1]));
+        screen.AssertNoBindingErrors();
+
+        static string RowOf(ListBoxItem row)
+        {
+            var icon = row.GetVisualDescendants().OfType<HexIcon>().Single(i => i.IsEffectivelyVisible);
+            return $"{((ModItem)row.DataContext!).Name} # {Screen.NameOf(icon)} {ToolTip.GetTip(icon)}: {string.Join(" | ", TextsIn(row).Where(t => t != "sem efeito hoje" && !t!.EndsWith("em comum", StringComparison.Ordinal)))}";
+        }
+
+        static IEnumerable<string?> TextsIn(Avalonia.Visual part) => part.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text);
     }
 
     [Fact]
@@ -247,6 +294,61 @@ public class ModsScreenTests
         Assert.Equal([true], kit.Replaced);
     }
 
+    /// <summary>O mesmo, com o mouse: a tela diz o que está lá, e o botão só funciona com a caixa marcada.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task A_caixa_de_substituir_libera_o_botao_de_gerar()
+    {
+        var (shell, mods, kit) = await OpenAsync();
+        kit.Clashes["Meu_P"] = new PackageClash("/saida/Meu_P", Samples.Manifest("Meu_P", PackageKind.Merge, Samples.Build, "A/A_P", "B/B_P"));
+        using var screen = new Screen(shell);
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        detail.Groups[1].IsOn = false;
+        screen.Pump();
+        Assert.True(screen.Button("Gerar pacote").IsEffectivelyEnabled);
+        Assert.Empty(screen.All<CheckBox>(c => c.Content is "Substituir o que está lá"));
+
+        screen.Find<TextBox>(t => t.Name == "PackageBox").Text = "Meu_P";
+        screen.Pump();
+        screen.Find<TextBlock>(t => t.Text == "Já existe /saida/Meu_P, que junta A_P, B_P. Gerar este pacote com o mesmo nome passa por cima do que está lá.");
+        Assert.False(screen.Button("Gerar pacote").IsEffectivelyEnabled);
+        screen.Click(screen.Find<CheckBox>(c => c.Content is "Substituir o que está lá"));
+        screen.Click(screen.Button("Gerar pacote"));
+        await screen.WaitAsync();
+
+        Assert.Equal([true], kit.Replaced);
+        screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>Os avisos sobre os arquivos do mod vêm recolhidos, com quantos são.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task Os_avisos_do_mod_ficam_recolhidos_com_a_contagem()
+    {
+        var (shell, mods, _) = await OpenAsync();
+        using var screen = new Screen(shell);
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        screen.Pump();
+        Assert.Empty(screen.All<TextBlock>(t => t.Text?.EndsWith("sobre os arquivos do mod", StringComparison.Ordinal) == true));
+
+        detail.Warnings.Add("uma célula malformada");
+        detail.Warnings.Add("outra célula");
+        screen.Pump();
+        var header = screen.Find<TextBlock>(t => t.Text == "2 avisos sobre os arquivos do mod");
+        var expander = header.FindAncestorOfType<Expander>()!;
+        Assert.False(expander.IsExpanded);
+        Assert.Empty(screen.All<SelectableTextBlock>(t => t.Text == "uma célula malformada"));
+
+        screen.Click(header);
+        // Ele abre com uma animação.
+        for (var i = 0; i < 50 && !screen.All<SelectableTextBlock>(t => t.Text == "outra célula").Any(); i++)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+            screen.Pump();
+        }
+        Assert.True(expander.IsExpanded);
+        foreach (var warning in detail.Warnings) screen.Find<SelectableTextBlock>(t => t.Text == warning);
+        screen.AssertNoBindingErrors();
+    }
+
     [Fact]
     public async Task Valor_trocado_volta_ao_do_mod()
     {
@@ -263,6 +365,36 @@ public class ModsScreenTests
         Assert.Equal("150", change.Text);
         Assert.False(change.IsEditing);
         Assert.False(detail.HasEdits);
+    }
+
+    [AvaloniaFact]
+    [Triggers("GroupView", "EditCommand", "ResetCommand")]
+    public async Task O_botao_de_trocar_o_valor_abre_o_campo_e_o_de_voltar_desfaz_a_troca()
+    {
+        var (shell, mods, _) = await OpenAsync();
+        using var screen = new Screen(shell);
+        var detail = await SelectAsync(mods, "Eve-All-in-One-Mod_P");
+        (detail.Groups[0].IsOpen, detail.Groups[0].ShowsChanges) = (true, true);
+        screen.Pump();
+        Assert.Empty(Fields());
+
+        screen.Click(screen.Button("Trocar valor"));
+        var field = Assert.Single(Fields());
+        Assert.Equal("150", field.Text);
+        Assert.Empty(screen.All<Button>(b => b.Content is "Trocar valor"));
+        field.Focus();
+        field.SelectAll();
+        screen.Window.KeyTextInput("175");
+        screen.Pump();
+        Assert.Equal(("175", true), (detail.Groups[0].Changes[0].Text, detail.HasEdits));
+
+        screen.Click(screen.Button("Voltar ao valor do mod"));
+        Assert.Empty(Fields());
+        Assert.Equal(("150", false), (detail.Groups[0].Changes[0].Text, detail.HasEdits));
+        screen.Button("Trocar valor");
+        screen.AssertNoBindingErrors();
+
+        IEnumerable<TextBox> Fields() => screen.All<TextBox>(t => AutomationProperties.GetName(t) == "Valor no pacote");
     }
 
     [Fact]
@@ -291,6 +423,28 @@ public class ModsScreenTests
         group.ShowMoreCommand.Execute(null);
         Assert.Equal(120, group.Changes.Count);
         Assert.Null(group.MoreText);
+    }
+
+    [AvaloniaFact]
+    [Triggers("GroupView", "ShowMoreCommand")]
+    public async Task O_botao_embaixo_das_mudancas_mostra_mais_delas()
+    {
+        var many = Enumerable.Range(0, 70).Select(i => Samples.Set(Samples.Effects, $"Row{i:000}", "Value", 1, 2)).ToArray();
+        var (shell, mods, _) = await OpenAsync(kit => kit.Diffs["CombatOverhaul_P"] = Samples.Diff(kit.Mods[1], Samples.Group("Muitas", many)));
+        using var screen = new Screen(shell);
+        var group = (await SelectAsync(mods, "CombatOverhaul_P")).Groups[0];
+        (group.IsOpen, group.ShowsChanges) = (true, true);
+        screen.Pump();
+        Assert.Equal(50, Places());
+
+        screen.Click(screen.Find<Button>(b => (b.Content as TextBlock)?.Text == "Mostrar mais 20 de 20"));
+
+        Assert.Equal(70, Places());
+        Assert.Empty(screen.All<Button>(b => (b.Content as TextBlock)?.Text?.StartsWith("Mostrar mais", StringComparison.Ordinal) == true));
+        screen.AssertNoBindingErrors();
+
+        // As linhas da tabela que estão escritas, uma por mudança.
+        int Places() => screen.All<SelectableTextBlock>(t => t.DataContext is ChangeViewModel change && t.Text == change.Place).Count();
     }
 
     [Fact]

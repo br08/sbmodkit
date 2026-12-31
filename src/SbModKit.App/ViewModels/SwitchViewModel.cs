@@ -10,7 +10,17 @@ using SbModKit.Workspace;
 namespace SbModKit.App.ViewModels;
 
 /// <summary>Os mods que mudam do mesmo jeito.</summary>
-public sealed record SwitchGroup(string Title, string Mods);
+/// <param name="Kind">O que acontece com eles; nulo se nem entram nem saem.</param>
+public sealed record SwitchGroup(string Title, IReadOnlyList<string> Names, SwitchChange? Kind = null)
+{
+    /// <summary>O sinal que a tela desenha antes de cada nome; nulo se nenhum.</summary>
+    public bool? Enters => Kind switch
+    {
+        SwitchChange.Enters => true,
+        SwitchChange.Leaves => false,
+        _ => null,
+    };
+}
 
 /// <summary>
 /// O plano de uma troca de perfil, de ligar ou desligar mods, de dar às pastas o nome deles, ou de desfazer uma dessas
@@ -19,7 +29,7 @@ public sealed record SwitchGroup(string Title, string Mods);
 /// <param name="root">Pasta do jogo, para encurtar os caminhos.</param>
 /// <param name="save">Guarda o conjunto de agora com um nome; falso se não conseguiu.</param>
 /// <param name="names">Como chamar os mods.</param>
-public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout game, Func<Task> confirm, Func<string, Task<bool>> save, Action close, ModNames names) : ObservableObject
+public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout game, Func<Task> confirm, Func<string, Task<bool>> save, Action close, ModNames names) : ObservableObject, IConfirmation
 {
     private readonly SwitchPlan _plan = preview.Plan;
 
@@ -35,14 +45,14 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
         _ => Tr($"Switch to the profile {_plan.Profile}"),
     };
 
-    public string Action => _plan switch
+    public string HoldText => _plan switch
     {
-        { IsUndo: true } => Tr("Undo"),
-        _ when preview.Unmerged is not null => Tr("Undo the merge"),
-        { Rename: not null } => Tr("Rename"),
-        { IsFolders: true } => Tr("Rename the folders"),
-        { IsToggle: false } => Tr("Switch"),
-        _ => _plan.Count(SwitchChange.Enters) > 0 ? Tr("Turn on##button") : Tr("Turn off##button"),
+        { IsUndo: true } => Tr("Hold to undo"),
+        _ when preview.Unmerged is not null => Tr("Hold to undo the merge"),
+        { Rename: not null } => Tr("Hold to rename"),
+        { IsFolders: true } => Tr("Hold to rename the folders"),
+        { IsToggle: false } => Tr("Hold to switch"),
+        _ => _plan.Count(SwitchChange.Enters) > 0 ? Tr("Hold to turn on") : Tr("Hold to turn off"),
     };
 
     /// <summary>O que muda em outros mods e, numa troca de perfil, no que o resultado não vai ser igual ao que foi guardado.</summary>
@@ -69,9 +79,11 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
         .. from kind in new[] { SwitchChange.Enters, SwitchChange.Moves, SwitchChange.Leaves }
            let mods = preview.Plan.Mods.Where(m => m.Change == kind).Select(m => m.Mod).ToList()
            where mods.Count > 0
-           select new SwitchGroup(TitleOf(kind, mods.Count), NamesOf(mods, names)),
-        .. preview.Plan.Downloads.Count == 0 ? (IEnumerable<SwitchGroup>)[] : [GroupOfDownloads(preview.Plan, names)],
+           select new SwitchGroup(TitleOf(kind, mods.Count), SortedNames(mods, names), kind),
     ];
+
+    /// <summary>De que arquivo baixado vem cada mod que faltava; nulo se nenhum vem.</summary>
+    public SwitchGroup? Downloads { get; } = preview.Plan.Downloads.Count == 0 ? null : GroupOfDownloads(preview.Plan, names);
 
     public string FilesHeader { get; } = preview.Plan.EmptyFolders.Count == 0
         ? Tr($"See each file ({preview.Plan.Moves.Count() + preview.Plan.Copies.Count()})")
@@ -112,13 +124,13 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     [RelayCommand]
     private void Cancel() => close();
 
-    private static SwitchGroup GroupOfFolders(IReadOnlyList<string> lines) => new(Plural(lines.Count, "{0} folder is renamed", "{0} folders are renamed"), string.Join('\n', lines));
+    private static SwitchGroup GroupOfFolders(IReadOnlyList<string> lines) => new(Plural(lines.Count, "{0} folder is renamed", "{0} folders are renamed"), lines);
 
     /// <summary>De que arquivo baixado vem cada mod que faltava ou, ao desfazer, em qual ele continua.</summary>
     private static SwitchGroup GroupOfDownloads(SwitchPlan plan, ModNames names) => new(
         plan.IsUndo ? Plural(plan.Downloads.Count, "{0} mod leaves the game and stays in the downloads", "{0} mods leave the game and stay in the downloads")
             : Plural(plan.Downloads.Count, "{0} missing mod comes from the downloads", "{0} missing mods come from the downloads"),
-        string.Join('\n', plan.Downloads.Select(d => (Mod: names.Of(d.Mod), File: Path.GetFileName(d.Archive))).Select(d => plan.IsUndo ? Tr($"{d.Mod}, in {d.File}") : Tr($"{d.Mod}, from {d.File}")).Order(StringComparer.OrdinalIgnoreCase)));
+        [.. plan.Downloads.Select(d => (Mod: names.Of(d.Mod), File: Path.GetFileName(d.Archive))).Select(d => plan.IsUndo ? Tr($"{d.Mod}, in {d.File}") : Tr($"{d.Mod}, from {d.File}")).Order(StringComparer.OrdinalIgnoreCase)]);
 
     /// <summary>Um aviso só para todos: um perfil antigo pode ter dezenas de mods faltando.</summary>
     /// <param name="missing">Todos com um arquivo compactado, ou todos sem.</param>
@@ -152,5 +164,7 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
         _ => Plural(count, "{0} mod changes folder or name", "{0} mods change folder or name"),
     };
 
-    private static string NamesOf(IEnumerable<string> mods, ModNames names) => string.Join(", ", names.ListOf(mods.Order(StringComparer.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase));
+    private static IReadOnlyList<string> SortedNames(IEnumerable<string> mods, ModNames names) => [.. names.ListOf(mods.Order(StringComparer.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase)];
+
+    private static string NamesOf(IEnumerable<string> mods, ModNames names) => string.Join(", ", SortedNames(mods, names));
 }

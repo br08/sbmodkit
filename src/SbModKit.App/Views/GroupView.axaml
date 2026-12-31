@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:SbModKit.App"
+             xmlns:vm="using:SbModKit.App.ViewModels"
+             xmlns:v="using:SbModKit.App.Views"
+             x:Class="SbModKit.App.Views.GroupView"
+             x:DataType="vm:GroupViewModel"
+             ClipToBounds="False">
+  <StackPanel Spacing="10">
+    <ItemsControl ItemsSource="{Binding Tags}" IsVisible="{Binding Tags.Count}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="4" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <Border Classes="tag" Margin="0"><TextBlock Text="{Binding}" /></Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <v:OutlineView DataContext="{Binding Explanation}" />
+    <ToggleButton Classes="header" IsChecked="{Binding ShowsChanges}">
+      <Grid ColumnDefinitions="Auto,*" Margin="5,0,0,0">
+        <PathIcon Classes="arrow" Data="{StaticResource ChevronIcon}" VerticalAlignment="Top" Margin="0,6,6,0" />
+        <TextBlock Grid.Column="1" Text="{Binding ChangesHeader}" FontSize="15.5" TextWrapping="Wrap" />
+      </Grid>
+    </ToggleButton>
+    <StackPanel IsVisible="{Binding ShowsChanges}" Spacing="2" Margin="0,-6,0,0">
+      <ItemsControl ItemsSource="{Binding Changes}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ChangeViewModel">
+            <StackPanel>
+              <SelectableTextBlock Text="{Binding Place}" IsVisible="{Binding Place, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="15.5" FontWeight="Bold" TextWrapping="Wrap" Margin="0,8,0,2" />
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="3">
+                  <v:OutlineView DataContext="{Binding Outline}" />
+                  <TextBlock Classes="warn small" Text="{Binding Suspicion}" IsVisible="{Binding Suspicion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="20,0,0,0" />
+                  <WrapPanel ItemSpacing="8" LineSpacing="6" IsVisible="{Binding IsEditing}" Margin="20,2,0,4">
+                    <TextBox Text="{Binding Text}" MinWidth="240" AutomationProperties.Name="{l:Tr 'Value in the package'}" />
+                    <Button Content="{l:Tr 'Back to the mod\'s value'}" Classes="quiet" Command="{Binding ResetCommand}" />
+                  </WrapPanel>
+                </StackPanel>
+                <Button Content="{l:Tr 'Change value'}" Grid.Column="1" Classes="quiet" Command="{Binding EditCommand}" IsVisible="{Binding ShowEditButton}" VerticalAlignment="Top" Margin="12,0,0,6" Padding="8,1" />
+              </Grid>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button Classes="quiet" Command="{Binding ShowMoreCommand}" IsVisible="{Binding MoreText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,8,0,0"><TextBlock Text="{Binding MoreText}" /></Button>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

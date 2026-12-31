@@ -25,7 +25,13 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
     public bool Matches(string query) => new[] { Mod.Id, Name, Mod.PageName }.Any(n => n?.Contains(query, StringComparison.OrdinalIgnoreCase) == true);
 
     /// <summary>Muda tabelas ou shows, então tem o que mostrar por dentro.</summary>
-    public bool HasValues => Mod.Assets.Any(a => IsTable(a) || IsShow(a));
+    public bool HasValues => Mod.Assets.Any(HasValuesIn);
+
+    /// <summary>O arquivo é uma tabela ou um show, que se comparam por dentro.</summary>
+    internal static bool HasValuesIn(ProvidedAsset asset) => IsTable(asset) || IsShow(asset);
+
+    /// <summary>O desenho de um arquivo, pelo nome dele no <c>App.axaml</c>.</summary>
+    internal static string IconOf(ProvidedAsset asset) => IsTable(asset) ? "TableIcon" : IsShow(asset) ? "ShowIcon" : "BoxIcon";
 
     public bool IsOff => !Mod.Enabled;
 
@@ -59,8 +65,8 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
 
     public bool HasWarnings => Warnings.Count > 0;
 
-    /// <summary>As teclas dele que outro mod ligado do UE4SS também usa, uma frase para cada.</summary>
-    public IReadOnlyList<string> SharedKeys { get; init; } = [];
+    /// <summary>As teclas dos outros mods do UE4SS que estão ligados.</summary>
+    public IReadOnlyList<(ScriptKey Key, ModPackage Mod)> OtherKeys { get; init; } = [];
 
     /// <summary>Dá para ligá-lo e desligá-lo pelo programa.</summary>
     public bool CanToggle => Mod.CanToggle;
@@ -104,6 +110,24 @@ public sealed record ModItem(ModPackage Mod, int SharedFiles, IReadOnlyList<stri
         ModKind.CpsPlugin => Tr("CPS plugin##start"),
         _ => Tr("Loader DLL"),
     };
+
+    /// <summary>O desenho do <see cref="Kind"/> na lista, pelo nome dele no <c>App.axaml</c>.</summary>
+    public string Icon => Mod.Kind switch
+    {
+        ModKind.Zen or ModKind.LegacyPak when Mod.Assets.Any(IsTable) => "TableIcon",
+        ModKind.Zen or ModKind.LegacyPak when Mod.Assets.Any(IsShow) => "ShowIcon",
+        ModKind.Zen or ModKind.LegacyPak => "LookIcon",
+        ModKind.LogicMod => "NodeIcon",
+        ModKind.Ue4ssLua => "ScriptIcon",
+        ModKind.CpsPlugin => "PlugIcon",
+        _ => "BoxIcon",
+    };
+
+    /// <summary>
+    /// A linha embaixo do nome na lista: "desligado · 00_Merged_P", "winmm.dll · DLL carregadora". O que é um mod em pak, o desenho e a
+    /// dica já dizem: por escrito, só quando não há outro nome para mostrar.
+    /// </summary>
+    public string Line => string.Join(" · ", new[] { IsTurnedOff ? Tr("off") : null, FileName, FileName is null || !Mod.IsMergeable ? Kind : null }.OfType<string>());
 
     /// <summary>
     /// Identifica o mod numa lista. Um ligado e uma cópia desativada dele têm o mesmo ID, e pode haver uma cópia em

@@ -4,7 +4,7 @@
              xmlns:vm="using:SbModKit.App.ViewModels"
              x:Class="SbModKit.App.Views.MissingView"
              x:DataType="vm:MissingViewModel">
-  <Border Classes="card" Width="600" Margin="24" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+  <Border Classes="card dialog" Width="600" Margin="24" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
     <StackPanel Spacing="14">
       <TextBlock Classes="title wrap" Text="{Binding Title}" />
       <ScrollViewer MaxHeight="280">
@@ -21,9 +21,9 @@
       <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
         <ContentControl.ContentTemplate>
           <DataTemplate x:DataType="vm:Notice">
-            <Border Classes="notice" Classes.error="{Binding IsError}" CornerRadius="6" Padding="12,8">
+            <ContentControl Classes="notice" Classes.error="{Binding IsError}">
               <SelectableTextBlock Text="{Binding Text}" />
-            </Border>
+            </ContentControl>
           </DataTemplate>
         </ContentControl.ContentTemplate>
       </ContentControl>

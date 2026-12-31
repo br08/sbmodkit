@@ -342,6 +342,24 @@ Cada fase só termina quando os critérios de aceite passam.
 - [x] 3. Revisão e jogo. Verificação: camadas 2 e 3
 - Medida: 5 tentativas e cerca de 6 horas, em 28 e 29/12/2026. O revisor reprovou os itens 2.1, 2.6 e 2.12 na 1ª e o 2.1 na 2ª, e aprovou a 3ª. Um ajuste depois dela foi reprovado em 2.1, 2.5 e 2.6, e a 5ª passou. A suíte com o jogo passou de primeira: 1258 de 1258, nenhum pulado. Nada aqui depende do jogo aberto, e por isso não há roteiro
 
+### F11 — A interface com a cara do jogo
+- **Plano aprovado pelo usuário em 2026-12-29.** Pronta em 2026-12-31.
+- Spec: os cenários de [F11_VISUAL.md](F11_VISUAL.md#cenários), que passam à [SPEC.md](../specs/SPEC.md#a-interface-com-a-cara-do-jogo) junto com os testes, no começo de cada etapa. O desenho está no mesmo documento.
+- Limites: só a aparência e a navegação. O merge, a edição de assets e o que se grava na pasta do jogo não mudam. Nenhum pacote NuGet novo, e nada extraído do jogo. A `main` só recebe a fase completa.
+- [x] 1. Tema: um só, o escuro, com as cores, as letras e o fundo. Verificação: camadas 1 e 2, e as imagens de todas as telas
+- [x] 2. Estrutura: abas no topo, contagem, perfil, teclas e barra de título. Verificação: a mesma, em 1280 e em 960 px
+- [x] 3. Telas do dia a dia, com o teclado de **Scripts e plugins**. Verificação: a mesma, e nenhuma função de hoje a menos
+- [x] 4. Juntar Mods: o diagrama, a roda e o nome dos golpes. Verificação: a mesma, com os três casos reais do documento
+- [x] 5. Confirmações: "Segure para…" e a dica ao apagar. Verificação: a mesma, e um clique não muda nada na pasta do jogo
+- [x] 6. Jogo. Verificação: camada 3, com um roteiro na janela de verdade, no Windows
+- Medida: quantas tentativas, quanto tempo e o que o revisor reprovou
+  - Etapa 1: 5 tentativas, em umas 4 horas e meia de 2026-12-29, com as esperas. O revisor reprovou os itens 2.1 e 2.5 quatro vezes, e o 2.17, três
+  - Etapa 2: 2 tentativas, em cerca de uma hora e meia de 2026-12-29, com as esperas. O revisor reprovou os itens 2.2 e 2.5 na 1ª e aprovou a 2ª. O teste do usuário numa cópia no Windows achou dois problemas, corrigidos no mesmo dia: sair de um campo de texto e o menu da barra de título. Ele conferiu as duas correções no Windows
+  - Etapa 3: 6 tentativas, da noite de 2026-12-29 à tarde do dia seguinte, com as esperas; o usuário autorizou a 6ª. O revisor reprovou, entre outros, os itens 2.1 na 2ª e na 3ª, o 2.5 da 2ª à 4ª e o 2.17 na 2ª, na 4ª e na 5ª. Aprovou a 6ª com quatro lacunas, todas nos testes, corrigidas em seguida
+  - Etapa 4: 2 tentativas, na tarde de 2026-12-30. O revisor reprovou os itens 2.1, 2.6 e 2.17 na 1ª e aprovou a 2ª. O usuário testou no Windows no dia seguinte e pediu para desfazer a seleção e as decisões, o que passou de primeira
+  - Etapa 5: 1 tentativa, em 2026-12-31. O revisor aprovou de primeira, com lacunas nos itens 2.5 e 2.17, corrigidas em seguida, só nos documentos e nos testes
+  - Etapa 6: 1 tentativa, em 2026-12-31. A suíte com o jogo passou de primeira: 1508 de 1508, nenhum pulado. No [teste 16](../TESTES_NO_JOGO.md#16-a-janela-nova-no-windows-f11), só a abertura saiu diferente do esperado, com no máximo 1 s entre as duas cópias, estimado de cabeça
+
 ### Pendências
 
 O que falta conferir, e só dá para fazer com o jogo:
@@ -355,7 +373,7 @@ O que falta conferir, e só dá para fazer com o jogo:
 Modelo para a próxima fase, que entra antes das pendências. Marque cada passo quando a verificação dele passar.
 
 ```markdown
-### F11 — Nome da fase
+### F12 — Nome da fase
 - Spec: os cenários de docs/specs/SPEC.md que a fase atende
 - Limites: só o que vale nesta fase e não está no AGENTS.md
 - [ ] 1. Cenários e testes. Verificação: os testes rodam e falham por falta da implementação

@@ -1,10 +1,13 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using SbModKit.App.ViewModels;
 using SbModKit.App.Views;
 using SbModKit.Core.Domain;
+using SbModKit.Knowledge.Grouping;
 
 namespace SbModKit.Tests.Interface;
 
@@ -82,6 +85,83 @@ public class OutlineScreenTests
         added.IsOpen = true;
         Assert.Equal("Valor", group.Changes[2].Outline.Rows[1].Node.Key);
         screen.Save("mods-arvore");
+        screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>O que o mod acrescenta tem um mais, azul-claro, e o que ele tira, um menos, avermelhado. O que só muda não tem sinal.</summary>
+    [AvaloniaFact]
+    public async Task O_que_entra_e_o_que_sai_tem_um_sinal_de_cada_cor()
+    {
+        var kit = new FakeKit();
+        var mod = Samples.Mod("AiO_P", Samples.Skills);
+        kit.Mods.Add(mod);
+        kit.Diffs[mod.Id] = Samples.Diff(mod, new ChangeGroup
+        {
+            Title = "Dano das execuções",
+            Changes = [Samples.Set(Samples.Skills, "P_Eve_Execution", "Damage", 100, 150)],
+            Explanation =
+            [
+                new OutlineNode { Key = "nova", Mark = ChangeKind.Added },
+                new OutlineNode { Key = "tirada", Mark = ChangeKind.Removed },
+                new OutlineNode { Key = "mudada", Before = "100", Value = "150" },
+            ],
+        });
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var mods = (ModsViewModel)shell.Page!;
+        mods.Selected = mods.Items.Single();
+        await Task.Yield();
+        screen.Pump();
+        screen.Click(screen.Find<ToggleButton>(t => t is not ToggleSwitch && AutomationProperties.GetName(t) == "Dano das execuções"));
+
+        var starts = screen.All<SelectableTextBlock>(t => t.DataContext is OutlineRow).Select(t => Screen.Drawn(t).First()).ToList();
+        Assert.Equal(["+", "−", "mudada"], starts.Select(s => s.Text.Trim(' ', ':')));
+        Assert.InRange(starts[0].Color.ToHsv().H, 195, 215);
+        Assert.InRange(starts[1].Color.ToHsv().H, 0, 15);
+        Assert.All(starts[..2], s => Assert.True(s.Color.ToHsv().S > 0.2, $"\"{s.Text}\" saiu em {s.Color}."));
+        screen.AssertNoBindingErrors();
+    }
+
+    /// <summary>O laranja diz que o valor é novo, e a letra dos números, que é um número. Uma coisa não depende da outra.</summary>
+    [AvaloniaFact]
+    [Triggers("OutlineView", "Classes.changed", "Classes.number")]
+    public async Task So_o_valor_novo_sai_em_laranja_e_so_os_numeros_na_letra_deles()
+    {
+        var kit = new FakeKit();
+        var mod = Samples.Mod("AiO_P", Samples.Skills);
+        kit.Mods.Add(mod);
+        kit.Diffs[mod.Id] = Samples.Diff(mod, new ChangeGroup
+        {
+            Title = "Dano das execuções",
+            Changes = [Samples.Set(Samples.Skills, "P_Eve_Execution", "Damage", 100, 150)],
+            Explanation =
+            [
+                new OutlineNode { Key = "intensidade", Before = "100", Value = "150" },
+                new OutlineNode { Key = "reação", Before = "nenhuma", Value = "queda" },
+                new OutlineNode { Key = "duração", Value = "2.5" },
+                new OutlineNode { Key = "limite", Before = "vazio", Value = "3" },
+                new OutlineNode { Key = "alvo", Value = "inimigo" },
+            ],
+        });
+        var shell = new ShellViewModel(new FakePlatform(_ => kit));
+        using var screen = new Screen(shell);
+        await shell.StartAsync();
+        var mods = (ModsViewModel)shell.Page!;
+        mods.Selected = mods.Items.Single();
+        await Task.Yield();
+        screen.Pump();
+
+        screen.Click(screen.Find<ToggleButton>(t => t is not ToggleSwitch && AutomationProperties.GetName(t) == "Dano das execuções"));
+
+        var (changed, same) = (Screen.ColorOf("HighlightBrush"), Screen.ColorOf("TextBrush"));
+        var rows = screen.All<SelectableTextBlock>(t => t.DataContext is OutlineRow).Select(t => Screen.Drawn(t).ToList()).ToList();
+        Assert.Equal(
+            [("150", "Saira ExtraCondensed", changed), ("queda", "Rajdhani", changed), ("2.5", "Saira ExtraCondensed", same), ("3", "Saira ExtraCondensed", changed), ("inimigo", "Rajdhani", same)],
+            rows.Select(r => (r[^1].Text, r[^1].Font, r[^1].Color)));
+        // O valor de antes é julgado à parte: um deles pode ser um número e o outro, não.
+        Assert.Contains(rows[0], run => run.Text.StartsWith("100", StringComparison.Ordinal) && run.Font == "Saira ExtraCondensed");
+        Assert.Contains(rows[3], run => run.Text.StartsWith("vazio", StringComparison.Ordinal) && run.Font == "Rajdhani");
         screen.AssertNoBindingErrors();
     }
 }

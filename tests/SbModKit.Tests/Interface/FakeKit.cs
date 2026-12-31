@@ -17,6 +17,10 @@ internal class FakeKit : IModKit
 
     public string OutputFolder { get; private set; } = "/saida";
 
+    private static readonly Lazy<KnowledgeBase> Known = new(() => KnowledgeBase.Load());
+
+    public KnowledgeBase Knowledge => Known.Value;
+
     public Task ChangeOutputFolderAsync(string folder, CancellationToken cancellation)
     {
         // Como o workspace: nunca dentro da pasta do jogo.
@@ -44,6 +48,7 @@ internal class FakeKit : IModKit
     public virtual Task<DownloadReport> FindDownloadsAsync(bool refresh, CancellationToken cancellation)
     {
         DownloadScans.Add(refresh);
+        CountReread(refresh);
         return Task.FromResult(new DownloadReport(DownloadsFolder!, DownloadReport.Compare(Downloads, Samples.Inventory([.. Mods])), [.. Ignored]));
     }
 
@@ -134,6 +139,14 @@ internal class FakeKit : IModKit
 
     public int Scans { get; private set; }
 
+    /// <summary>Quantas leituras foram pedidas com a pasta do jogo lida de novo.</summary>
+    public int Rereads { get; private set; }
+
+    /// <summary>Quantas vezes os perfis foram lidos. Cada leitura planeja uma troca para cada um.</summary>
+    public int ProfileReads { get; protected set; }
+
+    protected void CountReread(bool refresh) => Rereads += refresh ? 1 : 0;
+
     public RebasePlan? Rebase { get; set; }
 
     public ModPackage? Loose { get; set; }
@@ -144,6 +157,7 @@ internal class FakeKit : IModKit
     public virtual async Task<Inventory> ScanAsync(bool refresh, CancellationToken cancellation)
     {
         Scans++;
+        CountReread(refresh);
         if (Gate is not null) await Gate.Task.WaitAsync(cancellation);
         return new Inventory(new GameLayout("/jogo"), Samples.Build, [.. Mods], [.. Warnings]);
     }
@@ -175,7 +189,14 @@ internal class FakeKit : IModKit
 
     public Task<ConflictReport> FindSharedAsync(CancellationToken cancellation) => Task.FromResult(Shared ?? new ConflictReport([], []));
 
-    public Task<MergePlan> PlanMergeAsync(MergeRequest request, CancellationToken cancellation) => Task.FromResult(Plan!(request));
+    /// <summary>Segura a comparação até ser liberada ou cancelada; nulo se ela termina na hora.</summary>
+    public TaskCompletionSource? PlanGate { get; set; }
+
+    public async Task<MergePlan> PlanMergeAsync(MergeRequest request, CancellationToken cancellation)
+    {
+        if (PlanGate is not null) await PlanGate.Task.WaitAsync(cancellation);
+        return Plan!(request);
+    }
 
     public Task<MergePlan> ReplanMergeAsync(MergePlan plan, IReadOnlyCollection<string> ignoreSuspect, bool keepBrokenJson, CancellationToken cancellation) =>
         Task.FromResult(Plan!(plan.Request with { IgnoreSuspect = ignoreSuspect, KeepBrokenJson = keepBrokenJson }));
@@ -257,6 +278,24 @@ internal class FakeKit : IModKit
     public virtual Task<IReadOnlyList<(string Path, InstallRecord Record)>> FindInstallationsAsync(CancellationToken cancellation) =>
         Task.FromResult<IReadOnlyList<(string Path, InstallRecord Record)>>([.. Installations]);
 
+    /// <summary>Como o instalador, mas pela lista de mods, porque aqui não há disco. O de verdade está no <see cref="DiskKit"/>.</summary>
+    public virtual Task<IReadOnlyList<UndoOutlook>> ForeseeUndoAsync(IReadOnlyList<InstallRecord> records, CancellationToken cancellation) =>
+        Task.FromResult<IReadOnlyList<UndoOutlook>>([.. records.Select(Foresee)]);
+
+    private UndoOutlook Foresee(InstallRecord record)
+    {
+        var parts = record.Steps.Where(s => s.Kind == StepKind.Copy).ToLookup(s => s.Mod, s => s.Target);
+        var off = parts.Where(p => record.FinishedAt is not null && Mods.Any(m => !m.Enabled && m.Name == Path.GetFileName(p.Key)) && !Mods.Any(m => m.Enabled && m.Files.Intersect(p).Any())).Select(p => p.Key).ToHashSet();
+        if (off.Count > 0) return new UndoOutlook { Off = off };
+        var previous = record.Steps.Where(s => s.Kind == StepKind.Delete).ToList();
+        return new UndoOutlook
+        {
+            Leaving = parts.Where(p => Mods.Any(m => m.Enabled && m.Files.Intersect(p).Any())).Select(p => p.Key).ToHashSet(),
+            Returning = record.Disabled.Where(id => Mods.Any(m => !m.Enabled && m.Name == Path.GetFileName(id))).ToHashSet(),
+            Previous = previous.Count == 0 ? PreviousVersion.None : previous.All(s => s.Target.Length > 0) ? PreviousVersion.Returns : PreviousVersion.Missing,
+        };
+    }
+
     public virtual Task<InstallPlan> PlanRollbackAsync(string record, bool deletePackage, string? backupFolder, CancellationToken cancellation)
     {
         // Como o workspace: nunca dentro da pasta do jogo.
@@ -315,9 +354,14 @@ internal class FakeKit : IModKit
     }
 
     /// <summary>O que a tela de perfis mostra; as operações sobre eles ficam no <see cref="DiskKit"/>.</summary>
-    public ProfileOverview Profiles { get; set; } = new([], 0, null, [], null);
+    public ProfileOverview Profiles => new([], Mods.Count(m => m.IsMergeable && m.Enabled), null, [], null) { ModsTotal = Mods.Count(m => m.IsMergeable) };
 
-    public virtual Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation) => Task.FromResult(Profiles);
+    public virtual Task<ProfileOverview> FindProfilesAsync(bool refresh, CancellationToken cancellation)
+    {
+        CountReread(refresh);
+        ProfileReads++;
+        return Task.FromResult(Profiles);
+    }
 
     public virtual string? FindProfileName(string name) => Profiles.Profiles.FirstOrDefault(p => p.Profile.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase))?.Profile.Name;
 
@@ -390,7 +434,10 @@ internal sealed class FakePlatform(Func<string?, IModKit> open) : IPlatform
 
     public bool IsGameRunning { get; set; }
 
-    public Task<bool> IsGameRunningAsync() => Task.FromResult(IsGameRunning);
+    /// <summary>A resposta que ainda não chegou; nula para responder na hora.</summary>
+    public Task<bool>? Running { get; set; }
+
+    public Task<bool> IsGameRunningAsync() => Running ?? Task.FromResult(IsGameRunning);
 
     public void SaveGameFolder(string folder) => Saved.Add(folder);
 

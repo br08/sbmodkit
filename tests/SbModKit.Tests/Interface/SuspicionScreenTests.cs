@@ -39,7 +39,7 @@ public class SuspicionScreenTests
         var fixedShow = Doubled with { Value = Samples.Node("Dead/Dead_Monster_AnimalRankNoTimeScale"), Suspicion = null };
         var conflict = Samples.Conflict(Doubled, DeadEnemy, fixedShow, "Outro_P");
 
-        var view = new ConflictViewModel(conflict, null, () => { });
+        var view = new ConflictViewModel(conflict, null, () => { }, ModNames.None, new FakeKit().Knowledge);
 
         Assert.Equal("cita um show que não existe", view.Options[0].Note);
         Assert.Equal("sugerido", view.Options[1].Note);

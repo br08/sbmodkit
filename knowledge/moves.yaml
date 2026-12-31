@@ -1,0 +1,171 @@
+# O nome, no jogo, do golpe a que cada linha pertence. Uma junção mostra com ele cada conflito, em vez do nome da linha.
+# Os textos são em inglês, e a tradução de cada um está em translations/.
+#
+# Um nome só entra aqui se está nos textos do jogo, escrito igual, nos dois idiomas: o MoveNamesTests confere. Por isso
+# "Descending Break" é "Quebra Descescente" em português, com o erro que o jogo tem.
+#
+# O nome da linha engana: "JustEvade_LightAttack1" não é a Esquiva Perfeita, e sim o Reflexo I, que vem depois dela. Cada um
+# saiu do caminho que o jogo faz: o resultado ou o passo de um golpe, a linha da SkillTable que chega a ele e, por
+# AcquisitionSkillAlias, o nome da habilidade. Numa linha sem nome no jogo, como um ataque comum, vale o da linha.
+#
+# Os padrões são como os de groups.yaml, e vale a primeira entrada que casa.
+- title: Swift Movement
+  match: ["P_Eve_Fusion_Lockon*", "P_Eve_Fusion_Normal_Evade*", "P_Eve_Fusion_Normal_Just*", "P_Eve_Tachy_Lockon*", "P_Eve_Tachy_Normal_Evade*", "P_Eve_Tachy_Normal_Just*"]
+- title: Winged Shield
+  match: ["P_Eve_Fusion_Normal_Guard*", "P_Eve_Tachy_Normal_Guard*"]
+- title: Explosive Shell Magazine
+  match: ["P_Eve_Gun_ShootExplosiveSlug1*"]
+- title: Stinger Missile Pod
+  match: ["P_Eve_Gun_ShootMissile1_1*", "P_Eve_Gun_ShootMissile1_2*", "P_Eve_Gun_ShootMissile1_Projectile*"]
+- title: Charge Blaster Rail
+  match: ["P_Eve_Gun_ShootRailgun1_1*"]
+- title: Overcharge I
+  match: ["P_Eve_Gun_ShootRailgun2_1*"]
+- title: Overcharge II
+  match: ["P_Eve_Gun_ShootRailgun3_1*"]
+- title: Quick Charge
+  match: ["P_Eve_Gun_ShootRailgun4_1*"]
+- title: Shotgun Shell Magazine
+  match: ["P_Eve_Gun_ShootScatterSlug1*"]
+- title: Assault
+  match: ["P_Eve_Sword_Air_Drop*"]
+- title: Aerial Blow
+  match: ["P_Eve_Sword_Air_Guard*"]
+- title: Beta Chain
+  match: ["P_Eve_Sword_Air_RollingAttack1_1*"]
+- title: Triplet
+  match: ["P_Eve_Sword_Beta_ChainStab1_1*"]
+- title: Infinite Pierce
+  match: ["P_Eve_Sword_Beta_ChainStab1_Ex*", "P_Eve_Sword_Beta_ChainStabCombo1_Ex*"]
+- title: Quadruplet
+  match: ["P_Eve_Sword_Beta_ChainStabCombo1_1*"]
+- title: Slash
+  match: ["P_Eve_Sword_Beta_ChargeSlash1_1*"]
+- title: Infinite Slash
+  match: ["P_Eve_Sword_Beta_ChargeSlash1_Ex*", "P_Eve_Sword_Beta_ChargeSlashCombo1_Ex*"]
+- title: Charge Enhancement
+  match: ["P_Eve_Sword_Beta_ChargeSlash2*"]
+- title: Crescent Slash
+  match: ["P_Eve_Sword_Beta_ChargeSlashCombo1_1*"]
+- title: Shield Breaker
+  match: ["P_Eve_Sword_Beta_ShieldBreak1_1*"]
+- title: Infinite Breaker
+  match: ["P_Eve_Sword_Beta_ShieldBreak1_Ex*"]
+- title: Dual Breaker
+  match: ["P_Eve_Sword_Beta_ShieldBreak2*"]
+- title: Shock Wave
+  match: ["P_Eve_Sword_Beta_SwordAura1_1*", "P_Eve_Sword_Beta_SwordAura1_Projectile1_Hit*", "P_Eve_Sword_Beta_SwordAura1_Projectile2_Hit*"]
+- title: Infinite Wave
+  match: ["P_Eve_Sword_Beta_SwordAura1_Ex*", "P_Eve_Sword_Beta_SwordAura1_Projectile1_Ex*", "P_Eve_Sword_Beta_SwordAura1_Projectile2_Ex*", "P_Eve_Sword_Beta_SwordAuraCombo1_Ex*", "P_Eve_Sword_Beta_SwordAuraCombo1_Projectile1_Ex*"]
+- title: Cross Wave
+  match: ["P_Eve_Sword_Beta_SwordAuraCombo1_1*", "P_Eve_Sword_Beta_SwordAuraCombo1_Projectile1_Hit*"]
+- title: Descending Break
+  match: ["P_Eve_Sword_Burst_FinishAttack1*"]
+- title: Damage Range Boost
+  match: ["P_Eve_Sword_Burst_FinishAttack2*"]
+- title: Demolish
+  match: ["P_Eve_Sword_Burst_FinishAttack3*"]
+- title: Tempest
+  match: ["P_Eve_Sword_Burst_MassiveAttack1*"]
+- title: Pulse Storm
+  match: ["P_Eve_Sword_Burst_MassiveAttack2*"]
+- title: Overdrive
+  match: ["P_Eve_Sword_Burst_Melee*"]
+- title: Punishing Edge
+  match: ["P_Eve_Sword_Burst_SpinAttack1*"]
+- title: Dual Edge
+  match: ["P_Eve_Sword_Burst_SpinAttack2*"]
+- title: Double Dodge
+  match: ["P_Eve_Sword_Evade*", "P_Eve_Sword_LockonEvade*"]
+- title: Perfect Dodge
+  match: ["P_Eve_Sword_JustEvade_Dash*", "P_Eve_Sword_Lockon_Evade2*", "P_Eve_Sword_Lockon_Just*", "P_Eve_Sword_Normal_Evade2*", "P_Eve_Sword_Normal_Just*"]
+- title: Reflection I
+  match: ["P_Eve_Sword_JustEvade_LightAttack1*"]
+- title: Chain Reflection I
+  match: ["P_Eve_Sword_JustEvade_LightAttackCombo*"]
+- title: Reflection II
+  match: ["P_Eve_Sword_JustEvade_StrongAttack1*"]
+- title: Chain Reflection II
+  match: ["P_Eve_Sword_JustEvade_StrongAttackCombo*"]
+- title: Counter I
+  match: ["P_Eve_Sword_JustParry_LightAttack1*", "P_Eve_Sword_JustParry_LightAttackCombo1*"]
+- title: Counter Chain I
+  match: ["P_Eve_Sword_JustParry_LightAttackCombo2*"]
+- title: Counter II
+  match: ["P_Eve_Sword_JustParry_StrongAttack1*"]
+- title: Counter Chain II
+  match: ["P_Eve_Sword_JustParry_StrongAttackCombo*"]
+- title: Ambush
+  match: ["P_Eve_Sword_Normal_BackStab1*", "P_Eve_Sword_Normal_BackStab2_1*"]
+- title: Rush
+  match: ["P_Eve_Sword_Normal_DashAttack1_1*"]
+- title: Incursion II
+  match: ["P_Eve_Sword_Normal_DashAttack1_2*", "P_Eve_Sword_Normal_FinishAttack2*"]
+- title: Chain Charge
+  match: ["P_Eve_Sword_Normal_DashAttack2*"]
+- title: Lightning Rush
+  match: ["P_Eve_Sword_Normal_DashAttack3*"]
+- title: Infinite Rush
+  match: ["P_Eve_Sword_Normal_DashAttack4*"]
+- title: Rush Chain I
+  match: ["P_Eve_Sword_Normal_DashAttackCombo1*"]
+- title: Rush Chain II
+  match: ["P_Eve_Sword_Normal_DashAttackCombo2*"]
+- title: Impact Control
+  match: ["P_Eve_Sword_Normal_Fast*"]
+- title: Incursion III
+  match: ["P_Eve_Sword_Normal_FinishAttack1*", "P_Eve_Sword_Normal_FinishAttack3_1_Ex*", "P_Eve_Sword_Normal_LightAttackChain*"]
+- title: Incursion IV
+  match: ["P_Eve_Sword_Normal_FinishAttack3_1_Cast*", "P_Eve_Sword_Normal_FinishAttack3_1_Finish*", "P_Eve_Sword_Normal_FinishAttack3_1_Hit*", "P_Eve_Sword_Normal_FinishAttack3_1_Parry*", "P_Eve_Sword_Normal_FinishAttack4*"]
+- title: Blink
+  match: ["P_Eve_Sword_Normal_FlashBehind*"]
+- title: Perfect Parry
+  match: ["P_Eve_Sword_Normal_Guard2_1*"]
+- title: Onslaught II
+  match: ["P_Eve_Sword_Normal_LightAttack5*", "P_Eve_Sword_Normal_LightAttack8*", "P_Eve_Sword_Normal_StrongAttack8*"]
+- title: Onslaught IV
+  match: ["P_Eve_Sword_Normal_LightAttack6*", "P_Eve_Sword_Normal_StrongAttack3*", "P_Eve_Sword_Normal_StrongAttack7*"]
+- title: Onslaught III
+  match: ["P_Eve_Sword_Normal_LightAttack7*", "P_Eve_Sword_Normal_StrongAttack6*"]
+- title: Repulse
+  match: ["P_Eve_Sword_Normal_Move*"]
+- title: Incursion I
+  match: ["P_Eve_Sword_Normal_StrongAttack10*", "P_Eve_Sword_Normal_StrongAttack9*"]
+- title: Onslaught I
+  match: ["P_Eve_Sword_Normal_StrongAttack5*"]
+- title: Tachy Mode
+  match: ["P_Eve_TachyFusion_Start*", "P_Eve_Tachy_Start*"]
+- title: Interception
+  match: ["P_Eve_Tachy_Air_LightAttack3_1*"]
+- title: Nosedive
+  match: ["P_Eve_Tachy_Air_Strong*"]
+- title: Judgment Reflection I
+  match: ["P_Eve_Tachy_JustEvade_LightAttack1*"]
+- title: Reflection Link I
+  match: ["P_Eve_Tachy_JustEvade_LightAttackCombo*"]
+- title: Judgment Reflection II
+  match: ["P_Eve_Tachy_JustEvade_StrongAttack1*"]
+- title: Reflection Link II
+  match: ["P_Eve_Tachy_JustEvade_StrongAttackCombo*"]
+- title: Judgment Counter I
+  match: ["P_Eve_Tachy_JustParry_LightAttack1*", "P_Eve_Tachy_JustParry_LightAttackCombo1*"]
+- title: Counter Link I
+  match: ["P_Eve_Tachy_JustParry_LightAttackCombo2*"]
+- title: Judgment Counter II
+  match: ["P_Eve_Tachy_JustParry_StrongAttack1*"]
+- title: Counter Link II
+  match: ["P_Eve_Tachy_JustParry_StrongAttackCombo*"]
+- title: Judgment Rush
+  match: ["P_Eve_Tachy_Normal_Dash*"]
+- title: Overwhelm
+  match: ["P_Eve_Tachy_Normal_Finish*", "P_Eve_Tachy_Normal_StrongAttack3*"]
+- title: Surge
+  match: ["P_Eve_Tachy_Normal_LightAttack4*"]
+- title: Judgment Rave
+  match: ["P_Eve_Tachy_Skill_Chainstab*"]
+- title: Revenge
+  match: ["P_Eve_Tachy_Skill_Parry*"]
+- title: Blade Fury
+  match: ["P_Eve_Tachy_Skill_Screw*"]
+- title: Judgment Wave
+  match: ["P_Eve_Tachy_Skill_SwordAura1*"]

@@ -1,4 +1,5 @@
 using SbModKit.Core.Domain;
+using SbModKit.Core.Values;
 using YamlDotNet.Core;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
@@ -12,17 +13,19 @@ namespace SbModKit.Knowledge;
 public sealed class KnowledgeBase
 {
     private readonly IReadOnlyList<KnownGroup> _groups;
+    private readonly IReadOnlyList<KnownGroup> _moves;
     private readonly IReadOnlyList<(string Tag, IReadOnlyList<NamePattern> Patterns)> _tags;
 
     private KnowledgeBase(
         ArrayRules arrays, Catalog catalog, ReferenceFinder references, AssetReferenceFinder assets, IReadOnlyList<KnownGroup> groups,
-        IReadOnlyList<(string Tag, IReadOnlyList<NamePattern> Patterns)> tags)
+        IReadOnlyList<KnownGroup> moves, IReadOnlyList<(string Tag, IReadOnlyList<NamePattern> Patterns)> tags)
     {
         Arrays = arrays;
         Catalog = catalog;
         References = references;
         Assets = assets;
         _groups = groups;
+        _moves = moves;
         _tags = tags;
     }
 
@@ -44,6 +47,7 @@ public sealed class KnowledgeBase
         var references = Read<Dictionary<string, Dictionary<string, object>>>(directory, "references.yaml");
         var assets = Read<Dictionary<string, Dictionary<string, string>>>(directory, "assets.yaml");
         var groups = Read<List<GroupEntry>>(directory, "groups.yaml");
+        var moves = Read<List<GroupEntry>>(directory, "moves.yaml");
         var tags = Read<Dictionary<string, List<string>>>(directory, "tags.yaml");
         return new KnowledgeBase(
             new ArrayRules(arrays.Keys, AsReadOnly(arrays.Sets), AsReadOnly(arrays.Positional)),
@@ -51,6 +55,7 @@ public sealed class KnowledgeBase
             new ReferenceFinder(references.ToDictionary(t => t.Key, IReadOnlyDictionary<string, IReadOnlyList<string>> (t) => t.Value.ToDictionary(c => c.Key, c => OneOrMany(c.Value)))),
             new AssetReferenceFinder(assets.ToDictionary(t => t.Key, IReadOnlyDictionary<string, string> (t) => t.Value)),
             [.. groups.Select(g => new KnownGroup(g.Title, Patterns(g.Match), g.Tags))],
+            [.. moves.Select(g => new KnownGroup(g.Title, Patterns(g.Match), g.Tags))],
             [.. tags.Select(t => (t.Key, Patterns(t.Value)))]);
     }
 
@@ -62,6 +67,21 @@ public sealed class KnowledgeBase
         var all = items.Select(i => (i.Table, Names: i.Names.ToList())).ToList();
         return _groups.FirstOrDefault(g => all.Any(i => g.Matches(i.Table, i.Names)));
     }
+
+    /// <summary>O título do grupo em que uma mudança solta ficaria, como "Dano de equilíbrio das habilidades"; nulo se nenhum a reconhece.</summary>
+    public string? TitleOf(Change change)
+    {
+        var path = change.Path;
+        if (path.Container is not { } row) return null;
+        var value = change.Value is ScalarNode { Type: ScalarType.Str or ScalarType.Name } text ? text.Text : null;
+        return KnownGroupOf(path.Scope, [.. new[] { path.Field.Segments.LastOrDefault(s => s.Kind is SegmentKind.Element or SegmentKind.Item)?.Key, row, value, path.Field.FieldNames }.OfType<string>(), .. References.Touched(change).Select(r => r.Name)])?.Title;
+    }
+
+    /// <summary>O nome, no jogo, do golpe a que uma linha pertence (<c>knowledge/moves.yaml</c>); nulo se ele não o nomeia.</summary>
+    public string? MoveOf(string table, string row) => _moves.FirstOrDefault(m => m.Matches(table, [row]))?.Title;
+
+    /// <summary>Todos os nomes de golpe, em inglês, como estão no arquivo.</summary>
+    internal IEnumerable<(string Name, string Title)> Moves => _moves.Select(m => (m.Name, m.Title));
 
     /// <summary>Etiquetas da tabela e as que reconhecem algum dos nomes.</summary>
     public IEnumerable<string> TagsOf(string table, IReadOnlyList<string> names) =>

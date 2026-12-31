@@ -16,7 +16,7 @@ GAME = "Categoria=Integração"
 INTERFACE = "SbModKit.Tests.Interface"
 
 # As duas listas só servem para as partes levarem o mesmo tempo. A outra parte é o filtro contrário, e uma classe nova cai nela.
-INTERFACE_HALF = ["Interface.LooseModScreenTests", "Interface.ProfilesScreenTests", "Interface.ReinstallScreenTests", "Interface.ToggleScreenTests"]
+INTERFACE_HALF = ["Interface.LooseModScreenTests", "Interface.ProfilesScreenTests", "Interface.ReinstallScreenTests", "Interface.ThemeTests", "Interface.ToggleScreenTests"]
 # Fora a GroupingTests, são as que usam cache/testes/saida: num processo só, uma não lê o que a outra está gravando.
 GAME_HALF = [
     "Interface.RealScreenTests", "Workspace.EditTests", "Workspace.FixedCellModTests", "Workspace.GroupingTests",

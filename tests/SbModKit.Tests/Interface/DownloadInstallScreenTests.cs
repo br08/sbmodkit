@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using SbModKit.App.ViewModels;
+using SbModKit.App.Views;
 using SbModKit.Core;
 using SbModKit.Core.Domain;
 using SbModKit.Tests.Support;
@@ -76,6 +78,7 @@ public class DownloadInstallScreenTests
     }
 
     [AvaloniaFact]
+    [Triggers("InstallView", "Classes.chosen")]
     public async Task Com_varios_mods_so_os_marcados_sao_instalados()
     {
         using var kit = new DiskKit();
@@ -94,7 +97,8 @@ public class DownloadInstallScreenTests
         Assert.Equal((true, "Instalar os marcados…", false), (detail.Chooses, detail.InstallText, detail.InstallCommand.CanExecute(null)));
         // O que já está instalado não pode ser marcado.
         Assert.Equal([("Azul_P", true), ("Luva_P", false), ("Rosa_P", true)], detail.Mods.Select(m => (m.Name, m.CanInstall)).Order());
-        detail.ChoosesAll = true;
+        screen.Click(screen.Find<CheckBox>(c => c.Content is "Marcar todos os que faltam"));
+        Assert.Equal(["Azul_P", "Rosa_P"], detail.Mods.Where(m => m.IsChosen).Select(m => m.Name).Order());
         Assert.Equal("Instalar 2 marcados…", detail.InstallText);
         detail.Mods.Single(m => m.Name == "Azul_P").IsChosen = false;
         Assert.Equal((false, "Instalar 1 marcado…"), (detail.ChoosesAll, detail.InstallText));
@@ -107,9 +111,14 @@ public class DownloadInstallScreenTests
         var rival = Assert.Single(dialog.Rivals);
         Assert.Equal(("Outro_P", false, "Se ficar ligado, vale o mod baixado nos arquivos em comum."), (rival.Name, rival.IsLeaving, rival.Effect));
         Assert.False(dialog.ShowsMethods);
-        rival.IsLeaving = true;
+        var box = screen.Find<CheckBox>(c => c.DataContext == rival);
+        Assert.DoesNotContain("chosen", box.FindAncestorOfType<Border>()!.Classes);
+        screen.Click(box);
         await screen.WaitAsync();
+        Assert.True(rival.IsLeaving);
+        Assert.Contains("chosen", box.FindAncestorOfType<Border>()!.Classes);
         Assert.Equal([("Outro_P", false), ("Rosa_P", true)], dialog.Lines.Select(l => (l.Mod, l.IsEntering)));
+        Assert.Equal(["− laranja", "+ azul"], screen.All<Border>(b => b.Classes.Contains("row") && b.FindAncestorOfType<InstallView>() is not null).Select(screen.SignOf));
         Assert.True(dialog.ShowsMethods);
         screen.Save("10j-downloads-instalar-com-rival");
         await dialog.ConfirmCommand.ExecuteAsync(null);
@@ -176,7 +185,10 @@ public class DownloadInstallScreenTests
         screen.Pump();
 
         Assert.Equal((false, null), (downloads.Detail!.CanInstall, downloads.Detail.Destinations));
-        Assert.Equal("O dwmapi.dll é um carregador de mods, como o do UE4SS e o do CPS, e não funciona sozinho. Instale à mão o arquivo inteiro de onde ele vem.", Assert.Single(downloads.Detail.Mods).Obstacle);
+        var mod = Assert.Single(downloads.Detail.Mods);
+        Assert.Equal("O dwmapi.dll é um carregador de mods, como o do UE4SS e o do CPS, e não funciona sozinho. Instale à mão o arquivo inteiro de onde ele vem.", mod.Obstacle);
+        screen.Find<TextBlock>(t => t.DataContext == mod && t.Text == mod.Obstacle);
+        Assert.Empty(screen.All<Button>(b => b.Content is string text && text.StartsWith("Instalar", StringComparison.Ordinal)));
         screen.Save("10l-downloads-carregador");
     }
 
