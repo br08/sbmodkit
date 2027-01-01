@@ -101,7 +101,7 @@ UNCLEAR = {
     "variável que pode não valer": ('B=feat/x; [ -n "" ] && B=main; git push origin "$B"', "`["),
     "variável depois de um cd que falha": ('B=feat/x; cd /nao && B=main; cd /usr; git push origin "$B"', "Não achei a pasta /nao"),
     "pasta pessoal": ("cd ~ && git push origin feat/x", "a que pasta"),
-    "PATH": ("PATH=/x:$PATH git push origin feat/x", "`PATH`"),
+    "PATH": ("PATH=/x git push origin feat/x", "`PATH`"),
     "só leitura antes": ("git status; git push origin feat/x", "`git status`"),
     "heredoc antes": ("cat > /tmp/a <<'E'\ngit commit; (cd x\nE\ngit push origin feat/x", "`cat`"),
     "marca de heredoc num texto": ('grep "<<E" x\ngit push origin feat/x\ncat <<E\nE', "`grep"),
@@ -110,6 +110,23 @@ UNCLEAR = {
     "commit num filtro": ('git push origin feat/x | grep "$(git commit -qam x)"', "depois do `|`"),
     "commit ao mesmo tempo": ("git push origin feat/x & git commit -qam x", "depois do `&`"),
     "commit depois de um eco ao mesmo tempo": ("git push origin feat/x && echo ok & git commit -qam x", "depois do `&`"),
+    "commit no destino da saída": ('> "$(git commit -qam x)"; git push origin feat/x', "`$( )`"),
+    "commit no destino da saída de um cd": ('cd . >"$(git commit -qam x)"; git push origin feat/x', "`$( )`"),
+    "commit numa conta": ("> $(( $(git commit -qam x) )); git push origin feat/x", "`$( )`"),
+    "redirecionamento antes": ("> .git/refs/heads/feat/x; git push origin feat/x", "redirecionamento"),
+    "variável com espaços": ('A="-u origin feat/w"; git push $A', "tem espaços"),
+    "variável sem valor nas opções": ("git push $A origin feat/x", "`$A`"),
+    "IFS": ("IFS=/; B=feat/x; git push origin $B", "`IFS`"),
+    "timeout com bash -c": ('timeout 60 bash -c "git push origin feat/x"', "dentro de outro comando"),
+    "eval em partes": ('eval "git" "push origin feat/x"', "dentro de outro comando"),
+    "configuração na hora": ("git -c push.default=matching push", "push.default"),
+    "todas, abreviado": ("git push --al origin", "várias"),
+    "opção com o nome de outra": ("git commit -qam x; git push -o -d origin feat/x", "`git commit"),
+    "tag para uma branch": ("git commit -qam x; git push origin refs/tags/v1:refs/heads/feat/x", "`git commit"),
+    "commit num ( ) do pipe": ("git push origin feat/x | (git commit -qam x)", "depois do `|`"),
+    "commit num >( )": ("git push origin feat/x > >(git commit -qam x)", "depois do `(`"),
+    "programa numa variável": ("g=git; $h push origin feat/x", "`$h`"),
+    "cd por um command": ("command cd /usr; git push origin feat/x", "`command`"),
     "dois pushes": ("git push origin main; git push origin feat/x", "`git push"),
     "commit antes": ("git commit -qam x && git push origin feat/x", "`git commit"),
     "merge antes": ("git merge origin/main; git push", "`git merge"),
@@ -130,6 +147,9 @@ PIECES = [
     "false", '[ -n "" ]', 'git commit -m "git push origin feat/y"', "git branch -f feat/x y", 'echo "$(git commit -m x)"', "x=`git merge y`",
     'echo "`git push origin feat/y`"', 'echo "\\`git push origin feat/y\\`"', "x=$(git push origin feat/y)", 'echo "$(echo ")")"',
     "cat <<'E'\ngit push origin feat/y\nE", "cat <<E\n`git push origin feat/y` \"\nE", "cat <<-'E'\n\tdon't (\n\tE", "cat <<A <<'B'\na\nA\ngit push origin feat/y\nB",
+    '> "$(git commit -m x)"', 'cd . >"$(git commit -m x)"', "> $(( $(git commit -m x) ))", 'A="-u origin feat/y"', "git push $A", "git push origin $A", "IFS=/", "git push origin $B",
+    'git push origin feat/x > "$(git commit -m x)"', 'git push -o "$(git commit -m x)" origin feat/x', "git push origin feat/x <<E\n$(git commit -m x)\nE", "B=x C=main", "B+=y", "g=git; $g push origin feat/y", "command cd sub",
+    "git push -o -d origin feat/x", "git push origin refs/tags/v:refs/heads/feat/y", 'timeout 5 bash -c "git push origin feat/y"', 'eval "git" "push origin feat/y"',
     "echo \"$(cat <<'E'\ndon't ) `x\nE\n)\"", "if true; then git push origin feat/y; fi", 'for b in a b; do git push origin "$b"; done', "case a in a) cd sub;; esac",
     "f() { git push origin feat/y; }; f", 'bash -c "git push origin feat/y"', "bash <<'E'\ngit push origin feat/y\nE", "env git push origin feat/y", "echo git push origin feat/y", "echo ok >out 2>&1",
 ]
@@ -392,6 +412,7 @@ class Hook(unittest.TestCase):
 
     def test_um_comando_ilegivel_com_push_e_recusado_e_sem_push_nao(self):
         self.assertIn("num comando só dele", self.refused("git push origin 'feat/x"))
+        self.assertIn("num comando só dele", self.refused("gi''t pu\\\nsh origin feat/x; echo \"$(case a in a) ls;; esac)\""))
         self.assertEqual("", self.refused("echo 'feat/x"))
 
     def test_um_comando_que_se_repete_sem_fim_nao_para_o_trabalho(self):

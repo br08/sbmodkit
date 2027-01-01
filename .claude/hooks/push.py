@@ -28,15 +28,17 @@ ALONE = "Faça o `git push` num comando só dele: antes, só um `cd` e variávei
 
 OPERATOR = re.compile(r"&&|\|\||[;|&()\n]")
 REDIRECT = re.compile(r"\d*(?:>>|>&|>\||>|<<<|<<-|<<|<&|<)|&>>?")
-ASSIGNMENT = re.compile(r"(\w+)=(.*)", re.S)
-VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
+ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=(.*)", re.S | re.A)
+VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})", re.A)
+UNKNOWN = re.compile(r"^\^|[$*?[{]")  # o shell ou o git ainda trocariam isto por outra coisa
+SETTINGS = re.compile(r"GIT_\w+|PATH|CDPATH|HOME|PWD|IFS|XDG_CONFIG_HOME")  # as variáveis que mudam o que o shell ou o git fazem
 GIT_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 PUSH_VALUES = {"-o", "--push-option", "--receive-pack", "--exec", "--repo"}
 SHELLS = {"bash", "sh", "zsh", "dash", "eval"}
 PRINTERS = {"echo", "printf", "grep", "egrep", "rg", "git", "gh", "which", "type", "man"}  # "git" e "push" nos argumentos deles são só texto
 FILTERS = {"tail", "head", "cat", "grep", "tee", "sed", "wc", "sort", "cut", "tr"}  # depois de um |, só mexem na saída do push
 # Depois deles, a pasta já pode ser outra
-SHELL_WORDS = {"pushd", "popd", "source", ".", "eval", "exec", "builtin", "function", "{", "}", "!", "time", "if", "then", "elif", "else", "fi",
+SHELL_WORDS = {"command", "pushd", "popd", "source", ".", "eval", "exec", "builtin", "function", "{", "}", "!", "time", "if", "then", "elif", "else", "fi",
                "for", "while", "until", "select", "do", "done", "case", "esac"}
 
 
@@ -46,6 +48,7 @@ class Simple(NamedTuple):
     words: list   # sem as aspas
     inside: list  # os comandos de cada $( ) e `…`
     texts: list   # os heredocs
+    redirects: list
 
 
 class Push(NamedTuple):
@@ -70,7 +73,7 @@ class Reader:
 
     def commands(self, closing=False):
         """Os comandos simples até o fim, ou até o parêntese que fecha um $( )."""
-        found, words, inside, texts, heredocs = [], [], [], [], []
+        found, words, inside, texts, redirects, heredocs = [], [], [], [], [], []
         word, before, target, start, depth = None, "", "", 0, 0
 
         def end_word():
@@ -78,15 +81,15 @@ class Reader:
             if word is not None:
                 if target.startswith("<<") and target != "<<<":
                     heredocs.append((word, target == "<<-", not re.search(r"[\"'\\]", self.text[start:self.i]), texts, inside))
-                elif not target:
-                    words.append(word)
+                else:
+                    (redirects if target else words).append(word)
                 word, target = None, ""
 
         while self.i < len(self.text):
             c = self.text[self.i]
             redirect = REDIRECT.match(self.text, self.i) if word is None or not c.isdigit() else None
             operator = None if redirect else OPERATOR.match(self.text, self.i)
-            if c.isspace() or redirect or operator:
+            if c in " \t" or redirect or operator:
                 end_word()
             elif word is None:
                 start = self.i
@@ -101,9 +104,9 @@ class Reader:
                 depth += (c == "(") - (c == ")" and depth > 0)
                 if c == "\n":
                     self.read_heredocs(heredocs)
-                if words or inside:
-                    found.append(Simple(before, words, inside, texts))
-                    words, inside, texts, before = [], [], [], ""
+                if words or inside or redirects:
+                    found.append(Simple(before, words, inside, texts, redirects))
+                    words, inside, texts, redirects, before = [], [], [], [], ""
                 before, target = before + operator[0], ""
             elif c == "#" and word is None:
                 end = self.text.find("\n", self.i)
@@ -112,13 +115,13 @@ class Reader:
                 self.i += 2  # a linha continua na outra
             else:
                 self.i += 1
-                if not c.isspace():
+                if c not in " \t":
                     word = (word or "") + self.piece(c, inside)
         else:
             end_word()
             if closing:
                 raise ValueError("falta o ) que fecha")
-        return [*found, Simple(before, words, inside, texts)] if words or inside else found
+        return [*found, Simple(before, words, inside, texts, redirects)] if words or inside or redirects else found
 
     def piece(self, c, inside):
         """O que um caractere começa: uma aspa, uma substituição ou só ele mesmo."""
@@ -146,7 +149,8 @@ class Reader:
             inside.append(Reader(re.sub(r"\\([`$\\])", r"\1", m[1])).commands())
             return "$(…)"
         if c == "$" and self.text.startswith("((", self.i):
-            self.until("))")
+            inside.append([])  # a conta pode ter um $( ) ou mudar uma variável
+            Reader(self.until("))")).quoted(inside, "")
             return "$((…))"
         if c == "$" and self.text.startswith("(", self.i):
             self.i += 1
@@ -201,31 +205,34 @@ def pushes(commands, folder):
 
     def add(sent, where, reason):
         for source, target in sent:
-            unknown = where if "$" in where else next((w for w in (source, target) if re.search(r"[${?[]", w)), "")
-            unclear = reason or lost or moved or (f"Não dá para saber o que é `{unknown}`." if unknown else "Ele envia várias branches." if source == "*" else "")
+            unknown = where if "$" in where else next((w for w in (source, target) if UNKNOWN.search(w)), "")
+            unclear = reason or lost or moved or ("Ele envia várias branches." if source == "*" else f"Não dá para saber o que é `{unknown}`." if unknown else "")
             found.append(Push(tuple(visited) if lost or "$" in where else (where,), source, target, unclear))
 
-    for i, (before, raw, inside, texts) in enumerate(commands):
+    for i, (before, raw, inside, texts, redirects) in enumerate(commands):
         if odd := re.search(r"[()]|\|\|?|(?<!&)&(?!&)", before):
             lost = lost or f"Antes dele há um `{odd[0]}`."
-        size = next((i for i, word in enumerate(raw) if not ASSIGNMENT.fullmatch(word)), len(raw))
+        size = next((n for n, word in enumerate(raw) if not ASSIGNMENT.fullmatch(word)), len(raw))
         for name, value in (ASSIGNMENT.fullmatch(word).groups() for word in raw[:size]):
-            if name.startswith("GIT_") or name in {"PATH", "CDPATH"}:
-                lost = lost or f"O `{name}` muda o que o git ou o cd fazem."
-            elif "$" in (value := expand(value)):
-                moved = moved or f"O valor de `{name}` não está por extenso."
+            if SETTINGS.fullmatch(name):
+                lost = lost or f"O `{name}` muda o que o shell ou o git fazem."
+            elif re.search(r"[$\s]", value := expand(value)):
+                moved = moved or f"O valor de `{name}` não está por extenso, ou tem espaços."
             elif size == len(raw):  # em "B=x git push $B", o $B ainda é o de antes
                 variables[name] = value
-        words = [expand(word) for word in (raw[size + 1:] if raw[size:size + 1] == ["command"] else raw[size:])]
+        words = [expand(word) for word in raw[size:]]
+        if words[:1] == ["command"] and [name_of(w) for w in words[1:2]] == ["git"]:
+            words = words[1:]
         program, args = name_of(words[0]) if words else "", words[1:]
 
-        codes = [*inside, *(Reader(code).commands() for code in (*args, *texts) if program in SHELLS)]
+        shell = program in SHELLS or program not in PRINTERS and any(name_of(a) in SHELLS for a in args)  # timeout 60 bash -c "…"
+        codes = [*inside, *(Reader(code).commands() for code in (*args, " ".join(args), *texts) if shell)]
         for push in (p for code in codes for p in pushes(code, folder)):
             found.append(push._replace(folders=(*push.folders, *visited), unclear="Ele está dentro de outro comando."))
-        called = program if program == "git" else next((program for a in args if name_of(a) == "git" and program not in PRINTERS), "")
-        if called:
-            rest = args if program == "git" else args[[name_of(a) for a in args].index("git") + 1:]
-            name, rest, where = git_command(rest, folder)
+        # O git pode ser o programa, um argumento de outro (env git push) ou uma variável ($g push)
+        start = next((n for n, w in enumerate(words) if name_of(w) == "git" or "$" in w), None) if program not in PRINTERS or program == "git" else None
+        if start is not None:
+            name, rest, where = git_command(words[start + 1:], folder)
             reason = f"Quem o roda é o `{program}`." if program != "git" else "Ele mesmo tem um `$( )`." if inside else at_once(commands[i + 1:])
             add(branches(rest) if name == "push" else [], where, reason)
 
@@ -240,21 +247,24 @@ def pushes(commands, folder):
             lost = lost or f"Antes dele há um `{program}`."
         elif program:
             moved = moved or f"Antes dele, o mesmo comando roda `{shown}`."
+        if inside or redirects:
+            moved = moved or f"Antes dele há um {'`$( )`' if inside else 'redirecionamento'}."
     return found
 
 
 def at_once(rest):
     """Por que o que vem depois do push pode mudar os commits enquanto ele ainda envia, ou ""."""
     piped = True
-    for before, words, inside, _ in rest:
-        piped = piped and before.strip("\n") == "|"
-        if re.search(r"(?<!&)&(?!&)", before) or piped and (inside or name_of(words[0]) not in FILTERS):
-            return f"O que vem depois do `{'|' if piped else '&'}` roda ao mesmo tempo que ele."
+    for before, words, inside, *_ in rest:
+        piped = piped and re.match(r"\|(?!\|)", before)
+        filters = before.strip("\n") == "|" and not inside and words and name_of(words[0]) in FILTERS
+        if (odd := re.search(r"(?<!&)&(?!&)|^\(", before)) or piped and not filters:  # o ( colado numa palavra é o de >( )
+            return f"O que vem depois do `{odd[0] if odd else '|'}` roda ao mesmo tempo que ele."
     return ""
 
 
 def name_of(word):
-    return os.path.basename(word).removesuffix(".exe")
+    return os.path.basename(word).removesuffix(".exe").removeprefix("=")  # no zsh, =git é o caminho do git
 
 
 def git_command(args, folder):
@@ -264,36 +274,36 @@ def git_command(args, folder):
         option = args.pop(0)
         value = args.pop(0) if option in GIT_VALUES and args else ""
         if option == "-C":
-            folder = os.path.normpath(os.path.join(folder, value))
-        elif option.startswith(("--git-dir", "--work-tree")):
-            folder = "$" + option
+            folder = os.path.join(folder, value)
+        elif option.startswith(("--git-dir", "--work-tree", "--namespace", "--config-env", "--exec-path")) or re.match(r"(?i)(?:push|remote|branch|url|alias)\.", value):
+            folder = f"${option} {value}".strip()  # muda o repositório, ou o que um push sem branch envia
     return (args[0], args[1:], folder) if args else ("", [], folder)
 
 
 def branches(args):
     """A origem e o destino de cada branch enviada, "*" para várias. Apagar uma, enviar uma tag e ensaiar não levam código a um PR."""
-    if {"-d", "--delete", "-n", "--dry-run"} & set(args):
-        return []
-    if {"--all", "--branches", "--mirror"} & set(args):
-        return [("*", "")]
-    words, rest = [], list(args)
+    words, options, rest = [], [], list(args)
     while rest:
         word = rest.pop(0)
-        if word in PUSH_VALUES:
-            rest = rest[1:]
-        elif not word.startswith("-"):
-            words.append(word)
-    refs = words[1:]
+        (options if word.startswith("-") else words).append(word)
+        if word in PUSH_VALUES and rest:
+            options.append("=" + rest.pop(0))
+    if {"-d", "--delete", "-n", "--dry-run"} & set(options) and not any(o.startswith("--no-d") for o in options):
+        return []
+    if any(o.startswith(("--al", "--b", "--m")) for o in options):  # --all, --branches e --mirror, também abreviados
+        return [("*", "")]
+    if unknown := next((w for w in (*options, *words[:1]) if UNKNOWN.search(w)), ""):
+        return [(unknown, "")]
+    refs, found = words[1:], []
     if not refs:
-        return [] if "--tags" in args else [("HEAD", "")]
-    found = []
+        return [] if "--tags" in options else [("HEAD", "")]
     while refs:
         ref = refs.pop(0).lstrip("+")
         if ref == "tag":
             refs = refs[1:]
             continue
         source, _, target = ref.partition(":")
-        if source.startswith("refs/tags/") or (not source and target):
+        if (source.startswith("refs/tags/") and (not target or target.startswith("refs/tags/"))) or (not source and target):
             continue
         source = "*" if not source or "*" in source else "HEAD" if source == "@" else source  # ":" sozinho envia as que já existem lá
         target = (target or source).removeprefix("refs/heads/")
@@ -392,7 +402,7 @@ def reason_to_refuse(push, call, notes):
     folder = push.folders[0]
     if not os.path.isdir(folder):
         return f"Não achei a pasta {folder}. {ALONE}."
-    if succeeds(["git", "show-ref", "--verify", "--quiet", f"refs/tags/{push.source}"], folder):
+    if push.source == push.target and succeeds(["git", "show-ref", "--verify", "--quiet", f"refs/tags/{push.source}"], folder):
         return None
     root = run(["git", "rev-parse", "--show-toplevel"], folder)
     if reason := review_missing(root, run(["git", "rev-parse", "--verify", f"{push.source}^{{commit}}"], root), call.get("transcript_path") or ""):
@@ -416,7 +426,8 @@ def answer(call):
     try:
         reasons = [reason_to_refuse(push, call, notes) for push in find(command, call.get("cwd"))]
     except Exception as e:  # o que não é um push não pode parar por um erro daqui
-        if not re.search(r"\bgit\b[^\n;|&]*\spush\b", command):
+        plain = re.sub(r"\\\n|[\"'\\]", "", command)
+        if not (re.search(r"\bgit\b", plain) and re.search(r"\bpush\b", plain)):
             return None
         reasons = [f"Não consegui conferir este push ({str(e)[:200]}). {ALONE}, e, se continuar assim, conserte o .claude/hooks/push.py."]
     if reason := next(filter(None, reasons), None):
