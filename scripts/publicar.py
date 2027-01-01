@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
+APP = ROOT / "src" / "SbModKit.App"
 EXE = "SbModKit.exe"
 
 
@@ -36,8 +37,7 @@ def main():
     print(f"Compilando {version()}…", flush=True)
     remove(new)
     try:
-        subprocess.run(["dotnet", "publish", str(ROOT / "src" / "SbModKit.App"), "-c", "Release", "-r", "win-x64", "--self-contained",
-                        "--disable-build-servers", "-nologo", "-v", "quiet", "-o", str(new)], check=True)
+        build(new)
         (new / "tools").mkdir()
         for file in ["versions.json", *(t["file"] for t in tools)]:
             shutil.copyfile(TOOLS / file, new / "tools" / file)
@@ -56,6 +56,14 @@ def main():
         print(f"A versão anterior está em {previous}, até a próxima publicação.")
     if only_before:
         print(f"Só existia na anterior: {', '.join(sorted(only_before))}. Se for algo seu, tire de lá antes de publicar de novo.")
+
+
+def build(new):
+    # Com a pasta obj de sempre, um restore de outro programa, como a extensão de C# do VS Code, tira dela o win-x64
+    # no meio da compilação, e ela falha com NETSDK1047
+    subprocess.run(["dotnet", "publish", str(APP), "-c", "Release", "-r", "win-x64", "--self-contained",
+                    "--disable-build-servers", "-nologo", "-v", "quiet",
+                    "--artifacts-path", str(ROOT / "out" / ".compilacao"), "-o", str(new)], check=True)
 
 
 def folder(text):

@@ -37,6 +37,7 @@ Ao fechar a fase, apague o que já virou teste e reduza o resto a uma linha nas 
 - **Usar `retoc verify` para julgar mods de outras pessoas.** Outros empacotadores gravam o hash do cabeçalho de outro jeito, e o `WalkFix_P`, íntegro, é reprovado. *Hoje:* ele só vale para os pacotes gerados aqui. ([F0](tasks/F0_FERRAMENTAS.md))
 - **Usar o mesmo usmap para todos os assets.** Ao ler um Blueprint, o UAssetAPI registra o schema dele no usmap, e a versão do mod mudaria a gravação da versão do jogo. *Hoje:* cada asset usa uma cópia isolada. ([F0](tasks/F0_FERRAMENTAS.md))
 - **Carregar a `EffectTable` do jeito padrão.** Menos de 1 MB em disco ocupava 515 MB de memória, quase tudo em nomes repetidos. *Hoje:* os nomes são compartilhados, e ela ocupa 104 MB. (`158e920`)
+- **Publicar com a mesma pasta `obj` que o editor usa.** Em 2027-01-01, a extensão de C# do VS Code refez o restore logo depois de um `git switch` que mudou o `Directory.Build.props`, sem o win-x64 e no meio da publicação, que falhou com `NETSDK1047`. Os registros dela mostram o restore das 08:41:39 às 08:41:44, dentro da publicação. Depende do instante: em 9 tentativas com a extensão aberta, não se repetiu. *Hoje:* a publicação compila em `out/.compilacao`, em que a extensão não mexe, e o teste põe um restore sem o win-x64 no meio dela. (`scripts/publicar_test.py`)
 
 ## Comparar e juntar
 

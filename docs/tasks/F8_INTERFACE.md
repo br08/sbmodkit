@@ -18,7 +18,7 @@ python3 scripts/publicar.py                       gera out/SBModKit-win-x64
 python3 scripts/publicar.py --destino "D:\Pasta"  gera direto onde você usa o programa, com ele fechado
 ```
 
-O script confere as ferramentas com os hashes de [versions.json](../../tools/versions.json), e a pasta que estava no destino só sai quando a nova está pronta. Ela fica ao lado, com `.anterior` no nome, até a próxima publicação. A pasta do programa pode ficar em qualquer lugar fora da pasta do jogo; o cache e os pacotes vão para as pastas da tabela [Onde ficam as coisas](#onde-ficam-as-coisas).
+O script confere as ferramentas com os hashes de [versions.json](../../tools/versions.json), e a pasta que estava no destino só sai quando a nova está pronta. Ela fica ao lado, com `.anterior` no nome, até a próxima publicação. A compilação usa uma pasta só dela, `out/.compilacao`, para que o restore de um editor aberto não a atrapalhe; pode ser apagada, e a publicação seguinte a refaz. A pasta do programa pode ficar em qualquer lugar fora da pasta do jogo; o cache e os pacotes vão para as pastas da tabela [Onde ficam as coisas](#onde-ficam-as-coisas).
 
 Ao abrir, o programa procura o jogo como a linha de comando: pela variável `SBMODKIT_GAME`, pelo `settings.json` e, por último, nos lugares de costume. Se não achar, pede a pasta e guarda a escolha no `settings.json`.
 
