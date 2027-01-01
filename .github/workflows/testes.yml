@@ -78,20 +78,55 @@ jobs:
       - name: Testar
         run: dotnet test --no-build --filter "Categoria!=Integração${{ matrix.parte }}"
 
+      # Depois dos testes do projeto, porque um deles refaz o restore
+      - name: Testar os hooks, as skills e os scripts
+        if: matrix.sistema == 'ubuntu-latest'
+        run: |
+          testes=$(git ls-files '*_test.py')
+          [ -n "$testes" ] || { echo "::error::Nenhum teste em Python foi achado."; exit 1; }
+          falhou=0
+          while read -r teste; do
+            echo "== $teste"
+            python3 "$teste" < /dev/null || { echo "::error::$teste falhou."; falhou=1; }
+          done <<< "$testes"
+          exit $falhou
+
+  # Um link quebrado apareceria só no PR de código seguinte, que não tem culpa
+  documentos:
+    name: Documentos
+    needs: mudanca
+    if: needs.mudanca.outputs.codigo == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Compilar
+        run: dotnet build
+
+      - name: Testar
+        run: dotnet test --no-build --filter "FullyQualifiedName~DocumentationTests"
+
   # O único resultado que a regra da main exige. Os nomes da matriz não servem: num PR só de documentação, eles não aparecem
   ok:
     name: Testes OK
-    needs: [mudanca, testes]
+    needs: [mudanca, testes, documentos]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Conferir o resultado dos outros jobs
         env:
-          RESULTADO: ${{ needs.mudanca.result }}/${{ needs.mudanca.outputs.codigo }}/${{ needs.testes.result }}
+          RESULTADO: ${{ needs.mudanca.result }}/${{ needs.mudanca.outputs.codigo }}/${{ needs.testes.result }}/${{ needs.documentos.result }}
         run: |
           case "$RESULTADO" in
-            success/true/success) echo "Todos os testes passaram." ;;
-            success/false/skipped) echo "Só mudou documentação: os testes não precisam rodar." ;;
+            success/true/success/skipped) echo "Todos os testes passaram." ;;
+            success/false/skipped/success) echo "Só mudou documentação, e os testes dela passaram." ;;
             *) echo "::error::Nem todos os testes passaram ($RESULTADO)."; exit 1 ;;
           esac
