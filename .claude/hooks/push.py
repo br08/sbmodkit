@@ -9,7 +9,8 @@ Lê a chamada em JSON na entrada, no PreToolUse, e a recusa quando:
    Com outro comando antes, mesmo um que parece só ler, não há como saber o que vai ser enviado, e ele não supõe.
 
 Apagar uma branch e enviar uma tag continuam livres, e outro repositório não é da conta dele. O que ele vê é o texto do
-comando: um push de dentro de um script, de outro programa ou de um apelido passa. Conferir depois de mudar:
+comando: passa um push de dentro de um script, de outro programa ou de um apelido, ou com o git numa variável que outro
+programa roda (env $G push é igual, por escrito, a docker -H $H push). Conferir depois de mudar:
 python3 .claude/hooks/push_test.py
 """
 import glob
@@ -193,10 +194,11 @@ class Reader:
 
 def find(command, cwd):
     """Cada push que leva uma branch, e por que não dá para conferi-lo, se for o caso."""
-    return pushes(Reader(command).commands(), cwd or "/")
+    return pushes(Reader(command).commands(), cwd or "/", bool(re.search(r"\bpush\b", command)))
 
 
-def pushes(commands, folder):
+def pushes(commands, folder, cited):
+    """O cited diz se o texto do comando cita um push: só então um programa desconhecido importa."""
     found, variables, visited = [], {}, [folder]
     lost = moved = ""  # por que não se sabe mais a pasta, e por que não se sabe mais o que seria enviado
 
@@ -218,6 +220,7 @@ def pushes(commands, folder):
                 lost = lost or f"O `{name}` muda o que o shell ou o git fazem."
             elif re.search(r"[$\s]", value := expand(value)):
                 moved = moved or f"O valor de `{name}` não está por extenso, ou tem espaços."
+                variables.pop(name, None)  # o valor antigo não vale mais
             elif size == len(raw):  # em "B=x git push $B", o $B ainda é o de antes
                 variables[name] = value
         words = [expand(word) for word in raw[size:]]
@@ -227,16 +230,18 @@ def pushes(commands, folder):
 
         shell = program in SHELLS or program not in PRINTERS and any(name_of(a) in SHELLS for a in args)  # timeout 60 bash -c "…"
         codes = [*inside, *(Reader(code).commands() for code in (*args, " ".join(args), *texts) if shell)]
-        for push in (p for code in codes for p in pushes(code, folder)):
+        for push in (p for code in codes for p in pushes(code, folder, cited)):
             found.append(push._replace(folders=(*push.folders, *visited), unclear="Ele está dentro de outro comando."))
-        # O git pode ser o programa, um argumento de outro (env git push) ou uma variável ($g push)
-        start = next((n for n, w in enumerate(words) if name_of(w) == "git" or "$" in w), None) if program not in PRINTERS or program == "git" else None
-        if start is not None:
-            name, rest, where = git_command(words[start + 1:], folder)
-            reason = f"Quem o roda é o `{program}`." if program != "git" else "Ele mesmo tem um `$( )`." if inside else at_once(commands[i + 1:])
-            add(branches(rest) if name == "push" else [], where, reason)
-
         shown = " ".join([program, *args])[:40]
+        # O git por extenso, como programa ou como argumento de outro (env git push)
+        starts = [0] if program == "git" else [] if program in PRINTERS else [n for n, w in enumerate(words) if name_of(w) == "git"]
+        calls = [git_command(words[n + 1:], folder) for n in starts]
+        if call := next((c for c in calls if c[0] == "push"), None):
+            reason = f"Quem o roda é o `{program}`." if program != "git" else "Ele mesmo tem um `$( )`." if inside else at_once(commands[i + 1:])
+            add(branches(call[1]), call[2], reason)
+        elif cited and "$" in (calls[0][0] if program == "git" else program):
+            add([("HEAD", "")], folder, f"Não dá para saber o que o `{shown}` roda, e o comando cita um push.")
+
         if program == "cd":
             goal = args[0] if len(args) == 1 and not args[0].startswith(("-", "~")) else "$"
             folder = os.path.normpath(os.path.join(folder, goal))
