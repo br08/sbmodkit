@@ -25,12 +25,12 @@ Com a mudança já no commit, se um destes comandos lista algo, ela passa pelo r
 
 ```bash
 git fetch origin
-git diff --name-only origin/main... -- src knowledge .claude/hooks .claude/settings.json .github/workflows ':!src/SbModKit.App' ':!src/SbModKit.Cli' ':!src/SbModKit.Core/Localization'
-git diff --name-only -G'WriteGameAsync|Confirm' origin/main... -- src/SbModKit.App src/SbModKit.Cli
+git diff --stat -I'<Version>' origin/main... -- . ':!docs' ':!*.md' ':!tests' ':!scripts' ':!translations' ':!.claude/skills' ':!src/SbModKit.Core/Localization' ':!src/SbModKit.App' ':!src/SbModKit.Cli'
+git diff --name-only origin/main... -- $(git grep -lE 'Confirmation|WriteGameAsync|HoldButton|Plan confirmed' -- src/SbModKit.App src/SbModKit.Cli)
 git diff origin/main... -- docs/specs/SPEC.md | grep -E '^[+-](\*\*Cenário|- (Dado|Quando|Então)[ ,])'
 ```
 
-O primeiro lista o que é de risco: todo o código, menos as telas, a linha de comando e as traduções, e o que barra um erro sozinho. Uma parte nova entra sem mexer aqui. O segundo, as confirmações, que ficam nas telas e na linha de comando. O terceiro, os cenários novos ou mudados. Diga no PR o que eles listaram.
+O primeiro lista o repositório inteiro, menos os documentos, os testes, os scripts, as skills, as traduções, as telas, a linha de comando e o número da versão. Uma parte nova entra sem mexer aqui, e o que barra um erro sozinho também: os hooks, o `settings.json` e os testes do GitHub. O segundo lista, das telas e da linha de comando, os arquivos que confirmam ou gravam algo na pasta do jogo. O terceiro, os cenários novos ou mudados. Diga no PR o que eles listaram.
 
 ### Como ele responde
 

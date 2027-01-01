@@ -61,10 +61,10 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 |---|---|---|---|
 | Documentação | Só muda `docs/` e `.md`, e nenhum cenário da SPEC.md | Na conversa | 1, só com o `DocumentationTests` |
 | Ajuste | Nenhum cenário novo ou mudado, e nada do que é de risco | Na conversa | 1 e 3 |
-| De risco | Mexe no código fora das telas, da linha de comando e das traduções, numa confirmação, ou no que barra um erro sozinho: um hook, o `settings.json` ou os testes do GitHub | Na conversa | 1, 2 e 3 |
+| De risco | Mexe no que lê, junta, confirma ou grava os mods, ou no que barra um erro sozinho: um hook, o `settings.json` ou os testes do GitHub | Na conversa | 1, 2 e 3 |
 | Feature | Cria ou muda um cenário da SPEC.md | SPEC.md, e PLANO.md se tem mais de uma fase | 1, 2 e 3 |
 
-Quem decide é [um comando](docs/RUBRIC.md#quando-a-camada-2-se-aplica), e não o tamanho da mudança nem o `feat` ou `fix` do commit.
+Quem decide são [os comandos da rubrica](docs/RUBRIC.md#quando-a-camada-2-se-aplica), e não o tamanho da mudança nem o `feat` ou `fix` do commit.
 
 ## Protocolo do loop
 
