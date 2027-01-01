@@ -22,53 +22,74 @@ COMMANDS = {
     "forçado": ("git push --force-with-lease origin +feat/x", [("feat/x", "feat/x")]),
     "com opção de valor": ("git push -o ci.skip origin feat/x", [("feat/x", "feat/x")]),
     "opções do git antes": ("git -c a=b --no-pager push origin feat/x", [("feat/x", "feat/x")]),
-    "depois de outro comando": ("dotnet build && command git push origin feat/x 2>&1 | tail -3", [("feat/x", "feat/x")]),
+    "pelo caminho": ("/usr/bin/git push origin feat/x; git.exe push origin feat/x", [("feat/x", "feat/x")] * 2),
+    "duas branches": ("git push origin feat/x main", [("feat/x", "feat/x"), ("main", "main")]),
     "com a saída num arquivo": ("git push origin feat/x 2>/dev/null >/tmp/x", [("feat/x", "feat/x")]),
-    "numa variável": ('B=feat/x; git push origin "$B"', [("feat/x", "feat/x")]),
-    "a branch atual, por extenso": ('git push -u origin "$(git branch --show-current)"', [("HEAD", "")]),
-    "a branch atual, numa variável": ('B=$(git rev-parse --abbrev-ref HEAD)\ngit push origin "$B"', [("HEAD", "")]),
-    "dentro de bash -c": ('bash -c "git push origin feat/x"', [("feat/x", "feat/x")]),
-    "dentro de $( )": ('x="$(git push origin feat/x 2>&1)"', [("feat/x", "feat/x")]),
-    "num if": ("if true; then git push; fi", [("HEAD", "")]),
-    "entre crases": ("x=`git push origin feat/x`", [("feat/x", "feat/x")]),
-    "por outro programa": ("env -u X setsid git push origin feat/x", [("feat/x", "feat/x")]),
-    "com um comentário": ("git push origin feat/x  # depois da revisão", [("feat/x", "feat/x")]),
-    "depois de um commit com heredoc": ("git log -1 --format=\"$(cat <<'E'\n%s\nE\n)\"; git push origin feat/x", [("feat/x", "feat/x")]),
+    "com o que vem depois": ("command git push origin feat/x 2>&1 | tail -3; gh pr create --fill && for i in 1 2; do echo $i; done", [("feat/x", "feat/x")]),
+    "depois do que só lê": ("GIT_PAGER=cat git status -sb | head -3 && git fetch -q origin; git branch --show-current\ngit log -1; which git; echo 'a; b' > /tmp/x\ngit push origin feat/x",
+                            [("feat/x", "feat/x")]),
+    "numa variável": ('export B=feat/x; V=1; git push origin "${B}-$V"', [("feat/x-1", "feat/x-1")]),
+    "com comentários": ("# don`t (esperar\ngit push origin feat/x  # depois d'a `revisão", [("feat/x", "feat/x")]),
+    "depois de um heredoc": ("cat > /tmp/a <<'E'\ngit commit; (cd x\nE\ngit push origin feat/x", [("feat/x", "feat/x")]),
+    "entre aspas": ("git 'push' \"origin\" feat/\\x", [("feat/x", "feat/x")]),
     "apagar uma branch": ("git push origin --delete feat/x", []),
     "apagar com dois-pontos": ("git push origin :feat/x", []),
-    "tag": ('git push origin "refs/tags/v$V"', []),
+    "apagar depois do merge": ("gh pr merge 1 --body \"$(cat <<'E'\nx\nE\n)\" && git switch main && git push origin --delete feat/x", []),
+    "tag": ('git tag -a "v$V" && git push origin "refs/tags/v$V"', []),
     "tag pelo nome": ("git push origin tag v1.0", []),
     "só as tags": ("git push --tags", []),
     "ensaio": ("git push --dry-run origin feat/x", []),
     "guardar mudanças": ("git stash push -m x", []),
     "mensagem que cita": ('git commit -m "docs: quando rodar git push"', []),
-    "heredoc que cita": ("cat > a.md <<'E'\ngit push origin feat/x\nE", []),
+    "mensagem que cita entre crases": ("git commit -m 'docs: o `git push origin feat/x` espera'", []),
     "commit com heredoc que cita": ("git commit -m \"$(cat <<'E'\ndocs: o git push origin feat/x\nE\n)\"", []),
     "PR com heredoc que cita": ("gh pr create --body \"$(cat <<'E'\nO `git push` espera o revisor.\nE\n)\"", []),
-    "apagar depois de um heredoc": ("gh pr merge 1 --body \"$(cat <<'E'\nx\nE\n)\" && git push origin --delete feat/x", []),
-    "eco": ("echo git push origin feat/x", []),
+    "depois de um bash -c": ('bash -c "echo $(date)"; gh pr create --body "o git push espera"', []),
+    "heredoc que cita": ("cat > a.md <<'E'\ngit push origin feat/x\nE", []),
     "busca": ("grep -rn 'git push' docs", []),
+    "eco": ("echo git push origin feat/x", []),
 }
 
-
-# Os que enviam algo que o texto do comando não deixa conferir
+# Os que enviam algo que o texto do comando não deixa conferir, com uma parte do motivo
 UNCLEAR = {
-    "todas as branches": "git push --all origin",
-    "espelho": "git push --mirror origin",
-    "as de mesmo nome": "git push origin :",
-    "curinga": "git push origin 'refs/heads/*'",
-    "variável desconhecida": 'git push origin "feat/$NAO_EXISTE_AQUI"',
-    "pasta desconhecida": 'cd "$NAO_EXISTE_AQUI" && git push origin feat/x',
-    "for": 'for b in main feat/x; do git push origin "$b"; done',
-    "while": 'git branch --format="%(refname:short)" | while read -r b; do git push origin "$b"; done',
-    "xargs": "echo feat/x | xargs git push origin",
-    "commit antes": "git commit -qam x && git push origin feat/x",
-    "merge antes": "git merge origin/main; git push",
-    "commit em outra pasta": "git commit -qam x && cd src && git push origin feat/x",
-    "commit numa subpasta": "cd src && git commit -qam x && cd .. && git push origin feat/x",
-    "commit dentro de bash -c": "bash -c 'git commit -qam x'; git push origin feat/x",
-    "branch movida": "git branch -f feat/x outra && git push origin feat/x",
-    "branch trazida": "git fetch origin main:feat/x && git push origin feat/x",
+    "todas as branches": ("git push --all origin", "várias"),
+    "espelho": ("git push --mirror origin", "várias"),
+    "as de mesmo nome": ("git push origin :", "várias"),
+    "curinga": ("git push origin 'refs/heads/*'", "várias"),
+    "variável desconhecida": ('git push origin "feat/$NAO_EXISTE_AQUI"', "$NAO_EXISTE_AQUI"),
+    "destino desconhecido": ('B=$(cat nome); git push origin "HEAD:$B"', "$(cat nome)"),
+    "pasta desconhecida": ('cd "$NAO_EXISTE_AQUI" && git push origin feat/x', "a que pasta"),
+    "pasta anterior": ("cd /usr; cd -; git push origin feat/x", "a que pasta"),
+    "outro repositório por opção": ("git --git-dir=/usr/.git push origin feat/x", "--git-dir"),
+    "outro repositório por variável": ("GIT_DIR=/usr/.git git push origin feat/x", "GIT_DIR"),
+    "depois de um ( )": ("(cd /usr && ls); git push origin feat/x", "`(`"),
+    "dentro de um ( )": ("(cd /usr && git push origin feat/x)", "`(`"),
+    "depois de um popd": ("pushd /usr; popd; git push origin feat/x", "`pushd`"),
+    "depois de um &": ("cd /usr && ls & git push origin feat/x", "`&`"),
+    "depois de um ||": ("cd /usr || git push origin feat/x", "`||`"),
+    "cd num pipe": ("cd /usr | ls; git push origin feat/x", "`|`"),
+    "case": ("case a in a) cd /usr;; esac; git push origin feat/x", "`case`"),
+    "if": ("if true; then git push origin feat/x; fi", "`then`"),
+    "for": ('for b in main feat/x; do git push origin "$b"; done', "`do`"),
+    "while": ('git branch -a | while read -r b; do git push origin "$b"; done', "`do`"),
+    "xargs": ("echo feat/x | xargs git push origin", "`xargs`"),
+    "env": ("env -u X git push origin feat/x", "`env`"),
+    "setsid": ("setsid /usr/bin/git push origin feat/x", "`setsid`"),
+    "função": ('f() { git push origin "$1"; }; f feat/x', "`{`"),
+    "bash -c": ('bash -c "git push origin feat/x"', "dentro de outro comando"),
+    "bash com heredoc": ("bash <<'E'\ngit push origin feat/x\nE", "dentro de outro comando"),
+    "$( )": ('x="$(git push origin feat/x 2>&1)"', "dentro de outro comando"),
+    "crases": ("x=`git push origin feat/x`", "dentro de outro comando"),
+    "crases entre aspas": ('echo "foi: `git push origin feat/x`"', "dentro de outro comando"),
+    "<( )": ("cat <(git push origin feat/x)", "`(`"),
+    "commit antes": ("git commit -qam x && git push origin feat/x", "`git commit"),
+    "merge antes": ("git merge origin/main; git push", "`git merge"),
+    "commit em outra pasta": ("git commit -qam x && cd src && git push origin feat/x", "`git commit"),
+    "commit dentro de bash -c": ("bash -c 'git commit -qam x'; git push origin feat/x", "`bash"),
+    "outro programa antes": ("gh pr checkout 3 && git push", "`gh pr checkout 3`"),
+    "branch movida": ("git branch -f feat/x outra && git push origin feat/x", "`git branch"),
+    "branch refeita": ("git branch -D feat/x; git branch feat/x outra; git push origin feat/x", "`git branch"),
+    "branch trazida": ("git fetch origin main:feat/x && git push origin feat/x", "`git fetch"),
 }
 
 
@@ -78,22 +99,16 @@ class Commands(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual([(*e, "") for e in expected], [(p.source, p.target, p.unclear) for p in push.find(command, "/tmp")])
 
-    def test_nao_adivinha_o_que_o_comando_nao_diz(self):
-        for name, command in UNCLEAR.items():
+    def test_nao_supoe_o_que_o_comando_nao_diz(self):
+        for name, (command, reason) in UNCLEAR.items():
             with self.subTest(name):
-                self.assertTrue([p for p in push.find(command, "/tmp") if p.unclear])
-
-    def test_ler_antes_do_push_nao_atrapalha(self):
-        for before in ("git status", "git fetch -q origin", "git log --oneline -3", "git branch --show-current", "git -C /usr diff --stat", "git tag v1"):
-            with self.subTest(before):
-                self.assertEqual([""], [p.unclear for p in push.find(f"{before} && git push origin feat/x", "/tmp")])
+                self.assertIn(reason, " ".join(p.unclear for p in push.find(command, "/tmp")))
 
     def test_sabe_a_pasta_de_cada_push(self):
         for command, folder in (("git push", "/tmp"), ("cd /usr && git push", "/usr"), ("git -C /usr push", "/usr"), ("cd /usr; git -C lib push", "/usr/lib"),
-                                ("(cd /usr && ls); git push", "/tmp"), ("cd /usr; cd -; git push", "/tmp"), ("pushd /usr; popd; git push", "/tmp"), ("popd; git push", "/tmp"),
-                                ("(cd /usr && git push)", "/usr"), ('cd "$(git rev-parse --show-toplevel)" && git push', "/tmp")):
+                                ('S=/usr; cd "$S/lib"\ngit push', "/usr/lib"), ("cd ~ && git push", str(Path.home()))):
             with self.subTest(command):
-                self.assertEqual([folder], [p.folder for p in push.find(command, "/tmp")])
+                self.assertEqual([((folder,), "")], [(p.folders, p.unclear) for p in push.find(command, "/tmp")])
 
 
 class Documents(unittest.TestCase):
@@ -250,14 +265,30 @@ class Hook(unittest.TestCase):
         self.change()
         subprocess.run(["git", "clone", "-q", str(self.repo), str(self.base / "outro")], check=True, env=self.env)
         self.assertEqual("", self.refused("git push", cwd=self.base / "outro"))
+        self.assertEqual("", self.refused(f"cd {self.base / 'outro'} && git commit -qam x; dotnet build; git push"))
+        # Sem saber em qual das duas pastas ele roda, vale a que é daqui
+        self.assertIn("num comando só dele", self.refused(f"(cd {self.base / 'outro'} && ls); git push"))
 
     def test_o_que_nao_da_para_conferir_e_recusado_mesmo_com_a_aprovacao(self):
         self.write("src/a.txt", "1")
         self.reviews((self.change(), "APROVADO"))
         self.assertEqual("", self.refused())
-        for name, command in UNCLEAR.items():
+        for name, (command, _) in UNCLEAR.items():
             with self.subTest(name):
-                self.assertIn("num comando à parte", self.refused(command))
+                self.assertIn("num comando só dele", self.refused(command))
+
+    def test_a_branch_atual_por_extenso_e_a_da_pasta_em_que_se_pergunta(self):
+        self.reviews((self.change(), "APROVADO"))
+        for command in ('git push -u origin "$(git branch --show-current)"', 'B=$(command git rev-parse --abbrev-ref HEAD)\ngit push origin "HEAD:$B"',
+                        'cd "$(git rev-parse --show-toplevel)" && git push'):
+            with self.subTest(command):
+                self.assertEqual("", self.refused(command, cwd=self.repo / "src"))
+        other = self.base / "outra"
+        self.git("worktree", "add", "-q", str(other), "-b", "feat/w", "main")
+        (other / "src/novo.cs").write_text("1", encoding="utf-8")
+        for args in (("add", "-A"), ("commit", "-qm", "sem revisão")):
+            subprocess.run(["git", "-C", str(other), *args], check=True, env=self.env)
+        self.assertIn("ainda não respondeu", self.refused(f'cd "{other}" && B=$(git branch --show-current); cd "{self.repo}" && git push origin "$B"'))
 
     def test_um_comentario_ou_um_heredoc_nao_derruba_um_push_aprovado(self):
         self.reviews((self.change(), "APROVADO"))
@@ -286,7 +317,7 @@ class Hook(unittest.TestCase):
         self.assertIn("Não consegui conferir", self.refused())
 
     def test_um_comando_ilegivel_com_push_e_recusado_e_sem_push_nao(self):
-        self.assertIn("num comando à parte", self.refused("git push origin 'feat/x"))
+        self.assertIn("num comando só dele", self.refused("git push origin 'feat/x"))
         self.assertEqual("", self.refused("echo 'feat/x"))
 
     def test_um_comando_que_se_repete_sem_fim_nao_para_o_trabalho(self):

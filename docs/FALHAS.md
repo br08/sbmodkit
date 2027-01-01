@@ -11,6 +11,13 @@ Leia antes de escolher uma abordagem. O que já foi resolvido está no [FALHAS_T
 - Não repetir: completar por conta própria o que o comando não diz
 - Próxima ideia: recusar o que não dá para saber, com o que fazer, e passar o `push.find` por todos os pushes das conversas guardadas
 
+### Hook do push, tentativa 2: FALHOU
+- Mudança: o `push.py` recusa o incerto, e o leitor do `game_folder.py` passou a entender heredoc em `$( )`, crases, `( )`, `popd` e `cd -`
+- Resultado: o revisor achou mais cinco defeitos. Um `case` dentro de `( )` e uma crase num comentário tiravam uma pergunta do hook da pasta do jogo; um destino desconhecido, um `git branch` refeito e a branch atual de outra worktree passavam; um `xargs` e um `git --version` antes do push o recusavam com um motivo falso
+- Causa: interpretar o shell inteiro. Cada forma nova traz outra, e mexer no leitor comum põe em risco o hook que já funcionava
+- Não repetir: mudar o `game_folder.py` por causa do push, ou ensinar mais uma forma ao `push.py`
+- Próxima ideia: um leitor pequeno, só do `push.py`, que aceita uma forma simples e recusa o resto com o motivo
+
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
 ```markdown

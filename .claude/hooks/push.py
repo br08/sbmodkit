@@ -5,11 +5,12 @@ Lê a chamada em JSON na entrada, no PreToolUse, e a recusa quando:
    docs/RUBRIC.md, lidos da origin/main, para a branch não afrouxar o próprio critério. A resposta dele é lida nas conversas
    dos subagentes, que o Claude Code guarda ao lado da conversa principal;
 2. os testes do GitHub daquela branch ainda estão rodando;
-3. o texto do comando não deixa saber o que vai ser enviado, como num laço, com --all ou com um commit no mesmo comando.
-   Ele não supõe: pede o push à parte.
+3. o push não vem num comando só dele. Antes dele só cabem um cd, variáveis e o que apenas lê; depois, qualquer coisa. Com um
+   commit, um laço ou outro programa antes, só dá para supor o que vai ser enviado, e ele não supõe.
 
 Apagar uma branch e enviar uma tag continuam livres, e outro repositório não é da conta dele. O que ele vê é o texto do
-comando: um push feito por dentro de um programa, ou por um apelido do shell ou do git, passa. Conferir depois de mudar: python3 .claude/hooks/push_test.py
+comando: um push de dentro de um script, de outro programa ou de um apelido passa. Conferir depois de mudar:
+python3 .claude/hooks/push_test.py
 """
 import glob
 import json
@@ -21,109 +22,183 @@ from typing import NamedTuple
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # o python3 -I não a inclui
-from game_folder import KEYWORDS, READERS, SHELLS, SUBSTITUTION_MARK, Command  # noqa: E402
+from game_folder import READERS, SHELLS, closing, take_heredocs  # noqa: E402
 
 NEEDS_REVIEW = "Quando a camada 2 se aplica"  # as duas seções da rubrica
 UNSEEN = "Nenhum código sem revisão"
 REVIEWED = "<commit revisto>"
 REVIEW = re.compile(r"\W*Commit revisto:\W*([0-9a-f]{7,40})\b")
+ALONE = "Faça o `git push` num comando só dele, com a pasta e a branch por extenso"
 
+OPERATOR = re.compile(r"&&|\|\||[;|&()\n]")
+REDIRECT = re.compile(r"\d*(?:>>|>&|>\||>|<<<|<&|<)|&>>?")
+ASSIGNMENT = re.compile(r"(\w+)=(.*)", re.S)
+VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
+HEREDOC = re.compile(r"@@heredoc(\d+)")
+GIT_PLACES = {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_NAMESPACE"}
 GIT_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 PUSH_VALUES = {"-o", "--push-option", "--receive-pack", "--exec", "--repo"}
-LOOPS = {"for", "while", "until", "select", "xargs"}
-# Os que não movem nenhuma branch. Qualquer outro, antes do push, muda o que seria conferido
-READS = {"status", "log", "diff", "show", "fetch", "branch", "tag", "add", "rev-parse", "rev-list", "ls-remote", "ls-files", "merge-base",
-         "grep", "cat-file", "describe", "remote", "config", "shortlog", "blame", "show-ref", "for-each-ref", "check-ignore"}
-MOVES_BRANCH = re.compile(r"-[a-zA-Z]*[fmMcC]|--force|--move|--copy|[^-].*:.*")
-CURRENT_BRANCH = re.compile(r"\s*(?:command\s+)?git\s+(?:branch\s+--show-current|rev-parse\s+--abbrev-ref\s+HEAD|symbolic-ref\s+--short\s+HEAD)\s*")
-CURRENT_FOLDER = re.compile(r"\s*(?:pwd|(?:command\s+)?git\s+rev-parse\s+--show-toplevel)\s*")
-SEVERAL = "Ele envia várias branches de uma vez."
-APART = "Faça o `git push` num comando à parte, só com a branch da mudança e o nome dela por extenso"
+# O que pode vir antes do push: não muda de pasta nem mexe nas branches
+HARMLESS = READERS - {"git", "gh", "awk", "read"} | {"true", "sleep", "set", "pwd", "which", "export", ""}
+SHELL_WORDS = {"pushd", "popd", "source", ".", "eval", "exec", "builtin", "function", "{", "}", "!", "time", "if", "then", "elif", "else", "fi",
+               "for", "while", "until", "select", "do", "done", "case", "esac"}  # depois deles, a pasta já pode ser outra
+GIT_READS = {"status", "log", "diff", "show", "fetch", "tag", "add", "rev-parse", "rev-list", "ls-remote", "ls-files", "merge-base", "grep",
+             "cat-file", "describe", "shortlog", "blame", "show-ref", "for-each-ref", "push", ""}
+LISTS_BRANCHES = {"--show-current", "--list", "-l", "-a", "-r", "-v", "-vv"}
+ANSWERS = {"git branch --show-current": ["git", "branch", "--show-current"], "git rev-parse --abbrev-ref HEAD": ["git", "branch", "--show-current"],
+           "git rev-parse --show-toplevel": ["git", "rev-parse", "--show-toplevel"], "pwd": ["pwd"]}
+
+
+class Simple(NamedTuple):
+    """Um comando simples: o que o separa do anterior, as palavras sem as aspas e o que há dentro de cada $( ) ou `…`."""
+    before: str
+    words: list
+    inside: list
 
 
 class Push(NamedTuple):
-    folder: str
+    folders: tuple  # onde ele roda, ou todas as pastas possíveis quando não dá para saber
     source: str
-    target: str   # "" é a branch atual
-    unclear: str  # por que o texto do comando não deixa conferir este push, ou ""
+    target: str     # "" é a branch atual
+    unclear: str    # por que o comando não deixa conferir este push, ou ""
 
 
-class Pushes(Command):
-    """Percorre um comando do shell como o game_folder.py e guarda cada git push, com a pasta em que ele roda."""
+def simple_commands(text):
+    """Separa um texto do shell, sem os heredocs, em comandos simples. Falha se algo não fecha."""
+    found, words, inside, word, before, quote, target, i = [], [], [], None, "", "", False, 0
 
-    def __init__(self, cwd, variables=None, files=None, bodies=None, found=None, state=None):
-        super().__init__(cwd, variables, files, bodies)
-        self.found = [] if found is None else found
-        self.state = {"moved": False, "loops": 0} if state is None else state
+    def end_word():
+        nonlocal word, target
+        if word is not None:
+            if not target:
+                words.append(word)
+            word, target = None, False
 
-    def nested(self, text, **variables):
-        return Pushes(self.cwd, {**self.variables, **variables}, self.files, self.bodies, self.found, self.state).scan(text)
-
-    def scan(self, text):
-        return super().scan(re.sub(r"(?<=\s)\d(?=[<>])", "", text))  # o 2 de 2>&1 não é uma branch
-
-    def simple(self, raw, redirects, bodies):
-        words = iter(raw)
-        first = next((w for w in words if w not in KEYWORDS - LOOPS), "")
-        self.state["loops"] += (first in LOOPS) - (first == "done")
-        return super().simple(raw, redirects, bodies)
-
-    def expand(self, word):
-        return SUBSTITUTION_MARK.sub(lambda m: self.known(int(m[1]), m[0]), super().expand(word))
-
-    def known(self, number, mark):
-        body = self.substitutions[number] if number < len(self.substitutions) else ""
-        return "HEAD" if CURRENT_BRANCH.fullmatch(body) else self.cwd if CURRENT_FOLDER.fullmatch(body) else mark
-
-    def is_guarded(self, word):
-        return False
-
-    def inline(self, program, args, heredocs):
-        return super().inline(program, args, heredocs) if program in SHELLS else None
-
-    def writes_to_game(self, program, args, piped):
-        return None
-
-    def removes_builds(self, program, args, piped):
-        return None
-
-    def confirms(self, program, args):
-        """O nome é o do game_folder.py, que passa por aqui com cada programa do comando."""
-        if program != "git":
-            if program in READERS or "git" not in args:
-                return
-            args = args[args.index("git") + 1:]  # setsid git push, env -u X git push
-        folder, args = self.cwd, list(args)
-        while args and args[0].startswith("-"):
-            option = args.pop(0)
-            value = args.pop(0) if option in GIT_VALUES and args else ""
-            if option == "-C":
-                folder = os.path.normpath(os.path.join(folder, os.path.expanduser(value)))
-        name, rest = (args[0], args[1:]) if args else ("", [])
-        if name == "push":
-            self.found += [Push(folder, source, target, self.why_unclear(folder, source)) for source, target in branches(rest)]
-        elif name not in READS or (name in {"branch", "fetch"} and any(MOVES_BRANCH.fullmatch(a) for a in rest)):
-            self.state["moved"] = True
-
-    def why_unclear(self, folder, source):
-        if self.state["moved"]:
-            return "O mesmo comando pode mudar os commits antes do push, e só dá para conferir o que já existe."
-        if self.state["loops"]:
-            return "Ele está num laço ou num xargs, e só daria para conferir uma das branches."
-        if unknown := next((text for text in (folder, source) if "$" in text), None):
-            return f"Não dá para saber o que é {re.sub(r'[$]__substitution[0-9]+__', '$(…)', unknown)}."
-        return SEVERAL if "*" in source else ""
+    while i < len(text):
+        c, body = text[i], None
+        if quote == "'":
+            word, quote = (word, "") if c == "'" else (word + c, quote)
+        elif c == "\\":
+            word = (word or "") + text[i + 1:i + 2]
+            i += 1
+        elif text.startswith("$((", i) or text.startswith("${", i):
+            close = "))" if text[i + 1] == "(" else "}"
+            end = text.index(close, i) + len(close)
+            word, i = (word or "") + text[i:end], end - 1
+        elif text.startswith("$(", i) or c == "`":
+            start = i + (1 if c == "`" else 2)
+            end = text.index("`", start) if c == "`" else closing(text, start)
+            if end is None:
+                raise ValueError("um $( não fecha")
+            body = text[start:end]
+            inside.append(body)
+            word, i = f"{word or ''}$({body})", end
+        elif quote or c in "'\"":
+            word, quote = (word or "", "" if quote else c) if c == quote or not quote else (word + c, quote)
+        elif c == "#" and word is None:
+            i = text.find("\n", i) - 1 if "\n" in text[i:] else len(text)
+        elif (m := REDIRECT.match(text, i)) and (word is None or not c.isdigit()):
+            end_word()
+            target, i = True, m.end() - 1
+        elif m := OPERATOR.match(text, i):
+            end_word()
+            if words or inside:
+                found.append(Simple(before, words, inside))
+                words, inside, before = [], [], ""
+            before, target, i = before + m[0], False, m.end() - 1
+        elif c.isspace():
+            end_word()
+        else:
+            word = (word or "") + c
+        i += 1
+    if quote:
+        raise ValueError("uma aspa não fecha")
+    end_word()
+    return [*found, Simple(before, words, inside)] if words or inside else found
 
 
 def find(command, cwd):
-    pushes = Pushes(cwd)
-    pushes.scan(command)
-    return pushes.found
+    """Cada push que leva uma branch, e por que não dá para conferi-lo, se for o caso."""
+    text, bodies = take_heredocs(command)
+    return pushes(text, bodies, cwd or "/")
+
+
+def pushes(text, bodies, folder):
+    found, variables, visited = [], {"HOME": os.path.expanduser("~")}, [folder]
+    lost = moved = previous = ""  # por que não se sabe mais a pasta, e por que não se sabe mais o commit
+
+    def expand(word):
+        for code, answer in ANSWERS.items():
+            for question in (f"$({code})", f"$(command {code})"):
+                if question in word and os.path.isdir(folder) and succeeds(answer, folder):
+                    word = word.replace(question, run(answer, folder) or "HEAD")
+        return word if "$(" in word else VARIABLE.sub(lambda m: variables.get(m[1] or m[2], m[0]), word)
+
+    def add(sent, where, reason):
+        for source, target in sent:
+            unknown = next((w for w in (where, source, target) if "$" in w), "")
+            reason = reason or lost or moved or (f"Não dá para saber o que é `{unknown}`." if unknown else "Ele envia várias branches." if source == "*" else "")
+            found.append(Push(tuple(visited) if lost or "$" in where else (where,), source, target, reason))
+
+    for before, raw, inside in simple_commands(text):
+        if odd := re.search(r"[()]|\|\||(?<!&)&(?!&)", before) or ("|" in before and previous == "cd" and re.search(r"\|", before)):
+            lost = lost or f"Antes dele há um `{odd[0]}`."
+        words = []
+        for word in raw:
+            m = ASSIGNMENT.fullmatch(word)
+            if m and (not words or words == ["export"]):
+                variables[m[1]] = expand(m[2])
+                lost = lost or (f"O {m[1]} muda o repositório." if m[1] in GIT_PLACES else "")
+            elif word != "command" or words:
+                words.append(expand(word))
+        program, args = name_of(words[0]) if words else "", words[1:]
+        name, rest, where = git_command(args, folder) if program == "git" else ("", [], folder)
+
+        codes = [*inside, *(bodies[int(m[1])] if (m := HEREDOC.fullmatch(a)) else a for a in args if program in SHELLS)]
+        for push in (p for code in codes for p in pushes(code, bodies, folder)):
+            found.append(push._replace(folders=(*push.folders, *visited), unclear="Ele está dentro de outro comando."))
+        if name == "push":
+            add(branches(rest), where, "")
+        elif program != "git" and program not in READERS and "git" in (names := [name_of(a) for a in args]):
+            name, rest, where = git_command(args[names.index("git") + 1:], folder)
+            add(branches(rest) if name == "push" else [], where, f"Quem o roda é o `{program}`.")
+
+        shown = " ".join([program, *args])[:40]
+        if program == "cd":
+            goal = args[0] if len(args) == 1 and not args[0].startswith("-") else "$"
+            lost = lost or (f"Não dá para saber a que pasta o `{shown}` leva." if "$" in goal else "")
+            folder = os.path.normpath(os.path.join(folder, os.path.expanduser(goal)))
+            visited.append(folder)
+        elif program == "git":
+            if name not in GIT_READS and not (name == "branch" and set(rest) <= LISTS_BRANCHES) or (name == "fetch" and any(":" in a for a in rest)):
+                moved = moved or f"Antes dele, o mesmo comando roda `{shown}`, e não dá para saber se isso muda o que seria enviado."
+        elif program in SHELL_WORDS:
+            lost = lost or f"Antes dele há um `{program}`."
+        elif program not in HARMLESS:
+            moved = moved or f"Antes dele, o mesmo comando roda `{shown}`, e não dá para saber se isso muda o que seria enviado."
+        previous = program
+    return found
+
+
+def name_of(word):
+    return os.path.basename(word).removesuffix(".exe")
+
+
+def git_command(args, folder):
+    """O subcomando, os argumentos dele e a pasta, que um -C muda."""
+    args = list(args)
+    while args and args[0].startswith("-"):
+        option = args.pop(0)
+        value = args.pop(0) if option in GIT_VALUES and args else ""
+        if option == "-C":
+            folder = os.path.normpath(os.path.join(folder, os.path.expanduser(value)))
+        elif option.startswith(("--git-dir", "--work-tree")):
+            folder = "$" + option
+    return (args[0], args[1:], folder) if args else ("", [], folder)
 
 
 def branches(args):
     """A origem e o destino de cada branch enviada, "*" para várias. Apagar uma, enviar uma tag e ensaiar não levam código a um PR."""
-    args = args[:next((i for i, a in enumerate(args) if a.startswith("#")), None)]  # um comentário
     if {"-d", "--delete", "-n", "--dry-run"} & set(args):
         return []
     if {"--all", "--branches", "--mirror"} & set(args):
@@ -147,7 +222,7 @@ def branches(args):
         source, _, target = ref.partition(":")
         if source.startswith("refs/tags/") or (not source and target):
             continue
-        source = {"": "*", "@": "HEAD"}.get(source, source)  # ":" sozinho envia todas as que já existem lá
+        source = "*" if not source or "*" in source else "HEAD" if source == "@" else source  # ":" sozinho envia as que já existem lá
         target = (target or source).removeprefix("refs/heads/")
         found.append((source, "" if target in {"HEAD", "*"} else target))
     return found
@@ -230,15 +305,20 @@ def project_of(folder):
     return os.path.realpath(run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], folder))
 
 
+def is_ours(folder):
+    """Se a pasta é deste repositório, em qualquer worktree. Uma que não dá para saber conta como se fosse."""
+    return "$" in folder or not os.path.isdir(folder) or (
+        succeeds(["git", "rev-parse"], folder) and project_of(folder) == project_of(os.path.dirname(os.path.abspath(__file__))))
+
+
 def reason_to_refuse(push, call, notes):
-    if "$" not in push.folder:
-        if not os.path.isdir(push.folder):
-            return f"Não achei a pasta {push.folder}. {APART}."
-        if not succeeds(["git", "rev-parse"], push.folder) or project_of(push.folder) != project_of(os.path.dirname(os.path.abspath(__file__))):
-            return None
+    if not any(map(is_ours, push.folders)):
+        return None
     if push.unclear:
-        return f"{push.unclear} {APART}."
-    folder = push.folder
+        return f"{push.unclear} {ALONE}."
+    folder = push.folders[0]
+    if not os.path.isdir(folder):
+        return f"Não achei a pasta {folder}. {ALONE}."
     if succeeds(["git", "show-ref", "--verify", "--quiet", f"refs/tags/{push.source}"], folder):
         return None
     root = run(["git", "rev-parse", "--show-toplevel"], folder)
@@ -265,7 +345,7 @@ def answer(call):
     except Exception as e:  # o que não é um push não pode parar por um erro daqui
         if not re.search(r"\bgit\b[^\n;|&]*\spush\b", command):
             return None
-        reasons = [f"Não consegui conferir este push ({str(e)[:200]}). {APART}, e, se continuar assim, conserte o .claude/hooks/push.py."]
+        reasons = [f"Não consegui conferir este push ({str(e)[:200]}). {ALONE}, e, se continuar assim, conserte o .claude/hooks/push.py."]
     if reason := next(filter(None, reasons), None):
         return {"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "deny",

@@ -83,23 +83,21 @@ class Ask(NamedTuple):
 class Command:
     """Percorre um comando do shell, guardando as variáveis e a pasta atual, até achar uma escrita na pasta do jogo."""
 
-    def __init__(self, cwd, variables=None, files=None, bodies=None):
-        self.cwd = self.previous = cwd or "/"
-        self.pushed, self.outside = [], []  # as pastas a que um popd e o fim de um ( ) voltam
+    def __init__(self, cwd, variables=None, files=None):
+        self.cwd = cwd or "/"
         self.variables = dict(os.environ if variables is None else variables)
         self.files = {} if files is None else files  # os que o próprio comando escreve antes de rodar
-        self.bodies = [] if bodies is None else bodies  # os heredocs, também os de dentro de $( )
         self.substitutions = []
         self.cited = []  # os caminhos do jogo que o comando cita, fora os das pastas seguras
         self.mentions_builds = False
 
     def nested(self, text, **variables):
-        return Command(self.cwd, {**self.variables, **variables}, self.files, self.bodies).scan(text)
+        return Command(self.cwd, {**self.variables, **variables}, self.files).scan(text)
 
     def scan(self, text):
         self.cited += self.cites(text)
         self.mentions_builds = self.mentions_builds or bool(BUILDS.search(text)) or bool(BUILDS.search(self.cwd))
-        text = take_heredocs(text, self.bodies)
+        text, bodies = take_heredocs(text)
         text, self.substitutions = take_substitutions(text)
         words, redirects, operator = [], [], ""
         for token, is_operator in [*tokens(text), ("\n", True)]:
@@ -117,14 +115,9 @@ class Command:
             elif "<" in token and "(" not in token:
                 operator = "<"
             else:
-                if reason := self.simple(words, redirects, self.bodies):
+                if reason := self.simple(words, redirects, bodies):
                     return reason
                 words, redirects, operator = [], [], ""
-                for c in token:
-                    if c == "(":
-                        self.outside.append(self.cwd)
-                    elif c == ")" and self.outside:
-                        self.cwd = self.outside.pop()
         return None
 
     def simple(self, raw, redirects, bodies):
@@ -159,13 +152,8 @@ class Command:
         if program in {"export", "local", "declare", "readonly"}:
             self.variables.update(m.groups() for a in args if (m := ASSIGNMENT.match(a)))
             return None
-        if program in {"cd", "pushd", "popd"}:
-            if program == "pushd":
-                self.pushed.append(self.cwd)
-            back = self.previous if "-" in args else None
-            if program == "popd":
-                back = self.pushed.pop() if self.pushed else self.cwd
-            self.previous, self.cwd = self.cwd, back or self.path(next((a for a in args if not a.startswith("-")), "~"))
+        if program in {"cd", "pushd"}:
+            self.cwd = self.path(next((a for a in args if not a.startswith("-")), "~"))
             return None
         return (self.confirms(program, args) or self.inline(program, args, heredocs)
                 or self.writes_to_game(program, args, piped) or self.removes_builds(program, args, piped))
@@ -399,9 +387,9 @@ def writes(who, path):
     return Ask(f"{who} grava na pasta do jogo: {path}.{disabled} {RULE}", folders_to_list([path]))
 
 
-def take_heredocs(text, bodies):
+def take_heredocs(text):
     """Troca cada heredoc por uma marca, para o conteúdo dele não ser lido como comando."""
-    out, lines = [], text.replace("\\\n", " ").split("\n")
+    bodies, out, lines = [], [], text.replace("\\\n", " ").split("\n")
     while lines:
         line = lines.pop(0)
         for m in list(HEREDOC.finditer(line)):
@@ -412,11 +400,11 @@ def take_heredocs(text, bodies):
             bodies.append("\n".join(lines[:end]))
             lines = lines[end + 1:]
         out.append(line)
-    return "\n".join(out)
+    return "\n".join(out), bodies
 
 
 def take_substitutions(text):
-    """Troca cada $(…) ou `…` por uma variável sem valor: o que ele devolve não dá para saber, mas o comando dele é lido à parte."""
+    """Troca cada $(…) por uma variável sem valor: o que ele devolve não dá para saber, mas o comando dele é lido à parte."""
     bodies, out, quote, i = [], [], "", 0
     while i < len(text):
         c = text[i]
@@ -427,11 +415,6 @@ def take_substitutions(text):
         if quote != "'" and text.startswith("$(", i) and not text.startswith("$((", i) and (end := closing(text, i + 2)):
             out.append(f"$__substitution{len(bodies)}__")
             bodies.append(text[i + 2:end])
-            i = end + 1
-            continue
-        if quote != "'" and c == "`" and (end := text.find("`", i + 1)) > 0:
-            out.append(f"$__substitution{len(bodies)}__")
-            bodies.append(text[i + 1:end])
             i = end + 1
             continue
         quote = next_quote(quote, c)
