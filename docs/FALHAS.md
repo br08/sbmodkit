@@ -39,6 +39,13 @@ Leia antes de escolher uma abordagem. O que já foi resolvido está no [FALHAS_T
 - Não repetir: fechar casos além dos que reprovaram na mesma tentativa
 - Próxima ideia: procurar primeiro o `git` por extenso, e só olhar o `$` quando ele é o programa. Chegou ao limite de 5 tentativas: o usuário decide
 
+### Hook do push, tentativa 6, autorizada pelo usuário: FALHOU
+- Mudança: o `push.py` procura primeiro o `git` por extenso, e só olha o `$` quando ele é o programa e o comando cita um push
+- Resultado: os três defeitos da tentativa 5 saíram, e o revisor achou dois. Depois de uma palavra do shell, o `$g` não é visto, como em `if true; then $g push …; fi` e `command $g push …`, e isso antes era recusado. E uma variável mudada por `+=` ou `export` fica com o valor antigo, como em `G=ls; export G=git; $G push …`, o que já acontecia
+- Causa: o hook toma `then`, `do` e `command` pelo programa. Os dois só aparecem com o `git` escondido numa variável
+- Não repetir: corrigir o que trata de variáveis sem um caso com `then`, `do`, `command`, `time` e `{` no `AgainstBash`
+- Próxima ideia: o usuário decide entre corrigir os dois ou aceitá-los como limite, escrito na decisão 200
+
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
 ```markdown
