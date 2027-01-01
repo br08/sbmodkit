@@ -6,7 +6,8 @@ Lê a chamada em JSON na entrada, no PreToolUse, e a recusa quando:
    dos subagentes, que o Claude Code guarda ao lado da conversa principal;
 2. os testes do GitHub daquela branch ainda estão rodando;
 3. o push não vem num comando só dele. Antes dele só cabem um cd e variáveis, com o valor por extenso; depois, qualquer coisa.
-   Com outro comando antes, mesmo um que parece só ler, não há como saber o que vai ser enviado, e ele não supõe.
+   Com outro comando antes, mesmo um que parece só ler, não há como saber o que vai ser enviado, e ele não supõe. Pelo mesmo
+   motivo, quando o texto cita um push, ele recusa um comando que roda o que está numa variável, como $X teste, em qualquer lugar.
 
 Apagar uma branch e enviar uma tag continuam livres, e outro repositório não é da conta dele. O que ele vê é o texto do
 comando: passa um push de dentro de um script, de outro programa ou de um apelido, ou com o git numa variável que outro
@@ -38,9 +39,10 @@ PUSH_VALUES = {"-o", "--push-option", "--receive-pack", "--exec", "--repo"}
 SHELLS = {"bash", "sh", "zsh", "dash", "eval"}
 PRINTERS = {"echo", "printf", "grep", "egrep", "rg", "git", "gh", "which", "type", "man"}  # "git" e "push" nos argumentos deles são só texto
 FILTERS = {"tail", "head", "cat", "grep", "tee", "sed", "wc", "sort", "cut", "tr"}  # depois de um |, só mexem na saída do push
-# Depois deles, a pasta já pode ser outra
-SHELL_WORDS = {"command", "pushd", "popd", "source", ".", "eval", "exec", "builtin", "function", "{", "}", "!", "time", "if", "then", "elif", "else", "fi",
-               "for", "while", "until", "select", "do", "done", "case", "esac"}
+# O programa vem logo depois destas palavras do shell
+PREFIXES = {"command", "exec", "builtin", "coproc", "noglob", "nocorrect", "{", "!", "time", "if", "then", "elif", "else", "while", "until", "do"}
+# Depois destas, a pasta já pode ser outra
+SHELL_WORDS = PREFIXES | {"pushd", "popd", "source", ".", "eval", "function", "}", "fi", "for", "select", "done", "case", "esac"}
 
 
 class Simple(NamedTuple):
@@ -222,14 +224,15 @@ def pushes(commands, folder, cited):
                 moved = moved or f"O valor de `{name}` não está por extenso, ou tem espaços."
                 variables.pop(name, None)  # o valor antigo não vale mais
             elif size == len(raw):  # em "B=x git push $B", o $B ainda é o de antes
-                variables[name] = value
+                # Depois de um && ou dentro de um if, a atribuição pode não rodar; e, vazio, o shell some com a palavra inteira
+                variables[name] = f"${name}" if lost or moved and "&&" in before or not value else value
         words = [expand(word) for word in raw[size:]]
         if words[:1] == ["command"] and [name_of(w) for w in words[1:2]] == ["git"]:
             words = words[1:]
         program, args = name_of(words[0]) if words else "", words[1:]
 
-        shell = program in SHELLS or program not in PRINTERS and any(name_of(a) in SHELLS for a in args)  # timeout 60 bash -c "…"
-        codes = [*inside, *(Reader(code).commands() for code in (*args, " ".join(args), *texts) if shell)]
+        shell = None if program in PRINTERS else next((n for n, w in enumerate(words) if name_of(w) in SHELLS), None)  # timeout 60 bash -c "…"
+        codes = [*inside, *(Reader(code).commands() for code in (code_of(words[shell:], raw[size + shell:]), *texts))] if shell is not None else inside
         for push in (p for code in codes for p in pushes(code, folder, cited)):
             found.append(push._replace(folders=(*push.folders, *visited), unclear="Ele está dentro de outro comando."))
         shown = " ".join([program, *args])[:40]
@@ -239,8 +242,8 @@ def pushes(commands, folder, cited):
         if call := next((c for c in calls if c[0] == "push"), None):
             reason = f"Quem o roda é o `{program}`." if program != "git" else "Ele mesmo tem um `$( )`." if inside else at_once(commands[i + 1:])
             add(branches(call[1]), call[2], reason)
-        elif cited and "$" in (calls[0][0] if program == "git" else program):
-            add([("HEAD", "")], folder, f"Não dá para saber o que o `{shown}` roda, e o comando cita um push.")
+        elif cited and "$" in called(raw[size:]):  # nem com um valor conhecido: ele pode ter mudado
+            add([("HEAD", "")], folder, f"O `{' '.join(raw[size:])[:40]}` roda o que está numa variável, e o comando cita um push.")
 
         if program == "cd":
             goal = args[0] if len(args) == 1 and not args[0].startswith(("-", "~")) else "$"
@@ -252,6 +255,9 @@ def pushes(commands, folder, cited):
             lost = lost or f"Antes dele há um `{program}`."
         elif program:
             moved = moved or f"Antes dele, o mesmo comando roda `{shown}`."
+        if program != "cd":  # um export G=…, um G+=… ou um for G in … muda o valor, e todos citam o nome
+            cites = set(re.findall(r"\w+", " ".join(VARIABLE.sub(" ", word) for word in raw[size:])))
+            variables = {name: value for name, value in variables.items() if name not in cites}
         if inside or redirects:
             moved = moved or f"Antes dele há um {'`$( )`' if inside else 'redirecionamento'}."
     return found
@@ -266,6 +272,22 @@ def at_once(rest):
         if (odd := re.search(r"(?<!&)&(?!&)|^\(", before)) or piped and not filters:  # o ( colado numa palavra é o de >( )
             return f"O que vem depois do `{odd[0] if odd else '|'}` roda ao mesmo tempo que ele."
     return ""
+
+
+def code_of(words, raw):
+    """O código que um eval ou um bash -c recebe, com as variáveis por trocar: dentro dele, o valor pode ser outro."""
+    if name_of(words[0]) == "eval":
+        return " ".join(raw[1:])
+    option = next((n for n, word in enumerate(words) if re.fullmatch(r"-\w*c\w*", word)), len(words))
+    return next((word for word in raw[option + 1:] if not word.startswith(("-", "+"))), "")
+
+
+def called(words):
+    """O programa, sem as palavras do shell que vêm antes dele, como then e command. Num git, o subcomando."""
+    words = words[max((n for n, word in enumerate(words) if word == "{"), default=0):]  # function f { $g push
+    start = next((n for n, word in enumerate(words) if word not in PREFIXES and not (n and (word.startswith("-") or ASSIGNMENT.fullmatch(word)))), len(words))
+    name = name_of("".join(words[start:start + 1]))
+    return git_command(words[start + 1:], "")[0] if name == "git" else name
 
 
 def name_of(word):

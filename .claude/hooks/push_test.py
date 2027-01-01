@@ -56,6 +56,10 @@ COMMANDS = {
     "busca": ("grep -rn 'git push' docs", []),
     "push do docker": ("docker compose -f $F push; docker -H $H push imagem", []),
     "push num argumento": ("python3 $S/x.py --msg push", []),
+    "variável que não é o programa": ('if [ -n "$X" ]; then docker push a; fi; case "$1" in push) ls;; esac; source $V/bin/activate; pushd $D; for f in $L; do ls; done', []),
+    "script numa pasta de uma variável": ("if true; then $S/x.sh --msg push; fi", []),
+    "variável nos argumentos de um script": ('bash x.sh "$V"; python3 $F 1 bash; git push origin "refs/tags/v$V"', []),
+    "variável nos argumentos de um bash -c": ("bash -lc 'ls \"$1\"' _ \"$V\"; docker push a", []),
     "eco": ("echo git push origin feat/x", []),
 }
 
@@ -134,6 +138,22 @@ UNCLEAR = {
     "env com uma variável": ('env GIT_SSH_COMMAND="ssh -i $KEY" git push origin feat/w', "`env`"),
     "comando inteiro numa variável": ('A="git push"; $A origin feat/w', "`$A origin feat/w`"),
     "comando inteiro numa variável que já tinha valor": ('A=x; A="git push"; $A origin feat/w', "`$A origin feat/w`"),
+    "variável depois de then": ("g=$(which git); if true; then $g push origin feat/w; fi", "`then $g push origin feat/w`"),
+    "variável depois de do": ("for g in git; do $g push origin feat/w; done", "`do $g push origin feat/w`"),
+    "variável depois de command": ("command -p $g push origin feat/w", "`command -p $g push origin feat/w`"),
+    "variável depois de time": ("! time A=b $g push origin feat/w", "`! time A=b $g push origin feat/w`"),
+    "variável depois de uma chave": ("function f { $g push origin feat/w; }; f", "`function f { $g push origin feat/w`"),
+    "subcomando numa variável": ("if true; then git $B origin feat/w; fi  # push", "`then git $B origin feat/w`"),
+    "variável mudada por export": ("G=ls; export G=git; $G push origin feat/w", "`$G push origin feat/w`"),
+    "variável mudada por +=": ('A=x; A+="git push"; $A origin feat/w', "`$A origin feat/w`"),
+    "variável mudada por for": ("G=ls; for G in git; do $G push origin feat/w; done", "`do $G push origin feat/w`"),
+    "variável com uma lista": ("G=(git); $G push origin feat/w", "`$G push origin feat/w`"),
+    "variável que pode não ter mudado": ('[ -n "$X" ] && O=--dry-run; git push $O origin feat/w', "`[ -n"),
+    "variável mudada dentro de um if": ("if [ -d x ]; then ls; O=--dry-run; fi; git push $O origin feat/w", "`if`"),
+    "programa que pode ser outro": ('[ -n "$X" ] && E=echo; $E git push origin feat/w', "`$E`"),
+    "variável vazia": ("O=; git push $O origin", "`$O`"),
+    "variável de fora num eval": ("G=ls; eval 'G=git; $G push origin feat/w'", "dentro de outro comando"),
+    "variável de fora num bash -c": ("O=--dry-run; bash -o pipefail -c 'git push $O origin feat/w'", "dentro de outro comando"),
     "dois pushes": ("git push origin main; git push origin feat/x", "`git push"),
     "commit antes": ("git commit -qam x && git push origin feat/x", "`git commit"),
     "merge antes": ("git merge origin/main; git push", "`git merge"),
@@ -157,6 +177,9 @@ PIECES = [
     '> "$(git commit -m x)"', 'cd . >"$(git commit -m x)"', "> $(( $(git commit -m x) ))", 'A="-u origin feat/y"', "git push $A", "git push origin $A", "IFS=/", "git push origin $B",
     'git push origin feat/x > "$(git commit -m x)"', 'git push -o "$(git commit -m x)" origin feat/x', "git push origin feat/x <<E\n$(git commit -m x)\nE", "B=x C=main", "B+=y", "g=git; $g push origin feat/y", "command cd sub",
     "env $X git push origin feat/y", 'env A="ssh -i $KEY" git push origin feat/y', "timeout ${T:-5} git push origin feat/y", 'A="git push"; $A origin feat/y',
+    "g=$(echo git)", "if true; then $g push origin feat/y; fi", "for g in git; do $g push origin feat/y; done", "command $g push origin feat/y", "time $g push origin feat/y", "{ $g push origin feat/y; }",
+    "g=ls", "export g=git", 'g=; g+=git', "g=(git)", "$g push origin feat/y",
+    "false && O=--dry-run", "git push $O origin feat/y", "false && E=echo", "$E git push origin feat/y", "eval 'g=git; $g push origin feat/y'", "O=--dry-run; bash -c 'git push $O origin feat/y'",
     "git push -o -d origin feat/x", "git push origin refs/tags/v:refs/heads/feat/y", 'timeout 5 bash -c "git push origin feat/y"', 'eval "git" "push origin feat/y"',
     "echo \"$(cat <<'E'\ndon't ) `x\nE\n)\"", "if true; then git push origin feat/y; fi", 'for b in a b; do git push origin "$b"; done', "case a in a) cd sub;; esac",
     "f() { git push origin feat/y; }; f", 'bash -c "git push origin feat/y"', "bash <<'E'\ngit push origin feat/y\nE", "env git push origin feat/y", "echo git push origin feat/y", "echo ok >out 2>&1",
@@ -381,7 +404,9 @@ class Hook(unittest.TestCase):
         subprocess.run(["git", "clone", "-q", str(self.repo), str(self.base / "outro")], check=True, env=self.env)
         self.assertEqual("", self.refused("git push", cwd=self.base / "outro"))
         self.assertEqual("", self.refused(f"cd {self.base / 'outro'} && git commit -qam x; dotnet build; git push"))
+        self.assertEqual("", self.refused(f"R={self.base / 'outro'}; git -C $R commit -qam x; git -C $R push"))
         # Sem saber em qual das duas pastas ele roda, vale a que é daqui
+        self.assertIn("num comando só dele", self.refused(f"R={self.base / 'outro'}; export R=.; git -C $R push"))
         self.assertIn("num comando só dele", self.refused(f"(cd {self.base / 'outro'} && ls); git push"))
 
     def test_o_que_nao_da_para_conferir_e_recusado_mesmo_com_a_aprovacao(self):
