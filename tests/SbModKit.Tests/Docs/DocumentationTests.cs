@@ -101,6 +101,25 @@ public partial class DocumentationTests(GameFixture fixture)
         Assert.Contains($"dotnet test --no-build --filter \"FullyQualifiedName~{nameof(DocumentationTests)}\"", workflow);
     }
 
+    /// <summary>O hook do push tira o critério da rubrica e a aprovação da resposta do revisor. Sem estes textos, ele recusaria todo push.</summary>
+    [Fact]
+    public void A_rubrica_e_o_revisor_tem_o_que_o_hook_do_push_procura()
+    {
+        var hook = File.ReadAllText(Path.Combine(fixture.RepositoryRoot, ".claude", "hooks", "push.py"));
+        var rubric = File.ReadAllText(Files().Single(f => NameOf(f) == "docs/RUBRIC.md"));
+        var reviewer = File.ReadAllText(Files().Single(f => NameOf(f) == ".claude/agents/REVISOR.md"));
+
+        foreach (var (title, command) in new[] { ("Quando a camada 2 se aplica", "git diff "), ("Nenhum código sem revisão", "<commit revisto>..HEAD") })
+        {
+            Assert.Contains($"\"{title}\"", hook);
+            var section = rubric.Split($"\n### {title}\n")[1].Split("\n##")[0];
+            Assert.Contains(command, section.Split("```bash")[1].Split("```")[0]);
+        }
+
+        Assert.Contains("Na primeira linha, `Commit revisto: <hash>`", reviewer);
+        Assert.Matches("Na última linha, `REPROVADO`.*`APROVADO COM LACUNAS`.*`APROVADO`", reviewer);
+    }
+
     /// <summary>O FALHAS.md é lido inteiro antes de cada mudança. O que já foi resolvido vai para o FALHAS_TRATADAS.md.</summary>
     [Fact]
     public void O_FALHAS_so_tem_o_que_ainda_esta_aberto()
