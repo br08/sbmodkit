@@ -73,24 +73,21 @@ git push -u origin "chore/versao-$V"
 gh pr create --base main --head "chore/versao-$V" --title "chore: versão $V" --body-file "$N"
 ```
 
-O log deve mostrar só o commit da versão. Se for assim, chame os testes, que não rodam sozinhos, e espere em segundo plano. Levam de 8 a 14 minutos:
+O log deve mostrar só o commit da versão. Se não for assim, feche o PR e conte ao usuário. Os testes começam sozinhos. Espere o resultado em segundo plano, de 7 a 14 minutos:
 
 ```bash
 H=$(command git rev-parse "chore/versao-$V")
-gh workflow run testes.yml --ref "chore/versao-$V" -f titulo="chore: versão $V"
-for i in $(seq 75); do
-  sleep 20
-  R=$(gh run list --commit "$H" --event workflow_dispatch --limit 1 --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"' 2>/dev/null)
-  case "$R" in completed*) break;; esac
+for i in $(seq 90); do
+  R=$(gh api "repos/{owner}/{repo}/commits/$H/check-runs?check_name=Testes%20OK" --jq '.check_runs[0].conclusion // empty' 2>/dev/null)
+  [ -n "$R" ] && break; sleep 20
 done
-echo "$R"; case "$R" in "completed success "*) ;; *) false;; esac
+echo "${R:-sem resultado}"; [ "$R" = success ]
 ```
 
-Só `completed success` serve para o merge.
+Só `success` serve para o merge. Sem ele, o GitHub também o recusa.
 
-- **Vazio ou ainda em andamento:** repita só a espera, sem chamar os testes de novo; pode ter sido a rede.
-- **`failure`:** nada foi juntado nem publicado. Se nenhum job começou, a cota de minutos acabou: conte ao usuário e pergunte se ele quer esperar ou seguir sem esses testes. Se um teste falhou, feche o PR, corrija numa branch nova, a partir da `main`, e refaça a da versão depois do merge dela. O OK é pedido de novo.
-- **`cancelled`:** alguém cancelou a rodada. Descubra por quê antes de repeti-la com `gh run rerun <número no fim da url>`.
+- **Sem resultado:** repita a espera; pode ter sido a rede.
+- **`failure`:** nada foi juntado nem publicado. Veja o motivo com `gh run view <número> --log-failed`. Se um teste falhou, feche o PR, corrija numa branch nova, a partir da `main`, e refaça a da versão depois do merge dela. O OK é pedido de novo. Se alguém cancelou a rodada, descubra por quê antes de repeti-la com `gh run rerun <número>`.
 
 ## 5. Merge e zip final
 
@@ -98,7 +95,7 @@ Se a `main` do GitHub andou durante os testes, pare: vale o que diz o passo 3. S
 
 ```bash
 P=$(gh pr view "chore/versao-$V" --json number --jq .number)
-gh pr merge "$P" --squash --subject "chore: versão $V (#$P)" --body ""
+gh pr merge "$P" --squash --match-head-commit "$H" --subject "chore: versão $V (#$P)" --body ""
 command git fetch origin
 command git log --oneline main..origin/main
 command git diff --stat "chore/versao-$V" origin/main

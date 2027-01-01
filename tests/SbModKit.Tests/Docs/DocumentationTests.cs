@@ -68,18 +68,25 @@ public partial class DocumentationTests(GameFixture fixture)
         AssertNone(problems);
     }
 
-    /// <summary>Uma rodada chamada à mão leva só o nome do workflow, a não ser que o comando mande o título do PR.</summary>
+    /// <summary>A regra da main exige só o "Testes OK": ele tem de sair em todo PR e depender de todos os outros jobs.</summary>
     [Fact]
-    public void Todo_comando_que_chama_os_testes_do_GitHub_manda_o_titulo_da_rodada()
+    public void Os_testes_do_GitHub_rodam_em_todo_PR_e_terminam_num_resultado_so()
     {
         var calls = Files().Where(f => f.EndsWith(".md", StringComparison.Ordinal))
             .SelectMany(f => File.ReadLines(f).Where(l => l.StartsWith("gh workflow run", StringComparison.Ordinal)).Select(l => $"{NameOf(f)}: {l}")).ToList();
-        Assert.NotEmpty(calls);
-        AssertNone([.. calls.Where(c => !c.Contains(" -f titulo=\"", StringComparison.Ordinal))]);
+        AssertNone(calls);
 
         var workflow = File.ReadAllText(Path.Combine(fixture.RepositoryRoot, ".github", "workflows", "testes.yml"));
-        Assert.Contains("\nrun-name: ${{ inputs.titulo }}\n", workflow);
-        Assert.Matches(@"\n  workflow_dispatch:\n    inputs:\n      titulo:\n(        .+\n)*        required: true\n", workflow);
+        Assert.Contains("\non:\n  pull_request:\n\npermissions:\n", workflow);
+        Assert.DoesNotContain("cancel-in-progress: true", workflow);
+
+        var jobs = workflow[workflow.IndexOf("\njobs:\n", StringComparison.Ordinal)..];
+        var last = jobs.IndexOf("\n  ok:\n    name: Testes OK\n", StringComparison.Ordinal);
+        Assert.True(last > 0, "O job ok, com o nome Testes OK, não existe.");
+        var others = JobName().Matches(jobs[..last]).Select(m => m.Groups[1].Value).ToList();
+        Assert.NotEmpty(others);
+        Assert.Contains($"\n    needs: [{string.Join(", ", others)}]\n    if: always()\n", jobs[last..]);
+        Assert.Equal("ok", Assert.Single(JobName().Matches(jobs[last..])).Groups[1].Value);
     }
 
     private IEnumerable<string> Files()
@@ -131,6 +138,9 @@ public partial class DocumentationTests(GameFixture fixture)
 
     [GeneratedRegex(@"^\*\*Cenário: (?<name>[^*\n]+)\*\*(?<body>.*?)(?=^\*\*Cenário: |^#|\z)", RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex Scenario();
+
+    [GeneratedRegex(@"^  (\w+):$", RegexOptions.Multiline)]
+    private static partial Regex JobName();
 
     [GeneratedRegex(@"`(\w+Tests\.\w+)`")]
     private static partial Regex TestName();
