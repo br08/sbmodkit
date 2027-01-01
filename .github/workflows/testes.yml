@@ -1,6 +1,6 @@
 # Os testes que não precisam do jogo, no Linux e no Windows. Os de integração só rodam onde o jogo está instalado.
 name: Testes
-# Roda sozinho em cada PR, a cada envio, e a rodada leva o título do PR. O repositório é público, e por isso os minutos não têm cota.
+# Roda sozinho em cada PR, a cada envio, e a rodada leva o título do PR.
 # Sem filtro de arquivos aqui: com ele, um PR só de documentação nunca teria o "Testes OK", que a regra da main exige, e ficaria preso.
 # Também sem "concurrency": um envio novo não interrompe a rodada do anterior.
 on:
