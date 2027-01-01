@@ -5,8 +5,8 @@ Lê a chamada em JSON na entrada, no PreToolUse, e a recusa quando:
    docs/RUBRIC.md, lidos da origin/main, para a branch não afrouxar o próprio critério. A resposta dele é lida nas conversas
    dos subagentes, que o Claude Code guarda ao lado da conversa principal;
 2. os testes do GitHub daquela branch ainda estão rodando;
-3. o push não vem num comando só dele. Antes dele só cabem um cd, variáveis e o que apenas lê; depois, qualquer coisa. Com um
-   commit, um laço ou outro programa antes, só dá para supor o que vai ser enviado, e ele não supõe.
+3. o push não vem num comando só dele. Antes dele só cabem um cd e variáveis, com o valor por extenso; depois, qualquer coisa.
+   Com outro comando antes, mesmo um que parece só ler, não há como saber o que vai ser enviado, e ele não supõe.
 
 Apagar uma branch e enviar uma tag continuam livres, e outro repositório não é da conta dele. O que ele vê é o texto do
 comando: um push de dentro de um script, de outro programa ou de um apelido passa. Conferir depois de mudar:
@@ -20,40 +20,32 @@ import subprocess
 import sys
 from typing import NamedTuple
 
-sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # o python3 -I não a inclui
-from game_folder import READERS, SHELLS, closing, take_heredocs  # noqa: E402
-
 NEEDS_REVIEW = "Quando a camada 2 se aplica"  # as duas seções da rubrica
 UNSEEN = "Nenhum código sem revisão"
 REVIEWED = "<commit revisto>"
 REVIEW = re.compile(r"\W*Commit revisto:\W*([0-9a-f]{7,40})\b")
-ALONE = "Faça o `git push` num comando só dele, com a pasta e a branch por extenso"
+ALONE = "Faça o `git push` num comando só dele: antes, só um `cd` e variáveis, com a pasta e a branch por extenso"
 
 OPERATOR = re.compile(r"&&|\|\||[;|&()\n]")
-REDIRECT = re.compile(r"\d*(?:>>|>&|>\||>|<<<|<&|<)|&>>?")
+REDIRECT = re.compile(r"\d*(?:>>|>&|>\||>|<<<|<<-|<<|<&|<)|&>>?")
 ASSIGNMENT = re.compile(r"(\w+)=(.*)", re.S)
 VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
-HEREDOC = re.compile(r"@@heredoc(\d+)")
-GIT_PLACES = {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_NAMESPACE"}
 GIT_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 PUSH_VALUES = {"-o", "--push-option", "--receive-pack", "--exec", "--repo"}
-# O que pode vir antes do push: não muda de pasta nem mexe nas branches
-HARMLESS = READERS - {"git", "gh", "awk", "read"} | {"true", "sleep", "set", "pwd", "which", "export", ""}
+SHELLS = {"bash", "sh", "zsh", "dash", "eval"}
+PRINTERS = {"echo", "printf", "grep", "egrep", "rg", "git", "gh", "which", "type", "man"}  # "git" e "push" nos argumentos deles são só texto
+FILTERS = {"tail", "head", "cat", "grep", "tee", "sed", "wc", "sort", "cut", "tr"}  # depois de um |, só mexem na saída do push
+# Depois deles, a pasta já pode ser outra
 SHELL_WORDS = {"pushd", "popd", "source", ".", "eval", "exec", "builtin", "function", "{", "}", "!", "time", "if", "then", "elif", "else", "fi",
-               "for", "while", "until", "select", "do", "done", "case", "esac"}  # depois deles, a pasta já pode ser outra
-GIT_READS = {"status", "log", "diff", "show", "fetch", "tag", "add", "rev-parse", "rev-list", "ls-remote", "ls-files", "merge-base", "grep",
-             "cat-file", "describe", "shortlog", "blame", "show-ref", "for-each-ref", "push", ""}
-LISTS_BRANCHES = {"--show-current", "--list", "-l", "-a", "-r", "-v", "-vv"}
-ANSWERS = {"git branch --show-current": ["git", "branch", "--show-current"], "git rev-parse --abbrev-ref HEAD": ["git", "branch", "--show-current"],
-           "git rev-parse --show-toplevel": ["git", "rev-parse", "--show-toplevel"], "pwd": ["pwd"]}
+               "for", "while", "until", "select", "do", "done", "case", "esac"}
 
 
 class Simple(NamedTuple):
-    """Um comando simples: o que o separa do anterior, as palavras sem as aspas e o que há dentro de cada $( ) ou `…`."""
-    before: str
-    words: list
-    inside: list
+    """Um comando simples do shell."""
+    before: str   # o que o separa do anterior
+    words: list   # sem as aspas
+    inside: list  # os comandos de cada $( ) e `…`
+    texts: list   # os heredocs
 
 
 class Push(NamedTuple):
@@ -63,121 +55,202 @@ class Push(NamedTuple):
     unclear: str    # por que o comando não deixa conferir este push, ou ""
 
 
-def simple_commands(text):
-    """Separa um texto do shell, sem os heredocs, em comandos simples. Falha se algo não fecha."""
-    found, words, inside, word, before, quote, target, i = [], [], [], None, "", "", False, 0
+class Reader:
+    """Lê um comando do shell uma vez, da esquerda para a direita, para um comentário, uma aspa ou um heredoc não esconder nada."""
 
-    def end_word():
-        nonlocal word, target
-        if word is not None:
-            if not target:
-                words.append(word)
-            word, target = None, False
+    def __init__(self, text):
+        self.text, self.i = text, 0
 
-    while i < len(text):
-        c, body = text[i], None
-        if quote == "'":
-            word, quote = (word, "") if c == "'" else (word + c, quote)
-        elif c == "\\":
-            word = (word or "") + text[i + 1:i + 2]
-            i += 1
-        elif text.startswith("$((", i) or text.startswith("${", i):
-            close = "))" if text[i + 1] == "(" else "}"
-            end = text.index(close, i) + len(close)
-            word, i = (word or "") + text[i:end], end - 1
-        elif text.startswith("$(", i) or c == "`":
-            start = i + (1 if c == "`" else 2)
-            end = text.index("`", start) if c == "`" else closing(text, start)
-            if end is None:
-                raise ValueError("um $( não fecha")
-            body = text[start:end]
-            inside.append(body)
-            word, i = f"{word or ''}$({body})", end
-        elif quote or c in "'\"":
-            word, quote = (word or "", "" if quote else c) if c == quote or not quote else (word + c, quote)
-        elif c == "#" and word is None:
-            i = text.find("\n", i) - 1 if "\n" in text[i:] else len(text)
-        elif (m := REDIRECT.match(text, i)) and (word is None or not c.isdigit()):
-            end_word()
-            target, i = True, m.end() - 1
-        elif m := OPERATOR.match(text, i):
-            end_word()
-            if words or inside:
-                found.append(Simple(before, words, inside))
-                words, inside, before = [], [], ""
-            before, target, i = before + m[0], False, m.end() - 1
-        elif c.isspace():
-            end_word()
+    def until(self, mark):
+        end = self.text.find(mark, self.i)
+        if end < 0:
+            raise ValueError(f"falta o {mark} que fecha")
+        found, self.i = self.text[self.i:end], end + len(mark)
+        return found
+
+    def commands(self, closing=False):
+        """Os comandos simples até o fim, ou até o parêntese que fecha um $( )."""
+        found, words, inside, texts, heredocs = [], [], [], [], []
+        word, before, target, start, depth = None, "", "", 0, 0
+
+        def end_word():
+            nonlocal word, target
+            if word is not None:
+                if target.startswith("<<") and target != "<<<":
+                    heredocs.append((word, target == "<<-", not re.search(r"[\"'\\]", self.text[start:self.i]), texts, inside))
+                elif not target:
+                    words.append(word)
+                word, target = None, ""
+
+        while self.i < len(self.text):
+            c = self.text[self.i]
+            redirect = REDIRECT.match(self.text, self.i) if word is None or not c.isdigit() else None
+            operator = None if redirect else OPERATOR.match(self.text, self.i)
+            if c.isspace() or redirect or operator:
+                end_word()
+            elif word is None:
+                start = self.i
+            if redirect:
+                target, self.i = redirect[0].lstrip("0123456789"), redirect.end()
+            elif operator:
+                self.i = operator.end()
+                if c == ")" and closing and not depth:
+                    if "case" in [w for s in found for w in s.words] + words:
+                        raise ValueError("há um case dentro de um $( )")
+                    break
+                depth += (c == "(") - (c == ")" and depth > 0)
+                if c == "\n":
+                    self.read_heredocs(heredocs)
+                if words or inside:
+                    found.append(Simple(before, words, inside, texts))
+                    words, inside, texts, before = [], [], [], ""
+                before, target = before + operator[0], ""
+            elif c == "#" and word is None:
+                end = self.text.find("\n", self.i)
+                self.i = len(self.text) if end < 0 else end
+            elif self.text.startswith("\\\n", self.i):
+                self.i += 2  # a linha continua na outra
+            else:
+                self.i += 1
+                if not c.isspace():
+                    word = (word or "") + self.piece(c, inside)
         else:
-            word = (word or "") + c
-        i += 1
-    if quote:
-        raise ValueError("uma aspa não fecha")
-    end_word()
-    return [*found, Simple(before, words, inside)] if words or inside else found
+            end_word()
+            if closing:
+                raise ValueError("falta o ) que fecha")
+        return [*found, Simple(before, words, inside, texts)] if words or inside else found
+
+    def piece(self, c, inside):
+        """O que um caractere começa: uma aspa, uma substituição ou só ele mesmo."""
+        if c == "'":
+            return self.until("'")
+        if c == '"':
+            return self.quoted(inside, '"')
+        if c == "\\":
+            self.i += 1
+            return self.text[self.i - 1:self.i]
+        if c == "$" and self.text.startswith("'", self.i):
+            m = re.compile(r"'((?:[^'\\]|\\.)*)'", re.S).match(self.text, self.i)
+            if not m:
+                raise ValueError("falta o ' que fecha")
+            self.i = m.end()
+            return m[1]
+        return self.expansion(c, inside)
+
+    def expansion(self, c, inside):
+        if c == "`":
+            m = re.compile(r"((?:[^`\\]|\\.)*)`", re.S).match(self.text, self.i)
+            if not m:
+                raise ValueError("falta a crase que fecha")
+            self.i = m.end()
+            inside.append(Reader(re.sub(r"\\([`$\\])", r"\1", m[1])).commands())
+            return "$(…)"
+        if c == "$" and self.text.startswith("((", self.i):
+            self.until("))")
+            return "$((…))"
+        if c == "$" and self.text.startswith("(", self.i):
+            self.i += 1
+            inside.append(self.commands(closing=True))
+            return "$(…)"
+        return c
+
+    def quoted(self, inside, end):
+        """Um texto em que o shell ainda faz as substituições: entre aspas duplas, ou um heredoc, que vai até o fim."""
+        out = ""
+        while self.i < len(self.text):
+            c = self.text[self.i]
+            self.i += 1
+            if c == end:
+                return out
+            if c == "\\":
+                c = self.text[self.i:self.i + 1]
+                self.i += 1
+                out += "" if c == "\n" else c if c in '"\\$`' else "\\" + c
+            else:
+                out += self.expansion(c, inside)
+        if end:
+            raise ValueError(f"falta o {end} que fecha")
+        return out
+
+    def read_heredocs(self, heredocs):
+        for mark, tabs, expands, texts, inside in heredocs:
+            lines = []
+            while self.i < len(self.text):
+                end = self.text.find("\n", self.i)
+                line, self.i = (self.text[self.i:], len(self.text)) if end < 0 else (self.text[self.i:end], end + 1)
+                if (line.lstrip("\t") if tabs else line) == mark:
+                    break
+                lines.append(line)
+            texts.append("\n".join(lines))
+            if expands:
+                Reader(texts[-1]).quoted(inside, "")
+        heredocs.clear()
 
 
 def find(command, cwd):
     """Cada push que leva uma branch, e por que não dá para conferi-lo, se for o caso."""
-    text, bodies = take_heredocs(command)
-    return pushes(text, bodies, cwd or "/")
+    return pushes(Reader(command).commands(), cwd or "/")
 
 
-def pushes(text, bodies, folder):
-    found, variables, visited = [], {"HOME": os.path.expanduser("~")}, [folder]
-    lost = moved = previous = ""  # por que não se sabe mais a pasta, e por que não se sabe mais o commit
+def pushes(commands, folder):
+    found, variables, visited = [], {}, [folder]
+    lost = moved = ""  # por que não se sabe mais a pasta, e por que não se sabe mais o que seria enviado
 
     def expand(word):
-        for code, answer in ANSWERS.items():
-            for question in (f"$({code})", f"$(command {code})"):
-                if question in word and os.path.isdir(folder) and succeeds(answer, folder):
-                    word = word.replace(question, run(answer, folder) or "HEAD")
-        return word if "$(" in word else VARIABLE.sub(lambda m: variables.get(m[1] or m[2], m[0]), word)
+        return VARIABLE.sub(lambda m: variables.get(m[1] or m[2], m[0]), word)
 
     def add(sent, where, reason):
         for source, target in sent:
-            unknown = next((w for w in (where, source, target) if "$" in w), "")
-            reason = reason or lost or moved or (f"Não dá para saber o que é `{unknown}`." if unknown else "Ele envia várias branches." if source == "*" else "")
-            found.append(Push(tuple(visited) if lost or "$" in where else (where,), source, target, reason))
+            unknown = where if "$" in where else next((w for w in (source, target) if re.search(r"[${?[]", w)), "")
+            unclear = reason or lost or moved or (f"Não dá para saber o que é `{unknown}`." if unknown else "Ele envia várias branches." if source == "*" else "")
+            found.append(Push(tuple(visited) if lost or "$" in where else (where,), source, target, unclear))
 
-    for before, raw, inside in simple_commands(text):
-        if odd := re.search(r"[()]|\|\||(?<!&)&(?!&)", before) or ("|" in before and previous == "cd" and re.search(r"\|", before)):
+    for i, (before, raw, inside, texts) in enumerate(commands):
+        if odd := re.search(r"[()]|\|\|?|(?<!&)&(?!&)", before):
             lost = lost or f"Antes dele há um `{odd[0]}`."
-        words = []
-        for word in raw:
-            m = ASSIGNMENT.fullmatch(word)
-            if m and (not words or words == ["export"]):
-                variables[m[1]] = expand(m[2])
-                lost = lost or (f"O {m[1]} muda o repositório." if m[1] in GIT_PLACES else "")
-            elif word != "command" or words:
-                words.append(expand(word))
+        size = next((i for i, word in enumerate(raw) if not ASSIGNMENT.fullmatch(word)), len(raw))
+        for name, value in (ASSIGNMENT.fullmatch(word).groups() for word in raw[:size]):
+            if name.startswith("GIT_") or name in {"PATH", "CDPATH"}:
+                lost = lost or f"O `{name}` muda o que o git ou o cd fazem."
+            elif "$" in (value := expand(value)):
+                moved = moved or f"O valor de `{name}` não está por extenso."
+            elif size == len(raw):  # em "B=x git push $B", o $B ainda é o de antes
+                variables[name] = value
+        words = [expand(word) for word in (raw[size + 1:] if raw[size:size + 1] == ["command"] else raw[size:])]
         program, args = name_of(words[0]) if words else "", words[1:]
-        name, rest, where = git_command(args, folder) if program == "git" else ("", [], folder)
 
-        codes = [*inside, *(bodies[int(m[1])] if (m := HEREDOC.fullmatch(a)) else a for a in args if program in SHELLS)]
-        for push in (p for code in codes for p in pushes(code, bodies, folder)):
+        codes = [*inside, *(Reader(code).commands() for code in (*args, *texts) if program in SHELLS)]
+        for push in (p for code in codes for p in pushes(code, folder)):
             found.append(push._replace(folders=(*push.folders, *visited), unclear="Ele está dentro de outro comando."))
-        if name == "push":
-            add(branches(rest), where, "")
-        elif program != "git" and program not in READERS and "git" in (names := [name_of(a) for a in args]):
-            name, rest, where = git_command(args[names.index("git") + 1:], folder)
-            add(branches(rest) if name == "push" else [], where, f"Quem o roda é o `{program}`.")
+        called = program if program == "git" else next((program for a in args if name_of(a) == "git" and program not in PRINTERS), "")
+        if called:
+            rest = args if program == "git" else args[[name_of(a) for a in args].index("git") + 1:]
+            name, rest, where = git_command(rest, folder)
+            reason = f"Quem o roda é o `{program}`." if program != "git" else "Ele mesmo tem um `$( )`." if inside else at_once(commands[i + 1:])
+            add(branches(rest) if name == "push" else [], where, reason)
 
         shown = " ".join([program, *args])[:40]
         if program == "cd":
-            goal = args[0] if len(args) == 1 and not args[0].startswith("-") else "$"
-            lost = lost or (f"Não dá para saber a que pasta o `{shown}` leva." if "$" in goal else "")
-            folder = os.path.normpath(os.path.join(folder, os.path.expanduser(goal)))
+            goal = args[0] if len(args) == 1 and not args[0].startswith(("-", "~")) else "$"
+            folder = os.path.normpath(os.path.join(folder, goal))
             visited.append(folder)
-        elif program == "git":
-            if name not in GIT_READS and not (name == "branch" and set(rest) <= LISTS_BRANCHES) or (name == "fetch" and any(":" in a for a in rest)):
-                moved = moved or f"Antes dele, o mesmo comando roda `{shown}`, e não dá para saber se isso muda o que seria enviado."
+            lost = lost or (f"O `{shown}` vem depois de outro comando, e pode não rodar." if moved else f"Não dá para saber a que pasta o `{shown}` leva."
+                            if "$" in goal else "" if os.path.isdir(folder) else f"Não achei a pasta {folder}.")
         elif program in SHELL_WORDS:
             lost = lost or f"Antes dele há um `{program}`."
-        elif program not in HARMLESS:
-            moved = moved or f"Antes dele, o mesmo comando roda `{shown}`, e não dá para saber se isso muda o que seria enviado."
-        previous = program
+        elif program:
+            moved = moved or f"Antes dele, o mesmo comando roda `{shown}`."
     return found
+
+
+def at_once(rest):
+    """Por que o que vem depois do push pode mudar os commits enquanto ele ainda envia, ou ""."""
+    piped = True
+    for before, words, inside, _ in rest:
+        piped = piped and before.strip("\n") == "|"
+        if re.search(r"(?<!&)&(?!&)", before) or piped and (inside or name_of(words[0]) not in FILTERS):
+            return f"O que vem depois do `{'|' if piped else '&'}` roda ao mesmo tempo que ele."
+    return ""
 
 
 def name_of(word):
@@ -191,7 +264,7 @@ def git_command(args, folder):
         option = args.pop(0)
         value = args.pop(0) if option in GIT_VALUES and args else ""
         if option == "-C":
-            folder = os.path.normpath(os.path.join(folder, os.path.expanduser(value)))
+            folder = os.path.normpath(os.path.join(folder, value))
         elif option.startswith(("--git-dir", "--work-tree")):
             folder = "$" + option
     return (args[0], args[1:], folder) if args else ("", [], folder)

@@ -1,11 +1,13 @@
 """python3 .claude/hooks/push_test.py"""
 import json
 import os
+import random
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HOOKS = Path(__file__).resolve().parent
@@ -22,15 +24,17 @@ COMMANDS = {
     "forçado": ("git push --force-with-lease origin +feat/x", [("feat/x", "feat/x")]),
     "com opção de valor": ("git push -o ci.skip origin feat/x", [("feat/x", "feat/x")]),
     "opções do git antes": ("git -c a=b --no-pager push origin feat/x", [("feat/x", "feat/x")]),
-    "pelo caminho": ("/usr/bin/git push origin feat/x; git.exe push origin feat/x", [("feat/x", "feat/x")] * 2),
+    "pelo caminho": ("/usr/bin/git push origin feat/x", [("feat/x", "feat/x")]),
+    "o do Windows": ("git.exe push origin feat/x", [("feat/x", "feat/x")]),
     "duas branches": ("git push origin feat/x main", [("feat/x", "feat/x"), ("main", "main")]),
     "com a saída num arquivo": ("git push origin feat/x 2>/dev/null >/tmp/x", [("feat/x", "feat/x")]),
     "com o que vem depois": ("command git push origin feat/x 2>&1 | tail -3; gh pr create --fill && for i in 1 2; do echo $i; done", [("feat/x", "feat/x")]),
-    "depois do que só lê": ("GIT_PAGER=cat git status -sb | head -3 && git fetch -q origin; git branch --show-current\ngit log -1; which git; echo 'a; b' > /tmp/x\ngit push origin feat/x",
-                            [("feat/x", "feat/x")]),
-    "numa variável": ('export B=feat/x; V=1; git push origin "${B}-$V"', [("feat/x-1", "feat/x-1")]),
+    "numa variável": ('B=feat/x; V=1 && C="$B"\ngit push origin "${C}-$V"', [("feat/x-1", "feat/x-1")]),
     "com comentários": ("# don`t (esperar\ngit push origin feat/x  # depois d'a `revisão", [("feat/x", "feat/x")]),
-    "depois de um heredoc": ("cat > /tmp/a <<'E'\ngit commit; (cd x\nE\ngit push origin feat/x", [("feat/x", "feat/x")]),
+    "depois de uma barra": ("cd /tmp && \\\n  git push \\\n  origin feat/x", [("feat/x", "feat/x")]),
+    "depois de um comentário com barra": ("# veja \\\ngit push origin feat/x", [("feat/x", "feat/x")]),
+    "depois de um comentário com heredoc": ("# cat <<E\ngit push origin feat/x\nE", [("feat/x", "feat/x")]),
+    "na linha de um heredoc": ("git push origin feat/x && cat <<'E'\ngit commit\nE", [("feat/x", "feat/x")]),
     "entre aspas": ("git 'push' \"origin\" feat/\\x", [("feat/x", "feat/x")]),
     "apagar uma branch": ("git push origin --delete feat/x", []),
     "apagar com dois-pontos": ("git push origin :feat/x", []),
@@ -46,6 +50,9 @@ COMMANDS = {
     "PR com heredoc que cita": ("gh pr create --body \"$(cat <<'E'\nO `git push` espera o revisor.\nE\n)\"", []),
     "depois de um bash -c": ('bash -c "echo $(date)"; gh pr create --body "o git push espera"', []),
     "heredoc que cita": ("cat > a.md <<'E'\ngit push origin feat/x\nE", []),
+    "heredoc com as aspas do texto": ("cat > a.md <<-\"E\"\n\tgit push origin 'feat/x\n\tE\ngit status", []),
+    "texto com escapes": ("echo $'o \\'git push origin feat/x\\''; git status", []),
+    "crases escapadas": ('git commit -m "o \\`git push origin feat/x\\` espera"', []),
     "busca": ("grep -rn 'git push' docs", []),
     "eco": ("echo git push origin feat/x", []),
 }
@@ -57,7 +64,10 @@ UNCLEAR = {
     "as de mesmo nome": ("git push origin :", "várias"),
     "curinga": ("git push origin 'refs/heads/*'", "várias"),
     "variável desconhecida": ('git push origin "feat/$NAO_EXISTE_AQUI"', "$NAO_EXISTE_AQUI"),
-    "destino desconhecido": ('B=$(cat nome); git push origin "HEAD:$B"', "$(cat nome)"),
+    "destino desconhecido": ('B=$(cat nome); git push origin "HEAD:$B"', "O valor de `B`"),
+    "valor só do próprio comando": ('B=feat/x git push origin "$B"', "$B"),
+    "chaves": ("git push origin HEAD:feat/{x,y}", "feat/{x,y}"),
+    "destino sem valor": ('git push origin "HEAD:$NAO_EXISTE_AQUI"', "$NAO_EXISTE_AQUI"),
     "pasta desconhecida": ('cd "$NAO_EXISTE_AQUI" && git push origin feat/x', "a que pasta"),
     "pasta anterior": ("cd /usr; cd -; git push origin feat/x", "a que pasta"),
     "outro repositório por opção": ("git --git-dir=/usr/.git push origin feat/x", "--git-dir"),
@@ -82,15 +92,48 @@ UNCLEAR = {
     "crases": ("x=`git push origin feat/x`", "dentro de outro comando"),
     "crases entre aspas": ('echo "foi: `git push origin feat/x`"', "dentro de outro comando"),
     "<( )": ("cat <(git push origin feat/x)", "`(`"),
+    "a branch atual por um comando": ('git push -u origin "$(git branch --show-current)"', "`$( )`"),
+    "opção por um comando": ('git push -o "$(git commit -qam x)" origin feat/x', "`$( )`"),
+    "commit numa variável": ("OUT=$(git commit -qam x 2>&1); git push origin feat/x", "O valor de `OUT`"),
+    "commit num eco": ('echo "$(git commit -qam x | tail -1)"; git push origin feat/x', "`echo"),
+    "merge entre crases": ("x=`git merge main`; git push origin feat/x", "O valor de `x`"),
+    "cd que pode não rodar": ("[ -d /nao ] && cd /usr; git push origin feat/x", "pode não rodar"),
+    "variável que pode não valer": ('B=feat/x; [ -n "" ] && B=main; git push origin "$B"', "`["),
+    "variável depois de um cd que falha": ('B=feat/x; cd /nao && B=main; cd /usr; git push origin "$B"', "Não achei a pasta /nao"),
+    "pasta pessoal": ("cd ~ && git push origin feat/x", "a que pasta"),
+    "PATH": ("PATH=/x:$PATH git push origin feat/x", "`PATH`"),
+    "só leitura antes": ("git status; git push origin feat/x", "`git status`"),
+    "heredoc antes": ("cat > /tmp/a <<'E'\ngit commit; (cd x\nE\ngit push origin feat/x", "`cat`"),
+    "marca de heredoc num texto": ('grep "<<E" x\ngit push origin feat/x\ncat <<E\nE', "`grep"),
+    "crases num heredoc que o shell lê": ("cat <<E\nO `git push origin feat/x` espera.\nE", "dentro de outro comando"),
+    "commit no mesmo pipe": ("git push origin feat/x | git commit -qam x", "depois do `|`"),
+    "commit num filtro": ('git push origin feat/x | grep "$(git commit -qam x)"', "depois do `|`"),
+    "commit ao mesmo tempo": ("git push origin feat/x & git commit -qam x", "depois do `&`"),
+    "commit depois de um eco ao mesmo tempo": ("git push origin feat/x && echo ok & git commit -qam x", "depois do `&`"),
+    "dois pushes": ("git push origin main; git push origin feat/x", "`git push"),
     "commit antes": ("git commit -qam x && git push origin feat/x", "`git commit"),
     "merge antes": ("git merge origin/main; git push", "`git merge"),
-    "commit em outra pasta": ("git commit -qam x && cd src && git push origin feat/x", "`git commit"),
+    "commit em outra pasta": ("git commit -qam x && cd src && git push origin feat/x", "pode não rodar"),
     "commit dentro de bash -c": ("bash -c 'git commit -qam x'; git push origin feat/x", "`bash"),
     "outro programa antes": ("gh pr checkout 3 && git push", "`gh pr checkout 3`"),
     "branch movida": ("git branch -f feat/x outra && git push origin feat/x", "`git branch"),
     "branch refeita": ("git branch -D feat/x; git branch feat/x outra; git push origin feat/x", "`git branch"),
     "branch trazida": ("git fetch origin main:feat/x && git push origin feat/x", "`git fetch"),
 }
+
+# Pedaços que, misturados, formam o que já enganou o hook. O git deles é de mentira: só anota o que recebeu
+PIECES = [
+    *["git push origin feat/x"] * 5, *["git push", 'git push origin "$B"', 'git push origin HEAD:"$B"', 'B=main git push origin "$B"', "git -C sub push origin feat/x"] * 2,
+    "command git push origin feat/x", "git \\\n push origin feat/x", "git 'push' origin feat/x", "git push origin feat/{x,y}", "git push --all origin", "git push origin :feat/y",
+    "B=main", "B=feat/x", "B=$(echo main)", "cd sub", "cd nao", "cd -", "cd ..", "pushd sub", "popd", "(cd sub)", "{ cd sub; }", "cd sub | cat",
+    "# nota \\", "# <<E", "# don't", "# a `b", "echo 'a # b'", 'echo "#" \\#', 'echo "a\\\\"', "echo $'it\\'s'", 'echo "${B:-x y}" $((1+2))', 'echo "<<E"',
+    "false", '[ -n "" ]', 'git commit -m "git push origin feat/y"', "git branch -f feat/x y", 'echo "$(git commit -m x)"', "x=`git merge y`",
+    'echo "`git push origin feat/y`"', 'echo "\\`git push origin feat/y\\`"', "x=$(git push origin feat/y)", 'echo "$(echo ")")"',
+    "cat <<'E'\ngit push origin feat/y\nE", "cat <<E\n`git push origin feat/y` \"\nE", "cat <<-'E'\n\tdon't (\n\tE", "cat <<A <<'B'\na\nA\ngit push origin feat/y\nB",
+    "echo \"$(cat <<'E'\ndon't ) `x\nE\n)\"", "if true; then git push origin feat/y; fi", 'for b in a b; do git push origin "$b"; done', "case a in a) cd sub;; esac",
+    "f() { git push origin feat/y; }; f", 'bash -c "git push origin feat/y"', "bash <<'E'\ngit push origin feat/y\nE", "env git push origin feat/y", "echo git push origin feat/y", "echo ok >out 2>&1",
+]
+JOINTS = [*[" && ", "; ", "\n"] * 4, " || ", " | ", " & ", " && \\\n"]
 
 
 class Commands(unittest.TestCase):
@@ -106,9 +149,53 @@ class Commands(unittest.TestCase):
 
     def test_sabe_a_pasta_de_cada_push(self):
         for command, folder in (("git push", "/tmp"), ("cd /usr && git push", "/usr"), ("git -C /usr push", "/usr"), ("cd /usr; git -C lib push", "/usr/lib"),
-                                ('S=/usr; cd "$S/lib"\ngit push', "/usr/lib"), ("cd ~ && git push", str(Path.home()))):
+                                ('S=/usr; cd "$S/lib"\ngit push', "/usr/lib")):
             with self.subTest(command):
                 self.assertEqual([((folder,), "")], [(p.folders, p.unclear) for p in push.find(command, "/tmp")])
+
+
+class AgainstBash(unittest.TestCase):
+    def test_nenhum_push_que_o_bash_faz_passa_de_outro_jeito(self):
+        """Mistura os pedaços e roda cada comando no bash: o push que ele faz tem de ser o que o hook viu, ou ter sido recusado."""
+        rng = random.Random(1)
+        with tempfile.TemporaryDirectory() as folder:
+            self.base = Path(folder).resolve()
+            (self.base / "bin").mkdir()
+            git = self.base / "bin/git"
+            git.write_text('#!/bin/bash\n{ printf "%s" "$PWD"; printf "\\x1f%s" "$@"; printf "\\x1e"; } >> "$LOG"\n', encoding="utf-8")
+            git.chmod(0o755)
+            commands = []
+            for _ in range(1500):
+                commands.append(rng.choice(PIECES) + "".join(rng.choice(JOINTS) + rng.choice(PIECES) for _ in range(rng.randrange(5))))
+            with ThreadPoolExecutor(4) as pool:
+                seen = [(command, self.problem(command, folder, calls)) for command, folder, calls in pool.map(self.run_bash, enumerate(commands))]
+        self.assertEqual([], [f"{problem}\n{command}" for command, problem in seen if problem][:3])
+        self.assertGreater(sum(problem == "" for _, problem in seen), 50)  # os que passam iguais: sem eles, a comparação não diria nada
+
+    def run_bash(self, numbered):
+        number, command = numbered
+        folder, log = self.base / str(number), self.base / f"{number}.log"
+        (folder / "sub").mkdir(parents=True)
+        subprocess.run(["bash", "-c", command], cwd=folder, capture_output=True, timeout=20, stdin=subprocess.DEVNULL,
+                       env={"PATH": f"{self.base / 'bin'}:/usr/bin:/bin", "HOME": str(folder), "LOG": str(log)})
+        return command, folder, [line.split("\x1f") for line in log.read_text(encoding="utf-8").split("\x1e")[:-1]] if log.exists() else []
+
+    @staticmethod
+    def problem(command, folder, calls):
+        """None se não há o que comparar, "" se o hook e o bash concordam, ou o que passou."""
+        sent, changed = [], False
+        for where, *args in calls:
+            name, rest, where = push.git_command(args, where)
+            changed = changed or name in {"commit", "merge", "branch"}
+            sent += [(where, *branch, changed) for branch in push.branches(rest)] if name == "push" else []
+        try:
+            found = push.find(command, str(folder))
+        except ValueError:
+            return None  # com um push no texto, o hook recusa o que não consegue ler
+        if not sent or any(p.unclear for p in found):
+            return None
+        seen = [(p.folders[0], p.source, p.target, False) for p in found]
+        return "" if sent == seen[:len(sent)] else f"O bash fez {sent}, e o hook viu {seen}:"
 
 
 class Documents(unittest.TestCase):
@@ -277,22 +364,9 @@ class Hook(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn("num comando só dele", self.refused(command))
 
-    def test_a_branch_atual_por_extenso_e_a_da_pasta_em_que_se_pergunta(self):
-        self.reviews((self.change(), "APROVADO"))
-        for command in ('git push -u origin "$(git branch --show-current)"', 'B=$(command git rev-parse --abbrev-ref HEAD)\ngit push origin "HEAD:$B"',
-                        'cd "$(git rev-parse --show-toplevel)" && git push'):
-            with self.subTest(command):
-                self.assertEqual("", self.refused(command, cwd=self.repo / "src"))
-        other = self.base / "outra"
-        self.git("worktree", "add", "-q", str(other), "-b", "feat/w", "main")
-        (other / "src/novo.cs").write_text("1", encoding="utf-8")
-        for args in (("add", "-A"), ("commit", "-qm", "sem revisão")):
-            subprocess.run(["git", "-C", str(other), *args], check=True, env=self.env)
-        self.assertIn("ainda não respondeu", self.refused(f'cd "{other}" && B=$(git branch --show-current); cd "{self.repo}" && git push origin "$B"'))
-
     def test_um_comentario_ou_um_heredoc_nao_derruba_um_push_aprovado(self):
         self.reviews((self.change(), "APROVADO"))
-        for command in ("git push origin feat/x  # depois da revisão", "echo \"$(cat <<'E'\ngit push\nE\n)\"; git push origin feat/x"):
+        for command in ("git push origin feat/x  # depois d'a revisão", "git push origin feat/x; gh pr create --body \"$(cat <<'E'\nO `git push`\nE\n)\""):
             with self.subTest(command):
                 self.assertEqual("", self.refused(command))
 

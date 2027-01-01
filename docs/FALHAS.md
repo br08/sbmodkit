@@ -23,7 +23,7 @@ Leia antes de escolher uma abordagem. O que já foi resolvido está no [FALHAS_T
 - Resultado: o revisor achou três formas de passar sem revisão. Um commit dentro de `$( )`, como em `OUT=$(git commit …); git push`; um `cd` ou uma variável depois de um `&&` que falha; e um comentário terminado em `\`, que escondia a linha seguinte
 - Causa: o que "apenas lê" ainda é uma lista a interpretar, e o que vem antes do push ainda pode falhar ou mudar algo
 - Não repetir: aceitar outros comandos antes do push, mesmo os que parecem só ler
-- Próxima ideia: antes do push, só um `cd` e variáveis com o valor por extenso. Espera a escolha do usuário
+- Próxima ideia: antes do push, só um `cd` e variáveis com o valor por extenso, como o usuário escolheu, e comparar o hook com o bash em comandos gerados
 
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 

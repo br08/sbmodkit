@@ -65,15 +65,20 @@ command git fetch origin
 command git rev-parse main origin/main
 ```
 
-Se as duas `main` ainda são iguais, abra o PR da versão, com as notas no corpo:
+Se as duas `main` ainda são iguais, veja o que vai ser enviado e abra o PR da versão, com as notas no corpo:
 
 ```bash
 command git log --oneline "origin/main..chore/versao-$V"
+```
+
+O log deve mostrar só o commit da versão. Se não for assim, conte ao usuário antes de enviar. O push vai em outra chamada, só com o `V=…` e o `N=…` antes dele: o [hook](../../hooks/push.py) recusa o que vem junto de outro comando.
+
+```bash
 git push -u origin "chore/versao-$V"
 gh pr create --base main --head "chore/versao-$V" --title "chore: versão $V" --body-file "$N"
 ```
 
-O log deve mostrar só o commit da versão. Se não for assim, feche o PR e conte ao usuário. Os testes começam sozinhos. Espere o resultado em segundo plano, de 7 a 14 minutos:
+Os testes começam sozinhos. Espere o resultado em segundo plano, de 7 a 14 minutos:
 
 ```bash
 H=$(command git rev-parse "chore/versao-$V")
