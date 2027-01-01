@@ -111,7 +111,7 @@ Vale em toda confirmação que muda a pasta do jogo: instalar, desfazer, ligar, 
 - Completado o anel, é preciso soltar e apertar de novo para confirmar outra vez. Um botão segurado, ou uma tecla que se repete, vale uma vez só.
 - Se a janela travar, o tempo parado não conta: quem deu só um clique ainda não teve como avisar que soltou.
 - O botão bloqueado continua bloqueado: segurar não dispensa escolher onde guardar a cópia.
-- O jogo aberto é conferido quando o anel se completa, como hoje no clique.
+- Com o jogo aberto, a confirmação já o diz antes de alguém segurar o botão, e olha de novo a cada 2 segundos: o aviso some quando ele fecha. É só um aviso: o que decide é a conferência feita quando o anel se completa.
 - Um leitor de tela aciona o botão direto, porque não tem como segurar.
 
 ## O que a etapa 1 fez

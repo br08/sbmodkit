@@ -71,6 +71,80 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     /// <summary>A versão do jogo; vazio enquanto ele não abre.</summary>
     public string GameText => _kit is null ? "" : Tr($"Game version: {_kit.GameDate:d}");
 
+    /// <summary>O arquivo que o usuário escolheu para iniciar o jogo; nulo para o da pasta do jogo.</summary>
+    private string? _launcher;
+
+    private string Starter => _launcher ?? new GameLayout(_kit!.GameFolder).Starter;
+
+    /// <summary>O que o botão de iniciar o jogo abre.</summary>
+    public string StartTip => _kit is null ? "" : Tr($"Opens {Path.GetFileName(Starter)}");
+
+    public string LauncherTip => _kit is null ? "" : Tr($"Choose the file that starts the game. Now it's {Path.GetFileName(Starter)}.");
+
+    /// <summary>Quanto se espera o jogo aparecer, antes de o botão valer de novo. Um arquivo do usuário pode fazer outra coisa antes.</summary>
+    public TimeSpan StartLimit { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Abre o jogo, se ele não está aberto. Até ele aparecer, o botão fica bloqueado: outro clique abriria dois.</summary>
+    [RelayCommand]
+    private async Task StartGameAsync()
+    {
+        Notice = null;
+        var isOpen = false;
+        var isStarted = false;
+        await RunQuicklyAsync(async () => isStarted = await RunAsync(
+            Tr("Starting the game…"),
+            async _ =>
+            {
+                isOpen = await _platform.IsGameRunningAsync();
+                if (!isOpen) await _platform.StartGameAsync(Starter);
+            },
+            canCancel: false));
+        if (!isStarted) return;
+        if (isOpen)
+        {
+            Tell(Tr("Stellar Blade is already open."));
+            return;
+        }
+        var starting = Notice = new Notice(Tr("Stellar Blade is starting…"), IsError: false);
+        var start = TimeProvider.System.GetTimestamp();
+        try
+        {
+            while (!await _platform.IsGameRunningAsync() && TimeProvider.System.GetElapsedTime(start) < StartLimit) await Task.Delay(GameCheckInterval);
+        }
+        catch (Exception)
+        {
+            // Ele já foi aberto: não saber se apareceu só faz o botão valer antes.
+        }
+        if (ReferenceEquals(Notice, starting)) Notice = null;
+    }
+
+    /// <summary>Pede ao usuário outro arquivo para iniciar o jogo, como um .bat que faz algo antes. Escolher o da pasta do jogo volta ao padrão.</summary>
+    [RelayCommand]
+    private async Task ChooseLauncherAsync()
+    {
+        var usual = new GameLayout(_kit!.GameFolder);
+        if (await _platform.PickLauncherAsync(usual.Root) is not { } file) return;
+        var chosen = Path.GetFullPath(file).Equals(Path.GetFullPath(usual.Starter), StringComparison.OrdinalIgnoreCase) ? null : file;
+        var isSaved = await RunAsync(
+            Tr("Saving the choice…"),
+            _ =>
+            {
+                _platform.Launcher = chosen;
+                return Task.CompletedTask;
+            },
+            canCancel: false);
+        if (!isSaved) return;
+        _launcher = chosen;
+        LauncherChanged();
+        Tell(Tr($"Start the game now opens {file}."));
+    }
+
+    private void LauncherChanged()
+    {
+        OnPropertyChanged(nameof(StartTip));
+        OnPropertyChanged(nameof(LauncherTip));
+    }
+
     /// <summary>Os idiomas que há, cada um com o nome escrito nele mesmo.</summary>
     public IReadOnlyList<Language> Languages => _platform.Languages.All;
 
@@ -152,11 +226,43 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         if (Page is not null) await Page.ShowAsync();
     }
 
-    /// <summary>A janela fechou. Com a confirmação de uma instalação aberta, é o mesmo que desistir dela.</summary>
+    /// <summary>A janela fechou. Com uma confirmação aberta, é o mesmo que desistir dela.</summary>
     public void Closed()
     {
         StopStatusReading();
         Dialog = null;
+        SwitchDialog = null;
+        DeleteDialog = null;
+    }
+
+    /// <summary>De quanto em quanto tempo se olha se o jogo está aberto, com uma confirmação na tela.</summary>
+    public TimeSpan GameCheckInterval { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>A confirmação aberta; nula se nenhuma. A pergunta sobre os mods que faltam não é uma: ela não muda nada.</summary>
+    private IConfirmation? Confirmation => (IConfirmation?)Dialog ?? (IConfirmation?)SwitchDialog ?? DeleteDialog;
+
+    /// <summary>
+    /// Enquanto a confirmação está aberta, ela diz se o jogo também está: o usuário não precisa segurar o botão para descobrir.
+    /// É só um aviso. Quem decide se a mudança acontece é a conferência feita ao confirmar.
+    /// </summary>
+    private async Task WatchGameAsync(IConfirmation? dialog)
+    {
+        while (dialog is not null && Confirmation == dialog)
+        {
+            bool isOpen;
+            try
+            {
+                isOpen = await _platform.IsGameRunningAsync();
+            }
+            catch (Exception)
+            {
+                // Ao confirmar, olha-se de novo, e aí o motivo aparece.
+                return;
+            }
+            // O aviso de quem já segurou o botão diz mais, e continua.
+            dialog.GameNotice = isOpen ? dialog.GameNotice ?? new Notice(Tr("Stellar Blade is open. Close the game before confirming."), IsError: true) : null;
+            await Task.Delay(GameCheckInterval);
+        }
     }
 
     /// <summary>
@@ -192,10 +298,12 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             // Só na janela de confirmação: se o usuário desistir da mudança, o aviso sai junto com ela. Uma mudança que não
             // passou por uma janela avisa no alto da tela.
-            if (HasDialog) TellDialog(new Notice(Tr("Stellar Blade is open, and nothing was changed. Close the game and confirm again."), IsError: true));
+            if (Confirmation is { } dialog) dialog.GameNotice = new Notice(Tr("Stellar Blade is open, and nothing was changed. Close the game and confirm again."), IsError: true);
             else Notice = new Notice(Tr("Stellar Blade is open, and nothing was changed. Close the game and try again."), IsError: true);
             return false;
         }
+        // O jogo pode ter sido fechado depois da última vez que se olhou.
+        Confirmation?.GameNotice = null;
         if (!isDone && failed is not null) await failed();
         return isDone;
     }
@@ -226,12 +334,18 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     public partial InstallViewModel? Dialog { get; set; }
 
     /// <summary>Fechada a janela, o pacote que esperava por ela já foi instalado ou não vai ser.</summary>
-    partial void OnDialogChanged(InstallViewModel? oldValue, InstallViewModel? newValue) => oldValue?.Pending?.Dispose();
+    partial void OnDialogChanged(InstallViewModel? oldValue, InstallViewModel? newValue)
+    {
+        oldValue?.Pending?.Dispose();
+        _ = WatchGameAsync(newValue);
+    }
 
     /// <summary>A confirmação de uma troca de perfil, ou de ligar ou desligar um mod. Nunca está aberta junto com a de uma instalação.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial SwitchViewModel? SwitchDialog { get; set; }
+
+    partial void OnSwitchDialogChanged(SwitchViewModel? value) => _ = WatchGameAsync(value);
 
     /// <summary>A pergunta sobre os mods que faltam no perfil para o qual se quer trocar. Nunca está aberta junto com as outras.</summary>
     [ObservableProperty]
@@ -242,6 +356,8 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFree))]
     public partial DeleteViewModel? DeleteDialog { get; set; }
+
+    partial void OnDeleteDialogChanged(DeleteViewModel? value) => _ = WatchGameAsync(value);
 
     public IReadOnlyList<ModPackage> LooseMods => _looseMods;
 
@@ -298,6 +414,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
         {
             _kit = await _platform.OpenGameAsync(folder, _progress, CancellationToken.None);
             if (folder is not null) _platform.SaveGameFolder(folder);
+            _launcher = _platform.Launcher;
         }
         catch (Exception e)
         {
@@ -310,6 +427,7 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             End(opening);
         }
         OnPropertyChanged(nameof(GameText));
+        LauncherChanged();
         // Antes de a primeira tela aparecer, porque é aí que ela começa a ser lida.
         var before = Notice;
         Pages = [new ModsViewModel(this, _kit), new DownloadsViewModel(this, _kit), new SharedViewModel(this, _kit), new MergeViewModel(this, _kit), new PackagesViewModel(this, _kit), new ProfilesViewModel(this, _kit)];
@@ -862,14 +980,17 @@ public sealed partial class ShellViewModel : ObservableObject, IShell
             : Tr($"There's nothing to move: the active mods are already the ones in the profile {preview.Plan.Profile}."));
     }
 
-    public async Task ToggleModAsync(ModPackage mod, bool isOn, Action? givenUp = null)
+    public Task ToggleModAsync(ModPackage mod, bool isOn, Action? givenUp = null) => RunQuicklyAsync(() => ToggleAsync(mod, isOn, givenUp));
+
+    /// <summary>Executa algo que costuma acabar num instante: o andamento só cobre a tela se demorar.</summary>
+    private async Task RunQuicklyAsync(Func<Task> action)
     {
         using var over = new CancellationTokenSource();
         IsQuick = true;
         _ = ShowIfSlowAsync(over.Token);
         try
         {
-            await ToggleAsync(mod, isOn, givenUp);
+            await action();
         }
         finally
         {

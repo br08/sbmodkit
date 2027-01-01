@@ -35,6 +35,9 @@ public sealed record GameLayout(string Root)
     /// <summary>O programa que fica aberto enquanto se joga. O <c>SB.exe</c> da pasta do jogo só o inicia.</summary>
     public const string ExecutableName = "SB-Win64-Shipping.exe";
 
+    /// <summary>O que inicia o jogo, na pasta dele: é o que a loja abre.</summary>
+    public string Starter => Path.Combine(Root, "SB.exe");
+
     public string Ue4ssMods => Path.Combine(Binaries, "ue4ss", "Mods");
 
     public string CpsPlugins => Path.Combine(Binaries, "CPS", "Plugins");

@@ -82,6 +82,9 @@ public sealed partial class DeleteViewModel(DeletePreview preview, GameLayout ga
     [ObservableProperty]
     public partial Notice? Notice { get; set; }
 
+    [ObservableProperty]
+    public partial Notice? GameNotice { get; set; }
+
     private bool CanConfirm => !NeedsChoice;
 
     [RelayCommand(CanExecute = nameof(CanConfirm))]

@@ -110,6 +110,9 @@ public sealed partial class SwitchViewModel(SwitchPreview preview, GameLayout ga
     [ObservableProperty]
     public partial Notice? Notice { get; set; }
 
+    [ObservableProperty]
+    public partial Notice? GameNotice { get; set; }
+
     private bool CanSave => !string.IsNullOrWhiteSpace(SaveName);
 
     [RelayCommand(CanExecute = nameof(CanSave))]

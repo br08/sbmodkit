@@ -71,25 +71,26 @@ public class InstallScreenTests
     public async Task Com_o_jogo_aberto_avisa_e_nao_instala_nem_desfaz()
     {
         var (shell, kit, platform) = await OpenAsync();
+        var early = new Notice("O Stellar Blade está aberto. Feche o jogo antes de confirmar.", IsError: true);
         var warning = new Notice("O Stellar Blade está aberto, e nada foi mudado. Feche o jogo e confirme de novo.", IsError: true);
         platform.IsGameRunning = true;
         await shell.InstallAsync("/saida/ZZ_Merged_P");
         var dialog = shell.Dialog!;
-        // O aviso só vem de quem tenta instalar.
-        Assert.Null(dialog.Notice);
+        // O aviso não espera por quem tenta instalar.
+        Assert.Equal(early, dialog.GameNotice);
 
         await dialog.ConfirmCommand.ExecuteAsync(null);
         Assert.Empty(kit.Installed);
         Assert.Same(dialog, shell.Dialog);
-        Assert.Equal(warning, dialog.Notice);
+        Assert.Equal(warning, dialog.GameNotice);
         Assert.True(shell.CanClose());
 
-        // Refazer o plano tira o aviso, e tentar de novo, com o jogo ainda aberto, o traz de volta.
+        // Refazer o plano não fecha o jogo: o aviso continua, e tentar de novo não instala nada.
         dialog.IsZip = true;
         await Task.Yield();
-        Assert.Null(dialog.Notice);
+        Assert.Equal(warning, dialog.GameNotice);
         await dialog.ConfirmCommand.ExecuteAsync(null);
-        Assert.Equal(warning, dialog.Notice);
+        Assert.Equal(warning, dialog.GameNotice);
         Assert.Empty(kit.Installed);
 
         platform.IsGameRunning = false;
@@ -103,7 +104,7 @@ public class InstallScreenTests
         await shell.RollbackAsync("/registro.sbmodkit.json");
         await shell.Dialog!.ConfirmCommand.ExecuteAsync(null);
         Assert.Empty(kit.RolledBack);
-        Assert.Equal(warning, shell.Dialog.Notice);
+        Assert.Equal(warning, shell.Dialog.GameNotice);
         // Desistir leva o aviso junto.
         shell.Dialog.CancelCommand.Execute(null);
         Assert.Null(shell.Notice);

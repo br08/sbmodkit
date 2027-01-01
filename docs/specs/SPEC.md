@@ -247,6 +247,45 @@ Detalhes em [F5_MERGE.md](../tasks/F5_MERGE.md), [F8_INTERFACE.md](../tasks/F8_I
 - Então só dá para confirmar depois de guardar uma cópia ou de aceitar a perda, e só saem os arquivos desse mod
 - Teste: `DeleteScreenTests.Sem_outra_copia_so_apaga_depois_de_aceitar_a_perda`, `DeleteScreenTests.Guardar_uma_copia_antes_de_apagar` e `DeleteTests.Planejar_nao_toca_em_nada_e_apagar_tira_so_o_mod_e_a_pasta_dele`
 
+### Iniciar o jogo
+
+Detalhes em [F8_INTERFACE.md](../tasks/F8_INTERFACE.md#em-volta-das-telas).
+
+**Cenário: iniciar o jogo pela janela**
+
+- Dado qualquer tela, com o Stellar Blade fechado
+- Quando o usuário clica em **Iniciar o jogo**, no rodapé
+- Então o `SB.exe` da pasta do jogo abre, nada muda nela, e até o jogo aparecer o botão não abre um segundo
+- Teste: `StartGameScreenTests.O_botao_abre_o_jogo_em_qualquer_tela_sem_mudar_nada_nele` e `GameProcessTests.Abre_um_arquivo_na_pasta_dele`
+
+**Cenário: o jogo já aberto**
+
+- Dado o Stellar Blade aberto
+- Quando o usuário clica em **Iniciar o jogo**
+- Então nenhum outro abre, e um recado diz que ele já está aberto
+- Teste: `StartGameScreenTests.Com_o_jogo_aberto_nao_abre_outro`
+
+**Cenário: iniciar por outro arquivo**
+
+- Dado um `.bat` do usuário, que faz algo antes de abrir o jogo
+- Quando ele o escolhe no botão da pasta, ao lado
+- Então é esse arquivo que **Iniciar o jogo** abre, também das próximas vezes em que a janela abrir. Escolher o `SB.exe` do jogo volta ao padrão
+- Teste: `StartGameScreenTests.Da_para_escolher_outro_arquivo_e_voltar_ao_do_jogo`, `StartGameScreenTests.A_escolha_guardada_vale_ao_abrir_a_janela` e `SharedRecordTests.O_que_inicia_o_jogo_e_guardado_sem_mexer_no_resto`
+
+**Cenário: o jogo não abre**
+
+- Dado um arquivo que não existe mais, ou que o Windows não deixa abrir
+- Quando o usuário clica em **Iniciar o jogo**
+- Então a janela diz qual é o arquivo e por que ele não abriu
+- Teste: `StartGameScreenTests.Se_nao_abre_a_janela_diz_por_que_e_o_botao_volta`, `GameProcessTests.Um_arquivo_que_nao_existe_diz_qual_e` e `GameProcessTests.Um_arquivo_que_o_sistema_nao_abre_diz_qual_e_e_por_que`
+
+**Cenário: o jogo não aparece**
+
+- Dado um arquivo que abre, mas não inicia o jogo
+- Quando passam 30 segundos
+- Então o botão volta a valer, e o recado de que o jogo está abrindo some
+- Teste: `StartGameScreenTests.Se_o_jogo_nunca_aparece_o_botao_volta_a_valer`
+
 ### Olhar os downloads
 
 Detalhes em [F9_DOWNLOADS.md](../tasks/F9_DOWNLOADS.md).
@@ -627,6 +666,13 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Então a tela mostra "3 → 11", os mods que entram, os que saem, os que mudam de lugar e os que foram atualizados, até sete de cada e a conta do resto, e diz se o conjunto de agora está guardado. Lida de novo, ela continua no mesmo perfil
 - Teste: `ProfilesScreenTests.O_perfil_escolhido_diz_o_que_a_troca_faria` e `ProfilesScreenTests.Cada_parte_do_que_a_troca_faria_mostra_ate_sete_mods`
 
+**Cenário: dois cliques num perfil**
+
+- Dado um perfil da lista que não está em uso
+- Quando o usuário clica duas vezes nele
+- Então abre a mesma confirmação do botão **Trocar…**, ou a pergunta sobre os mods que faltam. No que está em uso e completo, nada acontece
+- Teste: `ProfilesScreenTests.Dois_cliques_num_perfil_abrem_a_troca_para_ele` e `ProfilesScreenTests.No_perfil_em_uso_da_para_procurar_depois_o_que_ficou_faltando`
+
 **Cenário: o nome de um perfil pelo teclado**
 
 - Dado um perfil escolhido
@@ -766,6 +812,13 @@ Aprovada pelo usuário em 2026-12-29 e em andamento. As regras, as etapas e os c
 - Quando o usuário solta, sai de cima do botão, troca de janela, passa o teclado a outro lugar ou muda uma opção do plano
 - Então nada é gravado, e o anel volta ao começo
 - Teste: `HoldButtonTests.Soltar_antes_nao_faz_nada`
+
+**Cenário: jogo aberto antes de segurar**
+
+- Dado uma confirmação que muda a pasta do jogo
+- Quando o Stellar Blade está aberto, ou é aberto com ela na tela
+- Então ela diz para fechá-lo antes de confirmar, sem o usuário segurar nada, e o aviso some sozinho quando ele fecha
+- Teste: `HoldButtonTests.O_aviso_do_jogo_aberto_aparece_e_some_sozinho` e `HoldButtonTests.Com_o_jogo_aberto_nada_muda`
 
 **Cenário: jogo aberto ao confirmar**
 

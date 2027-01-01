@@ -182,6 +182,9 @@ public sealed partial class InstallViewModel : ObservableObject, IConfirmation
     [ObservableProperty]
     public partial Notice? Notice { get; set; }
 
+    [ObservableProperty]
+    public partial Notice? GameNotice { get; set; }
+
     /// <summary>
     /// A janela oferece guardar uma cópia: numa reinstalação, sempre que uma versão anterior sai; ao desfazer, quando a
     /// versão instalada não existe em nenhum outro lugar.

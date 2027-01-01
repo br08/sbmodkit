@@ -225,7 +225,7 @@ public sealed class DeleteScreenTests : IDisposable
         _platform.IsGameRunning = true;
 
         await Screen.HoldAsync("Segure para apagar");
-        Assert.True(Dialog.Notice?.IsError);
+        Assert.True(Dialog.GameNotice?.IsError);
         Assert.Equal(before, Snapshot());
 
         // Um arquivo que mudou depois do plano: tudo volta, e a janela continua com o motivo.
@@ -234,6 +234,7 @@ public sealed class DeleteScreenTests : IDisposable
         before = Snapshot();
         await Screen.HoldAsync("Segure para apagar");
         Assert.Contains("nada mudou", Dialog.Notice?.Text);
+        Assert.Null(Dialog.GameNotice);
         Assert.Equal(before, Snapshot());
         Screen.Save("54-apagar-que-falhou");
         Screen.AssertNoBindingErrors();

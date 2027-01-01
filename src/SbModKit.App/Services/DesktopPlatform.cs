@@ -25,6 +25,26 @@ internal sealed class DesktopPlatform(Func<TopLevel> window, LanguageSetting lan
 
     public Task<bool> IsGameRunningAsync() => Task.Run(() => GameProcess.IsRunningAsync(GameLayout.ExecutableName));
 
+    public Task StartGameAsync(string file) => Task.Run(() => GameProcess.Start(file));
+
+    public string? Launcher
+    {
+        get => WorkspaceOptions.SavedLauncher;
+        set => WorkspaceOptions.SaveLauncher(value);
+    }
+
+    public async Task<string?> PickLauncherAsync(string folder)
+    {
+        var storage = window().StorageProvider;
+        var picked = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = Tr("Choose the file that starts the game"),
+            SuggestedStartLocation = await storage.TryGetFolderFromPathAsync(folder),
+            FileTypeFilter = [new FilePickerFileType(Tr("Programs (.exe, .bat, .cmd)")) { Patterns = ["*.exe", "*.bat", "*.cmd"] }],
+        });
+        return picked.Count == 0 ? null : picked[0].TryGetLocalPath();
+    }
+
     public void SaveGameFolder(string folder) => WorkspaceOptions.SaveGame(folder);
 
     public void SaveOutputFolder(string folder) => WorkspaceOptions.SaveOutput(folder);

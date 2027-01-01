@@ -200,7 +200,8 @@ public sealed class HoldButtonTests : AllScreens
         {
             var before = DiskMods.Snapshot(_kit.Game.Root);
             await ShowAsync(open);
-            Assert.Empty(Errors());
+            // O aviso já está lá antes de segurar, e segurar assim mesmo diz que nada mudou.
+            Assert.Equal("O Stellar Blade está aberto. Feche o jogo antes de confirmar.", Assert.Single(Errors()));
 
             await Screen.HoldAsync((string)Button.Content!);
 
@@ -210,9 +211,54 @@ public sealed class HoldButtonTests : AllScreens
             CloseDialogs();
         }
 
-        IEnumerable<string?> Errors() => Screen.All<ContentControl>(c => c.Classes.Contains("notice") && c.Classes.Contains("error") && c.FindAncestorOfType<ConfirmationCard>() is not null)
-            .Select(c => (c.Content as SelectableTextBlock)?.Text);
     }
+
+    /// <summary>O aviso acompanha o jogo com a confirmação aberta, sem ninguém tocar nela, e não tira da tela o recado de outra coisa.</summary>
+    [AvaloniaFact(Timeout = 60000)]
+    public async Task O_aviso_do_jogo_aberto_aparece_e_some_sozinho()
+    {
+        const string Warning = "O Stellar Blade está aberto. Feche o jogo antes de confirmar.";
+        await StartAsync();
+        Shell.GameCheckInterval = TimeSpan.FromMilliseconds(20);
+        await ShowAsync("instalar um download");
+        Assert.Empty(Errors());
+
+        _platform!.IsGameRunning = true;
+        await UntilAsync(() => Errors().Any());
+        Assert.Equal(Warning, Assert.Single(Errors()));
+        Screen.Save("59-jogo-aberto-antes-de-segurar");
+
+        Shell.Fail(new InvalidOperationException("OUTRO"));
+        Screen.Pump();
+        Assert.Equal(2, Errors().Count());
+        Shell.Notice = null;
+
+        // O de quem segurou continua enquanto o jogo está aberto, e sai com ele.
+        await Screen.HoldAsync((string)Button.Content!);
+        for (var i = 0; i < 5; i++) await TickAsync();
+        Assert.Equal("O Stellar Blade está aberto, e nada foi mudado. Feche o jogo e confirme de novo.", Assert.Single(Errors()));
+        _platform.IsGameRunning = false;
+        await UntilAsync(() => !Errors().Any());
+
+        // Fechada a confirmação, ninguém mais pergunta pelo jogo.
+        CloseDialogs();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        var asked = 0;
+        _platform.WhenAsked = () => asked++;
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Screen.Pump();
+        Assert.Equal(0, asked);
+        Screen.AssertNoBindingErrors();
+
+        async Task UntilAsync(Func<bool> isDone)
+        {
+            while (!isDone()) await TickAsync();
+        }
+    }
+
+    /// <summary>Os erros no cartão do botão.</summary>
+    private IEnumerable<string?> Errors() => Screen.All<ContentControl>(c => c.Classes.Contains("notice") && c.Classes.Contains("error") && c.FindAncestorOfType<ConfirmationCard>() is not null)
+        .Select(c => (c.Content as SelectableTextBlock)?.Text);
 
     [AvaloniaFact(Timeout = 60000)]
     public async Task O_leitor_de_tela_confirma_direto()

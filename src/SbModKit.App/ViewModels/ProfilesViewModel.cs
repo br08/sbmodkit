@@ -52,6 +52,9 @@ public sealed partial class ProfileItem(IShell shell, IModKit kit, ProfileState 
     /// <summary>Os mods ligados já são os dele, menos os que faltam: não há o que trocar, mas dá para procurá-los nos downloads.</summary>
     public bool CanSearch => state.Plan is { Steps.Count: 0, Missing.Count: > 0 };
 
+    /// <summary>O que dois cliques nele fazem; nulo se nada, como no que já está em uso.</summary>
+    public string? Tip => CanUse ? Tr("Double-click to switch to this profile") : CanSearch ? Tr("Double-click to find what's missing") : null;
+
     /// <summary>O que a troca faz, contado: "2 entram, 1 sai"; nulo se não há o que trocar.</summary>
     public string? ShortEffect => CanUse ? string.Join(", ", new[] { SwitchChange.Enters, SwitchChange.Leaves, SwitchChange.Moves }.Where(c => state.Plan!.Count(c) > 0).Select(c => TitleOf(c, state.Plan!.Count(c)))) : null;
 

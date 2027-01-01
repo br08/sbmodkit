@@ -5,19 +5,19 @@
              xmlns:v="using:SbModKit.App.Views"
              x:Class="SbModKit.App.Views.ConfirmationCard"
              x:DataType="vm:IConfirmation">
+  <UserControl.Resources>
+    <DataTemplate x:Key="NoticeTemplate" x:DataType="vm:Notice">
+      <ContentControl Classes="notice" Classes.error="{Binding IsError}">
+        <SelectableTextBlock Text="{Binding Text}" />
+      </ContentControl>
+    </DataTemplate>
+  </UserControl.Resources>
   <StackPanel Spacing="10">
     <Border Classes="footer" Padding="18,16">
       <StackPanel Spacing="12">
         <TextBlock Classes="muted small wrap" Text="{Binding Remark}" IsVisible="{Binding Remark, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <ContentControl Content="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <ContentControl.ContentTemplate>
-            <DataTemplate x:DataType="vm:Notice">
-              <ContentControl Classes="notice" Classes.error="{Binding IsError}">
-                <SelectableTextBlock Text="{Binding Text}" />
-              </ContentControl>
-            </DataTemplate>
-          </ContentControl.ContentTemplate>
-        </ContentControl>
+        <ContentControl Content="{Binding Notice}" ContentTemplate="{StaticResource NoticeTemplate}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ContentControl Content="{Binding GameNotice}" ContentTemplate="{StaticResource NoticeTemplate}" IsVisible="{Binding GameNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <TextBlock Classes="warn small" Text="{Binding MissingChoice}" IsVisible="{Binding MissingChoice, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <v:HoldButton Classes="accent hold" Classes.final="{Binding IsFinal}" Command="{Binding ConfirmCommand}" Content="{Binding HoldText}" />
         <Button Classes="quiet escape" Content="{l:Tr 'Not now'}" Command="{Binding CancelCommand}" IsCancel="True" HorizontalAlignment="Center" />

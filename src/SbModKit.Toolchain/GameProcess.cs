@@ -1,9 +1,10 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using SbModKit.Core;
 
 namespace SbModKit.Toolchain;
 
-/// <summary>Diz se um programa do Windows, como o jogo, está aberto.</summary>
+/// <summary>Abre o jogo e diz se ele está aberto.</summary>
 public static class GameProcess
 {
     private const string Extension = ".exe";
@@ -21,5 +22,22 @@ public static class GameProcess
         var found = Process.GetProcessesByName(name);
         foreach (var process in found) process.Dispose();
         return found.Length > 0;
+    }
+
+    /// <summary>
+    /// Abre um arquivo como se o usuário clicasse duas vezes nele: vale também para um <c>.bat</c>. A pasta de trabalho é a do
+    /// arquivo, e o que ele abre continua aberto sem este programa.
+    /// </summary>
+    public static void Start(string file)
+    {
+        if (!File.Exists(file)) throw new ToolchainException(Tr($"Couldn't start the game: {file} doesn't exist. Choose another file at the bottom of the window."));
+        try
+        {
+            using var _ = Process.Start(new ProcessStartInfo(file) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(file)! });
+        }
+        catch (Win32Exception e)
+        {
+            throw new ToolchainException(Tr($"Couldn't start the game with {file}: {e.Message}"), e);
+        }
     }
 }

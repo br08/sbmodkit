@@ -41,6 +41,9 @@ public sealed record WorkspaceOptions
     /// <summary>O código do idioma da janela e da linha de comando, como <c>pt-BR</c>: veja <see cref="LanguageSetting"/>.</summary>
     public string? Language { get; init; }
 
+    /// <summary>O arquivo que a janela abre para iniciar o jogo, se o usuário escolheu um; sem ele, vale o <c>SB.exe</c> da pasta do jogo.</summary>
+    public string? Launcher { get; init; }
+
     /// <summary>A última escolha guardada; sem ela, o padrão.</summary>
     public static DisableMethod SavedDisableMethod => ReadSettings()?.DisableMethod ?? Install.DisableMethod.Move;
 
@@ -92,6 +95,16 @@ public sealed record WorkspaceOptions
 
     /// <summary>Guarda como desativar os mods que saem, sem mexer nas outras configurações.</summary>
     public static void SaveDisableMethod(DisableMethod method) => Save(o => o with { DisableMethod = method });
+
+    /// <summary>O que o usuário escolheu para iniciar o jogo; nulo se ele não escolheu nada.</summary>
+    public static string? SavedLauncher => ReadLauncher(SettingsPath);
+
+    /// <summary>Guarda o que inicia o jogo, sem mexer nas outras configurações; nulo para voltar ao da pasta do jogo.</summary>
+    public static void SaveLauncher(string? file) => SaveLauncher(SettingsPath, file);
+
+    internal static string? ReadLauncher(string path) => ReadSettings(path)?.Launcher is { } file && !string.IsNullOrWhiteSpace(file) ? HostPath.FromRecord(file) : null;
+
+    internal static void SaveLauncher(string path, string? file) => Save(path, o => o with { Launcher = file is null ? null : HostPath.ForRecord(file) });
 
     private static void Save(Func<WorkspaceOptions, WorkspaceOptions> change) => Save(SettingsPath, change);
 
