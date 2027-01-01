@@ -1,33 +1,42 @@
 # Os testes que não precisam do jogo, no Linux e no Windows. Os de integração só rodam onde o jogo está instalado.
 name: Testes
-# Na lista do Actions, cada rodada aparece com o título do PR. Sem isto, uma chamada à mão mostraria só "Testes".
-run-name: ${{ inputs.titulo }}
-
-# Os minutos do GitHub Actions têm cota mensal: nada aqui roda sozinho. Quem chama é quem vai juntar o PR, depois do OK do usuário para o merge:
-# gh workflow run testes.yml --ref <branch> -f titulo="$(gh pr view <branch> --json title --jq .title)"
+# Roda sozinho em cada PR, a cada envio, e a rodada leva o título do PR. O repositório é público, e por isso os minutos não têm cota.
+# Sem filtro de arquivos aqui: com ele, um PR só de documentação nunca teria o "Testes OK", que a regra da main exige, e ficaria preso.
+# Também sem "concurrency": um envio novo não interrompe a rodada do anterior.
 on:
-  workflow_dispatch:
-    inputs:
-      titulo:
-        description: O título do PR, que dá nome à rodada
-        type: string
-        required: true
+  pull_request:
 
 permissions:
   contents: read
-
-# Uma segunda chamada na mesma branch espera a primeira acabar, em vez de cancelá-la
-concurrency:
-  group: testes-${{ github.ref }}
-  cancel-in-progress: false
 
 env:
   DOTNET_NOLOGO: "true"
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
 
 jobs:
+  mudanca:
+    name: O que mudou
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      codigo: ${{ steps.ver.outputs.codigo }}
+    steps:
+      # O commit é o do merge do PR com a main. O primeiro pai dele é a main
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Ver se mudou algo além de docs/ e de .md
+        id: ver
+        run: |
+          arquivos=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
+          echo "$arquivos"
+          if grep -qvE '^docs/|\.md$' <<< "$arquivos"; then codigo=true; else codigo=false; fi
+          echo "codigo=$codigo" | tee -a "$GITHUB_OUTPUT"
+
   testes:
     name: ${{ matrix.nome }}
+    needs: mudanca
+    if: needs.mudanca.outputs.codigo == 'true'
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 30
     strategy:
@@ -68,3 +77,21 @@ jobs:
 
       - name: Testar
         run: dotnet test --no-build --filter "Categoria!=Integração${{ matrix.parte }}"
+
+  # O único resultado que a regra da main exige. Os nomes da matriz não servem: num PR só de documentação, eles não aparecem
+  ok:
+    name: Testes OK
+    needs: [mudanca, testes]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conferir o resultado dos outros jobs
+        env:
+          RESULTADO: ${{ needs.mudanca.result }}/${{ needs.mudanca.outputs.codigo }}/${{ needs.testes.result }}
+        run: |
+          case "$RESULTADO" in
+            success/true/success) echo "Todos os testes passaram." ;;
+            success/false/skipped) echo "Só mudou documentação: os testes não precisam rodar." ;;
+            *) echo "::error::Nem todos os testes passaram ($RESULTADO)."; exit 1 ;;
+          esac
