@@ -30,7 +30,14 @@ Leia antes de escolher uma abordagem. O que já foi resolvido está no [FALHAS_T
 - Resultado: o revisor achou duas formas de passar sem revisão. Um commit no destino de um redirecionamento, como em `> "$(git commit …)"; git push`; e, só no bash, uma variável com espaços e sem aspas, como em `A="-u origin outra"; git push $A`
 - Causa: o `$( )` de um redirecionamento não contava como outro comando, e o hook não separa em palavras o valor de uma variável
 - Não repetir: confiar num gerador sem um pedaço para cada lugar em que cabe um `$( )` ou uma variável
-- Próxima ideia: recusar qualquer `$( )` antes do push e qualquer valor com espaço, e pôr os dois pedaços no `AgainstBash`. É a última tentativa, e espera o OK do usuário
+- Próxima ideia: recusar qualquer `$( )` antes do push e qualquer valor com espaço, e pôr os dois pedaços no `AgainstBash`
+
+### Hook do push, tentativa 5: FALHOU
+- Mudança: um `$( )`, um redirecionamento ou uma variável com espaços antes do push o recusam, e mais uns dez casos da mesma família
+- Resultado: o revisor achou três defeitos numa linha só, a que passou a aceitar `$g push` como git. Com uma variável desconhecida antes do `git`, como em `timeout $T git push`, o push passa sem revisão, e isso antes era recusado. `docker compose -f $F push` é recusado sem ser um push do git. E `A="git push"; $A` passa, só no bash
+- Causa: um caso raro, que ninguém pediu, foi fechado junto dos dois pedidos, e a busca pelo git parou na primeira palavra com `$`
+- Não repetir: fechar casos além dos que reprovaram na mesma tentativa
+- Próxima ideia: procurar primeiro o `git` por extenso, e só olhar o `$` quando ele é o programa. Chegou ao limite de 5 tentativas: o usuário decide
 
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
