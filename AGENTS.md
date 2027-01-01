@@ -37,7 +37,7 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 - Ao concluir a fase, merge na `main` antes de começar a próxima.
 - Toda branch chega à `main` por um PR, também a de documentação e a da skill `release`. Ele é aberto depois da camada 1, com o [modelo](.github/PULL_REQUEST_TEMPLATE.md), e recebe a resposta do revisor. O push e o PR não pedem OK. O merge pede, com a camada 3 pronta, também os [testes do GitHub](docs/RUBRIC.md#testes-do-github). Antes de pedir o OK, confira você mesmo se algum código ficou [sem revisão](docs/RUBRIC.md#nenhum-código-sem-revisão) e, se ficou, chame o `revisor` de novo: o usuário não precisa abrir o PR para descobrir isso.
 - Todo merge na `main` é um *squash and merge*, feito no PR: `gh pr merge <número> --squash`, com `--subject` em Conventional Commits, terminado em `(#<número>)`, e `--body` com o que mudou. Nunca `git merge` na `main`. Se ela andou, traga-a antes para a branch: o envio roda os testes do GitHub de novo. Depois, `git diff <branch> origin/main` não mostra nada, e a branch acabou: o trabalho seguinte sai da `main`.
-- Os testes do GitHub rodam sozinhos em cada PR, a cada envio, e terminam num resultado só, o **Testes OK**. A regra da `main` no GitHub recusa o merge sem ele: não a contorne com `--admin` nem a afrouxe. Não interrompa uma rodada. Numa mudança só de `docs/` e de `.md`, o **Testes OK** sai em segundos, sem rodar os testes.
+- Os testes do GitHub rodam sozinhos em cada PR, a cada envio, e terminam num resultado só, o **Testes OK**. A regra da `main` no GitHub recusa o merge sem ele: não a contorne com `--admin` nem a afrouxe. Não interrompa uma rodada. Numa mudança só de `docs/` e de `.md`, o **Testes OK** só depende do `DocumentationTests`.
 - Depois do merge, apague sem perguntar:
   - a branch, aqui (`git branch -D`) e no GitHub, quando o PR dela consta como `MERGED`, nenhum commit ficou de fora e todos os testes passaram, também os do GitHub;
   - a pasta de trabalho em `scratch/` que não serve para mais nada. Olhe antes o que há nela: se é de outra conversa, ou se tem algo que só existe ali, pergunte. Uma worktree sai com `git worktree remove`.
@@ -50,17 +50,21 @@ As seções citadas com § são do plano, [docs/tasks/PLANO.md](docs/tasks/PLANO
 | [docs/specs/SPEC.md](docs/specs/SPEC.md) | O que construir e por quê, com os cenários de aceite e o teste de cada um |
 | [docs/tasks/PLANO.md](docs/tasks/PLANO.md) | Como construir, em fases. Ao lado dele, um documento por parte, de `F0_…` a `F11_…` |
 | [docs/RUBRIC.md](docs/RUBRIC.md) | Critérios de aceite, em sim ou não |
-| [docs/FALHAS.md](docs/FALHAS.md) | Tentativas que falharam e por quê |
+| [docs/FALHAS.md](docs/FALHAS.md) | Tentativas em aberto e o que nenhum teste acusa |
+| [docs/FALHAS_TRATADAS.md](docs/FALHAS_TRATADAS.md) | O que falhou e já foi resolvido, por parte |
 | [docs/DECISOES.md](docs/DECISOES.md) | O que foi decidido e o que mudou em relação ao plano |
 | [docs/TESTES_NO_JOGO.md](docs/TESTES_NO_JOGO.md) | O que só dá para conferir com o jogo aberto |
 
 ## Peso do processo
 
-| Mudança | Onde fica o plano | Camadas da [rubrica](docs/RUBRIC.md) |
-|---|---|---|
-| Só documentação | Na conversa | 1, só com o `DocumentationTests` |
-| Correção ou ajuste de uma sessão | Na conversa | 1 e 3. Também a 2, se mexe no merge, na edição de assets ou no que grava na pasta do jogo |
-| Feature, ou trabalho de várias fases | SPEC.md e PLANO.md | 1, 2 e 3 |
+| Mudança | Como reconhecer | Onde fica o plano | Camadas da [rubrica](docs/RUBRIC.md) |
+|---|---|---|---|
+| Documentação | Só muda `docs/` e `.md`, e nenhum cenário da SPEC.md | Na conversa | 1, só com o `DocumentationTests` |
+| Ajuste | Nenhum cenário novo ou mudado, e nada do que é de risco | Na conversa | 1 e 3 |
+| De risco | Mexe no merge, na edição de assets, no que grava na pasta do jogo ou no que barra um erro sozinho: um hook, o `settings.json` ou os testes do GitHub | Na conversa | 1, 2 e 3 |
+| Feature | Cria ou muda um cenário da SPEC.md | SPEC.md, e PLANO.md se tem mais de uma fase | 1, 2 e 3 |
+
+Quem decide é [um comando](docs/RUBRIC.md#quando-a-camada-2-se-aplica), e não o tamanho da mudança nem o `feat` ou `fix` do commit.
 
 ## Protocolo do loop
 
@@ -68,7 +72,7 @@ Vale para toda mudança no código. Num ajuste sem fase, o pedido do usuário fa
 
 **Antes de editar**
 
-- Leia a fase e o [docs/FALHAS.md](docs/FALHAS.md).
+- Leia a fase, o [docs/FALHAS.md](docs/FALHAS.md) e, no [docs/FALHAS_TRATADAS.md](docs/FALHAS_TRATADAS.md), só a seção da parte que vai mudar.
 - Numa feature, escreva primeiro os cenários na SPEC.md e procure neles o que falta: casos de borda, erros, jogo aberto, queda no meio. Pergunte ao usuário o que mudaria o plano, uma pergunta por vez.
 - Escreva em uma frase o objetivo da tentativa.
 

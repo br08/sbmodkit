@@ -89,6 +89,37 @@ public partial class DocumentationTests(GameFixture fixture)
         Assert.Equal("ok", Assert.Single(JobName().Matches(jobs[last..])).Groups[1].Value);
     }
 
+    /// <summary>Um PR que quebrasse um hook ou uma skill, ou um link de um documento, sairia verde.</summary>
+    [Fact]
+    public void Os_testes_do_GitHub_incluem_os_de_Python_e_os_dos_documentos()
+    {
+        var workflow = File.ReadAllText(Path.Combine(fixture.RepositoryRoot, ".github", "workflows", "testes.yml"));
+
+        // Todos os que estão no git, e não uma lista: um teste novo não fica de fora por esquecimento
+        Assert.Contains("git ls-files '*_test.py'", workflow);
+        Assert.Contains("if: needs.mudanca.outputs.codigo == 'false'", workflow);
+        Assert.Contains($"dotnet test --no-build --filter \"FullyQualifiedName~{nameof(DocumentationTests)}\"", workflow);
+    }
+
+    /// <summary>O FALHAS.md é lido inteiro antes de cada mudança. O que já foi resolvido vai para o FALHAS_TRATADAS.md.</summary>
+    [Fact]
+    public void O_FALHAS_so_tem_o_que_ainda_esta_aberto()
+    {
+        var open = WithoutCode(File.ReadAllText(Files().Single(f => NameOf(f) == "docs/FALHAS.md")));
+        var plan = File.ReadAllText(Files().Single(f => NameOf(f) == "docs/tasks/PLANO.md"));
+        var problems = open.Split('\n').Where(l => l.Contains("*Hoje:*", StringComparison.Ordinal))
+            .Select(l => $"Já foi tratada, e o lugar dela é o FALHAS_TRATADAS.md: {l[..Math.Min(l.Length, 100)]}").ToList();
+        foreach (Match attempt in Attempt().Matches(open))
+        {
+            var phase = Phase(attempt.Groups["phase"].Value).Match(plan).Value;
+            var step = attempt.Groups["step"].Value;
+            var done = step.Length > 0 ? phase.Contains($"\n- [x] {step}. ", StringComparison.Ordinal) : phase.Contains("Pronta em ", StringComparison.Ordinal);
+            if (phase.Length == 0) problems.Add($"{attempt.Value}: a fase não está no PLANO.md");
+            else if (done) problems.Add($"{attempt.Value}: já está pronta no PLANO.md");
+        }
+        AssertNone(problems);
+    }
+
     private IEnumerable<string> Files()
     {
         Assert.SkipUnless(Directory.Exists(Path.Combine(fixture.RepositoryRoot, "docs")), "Os documentos não estão junto dos testes.");
@@ -141,6 +172,11 @@ public partial class DocumentationTests(GameFixture fixture)
 
     [GeneratedRegex(@"^  (\w+):$", RegexOptions.Multiline)]
     private static partial Regex JobName();
+
+    private static Regex Phase(string name) => new($@"^### {name} .*?(?=^### |\z)", RegexOptions.Multiline | RegexOptions.Singleline);
+
+    [GeneratedRegex(@"^### (?<phase>F\d+)(, etapa (?<step>\d+))?, tentativa \d+", RegexOptions.Multiline)]
+    private static partial Regex Attempt();
 
     [GeneratedRegex(@"`(\w+Tests\.\w+)`")]
     private static partial Regex TestName();

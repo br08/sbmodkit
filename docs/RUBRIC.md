@@ -13,11 +13,25 @@ Quem fez a mudança roda, a cada tentativa.
 | 1.1 | A solução compila sem erros nem avisos | `dotnet build` (aviso conta como erro) |
 | 1.2 | Os testes que não usam o jogo passam todos | `dotnet test --no-build --filter "Categoria!=Integração"` |
 | 1.3 | Só mudaram os arquivos previstos, e nenhum é do jogo, de um mod ou binário de `tools/` | `git status --short` e `git diff --stat main` |
-| 1.4 | Se `.claude/hooks/`, `scripts/` ou a skill `suite` ou `release` mudou, os testes de lá passam | `python3 .claude/hooks/game_folder_test.py`, `python3 scripts/publicar_test.py`, `python3 .claude/skills/suite/suite_test.py` ou `python3 .claude/skills/release/release_test.py` |
+| 1.4 | Se `.claude/hooks/`, `scripts/` ou a skill `suite` ou `release` mudou, os testes de lá passam. No GitHub, eles rodam em todo PR de código | `python3 .claude/hooks/game_folder_test.py`, `python3 scripts/publicar_test.py`, `python3 .claude/skills/suite/suite_test.py` ou `python3 .claude/skills/release/release_test.py` |
 
 O 1.2 inclui o `DocumentationTests`, que confere os links, os nomes dos documentos e os testes citados na spec. Numa mudança só de documentação, basta ele: `dotnet test --filter "FullyQualifiedName~DocumentationTests"`.
 
 ## Camada 2: revisor
+
+### Quando a camada 2 se aplica
+
+Com a mudança já no commit, se um destes comandos lista algo, ela passa pelo revisor:
+
+```bash
+git fetch origin
+git diff --name-only --no-renames origin/main... | grep -E '^(src/SbModKit\.(Merge|Edit|Install|Toolchain|Workspace)/|\.claude/(hooks/|settings\.json)|\.github/workflows/)'
+git diff origin/main... -- docs/specs/SPEC.md | grep -E '^[+-](\*\*Cenário|- (Dado|Quando|Então) )'
+```
+
+O primeiro mostra o que é de risco: as partes que leem, juntam e gravam os mods, e o que barra um erro sozinho. O segundo, os cenários novos ou mudados. Diga no PR o que eles listaram. Se a mudança grava na pasta do jogo por outro caminho, ela também passa.
+
+### Como ele responde
 
 Quem responde é o agente [`revisor`](../.claude/agents/REVISOR.md), que não escreveu o código nem viu a conversa. Cada resposta cita o arquivo e a linha que a comprovam. Sem prova, a resposta é "não". A resposta dele vai para o PR, num comentário por rodada, com o commit revisto na primeira linha.
 
@@ -79,7 +93,7 @@ Um "não" só no 3.3 não impede o merge ([decisão 4](DECISOES.md)). O teste qu
 
 ### Testes do GitHub
 
-Rodam sozinhos quando o PR é aberto e a cada envio à branch, sobre o merge dela com a `main`. O **Testes OK** resume todos, e sem ele o GitHub recusa o merge. Numa mudança só de `docs/` e de `.md`, ele passa em segundos, sem rodar os testes.
+Rodam sozinhos quando o PR é aberto e a cada envio à branch, sobre o merge dela com a `main`. O **Testes OK** resume todos, e sem ele o GitHub recusa o merge. Numa mudança só de `docs/` e de `.md`, ele só depende do `DocumentationTests`, e sai em poucos minutos.
 
 Para esperar por ele, em segundo plano, com a branch já enviada:
 
