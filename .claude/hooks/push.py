@@ -4,10 +4,12 @@ Lê a chamada em JSON na entrada, no PreToolUse, e a recusa quando:
 1. a mudança passa pelo revisor, e ele ainda não aprovou o que vai ser enviado. Se ela passa, quem diz são os comandos da
    docs/RUBRIC.md, lidos da origin/main, para a branch não afrouxar o próprio critério. A resposta dele é lida nas conversas
    dos subagentes, que o Claude Code guarda ao lado da conversa principal;
-2. os testes do GitHub daquela branch ainda estão rodando.
+2. os testes do GitHub daquela branch ainda estão rodando;
+3. o texto do comando não deixa saber o que vai ser enviado, como num laço, com --all ou com um commit no mesmo comando.
+   Ele não supõe: pede o push à parte.
 
 Apagar uma branch e enviar uma tag continuam livres, e outro repositório não é da conta dele. O que ele vê é o texto do
-comando: um push feito por dentro de um programa passa. Conferir depois de mudar: python3 .claude/hooks/push_test.py
+comando: um push feito por dentro de um programa, ou por um apelido do shell ou do git, passa. Conferir depois de mudar: python3 .claude/hooks/push_test.py
 """
 import glob
 import json
@@ -19,7 +21,7 @@ from typing import NamedTuple
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # o python3 -I não a inclui
-from game_folder import SHELLS, Command  # noqa: E402
+from game_folder import KEYWORDS, READERS, SHELLS, SUBSTITUTION_MARK, Command  # noqa: E402
 
 NEEDS_REVIEW = "Quando a camada 2 se aplica"  # as duas seções da rubrica
 UNSEEN = "Nenhum código sem revisão"
@@ -28,30 +30,50 @@ REVIEW = re.compile(r"\W*Commit revisto:\W*([0-9a-f]{7,40})\b")
 
 GIT_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 PUSH_VALUES = {"-o", "--push-option", "--receive-pack", "--exec", "--repo"}
-MOVES_HEAD = {"commit", "merge", "rebase", "cherry-pick", "revert", "reset", "pull", "am", "switch", "checkout"}
-APART = "Faça o `git push` num comando à parte"
+LOOPS = {"for", "while", "until", "select", "xargs"}
+# Os que não movem nenhuma branch. Qualquer outro, antes do push, muda o que seria conferido
+READS = {"status", "log", "diff", "show", "fetch", "branch", "tag", "add", "rev-parse", "rev-list", "ls-remote", "ls-files", "merge-base",
+         "grep", "cat-file", "describe", "remote", "config", "shortlog", "blame", "show-ref", "for-each-ref", "check-ignore"}
+MOVES_BRANCH = re.compile(r"-[a-zA-Z]*[fmMcC]|--force|--move|--copy|[^-].*:.*")
+CURRENT_BRANCH = re.compile(r"\s*(?:command\s+)?git\s+(?:branch\s+--show-current|rev-parse\s+--abbrev-ref\s+HEAD|symbolic-ref\s+--short\s+HEAD)\s*")
+CURRENT_FOLDER = re.compile(r"\s*(?:pwd|(?:command\s+)?git\s+rev-parse\s+--show-toplevel)\s*")
+SEVERAL = "Ele envia várias branches de uma vez."
+APART = "Faça o `git push` num comando à parte, só com a branch da mudança e o nome dela por extenso"
 
 
 class Push(NamedTuple):
     folder: str
     source: str
     target: str   # "" é a branch atual
-    moved: bool   # o mesmo comando muda o commit atual antes do push
+    unclear: str  # por que o texto do comando não deixa conferir este push, ou ""
 
 
 class Pushes(Command):
     """Percorre um comando do shell como o game_folder.py e guarda cada git push, com a pasta em que ele roda."""
 
-    def __init__(self, cwd, variables=None, files=None, found=None, moved=None):
-        super().__init__(cwd, variables, files)
+    def __init__(self, cwd, variables=None, files=None, bodies=None, found=None, state=None):
+        super().__init__(cwd, variables, files, bodies)
         self.found = [] if found is None else found
-        self.moved = set() if moved is None else moved  # as pastas em que o commit atual muda
+        self.state = {"moved": False, "loops": 0} if state is None else state
+
+    def nested(self, text, **variables):
+        return Pushes(self.cwd, {**self.variables, **variables}, self.files, self.bodies, self.found, self.state).scan(text)
 
     def scan(self, text):
         return super().scan(re.sub(r"(?<=\s)\d(?=[<>])", "", text))  # o 2 de 2>&1 não é uma branch
 
-    def nested(self, text, **variables):
-        return Pushes(self.cwd, {**self.variables, **variables}, self.files, self.found, self.moved).scan(text)
+    def simple(self, raw, redirects, bodies):
+        words = iter(raw)
+        first = next((w for w in words if w not in KEYWORDS - LOOPS), "")
+        self.state["loops"] += (first in LOOPS) - (first == "done")
+        return super().simple(raw, redirects, bodies)
+
+    def expand(self, word):
+        return SUBSTITUTION_MARK.sub(lambda m: self.known(int(m[1]), m[0]), super().expand(word))
+
+    def known(self, number, mark):
+        body = self.substitutions[number] if number < len(self.substitutions) else ""
+        return "HEAD" if CURRENT_BRANCH.fullmatch(body) else self.cwd if CURRENT_FOLDER.fullmatch(body) else mark
 
     def is_guarded(self, word):
         return False
@@ -66,18 +88,31 @@ class Pushes(Command):
         return None
 
     def confirms(self, program, args):
+        """O nome é o do game_folder.py, que passa por aqui com cada programa do comando."""
         if program != "git":
-            return
+            if program in READERS or "git" not in args:
+                return
+            args = args[args.index("git") + 1:]  # setsid git push, env -u X git push
         folder, args = self.cwd, list(args)
         while args and args[0].startswith("-"):
             option = args.pop(0)
             value = args.pop(0) if option in GIT_VALUES and args else ""
             if option == "-C":
                 folder = os.path.normpath(os.path.join(folder, os.path.expanduser(value)))
-        if args and args[0] in MOVES_HEAD:
-            self.moved.add(folder)
-        elif args and args[0] == "push":
-            self.found += [Push(folder, source, target, folder in self.moved) for source, target in branches(args[1:])]
+        name, rest = (args[0], args[1:]) if args else ("", [])
+        if name == "push":
+            self.found += [Push(folder, source, target, self.why_unclear(folder, source)) for source, target in branches(rest)]
+        elif name not in READS or (name in {"branch", "fetch"} and any(MOVES_BRANCH.fullmatch(a) for a in rest)):
+            self.state["moved"] = True
+
+    def why_unclear(self, folder, source):
+        if self.state["moved"]:
+            return "O mesmo comando pode mudar os commits antes do push, e só dá para conferir o que já existe."
+        if self.state["loops"]:
+            return "Ele está num laço ou num xargs, e só daria para conferir uma das branches."
+        if unknown := next((text for text in (folder, source) if "$" in text), None):
+            return f"Não dá para saber o que é {re.sub(r'[$]__substitution[0-9]+__', '$(…)', unknown)}."
+        return SEVERAL if "*" in source else ""
 
 
 def find(command, cwd):
@@ -87,9 +122,12 @@ def find(command, cwd):
 
 
 def branches(args):
-    """A origem e o destino de cada branch enviada. Apagar uma, enviar uma tag e ensaiar não levam código a um PR."""
+    """A origem e o destino de cada branch enviada, "*" para várias. Apagar uma, enviar uma tag e ensaiar não levam código a um PR."""
+    args = args[:next((i for i, a in enumerate(args) if a.startswith("#")), None)]  # um comentário
     if {"-d", "--delete", "-n", "--dry-run"} & set(args):
         return []
+    if {"--all", "--branches", "--mirror"} & set(args):
+        return [("*", "")]
     words, rest = [], list(args)
     while rest:
         word = rest.pop(0)
@@ -109,10 +147,9 @@ def branches(args):
         source, _, target = ref.partition(":")
         if source.startswith("refs/tags/") or (not source and target):
             continue
-        if not source or "$" in source or source == "@":
-            source = "HEAD"
+        source = {"": "*", "@": "HEAD"}.get(source, source)  # ":" sozinho envia todas as que já existem lá
         target = (target or source).removeprefix("refs/heads/")
-        found.append((source, "" if "$" in target or target == "HEAD" else target))
+        found.append((source, "" if target in {"HEAD", "*"} else target))
     return found
 
 
@@ -194,13 +231,14 @@ def project_of(folder):
 
 
 def reason_to_refuse(push, call, notes):
-    folder = (call.get("cwd") or "/") if "$" in push.folder else push.folder
-    if not os.path.isdir(folder):
-        return f"Não achei a pasta {folder}. {APART}, com ela já criada."
-    if not succeeds(["git", "rev-parse"], folder) or project_of(folder) != project_of(os.path.dirname(os.path.abspath(__file__))):
-        return None
-    if push.moved:
-        return f"O mesmo comando muda o commit antes do push, e eu só consigo conferir o que já existe. {APART}."
+    if "$" not in push.folder:
+        if not os.path.isdir(push.folder):
+            return f"Não achei a pasta {push.folder}. {APART}."
+        if not succeeds(["git", "rev-parse"], push.folder) or project_of(push.folder) != project_of(os.path.dirname(os.path.abspath(__file__))):
+            return None
+    if push.unclear:
+        return f"{push.unclear} {APART}."
+    folder = push.folder
     if succeeds(["git", "show-ref", "--verify", "--quiet", f"refs/tags/{push.source}"], folder):
         return None
     root = run(["git", "rev-parse", "--show-toplevel"], folder)
@@ -211,7 +249,8 @@ def reason_to_refuse(push, call, notes):
         runs = json.loads(run(["gh", "run", "list", "--branch", branch, "--workflow", "testes.yml", "--limit", "10", "--json", "status,databaseId"], root))
     except (OSError, ValueError, subprocess.SubprocessError):
         # Aqui o prejuízo é só de testes repetidos: avisar basta
-        notes.append(f"Não consegui ver se os testes do GitHub de {branch} ainda estão rodando.")
+        notes.append(f"Não consegui ver se os testes do GitHub de {branch} ainda estão rodando, e o push seguiu. "
+                     "Veja na página do PR se há duas rodadas ao mesmo tempo e, com `gh auth status`, se o acesso ao GitHub está em ordem.")
         return None
     if running := [str(r["databaseId"]) for r in runs if r["status"] != "completed"]:
         return (f"Os testes do GitHub de {branch} ainda estão rodando ({', '.join(running)}), e só vale o resultado do último commit. "
@@ -223,7 +262,7 @@ def answer(call):
     command, notes = (call.get("tool_input") or {}).get("command") or "", []
     try:
         reasons = [reason_to_refuse(push, call, notes) for push in find(command, call.get("cwd"))]
-    except (OSError, ValueError, LookupError, TypeError, subprocess.SubprocessError) as e:
+    except Exception as e:  # o que não é um push não pode parar por um erro daqui
         if not re.search(r"\bgit\b[^\n;|&]*\spush\b", command):
             return None
         reasons = [f"Não consegui conferir este push ({str(e)[:200]}). {APART}, e, se continuar assim, conserte o .claude/hooks/push.py."]

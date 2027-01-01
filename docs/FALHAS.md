@@ -4,7 +4,12 @@ Leia antes de escolher uma abordagem. O que já foi resolvido está no [FALHAS_T
 
 ## Tentativas em andamento
 
-Nenhuma.
+### Hook do push, tentativa 1: FALHOU
+- Mudança: o `push.py` acha o `git push` com o leitor do `game_folder.py` e confere a branch que ele envia
+- Resultado: o revisor reprovou o pedido e o item 2.6. Passavam sem revisão o `--all`, o commit numa pasta com o push em outra e o segundo valor de um `for`. Eram recusados o heredoc dentro de `$( )` e o comentário no fim da linha
+- Causa: o hook supunha uma resposta (a branch atual, o primeiro valor) quando não sabia qual era
+- Não repetir: completar por conta própria o que o comando não diz
+- Próxima ideia: recusar o que não dá para saber, com o que fazer, e passar o `push.find` por todos os pushes das conversas guardadas
 
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 

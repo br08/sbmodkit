@@ -25,11 +25,15 @@ COMMANDS = {
     "depois de outro comando": ("dotnet build && command git push origin feat/x 2>&1 | tail -3", [("feat/x", "feat/x")]),
     "com a saída num arquivo": ("git push origin feat/x 2>/dev/null >/tmp/x", [("feat/x", "feat/x")]),
     "numa variável": ('B=feat/x; git push origin "$B"', [("feat/x", "feat/x")]),
-    "variável desconhecida": ('git push origin "feat/$NAO_EXISTE_AQUI"', [("HEAD", "")]),
+    "a branch atual, por extenso": ('git push -u origin "$(git branch --show-current)"', [("HEAD", "")]),
+    "a branch atual, numa variável": ('B=$(git rev-parse --abbrev-ref HEAD)\ngit push origin "$B"', [("HEAD", "")]),
     "dentro de bash -c": ('bash -c "git push origin feat/x"', [("feat/x", "feat/x")]),
     "dentro de $( )": ('x="$(git push origin feat/x 2>&1)"', [("feat/x", "feat/x")]),
     "num if": ("if true; then git push; fi", [("HEAD", "")]),
-    "todas as branches": ("git push --all origin", [("HEAD", "")]),
+    "entre crases": ("x=`git push origin feat/x`", [("feat/x", "feat/x")]),
+    "por outro programa": ("env -u X setsid git push origin feat/x", [("feat/x", "feat/x")]),
+    "com um comentário": ("git push origin feat/x  # depois da revisão", [("feat/x", "feat/x")]),
+    "depois de um commit com heredoc": ("git log -1 --format=\"$(cat <<'E'\n%s\nE\n)\"; git push origin feat/x", [("feat/x", "feat/x")]),
     "apagar uma branch": ("git push origin --delete feat/x", []),
     "apagar com dois-pontos": ("git push origin :feat/x", []),
     "tag": ('git push origin "refs/tags/v$V"', []),
@@ -39,7 +43,32 @@ COMMANDS = {
     "guardar mudanças": ("git stash push -m x", []),
     "mensagem que cita": ('git commit -m "docs: quando rodar git push"', []),
     "heredoc que cita": ("cat > a.md <<'E'\ngit push origin feat/x\nE", []),
+    "commit com heredoc que cita": ("git commit -m \"$(cat <<'E'\ndocs: o git push origin feat/x\nE\n)\"", []),
+    "PR com heredoc que cita": ("gh pr create --body \"$(cat <<'E'\nO `git push` espera o revisor.\nE\n)\"", []),
+    "apagar depois de um heredoc": ("gh pr merge 1 --body \"$(cat <<'E'\nx\nE\n)\" && git push origin --delete feat/x", []),
+    "eco": ("echo git push origin feat/x", []),
     "busca": ("grep -rn 'git push' docs", []),
+}
+
+
+# Os que enviam algo que o texto do comando não deixa conferir
+UNCLEAR = {
+    "todas as branches": "git push --all origin",
+    "espelho": "git push --mirror origin",
+    "as de mesmo nome": "git push origin :",
+    "curinga": "git push origin 'refs/heads/*'",
+    "variável desconhecida": 'git push origin "feat/$NAO_EXISTE_AQUI"',
+    "pasta desconhecida": 'cd "$NAO_EXISTE_AQUI" && git push origin feat/x',
+    "for": 'for b in main feat/x; do git push origin "$b"; done',
+    "while": 'git branch --format="%(refname:short)" | while read -r b; do git push origin "$b"; done',
+    "xargs": "echo feat/x | xargs git push origin",
+    "commit antes": "git commit -qam x && git push origin feat/x",
+    "merge antes": "git merge origin/main; git push",
+    "commit em outra pasta": "git commit -qam x && cd src && git push origin feat/x",
+    "commit numa subpasta": "cd src && git commit -qam x && cd .. && git push origin feat/x",
+    "commit dentro de bash -c": "bash -c 'git commit -qam x'; git push origin feat/x",
+    "branch movida": "git branch -f feat/x outra && git push origin feat/x",
+    "branch trazida": "git fetch origin main:feat/x && git push origin feat/x",
 }
 
 
@@ -47,10 +76,22 @@ class Commands(unittest.TestCase):
     def test_acha_cada_push_e_so_ele(self):
         for name, (command, expected) in COMMANDS.items():
             with self.subTest(name):
-                self.assertEqual(expected, [(p.source, p.target) for p in push.find(command, "/tmp")])
+                self.assertEqual([(*e, "") for e in expected], [(p.source, p.target, p.unclear) for p in push.find(command, "/tmp")])
+
+    def test_nao_adivinha_o_que_o_comando_nao_diz(self):
+        for name, command in UNCLEAR.items():
+            with self.subTest(name):
+                self.assertTrue([p for p in push.find(command, "/tmp") if p.unclear])
+
+    def test_ler_antes_do_push_nao_atrapalha(self):
+        for before in ("git status", "git fetch -q origin", "git log --oneline -3", "git branch --show-current", "git -C /usr diff --stat", "git tag v1"):
+            with self.subTest(before):
+                self.assertEqual([""], [p.unclear for p in push.find(f"{before} && git push origin feat/x", "/tmp")])
 
     def test_sabe_a_pasta_de_cada_push(self):
-        for command, folder in (("git push", "/tmp"), ("cd /usr && git push", "/usr"), ("git -C /usr push", "/usr"), ("cd /usr; git -C lib push", "/usr/lib")):
+        for command, folder in (("git push", "/tmp"), ("cd /usr && git push", "/usr"), ("git -C /usr push", "/usr"), ("cd /usr; git -C lib push", "/usr/lib"),
+                                ("(cd /usr && ls); git push", "/tmp"), ("cd /usr; cd -; git push", "/tmp"), ("pushd /usr; popd; git push", "/tmp"), ("popd; git push", "/tmp"),
+                                ("(cd /usr && git push)", "/usr"), ('cd "$(git rev-parse --show-toplevel)" && git push', "/tmp")):
             with self.subTest(command):
                 self.assertEqual([folder], [p.folder for p in push.find(command, "/tmp")])
 
@@ -210,11 +251,19 @@ class Hook(unittest.TestCase):
         subprocess.run(["git", "clone", "-q", str(self.repo), str(self.base / "outro")], check=True, env=self.env)
         self.assertEqual("", self.refused("git push", cwd=self.base / "outro"))
 
-    def test_o_commit_e_o_push_vao_em_comandos_separados(self):
+    def test_o_que_nao_da_para_conferir_e_recusado_mesmo_com_a_aprovacao(self):
+        self.write("src/a.txt", "1")
         self.reviews((self.change(), "APROVADO"))
-        for command in ("git commit -qam x && git push origin feat/x", "git merge origin/main; git push"):
-            with self.subTest(command):
+        self.assertEqual("", self.refused())
+        for name, command in UNCLEAR.items():
+            with self.subTest(name):
                 self.assertIn("num comando à parte", self.refused(command))
+
+    def test_um_comentario_ou_um_heredoc_nao_derruba_um_push_aprovado(self):
+        self.reviews((self.change(), "APROVADO"))
+        for command in ("git push origin feat/x  # depois da revisão", "echo \"$(cat <<'E'\ngit push\nE\n)\"; git push origin feat/x"):
+            with self.subTest(command):
+                self.assertEqual("", self.refused(command))
 
     def test_espera_os_testes_do_github(self):
         self.change("docs/DECISOES.md")
@@ -228,7 +277,8 @@ class Hook(unittest.TestCase):
         self.github("", code=4)
         output = self.run_hook()
         self.assertNotIn("hookSpecificOutput", output)
-        self.assertIn("testes do GitHub", output["systemMessage"])
+        for part in ("testes do GitHub de feat/x", "o push seguiu", "gh auth status"):
+            self.assertIn(part, output["systemMessage"])
 
     def test_sem_conseguir_conferir_a_revisao_recusa(self):
         self.change()
@@ -238,6 +288,9 @@ class Hook(unittest.TestCase):
     def test_um_comando_ilegivel_com_push_e_recusado_e_sem_push_nao(self):
         self.assertIn("num comando à parte", self.refused("git push origin 'feat/x"))
         self.assertEqual("", self.refused("echo 'feat/x"))
+
+    def test_um_comando_que_se_repete_sem_fim_nao_para_o_trabalho(self):
+        self.assertEqual("", self.refused('x=$(eval "$x"); bash -c "$x $x"; eval "$x"'))
 
 
 if __name__ == "__main__":
