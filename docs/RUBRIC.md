@@ -25,11 +25,12 @@ Com a mudança já no commit, se um destes comandos lista algo, ela passa pelo r
 
 ```bash
 git fetch origin
-git diff --name-only --no-renames origin/main... | grep -E '^(src/SbModKit\.(Merge|Edit|Install|Toolchain|Workspace)/|\.claude/(hooks/|settings\.json)|\.github/workflows/)'
-git diff origin/main... -- docs/specs/SPEC.md | grep -E '^[+-](\*\*Cenário|- (Dado|Quando|Então) )'
+git diff --name-only origin/main... -- src knowledge .claude/hooks .claude/settings.json .github/workflows ':!src/SbModKit.App' ':!src/SbModKit.Cli' ':!src/SbModKit.Core/Localization'
+git diff --name-only -G'WriteGameAsync|Confirm' origin/main... -- src/SbModKit.App src/SbModKit.Cli
+git diff origin/main... -- docs/specs/SPEC.md | grep -E '^[+-](\*\*Cenário|- (Dado|Quando|Então)[ ,])'
 ```
 
-O primeiro mostra o que é de risco: as partes que leem, juntam e gravam os mods, e o que barra um erro sozinho. O segundo, os cenários novos ou mudados. Diga no PR o que eles listaram. Se a mudança grava na pasta do jogo por outro caminho, ela também passa.
+O primeiro lista o que é de risco: todo o código, menos as telas, a linha de comando e as traduções, e o que barra um erro sozinho. Uma parte nova entra sem mexer aqui. O segundo, as confirmações, que ficam nas telas e na linha de comando. O terceiro, os cenários novos ou mudados. Diga no PR o que eles listaram.
 
 ### Como ele responde
 
