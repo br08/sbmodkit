@@ -732,16 +732,16 @@ A cópia de teste fica em `D:\Modding\Stellar Blade\Tools\SBModKit-teste-iniciar
 6. Clique em **Iniciar o jogo**. O jogo deve abrir como pelo seu atalho, com o `game4` antes. Feche o jogo e veja se o `restore` rodou.
 7. Feche a janela, abra de novo e passe o mouse em **Iniciar o jogo**. A dica deve dizer "Abre o sb.bat".
 
-| Conferência                                  | Esperado                                   | Visto |
-| -------------------------------------------- | ------------------------------------------ | ----- |
-| **Iniciar o jogo**, pelo `SB.exe`            | o jogo abre, com os mods                   |       |
-| O mesmo botão, com o jogo aberto             | "O Stellar Blade já está aberto."          |       |
-| Dois cliques num perfil, com o jogo aberto   | a confirmação já traz o aviso              |       |
-| Fechar o jogo com a confirmação na tela      | o aviso some sozinho                       |       |
-| **Iniciar o jogo**, pelo `sb.bat`            | o `game4` roda, o jogo abre, o `restore` roda |    |
-| Abrir a janela de novo                       | a dica diz "Abre o sb.bat"                 |       |
+| Conferência                                  | Esperado                                      | Visto                  |
+| -------------------------------------------- | --------------------------------------------- | ---------------------- |
+| **Iniciar o jogo**, pelo `SB.exe`            | o jogo abre, com os mods                      | deu certo (2026-12-31) |
+| O mesmo botão, com o jogo aberto             | "O Stellar Blade já está aberto."             | deu certo (2026-12-31) |
+| Dois cliques num perfil, com o jogo aberto   | a confirmação já traz o aviso                 | deu certo (2026-12-31) |
+| Fechar o jogo com a confirmação na tela      | o aviso some sozinho                          | deu certo (2026-12-31) |
+| **Iniciar o jogo**, pelo `sb.bat`            | o `game4` roda, o jogo abre, o `restore` roda | deu certo (2026-12-31) |
+| Abrir a janela de novo                       | a dica diz "Abre o sb.bat"                    | deu certo (2026-12-31) |
 
-Observações:
+Observações: "Deu tudo certo no teste".
 
 **O que cada resultado quer dizer:**
 
@@ -751,3 +751,5 @@ Observações:
 - **O aviso não some com o jogo fechado:** espere uns 10 segundos, porque o jogo pode demorar a sair. Se continuar, é um defeito.
 
 **Depois do teste:** a escolha do `sb.bat` fica guardada e vale também para a versão nova, quando ela sair. Para voltar ao padrão, escolha o `SB.exe` da pasta do jogo no mesmo botão.
+
+**Resultado:** o botão abre o jogo pelo `SB.exe` e pelo `sb.bat`, e a confirmação acompanha o jogo aberto e fechado. Feito em 2026-12-31.
