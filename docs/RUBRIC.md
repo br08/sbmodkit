@@ -13,7 +13,7 @@ Quem fez a mudança roda, a cada tentativa.
 | 1.1 | A solução compila sem erros nem avisos | `dotnet build` (aviso conta como erro) |
 | 1.2 | Os testes que não usam o jogo passam todos | `dotnet test --no-build --filter "Categoria!=Integração"` |
 | 1.3 | Só mudaram os arquivos previstos, e nenhum é do jogo, de um mod ou binário de `tools/` | `git status --short` e `git diff --stat main` |
-| 1.4 | Se `.claude/hooks/`, `scripts/` ou a skill `suite` ou `release` mudou, os testes de lá passam. No GitHub, eles rodam em todo PR de código | `python3 .claude/hooks/game_folder_test.py`, `python3 scripts/publicar_test.py`, `python3 .claude/skills/suite/suite_test.py` ou `python3 .claude/skills/release/release_test.py` |
+| 1.4 | Se `.claude/hooks/`, `scripts/` ou a skill `suite` ou `release` mudou, os testes de lá passam. No GitHub, eles rodam em todo PR de código | `python3 .claude/hooks/game_folder_test.py`, `python3 .claude/hooks/push_test.py`, `python3 scripts/publicar_test.py`, `python3 .claude/skills/suite/suite_test.py` ou `python3 .claude/skills/release/release_test.py` |
 
 O 1.2 inclui o `DocumentationTests`, que confere os links, os nomes dos documentos e os testes citados na spec. Numa mudança só de documentação, basta ele: `dotnet test --filter "FullyQualifiedName~DocumentationTests"`.
 
@@ -30,7 +30,7 @@ git diff --name-only origin/main... -- $(git grep -lE 'Confirmation|WriteGameAsy
 git diff origin/main... -- docs/specs/SPEC.md | grep -E '^[+-](\*\*Cenário|- (Dado|Quando|Então)[ ,])'
 ```
 
-O primeiro lista o repositório inteiro, menos os documentos, os testes, os scripts, as skills, as traduções, as telas, a linha de comando e o número da versão. Uma parte nova entra sem mexer aqui, e o que barra um erro sozinho também: os hooks, o `settings.json` e os testes do GitHub. O segundo lista, das telas e da linha de comando, os arquivos que citam uma confirmação, a gravação na pasta do jogo ou a conferência do jogo aberto. Ele procura na `main` e na branch, porque tirar uma confirmação também tira a palavra do arquivo. Quem cria um jeito novo de gravar ou de confirmar o acrescenta a essa busca. O terceiro, os cenários novos ou mudados. Diga no PR o que eles listaram.
+O primeiro lista o repositório inteiro, menos os documentos, os testes, os scripts, as skills, as traduções, as telas, a linha de comando e o número da versão. Uma parte nova entra sem mexer aqui, e o que barra um erro sozinho também: os hooks, o `settings.json` e os testes do GitHub. O segundo lista, das telas e da linha de comando, os arquivos que citam uma confirmação, a gravação na pasta do jogo ou a conferência do jogo aberto. Ele procura na `main` e na branch, porque tirar uma confirmação também tira a palavra do arquivo. Quem cria um jeito novo de gravar ou de confirmar o acrescenta a essa busca. O terceiro, os cenários novos ou mudados. Diga no PR o que eles listaram. O hook do push roda estes comandos e o de [Nenhum código sem revisão](#nenhum-código-sem-revisão), como estão na `main`.
 
 ### Como ele responde
 

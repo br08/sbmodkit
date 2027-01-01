@@ -17,6 +17,18 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["-I", "${CLAUDE_PROJECT_DIR}/.claude/hooks/push.py"],
+            "timeout": 60,
+            "onFailure": "block"
+          }
+        ]
       }
     ],
     "PostToolUse": [
