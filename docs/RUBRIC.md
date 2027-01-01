@@ -34,7 +34,7 @@ O primeiro lista o repositório inteiro, menos os documentos, os testes, os scri
 
 ### Como ele responde
 
-Quem responde é o agente [`revisor`](../.claude/agents/REVISOR.md), que não escreveu o código nem viu a conversa. Cada resposta cita o arquivo e a linha que a comprovam. Sem prova, a resposta é "não". A resposta dele vai para o PR, num comentário por rodada, com o commit revisto na primeira linha.
+Quem responde é o agente [`revisor`](../.claude/agents/REVISOR.md), que não escreveu o código nem viu a conversa. Cada resposta cita o arquivo e a linha que a comprovam. Sem prova, a resposta é "não". O PR só é aberto depois que ele aprova, e recebe então todas as respostas, num comentário por rodada, com o commit revisto na primeira linha.
 
 ### O que reprova e o que vira lista
 
