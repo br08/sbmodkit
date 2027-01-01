@@ -26,11 +26,11 @@ Com a mudança já no commit, se um destes comandos lista algo, ela passa pelo r
 ```bash
 git fetch origin
 git diff --stat -I'<Version>' origin/main... -- . ':!docs' ':!*.md' ':!tests' ':!scripts' ':!translations' ':!.claude/skills' ':!src/SbModKit.Core/Localization' ':!src/SbModKit.App' ':!src/SbModKit.Cli'
-git diff --name-only origin/main... -- $(git grep -lE 'Confirmation|WriteGameAsync|HoldButton|Plan confirmed' -- src/SbModKit.App src/SbModKit.Cli)
+git diff --name-only origin/main... -- $(git grep -lE 'Confirmation|WriteGameAsync|HoldButton|Plan confirmed|IsGameRunning|(Installer|Deleter|Profiles)\.(Execute|Rollback|Install)|[Ww]orkspace\.Install\(' origin/main HEAD -- src/SbModKit.App src/SbModKit.Cli | cut -d: -f2- | sort -u)
 git diff origin/main... -- docs/specs/SPEC.md | grep -E '^[+-](\*\*Cenário|- (Dado|Quando|Então)[ ,])'
 ```
 
-O primeiro lista o repositório inteiro, menos os documentos, os testes, os scripts, as skills, as traduções, as telas, a linha de comando e o número da versão. Uma parte nova entra sem mexer aqui, e o que barra um erro sozinho também: os hooks, o `settings.json` e os testes do GitHub. O segundo lista, das telas e da linha de comando, os arquivos que confirmam ou gravam algo na pasta do jogo. O terceiro, os cenários novos ou mudados. Diga no PR o que eles listaram.
+O primeiro lista o repositório inteiro, menos os documentos, os testes, os scripts, as skills, as traduções, as telas, a linha de comando e o número da versão. Uma parte nova entra sem mexer aqui, e o que barra um erro sozinho também: os hooks, o `settings.json` e os testes do GitHub. O segundo lista, das telas e da linha de comando, os arquivos que citam uma confirmação, a gravação na pasta do jogo ou a conferência do jogo aberto. Ele procura na `main` e na branch, porque tirar uma confirmação também tira a palavra do arquivo. Um jeito novo de gravar ou de confirmar entra nessa busca. O terceiro, os cenários novos ou mudados. Diga no PR o que eles listaram.
 
 ### Como ele responde
 
