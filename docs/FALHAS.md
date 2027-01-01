@@ -25,6 +25,13 @@ Leia antes de escolher uma abordagem. O que já foi resolvido está no [FALHAS_T
 - Não repetir: aceitar outros comandos antes do push, mesmo os que parecem só ler
 - Próxima ideia: antes do push, só um `cd` e variáveis com o valor por extenso, como o usuário escolheu, e comparar o hook com o bash em comandos gerados
 
+### Hook do push, tentativa 4: FALHOU
+- Mudança: antes do push só cabem um `cd` e variáveis, com um leitor de uma passada só e o teste `AgainstBash`
+- Resultado: o revisor achou duas formas de passar sem revisão. Um commit no destino de um redirecionamento, como em `> "$(git commit …)"; git push`; e, só no bash, uma variável com espaços e sem aspas, como em `A="-u origin outra"; git push $A`
+- Causa: o `$( )` de um redirecionamento não contava como outro comando, e o hook não separa em palavras o valor de uma variável
+- Não repetir: confiar num gerador sem um pedaço para cada lugar em que cabe um `$( )` ou uma variável
+- Próxima ideia: recusar qualquer `$( )` antes do push e qualquer valor com espaço, e pôr os dois pedaços no `AgainstBash`. É a última tentativa, e espera o OK do usuário
+
 Pelo [protocolo do loop](../AGENTS.md#protocolo-do-loop), cada tentativa que falha entra aqui na hora, em poucas linhas:
 
 ```markdown
